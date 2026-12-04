@@ -33,7 +33,7 @@
 | 도구 | OMNeT++ 6.0.3, INET 4.5.4 | 이 설치 버전의 실제 소스를 기준으로 Ext/Qtenv 설계 검토 |
 | Docker | client/server 29.7.2, WSL native daemon | 실행 가능성의 전제만 확인. 프로젝트 컨테이너 미배치 |
 | TAP | `/dev/net/tun` 존재 | TAP 데이터 경로 동작은 미검증 |
-| INET 에뮬레이션 | 설치본은 NetworkEmulationSupport 비활성. 격리 사본 `~/inet-4.5.4-emu`에서 켜고 빌드함(2026-11-10) | **파일럿 A 통과**: 실제 Docker 컨테이너 17/17(basic·stop·linkbreak), tc 연결 방식, 2026-11-10([pilot_a/README.md](../../pilot_a/README.md)) |
+| INET 에뮬레이션 | 설치본은 NetworkEmulationSupport 비활성. 격리 사본 `~/inet-4.5.4-emu`에서 켜고 빌드함(2026-11-10) | **파일럿 A 통과**: 실제 Docker 컨테이너 17/17(basic·stop·linkbreak), tc 연결 방식, 2026-11-10([archive/pilot_a/README.md](../../archive/pilot_a/README.md)) |
 | 기존 연결 초안 | Baseline 700, Scaled 800, Demo 24개 합성 UDP 경로 검증 | 실제 DB·업무·Docker 성공 근거로 사용하지 않음 |
 | 기존 화면 | WAN/지역부터 내부 LAN을 여러 번 열어야 함 | 이번 개요 화면 설계의 수정 대상 |
 

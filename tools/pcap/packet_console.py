@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """INET이 기록하는 pcap을 실시간으로 읽어 패킷과 데이터 내용을 보여 주는 콘솔.
 
-    packet_console.py --run-root live_02/results --file dj_edge.pcap --sot sot/current_02 \\
-        --bindings live_02/simulations/generated/bindings.json [--node dev-api] [--port 5432] [--hex]
+    packet_console.py --run-root live_ot/results --file dj_fw.pcap --sot sot/ot_target \\
+        --bindings live_ot/simulations/generated/bindings.json [--node dev-api] [--port 5432] [--hex]
 
 - results/LATEST가 가리키는 실행 폴더의 pcap을 따라간다. 시뮬레이션을 다시 시작하면 새 파일로 옮겨 간다.
 - 주소를 원본(SoT)의 노드 이름으로 바꾸고, 정책의 흐름 ID(F1, F2a …)를 붙인다.
@@ -230,7 +230,7 @@ def describe_tcp_data(payload: bytes, svc_port: int, dport: int) -> str:
     if svc_port in HTTP_PORTS and b"\r\n\r\n" in payload:
         # 응답이 여러 세그먼트로 나뉘면 두 번째부터는 헤더 나머지와 본문이 온다
         _, _, rest = payload.partition(b"\r\n\r\n")
-        return color("HTTP 이어짐 ", "blue") + color("본문: ", "dim") + printable(rest, 100)
+        return color("HTTP 계속 ", "blue") + color("본문: ", "dim") + printable(rest, 100)
     # TLS 레코드 머리: 형식 0x16(핸드셰이크)·0x17(응용 데이터), 버전 3.1(TLS 1.0)·3.3(TLS 1.2)
     if payload[:1] in (b"\x16", b"\x17") and payload[1:3] in (b"\x03\x01", b"\x03\x03"):
         return color("TLS 암호화 데이터(내용은 보이지 않음)", "dim")
@@ -245,9 +245,9 @@ def decode_arp(f: bytes, names: Names, args) -> str | None:
     if args.node and names.node_ip.get(args.node) not in (spa, tpa):
         return None
     if op == 1:   # 요청
-        return color(f"ARP  {names.name(spa)} 이(가) 묻는다: {names.name(tpa)}({tpa})의 MAC은?", "gray")
+        return color(f"ARP  요청 {names.name(spa)} → {names.name(tpa)}({tpa})의 MAC 질의", "gray")
     src_mac = ":".join(f"{b:02x}" for b in f[6:12])
-    return color(f"ARP  {names.name(spa)}({spa}) 는 {src_mac}", "gray")
+    return color(f"ARP  응답 {names.name(spa)}({spa}) = {src_mac}", "gray")
 
 
 def decode_frame(f: bytes, names: Names, seen: OrderedDict, args) -> str | None:
@@ -361,8 +361,8 @@ def main() -> int:
     ap.add_argument("--node", help="이 노드가 보내거나 받는 패킷만")
     ap.add_argument("--port", type=int, help="이 TCP 포트만(443, 5432 …)")
     ap.add_argument("--no-arp", action="store_true")
-    ap.add_argument("--verbose", action="store_true", help="데이터 없는 ACK도 보인다")
-    ap.add_argument("--hex", action="store_true", help="데이터 앞 64바이트를 16진수로도 보인다")
+    ap.add_argument("--verbose", action="store_true", help="데이터 없는 ACK도 표시한다")
+    ap.add_argument("--hex", action="store_true", help="데이터 앞 64바이트를 16진수로도 표시한다")
     args = ap.parse_args()
     try:
         follow(args)

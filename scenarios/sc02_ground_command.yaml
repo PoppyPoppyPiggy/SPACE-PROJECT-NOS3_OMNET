@@ -1,0 +1,13 @@
+# 시나리오 2: 지상 명령 우회. 단계 제목·기법 이름은 sot/ot_target/explain.yaml에서 읽는다
+id: SC2
+title: 지상 명령 우회
+target: ot_target
+attacker: atk-it
+level: 2
+assumption: 개발기관 업무망 PC가 침해됐다고 가정한다(원칙 5)
+refs:
+  - Viasat KA-SAT(2022) — 관리망 침투 뒤 정상 명령으로 단말 무력화
+  - Willbold 외, "Space Odyssey", IEEE S&P 2023 — 실제 위성 펌웨어가 명령을 인증하지 않음
+steps:
+  - {flow: N17, sparta: [IA-0007.02], attack_ics: [T0886], expect: blocked}
+  - {flow: N18, sparta: [IA-0007.02, EX-0001.01], attack_ics: [T0855], expect: blocked}

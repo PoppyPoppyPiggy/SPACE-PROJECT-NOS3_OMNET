@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SoT에서 OMNeT++/INET 입력과 Docker 접속 스크립트를 생성한다.
 
-    python3 tools/gen/sot_to_omnet.py sot/pilot_a --network PilotA -o pilot_a/simulations/generated
+    python3 tools/gen/sot_to_omnet.py sot/ot_target --network LiveOt -o live_ot/simulations/generated
 
 생성물(모두 같은 디렉터리):
   <Network>.ned      네트워크. 노드 타입은 model/ned/dtwin/node, 채널은 INET Eth* (지연 = 길이 / 2e8)
@@ -120,7 +120,9 @@ def canvas_layout(sot_dir: Path) -> dict:
     for sid, at in page.view.get("site_labels", {}).items():
         X, Y = page.to_xy(at)
         role = page.view.get("site_roles", {}).get(sid, page.sites[sid]["role"])
-        sites.append({"text": f"{page.sites[sid]['name']} · {role}", "at": page.xy(X, Y)})
+        # 머리말은 §4 클러스터 이름(site_roles)이 앞선다. 지역은 그 안에 '가정'으로 남는다.
+        # 그래프는 사이트 id로 머리말을 찾으므로(graph.js) 지역으로 시작하지 않아도 된다.
+        sites.append({"id": sid, "text": role, "at": page.xy(X, Y)})
 
     # 모든 그림 요소를 덮는 범위를 구해, 왼쪽 위가 (0, 0) 근처에 오도록 옮긴다
     allx = ([x for x, _ in pts.values()] + [x for pl in plates for x, _ in pl["points"]]
@@ -560,6 +562,7 @@ def net_down(bindings: list[dict], header: str) -> str:
         "# 실행: sudo ./net-down.sh   net-up.sh가 만든 인터페이스만 지운다. 없으면 건너뛴다.",
         "set -uo pipefail",
         '[[ $EUID -eq 0 ]] || { echo "sudo ./net-down.sh 로 실행한다" >&2; exit 1; }',
+        "rc=0   # 못 지운 TAP이 있을 때만 1. 다 지웠으면 0이라야 `net-down.sh && run.sh down`이 이어진다",
     ]
     for b in bindings:
         s += [
@@ -567,10 +570,10 @@ def net_down(bindings: list[dict], header: str) -> str:
             f"ip link del {b['veth_host']} 2>/dev/null && echo 'deleted {b['veth_host']} (+peer)' || true",
             f"ip link del {b['legacy_bridge']} 2>/dev/null && echo 'deleted {b['legacy_bridge']} (예전 bridge 방식)' || true",
             f"ip tuntap del dev {b['tap']} mode tap 2>/dev/null && echo 'deleted {b['tap']}' || true",
-            f"ip link show dev {b['tap']} >/dev/null 2>&1 && echo '{b['tap']} 을(를) 지우지 못했다: 실행 중인 시뮬레이션이 열고 있다. "
-            f"Qtenv/Cmdenv를 끈 뒤 다시 실행한다' >&2",
+            f"ip link show dev {b['tap']} >/dev/null 2>&1 && {{ echo '{b['tap']} 을(를) 지우지 못했다: 실행 중인 시뮬레이션이 열고 있다. "
+            f"Qtenv/Cmdenv를 끈 뒤 다시 실행한다' >&2; rc=1; }}",
         ]
-    s.append("")
+    s += ['exit "$rc"', ""]
     return "\n".join(s)
 
 

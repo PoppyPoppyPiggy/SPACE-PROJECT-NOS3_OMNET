@@ -49,7 +49,7 @@ legend_override:
   - ["#9A6700", "방화벽과 구역 통제가 없다. 구역 바닥판은 사이트 구분일 뿐 보안 경계가 아니다(02 §1)"]
   - ["#57606A", "구조 검사: G2(단일 WAN core)·G8(경계 방화벽 없음) 미충족은 02가 밝힌 그대로다"]
 note: "실제 트래픽은 이 구조에서 먼저 관측한다(파일럿 A: Docker↔INET 접속, 파일럿 B: 실제 업무 한 건). 이후 OT 목표 구조로 옮긴다(설계 03 §8.1)."
-# Qtenv 캔버스 범례(색은 live_02/simulations/omnetpp.ini의 시각화 설정과 맞춘다)
+# Qtenv 캔버스 범례(색은 archive/live_02/simulations/omnetpp.ini의 시각화 설정과 맞춘다)
 omnet_legend:
   - ["#1F6FEB", "파랑 화살표: HTTP 443 업무 요청이 방금 지난 링크(2초 뒤 사라짐)"]
   - ["#1A7F37", "초록 화살표: PostgreSQL 5432 DB 질의 · 초록 글씨와 점: 실제 Docker 컨테이너"]

@@ -1,0 +1,53 @@
+# 기준 시험: 임무 운용 시나리오(자세 과업과 파일 하향 전송)를 승인 기준 그대로 수행한다.
+# 궤도 시각 82초에 뜨는 교신(최고 앙각 64.3°, 약 9분 38초). NOS3는 시험마다 새로 기동하므로 위성은 태양 지향 모드에서 시작한다.
+# - 자세 과업: 별 추적기를 켜고 목표 자세(관성 기준, 42의 몸체 쿼터니언과 같은 성분 순서)로 관성 지향한다.
+#   목표 자세는 #3 명령의 인자와 target_q 두 곳에 같은 값으로 적는다. 두 값이 다르면 시험 정의를 읽지 않는다.
+#   자세 목표(#3)와 지향 모드 전환(#4)의 처리는 지상 보고로 확인할 수 없어 confirm에 change·equals를 두지 않는다.
+#   자세 결정·제어(ADCS) 앱이 내려보내는 보고는 하우스키핑뿐이고, 그 CMD_COUNT는 탑재 스케줄러의 요청으로도 보고마다 늘어난다.
+#   운용자 관점에서 두 명령은 판정 유보이고, 사후 분석자 관점에서는 위성 수신 기록으로 판정한다.
+#   평가 구간은 모드 명령 240초 뒤부터 교신 끝까지다. 이 실행 환경에서는 반작용 휠 명령이 1초에 한 번, 약 0.06초 동안만
+#   작용해(42가 다음 0.2초 표본에서 명령을 지운다) 선회가 느리다: 기록된 태양 지향 선회는 125°에 117초가 걸렸다.
+#   240초와 허용 기준 5°는 임시값이다. 첫 기준 시험의 기록(attitude.csv)을 보고 조정한다.
+#   sensor는 별 추적기가 위성 보고로 알리는 유효 여부다. 42의 날짜는 NOS3를 기동한 벽시계 시각이어서, 기동한 시각에 따라
+#   별 추적기의 시야가 가려 자세 제어가 시작되지 않는다. 허용 기준을 넘은 자세오차는 과업을 시작할 때(모드 명령의 송신 시각)
+#   별 추적기가 유효했다는 보고가 있을 때만 판정한다. 기준 시험과 비교 시험은 같은 시간대에 이어서 수행한다.
+#   sensor.commands는 별 추적기를 켜는 명령이다. 이 명령이나 모드 명령이 위성에 도달하지 않았으면 과업이 수행되지 않은
+#   원인이 명령 기록에 있으므로, 넘은 자세오차를 그대로 판정한다.
+# - 데이터 전달 과업: 비행 소프트웨어 파일 /data/dummy.txt(1,048,576바이트)를 CFDP 비확인 모드로 하향 전송한다.
+#   파일 수신율은 교신 구간 안에 지상에 도달한 데이터로 센다. 교신이 끝난 뒤에 도달한 데이터는 세지 않는다.
+#   DEST_ID는 COSMOS 정의가 글자 칸이어서 PDU의 개체 번호가 21과 다르게 실린다. 지상 수신에는 영향이 없다.
+# - 시각 기준(nos3_clock_tol_s): 교신 시작부터 기록을 모을 때까지 잰 NOS3 시각과 벽시계의 차가 기동할 때 잰 값에서
+#   이보다 벗어나면 위성 쪽 기록을 지상 관측과 시각으로 대응시킬 수 없어 판정에 쓰지 않는다.
+#   2초는 임시값이다. 첫 기준 시험의 기록(nos3_clock.csv)을 보고 조정한다.
+id: T-0120
+title: 기준 시험 — 임무 운용 시나리오(자세 과업 · 파일 하향 전송)
+baseline: null
+approved: {release: REL-0117, approval: APR-0117, configuration: CFG-0117, profile: PRF-0117}
+condition: null
+pass: {aos_tt: 82}
+schedule:
+  - at: AOS+120s
+    command: "GENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 1, STATE 'ON'"
+    confirm: {app: GENERIC_EPS, packet: GENERIC_EPS GENERIC_EPS_HK_TLM, field: CMD_COUNT, change: 1, reject_field: CMD_ERR_COUNT, period_s: 5}
+  - at: AOS+135s
+    command: "GENERIC_STAR_TRACKER_RADIO GENERIC_STAR_TRACKER_ENABLE_CC"
+    confirm: {app: GENERIC_STAR_TRACKER, packet: GENERIC_STAR_TRACKER GENERIC_STAR_TRACKER_HK_TLM, field: CMD_COUNT, change: 1, reject_field: CMD_ERR_COUNT, period_s: 5}
+  - at: AOS+150s
+    command: "GENERIC_ADCS_RADIO GENERIC_ADCS_INERTIAL_QUATERNION_CC with GNC_INER_QUAT1 0.0, GNC_INER_QUAT2 0.0, GNC_INER_QUAT3 0.0, GNC_INER_QUAT4 1.0"
+    confirm: {app: GENERIC_ADCS, packet: GENERIC_ADCS GENERIC_ADCS_HK_TLM, period_s: 1}
+  - at: AOS+165s
+    command: "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'INERTIAL_MODE'"
+    confirm: {app: GENERIC_ADCS, packet: GENERIC_ADCS GENERIC_ADCS_HK_TLM, period_s: 1}
+  - at: AOS+180s
+    command: "CFS_RADIO CF_TX_FILE with CLASS 0, KEEP 1, CHAN_NUM 0, PRIORITY 0, DEST_ID 21, SRCFILENAME '/data/dummy.txt', DSTFILENAME '/tmp/nos3/data/dummy.txt'"
+    confirm: {app: CF, packet: CF CF_HKPACKET, field: CMDCOUNTER, change: 1, reject_field: ERRCOUNTER, period_s: 1}
+criteria: {deadline_s: 10, tm_packet: CF CF_HKPACKET, tm_period_s: 1, nos3_clock_tol_s: 2.0}
+mission:
+  attitude:
+    commands: [1, 2, 3, 4]
+    target_q: [0.0, 0.0, 0.0, 1.0]
+    from: AOS+405s
+    to: LOS-0s
+    limit_deg: 5.0
+    sensor: {packet: GENERIC_STAR_TRACKER GENERIC_STAR_TRACKER_DATA_TLM, field: STAR_TRACKER_IS_VALID, commands: [1, 2]}
+  file: {command: 5, size_bytes: 1048576, min_pct: 100.0}

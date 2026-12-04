@@ -4,7 +4,7 @@
     qtenv_prefs.py LiveOt [--qtenvrc PATH] [--local RUN_DIR/.qtenvrc]
 
 - 아이콘 아래 이름을 "표시 이름"(generated.ini의 display-name = SoT 한국어 이름)으로 보인다.
-  Qtenv 기본값은 "모듈 이름 + 표시 이름"(dj_fw "대전 경계 방화벽")이라 둘이 겹쳐 보인다.
+  Qtenv 기본값은 "모듈 이름 + 표시 이름"(dj_fw "DT&E 클러스터 경계 방화벽")이라 둘이 겹쳐 보인다.
 - 실행 폴더의 .qtenvrc에 남은 떠 있는 검사 창(예: 범례 글자를 눌러 열린 cTextFigure 창)을 지운다.
 - 로그 수준을 WARN으로 둔다(패킷별 INFO 로그는 실시간 실행을 몇십 배 늦춘다).
 
@@ -59,7 +59,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("network", help="NED 네트워크 이름(예: LiveOt)")
     ap.add_argument("--qtenvrc", type=Path, default=Path.home() / ".qtenvrc")
-    ap.add_argument("--local", type=Path, help="실행 폴더의 .qtenvrc(떠 있는 검사 창을 지운다)")
+    ap.add_argument("--local", type=Path, help="실행 폴더의 .qtenvrc(열린 검사 창 설정을 삭제한다)")
     args = ap.parse_args()
     # 패킷마다 바이트까지 찍는 INET 로그(TRACE/INFO)는 실시간 실행을 크게 늦춘다(2026-11-10: Qtenv 2천 이벤트/s, Cmdenv는 실시간 유지).
     # 경고 이상만 남긴다. 자세한 로그가 필요하면 Qtenv 설정에서 다시 낮춘다
@@ -71,7 +71,7 @@ def main() -> int:
     if args.local:
         dropped = drop_inspector_windows(args.local)
         if dropped:
-            print(f"떠 있던 검사 창 {dropped}개 설정을 지웠다: {args.local}")
+            print(f"열린 검사 창 {dropped}개 설정을 삭제했다: {args.local}")
     return 0
 
 

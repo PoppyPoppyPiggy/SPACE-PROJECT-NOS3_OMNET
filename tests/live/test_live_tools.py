@@ -61,3 +61,34 @@ def test_observed_counts_only_records_after_mark(tmp_path):
     assert flows.observed(tmp_path, "x.pcap", "10.30.1.11", "10.30.10.12", 8011, 0) == 5
     assert flows.observed(tmp_path, "x.pcap", "10.30.1.11", "10.30.10.12", 8011, mark) == 2   # 둘째 조각·다른 포트는 빼고
     assert flows.observed(tmp_path, "x.pcap", "10.30.1.11", "10.30.10.12", 8011, mark + 5) == 1   # 기록 중간이면 다음 기록부터
+
+
+def test_flow_cmd_sends_udp_for_udp_flows_from_plain_containers():
+    """일반 컨테이너(busybox nc)에서 나가는 UDP 흐름은 UDP로 보낸다. TCP로 시도하면 방화벽에 다른 프로토콜로 남는다."""
+    f = {"id": "X1", "src": "atk-it", "dst": "jn-fep", "proto": "udp", "port": 8010}
+    cmd, want = flows.flow_cmd("docker", f, "10.30.10.10")
+    assert "nc -u" in cmd and "10.30.10.10 8010" in cmd
+    assert want           # 답이 와야 닿았다고 본다. 빈 문자열이면 보내기만 해도 닿은 것이 된다
+
+
+def test_flow_cmd_keeps_tcp_for_tcp_flows_from_plain_containers():
+    f = {"id": "X2", "src": "atk-it", "dst": "jn-fep", "proto": "tcp", "port": 5100}
+    cmd, want = flows.flow_cmd("docker", f, "10.30.10.10")
+    assert cmd.startswith("nc -w") and " -u " not in cmd and want == "tcp-ok"
+
+
+def test_in_drops_matches_the_protocol():
+    """차단 기록의 proto 칸(IP 프로토콜 번호)이 흐름의 프로토콜과 같아야 그 흐름의 기록이다."""
+    ip = {"atk-it": "10.10.40.11", "jn-fep": "10.30.10.10"}
+    f = {"src": "atk-it", "dst": "jn-fep", "proto": "udp", "port": 8010}
+    tcp_line = {"src": "10.10.40.11", "dst": "10.30.10.10", "proto": "6", "dport": "8010"}
+    assert not flows.in_drops([tcp_line], ip, f)
+    assert flows.in_drops([dict(tcp_line, proto="17")], ip, f)
+
+
+def test_udp_reach_counts_any_reply_from_plain_containers():
+    """평범한 컨테이너에서 보낸 UDP는 상대가 무엇이든 답하면 닿은 것이다(정해진 글자를 기다리지 않는다)."""
+    f = {"id": "X3", "src": "atk-it", "dst": "jn-crypto", "proto": "udp", "port": 6010}
+    cmd, want = flows.flow_cmd("docker", f, "10.30.10.12")
+    assert "nc -u" in cmd and want == "udp-reply"
+    assert '[ -n "$r" ]' in cmd          # 답이 비면 표시를 찍지 않는다: 차단된 시도가 닿은 것으로 보이지 않게

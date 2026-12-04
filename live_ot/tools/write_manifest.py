@@ -41,7 +41,7 @@ def main() -> None:
     inet = Path(os.environ.get("LIVE_INET_EMU", str(Path.home() / "inet-4.5.4-emu")))
     files = sorted([*(REPO / "sot" / "ot_target").glob("*.yaml"), *(ROOT / "simulations").glob("*.ini"),
                     *(ROOT / "simulations" / "generated").glob("*"), *(REPO / "model" / "ned").rglob("*.ned")])
-    features_file = inet / ".pilot-a-features"   # 격리 INET 빌드에 켠 기능(pilot_a/scripts/build-inet-emu.sh)
+    features_file = inet / ".pilot-a-features"   # 격리 INET 빌드에 켠 기능(tools/setup/build-inet-emu.sh)
     features = features_file.read_text().split("\n") if features_file.exists() else None
     manifest = {
         "started_utc": datetime.now(timezone.utc).isoformat(),

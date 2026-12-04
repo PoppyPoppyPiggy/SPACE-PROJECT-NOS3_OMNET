@@ -24,11 +24,10 @@ import collections
 import fcntl
 import functools
 import importlib.util
-import itertools
 import json
+import math
 import os
 import pty
-import re
 import secrets
 import shlex
 import struct
@@ -36,6 +35,7 @@ import subprocess
 import sys
 import termios
 import time
+import traceback
 from pathlib import Path
 
 import networkx as nx
@@ -44,8 +44,11 @@ from aiohttp import WSMsgType, web
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+sys.path.insert(0, str(REPO))   # ivv 꾸러미(판정 시험)
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "tools" / "gen"))
+import conns  # noqa: E402
+import result  # noqa: E402  conns 증거 위에 결과 다섯 칸을 조립한다
 import dissect  # noqa: E402
 import nos3_link  # noqa: E402
 import netcmds  # noqa: E402
@@ -53,14 +56,28 @@ import satstatus  # noqa: E402
 import dbview  # noqa: E402
 import sot_to_omnet  # noqa: E402  Qtenv 화면과 같은 배치(canvas_layout)를 쓴다
 import space  # noqa: E402
+import seats  # noqa: E402  셸 자리 카드
+import ivv_view  # noqa: E402  시나리오 탭 화면 데이터
+import wiki  # noqa: E402  위키 탭 문서
+import attackflow  # noqa: E402  시나리오 탭의 Attack Flow(빌더 파일)
+import acceptance  # noqa: E402  인수 점검(해시값 대조)
+from ivv import bundle, chain, equip, ledger, testdef  # noqa: E402
+from ivv.run import sim_time_limit  # noqa: E402  시뮬레이션 시간 한도는 실행기와 같은 읽기로 읽는다
 
 SITES: dict[str, str] = {}       # 관측점 키 → pcap 파일 이름(console.yaml에서 채운다)
 SITE_LABEL: dict[str, str] = {}  # 관측점 키 → 화면 이름
+WIKI = REPO / "docs" / "wiki"                              # 위키 탭이 보여 주는 Markdown 문서
+FLOWS = WIKI / "attack-flow"                               # 시나리오 탭이 그리는 Attack Flow Builder 파일(.afb)과 곁 파일
+IVV_RUNNER = REPO / "ivv" / "run.py"                       # 판정 시험 실행기(없으면 /api/ivv/run이 503)
+LIVE_COMMAND_LOG = 500   # 실시간 NOS3 집계가 기억할 명령 수. 시나리오 탭이 교신 하나의 명령을 모두 잇는다(화면 기본은 30)
+ivv_json = functools.partial(web.json_response, dumps=functools.partial(json.dumps, ensure_ascii=False))   # 한글을 그대로 낸다
+IVV_VIEWS = ("developer", "operator", "analyst")           # /api/ivv가 받는 관점
 SIM_UIS = ("Cmdenv", "Qtenv")   # /api/sim/start가 받는 실행 화면
+SIM_START_WAIT_S = 3.0   # 시작 스크립트가 이 시간 안에 비정상 종료하면 까닭을 화면에 알린다
 # 웹 콘솔에서 부를 수 있는 NOS3 명령(nos3.sh 인자). 요청 값을 명령에 그대로 넣지 않는다
 NOS3_ACTIONS = {
-    "noop": ("send", "CFS_RADIO TO_NOOP"),      # 운용자 경로(관제실 → OMNeT++ 관제망 → COSMOS 중계)로 NOOP 하나
-    "enable_tm": ("send-tm-on",),               # 운용자 경로로 cFS 무선 텔레메트리 켜기
+    "noop": ("send", "CFS_RADIO TO_NOOP"),      # 대역 내 명령 경로(임무관제(MCS) → 망 트윈 관제망 → COSMOS 중계)로 NOOP 하나
+    "enable_tm": ("send-tm-on",),               # 대역 내 명령 경로로 cFS 무선 텔레메트리 켜기
     "cosmos_status": ("status",),               # COSMOS RADIO 인터페이스 집계·패킷별 수
     "sync": ("sync",),                          # NOS3(42)와 우리 궤도의 시각 차·위치 차
 }
@@ -68,7 +85,10 @@ NOS3_ACTION_TIMEOUT_S = 90
 SHUTDOWN_TIMEOUT_S = 3    # 끌 때 남은 요청(실시간 pcap 스트림 등)을 기다리는 시간
 SIM_IDLE_S = 10           # 시뮬레이션이 돌고 있는데 이만큼 새 pcap 기록이 없으면 멈춘 것으로 본다
 NOS3_SEEN_WINDOW_S = 120  # NOS3 흐름: 이 안(시뮬레이션 초)에 관측점에서 보였으면 통과
-SPACE_MARGIN_DEG = 1      # 우주 흐름: 앙각이 차폐각 + 이만큼 위일 때만 판정한다(flows.py와 같다)
+ADD_ERRORS_SHOWN = 3      # 패킷 처리 예외를 터미널에 자세히(traceback) 남기는 수
+LEDGER_TTL_S = 15           # 시나리오 탭이 업무 DB의 해시값과 승인 프로파일을 다시 읽는 간격(초)
+SPACE_MARGIN_DEG = 1      # 우주 흐름: 앙각이 차폐각 + 이만큼 위일 때만 보낸다(flows.py와 같다)
+ANTENNA_BEAM_HALF_DEG = 3.2   # 안테나가 위성에서 이만큼 넘게 벗어나면 빔 밖(DtAntennaMount.ned pointingTolerance 기본값)
 NOS3_OUTPUT_MAX = 4000
 PORT_PROTOS = ("tcp", "udp", "http", "pg", "ccsds", "modbus", "acu", "nos3")   # 포트가 있는 프로토콜. 흐름 ID를 붙인다
 ICMP_INFO = {8: "ping 요청", 0: "ping 응답"}
@@ -101,13 +121,20 @@ def load_console_config(live: Path) -> dict:
     return cfg
 
 
-def sim_time_limit(ini: Path) -> float | None:
-    """omnetpp.ini의 sim-time-limit(초). 없으면 None."""
-    try:
-        m = re.search(r"^sim-time-limit\s*=\s*([0-9.]+)\s*s\b", ini.read_text(encoding="utf-8"), re.M)
-    except OSError:
-        return None
-    return float(m.group(1)) if m else None
+DEV_SCRIPT = '<script type="module" src="/static/dev_reload.js"></script>'   # 작업 미리보기(--dev)에서만 화면에 싣는다
+
+
+def static_stamp(folder: Path) -> str:
+    """화면 파일들의 지문(파일 수와 가장 늦은 고친 때). 파일을 고치거나 지우면 달라진다. 작업 미리보기가 이것을 보고 다시 읽는다."""
+    times = [f.stat().st_mtime_ns for f in Path(folder).rglob("*") if f.is_file()]
+    return f"{len(times)}-{max(times, default=0)}"
+
+
+def pick_token(given: str | None, env) -> str:
+    """콘솔 토큰: --token, 없으면 환경 변수 CONSOLE_TOKEN, 그것도 없으면 실행할 때마다 새로 만든다.
+
+    환경 변수는 작업 미리보기를 다시 띄울 때 앞의 토큰을 이어받는 길이다(명령줄과 파일에 토큰을 남기지 않는다)."""
+    return given or env.get("CONSOLE_TOKEN") or secrets.token_urlsafe(18)
 
 
 def load_module(path: Path, name: str):
@@ -175,8 +202,32 @@ class Model:
         return f"{r}↩" if r else None
 
     @functools.cached_property
+    def result_flows(self) -> list[dict]:
+        """결과 칸이 쓸 흐름 목록: 정책 흐름에 표시 이름·종류(차단/허용)·의미를 더한 것.
+        '의미'는 explain으로 미리 푼다 — 차단 흐름은 원칙 이름(principles[p].name), 허용은 why."""
+        flows_ex = self.explain.get("flows", {})
+        principles = self.explain.get("principles", {})
+        return [{"id": f["id"], "src": f["src"], "dst": f["dst"], "proto": f["proto"], "port": f["port"],
+                 "kind": "block" if f["expect"] == "deny" else "allow",
+                 "src_label": self.label(f["src"]), "dst_label": self.label(f["dst"]),
+                 "meaning": result.flow_meaning(flows_ex.get(f["id"]), principles, f["expect"] == "deny")}
+                for f in self.policy["flows"]]
+
+    @functools.cached_property
+    def result_labels(self) -> dict:
+        """결과 칸이 쓸 라벨: 방화벽을 포함한 노드 ID→이름, IP→노드 이름, 관측점 키→이름."""
+        names = {nid: self.label(nid) for nid in self.node_by_id}
+        ip = {e["ip"]: self.label(n) for n, e in self.bindings.items() if e.get("ip")}
+        return {"fw": names, "ip": ip, "site": dict(SITE_LABEL)}
+
+    @functools.cached_property
+    def ip_bindings(self) -> dict:
+        """결과 칸의 흐름 매칭이 쓸 노드→IP 맵."""
+        return {n: e["ip"] for n, e in self.bindings.items() if e.get("ip")}
+
+    @functools.cached_property
     def zone_names(self) -> dict[str, str]:
-        """구역 ID → 화면 이름(예: gn-ctl → 경남 · L1 기본 제어). Qtenv 바닥판 이름과 같다.
+        """구역 ID → 화면 이름(예: gn-ctl → OT&E 클러스터 · L1 기본 제어). Qtenv 바닥판 이름과 같다.
         바닥판이 없는 구역은 '사이트 · L수준'으로 부른다."""
         names = {pl["zone"]: pl["label"] for pl in self.layout["plates"]}
         site_name = {s["id"]: s["name"] for s in self.topo["sites"]}
@@ -214,6 +265,7 @@ class Model:
     def _node_json(self, n: dict) -> dict:
         b = self.bindings.get(n["id"], {})
         return {"id": n["id"], "label": n.get("label", n["id"]), "role": n["role"], "zone": n.get("zone"),
+                "type": n.get("type"),   # DtFirewall과 DtGroundStation(지상국 안테나·RF)을 화면이 구분한다
                 "realization": n.get("realization"), "function": n.get("function"),
                 "ip": b.get("ip") or self._first_ip(n["id"]),
                 "mac": b.get("mac"), "gateway": b.get("gateway"), "tap": b.get("tap"),
@@ -299,12 +351,12 @@ def packet_info(d: dict, src: str | None, dst: str | None) -> str:
     proto = d["proto"]
     if proto == "arp":
         if d.get("op") == 1:
-            return f"{src} 이(가) 묻는다: {dst}의 MAC?"
-        return f"{src} 응답(MAC 알려 줌)"
+            return f"ARP 요청: {src} → {dst}의 MAC 주소 질의"
+        return f"ARP 응답: {src}의 MAC 주소"
     if proto == "icmp":
         return ICMP_INFO.get(d.get("icmp_type"), f"ICMP {d.get('icmp_type')}")
     if d.get("frag_offset"):
-        return f"IP 조각 · {d['frag_offset']} B부터"
+        return f"IP 단편 · 오프셋 {d['frag_offset']} B"
     if proto not in PORT_PROTOS:
         return f"IP proto {d.get('ipproto')}"
     if not d.get("flags") and d.get("ipproto") == dissect.IP_UDP:
@@ -357,6 +409,8 @@ class PacketHub:
         self.model, self.results, self.drops_glob = model, results, drops_glob
         self.link = link                  # NOS3 연계 구간 집계(console.yaml에 nos3:가 있을 때)
         self.traffic = NodeTraffic()
+        self.conns = conns.ConnLog()      # 노드의 발신 연결과 결과(셸 옆·노드 상세)
+        self.pkt_conn: dict[int, tuple] = {}   # 패킷 ID → (연결 키, 보낸 쪽 패킷인가). 다음 관측점을 연결에 더할 때 쓴다
         self.site_t: dict[str, float] = {}   # 관측점마다 지금 실행 pcap에서 읽은 마지막 시각
         self.last_record_wall = 0.0       # 마지막으로 pcap 기록을 읽은 벽시계
         self.ring: collections.deque = collections.deque(maxlen=RING_SIZE)
@@ -367,6 +421,8 @@ class PacketHub:
         self.next_id = 1
         self.clients: set = set()
         self.run_dir: Path | None = None
+        self.antenna: dict | None = None  # 마지막 ACU 응답(지향각과 위성 방향과의 차이). 위성 탭 하늘 지도에 그린다
+        self.add_errors = 0               # 처리하다 예외가 난 패킷 수(앞의 몇 개만 터미널에 자세히 남긴다)
 
     @property
     def latest_t(self) -> float:
@@ -374,10 +430,21 @@ class PacketHub:
         return max(self.site_t.values(), default=0.0)
 
     def new_run(self) -> None:
-        """새 실행이 시작되면 실행별 집계(NOS3 구간, 노드 트래픽)를 비운다."""
+        """새 실행이 시작되면 실행별 집계(NOS3 구간, 노드 트래픽, 발신 연결)를 비운다."""
         self.traffic = NodeTraffic()
+        self.conns = conns.ConnLog()
+        self.pkt_conn = {}
+        self.antenna = None
         if self.link:
-            self.link = nos3_link.LinkMonitor(self.link.spec)
+            self.link = nos3_link.LinkMonitor(self.link.spec, command_log=self.link.command_log)
+
+    def antenna_state(self) -> dict | None:
+        """마지막 ACU 응답과 그 뒤 지난 시뮬레이션 초(age). 시뮬레이션이 멈추면 age가 커진다."""
+        if not self.antenna:
+            return None
+        a = dict(self.antenna)
+        t = a.pop("t")
+        return dict(a, age=round(self.latest_t - t, 1))
 
     def latest(self) -> Path | None:
         f = self.results / "LATEST"
@@ -387,6 +454,7 @@ class PacketHub:
         """관측점 pcap 하나를 계속 따라 읽는다. 새 실행이 시작되면(LATEST가 바뀌면) 그 실행의 파일로 옮긴다."""
         current, fh, off, endian = None, None, 0, "<"
         caught_up = 0
+        history_end = 0   # 파일을 열 때 이미 있던 끝. 그 앞은 집계만 하고 화면에 패킷마다 보내지 않는다
         while True:
             run = self.latest()
             path = run / SITES[site] if run else None
@@ -405,6 +473,7 @@ class PacketHub:
                 fh = current.open("rb")
                 endian = pcap_endian(fh.read(PCAP_HEADER_LEN))
                 off = PCAP_HEADER_LEN
+                history_end = current.stat().st_size
             if fh is None:
                 await asyncio.sleep(0.5)
                 continue
@@ -414,9 +483,16 @@ class PacketHub:
                 await asyncio.sleep(0.15)
                 continue
             t, data = record
+            live = off >= history_end   # 연 뒤에 새로 기록된 패킷인가
             off += PCAP_RECORD_HEADER_LEN + len(data)
             self.site_t[site] = max(self.site_t.get(site, 0.0), t)
-            await self.add(site, t, data)
+            try:
+                await self.add(site, t, data, live=live)
+            except Exception:   # 패킷 하나 때문에 이 관측점 읽기 전체가 조용히 멈추지 않게 한다
+                self.add_errors += 1
+                if self.add_errors <= ADD_ERRORS_SHOWN:
+                    print(f"관측점 {site} 패킷 처리 실패(건너뜀, 시각 {t:.3f} s):", file=sys.stderr, flush=True)
+                    traceback.print_exc()
             caught_up += 1
             if caught_up % CATCH_UP_YIELD == 0:   # 큰 pcap을 따라잡는 동안에도 웹 요청에 답한다
                 await asyncio.sleep(0)
@@ -432,7 +508,9 @@ class PacketHub:
         if self.link and "nos3" in d:
             self.link.observe((flow or "").rstrip("↩"), site, d["nos3"], t)
 
-    async def add(self, site: str, t: float, data: bytes) -> None:
+    async def add(self, site: str, t: float, data: bytes, live: bool = True) -> None:
+        """패킷 하나를 집계한다. live가 거짓(콘솔을 열 때 이미 pcap에 있던 것)이면 화면에 하나씩 보내지 않는다.
+        새로 붙은 화면은 hello의 최근 패킷(BACKLOG)으로 앞부분을 본다."""
         self.last_record_wall = time.time()
         d = dissect.dissect(data, detail=False)   # 목록용: 텔레메트리 필드는 상세를 열 때 푼다
         if d["proto"] == "other" and "src" not in d:
@@ -443,13 +521,19 @@ class PacketHub:
             if site not in pkt["sites"]:
                 pkt["sites"].append(site)
                 self._observe_link(pkt["flow"], site, d, t)   # 같은 패킷이 다음 관측점을 지났다
-                await self.broadcast({"type": "seen", "id": pkt["id"], "site": site})
+                conn = self.pkt_conn.get(pkt["id"])
+                if conn and conn[1]:
+                    self.conns.seen(conn[0], site)
+                if live:
+                    await self.broadcast({"type": "seen", "id": pkt["id"], "site": site})
             return
         src, dst = self.model.node_of(d.get("src")), self.model.node_of(d.get("dst"))
         flow = self.model.flow(src, dst, d.get("sport"), d.get("dport")) if d["proto"] in PORT_PROTOS else None
         path = self.model.path_links(src, dst) if d["proto"] != "arp" and src and dst else []
         pkt = self._new_packet(t=t, site=site, src=src, dst=dst, proto=d["proto"], flow=flow,
                                info=packet_info(d, src, dst), length=d["len"], path=path)
+        if (n := d.get("nos3")) and n.get("kind") == "tm_frame" and not n.get("packets"):
+            pkt["idle"] = True   # 유휴 TM 프레임: 패킷 목록이 기본으로 숨긴다
         self.by_key[key] = pkt
         if len(self.by_key) > DEDUP_MAX:
             for k in list(self.by_key)[:DEDUP_TRIM]:
@@ -458,7 +542,14 @@ class PacketHub:
         self.raw[pkt["id"]] = data
         self._observe_link(flow, site, d, t)
         self.traffic.add(src, dst, d["proto"], d["len"], t)
-        await self.broadcast({"type": "pkt", "pkt": pkt})
+        if d["proto"] == "acu" and (reply := dissect.acu_reply(d.get("payload") or b"")):
+            if not self.antenna or t >= self.antenna["t"]:
+                self.antenna = dict(reply, t=t)
+        conn = self.conns.packet(t, site, d)
+        if conn:
+            self.pkt_conn[pkt["id"]] = conn
+        if live:
+            await self.broadcast({"type": "pkt", "pkt": pkt})
 
     async def tail_drops(self) -> None:
         """DtFirewall 차단 로그(CSV)를 따라간다. 방화벽마다 파일 하나, 첫 줄은 머리글."""
@@ -492,8 +583,8 @@ class PacketHub:
                                info=info, length=0, path=[])
         self.drop_layers[pkt["id"]] = [{"name": "방화벽 차단(DtFirewall)", "fields": [
             ("방화벽", f"{m.label(fw)} ({fw})"),
-            ("들어온 구역", f"{m.zone_label(zin)} ({zin})"),
-            ("나갈 구역", f"{m.zone_label(zout)} ({zout})"),
+            ("입력 구역", f"{m.zone_label(zin)} ({zin})"),
+            ("출력 구역", f"{m.zone_label(zout)} ({zout})"),
             ("출발", f"{sip} {m.label(src)}"),
             ("도착", f"{dip} {m.label(dst)}"),
             ("프로토콜", pname),
@@ -501,6 +592,8 @@ class PacketHub:
             ("사유", reason),
             ("시뮬레이션 시각", t),
         ]}]
+        if proto.isdigit():
+            self.conns.drop(float(t), fw, sip, dip, int(proto), int(sport or 0), int(dport or 0), reason)
         self._remember(pkt)
         await self.broadcast({"type": "pkt", "pkt": pkt})
 
@@ -509,15 +602,17 @@ class PacketHub:
             old = self.ring[0]["id"]
             self.raw.pop(old, None)
             self.drop_layers.pop(old, None)
+            self.pkt_conn.pop(old, None)
         self.ring.append(pkt)
 
     async def broadcast(self, msg: dict) -> None:
         dead = []
         text = json.dumps(msg, ensure_ascii=False)
-        for ws in self.clients:
+        # 목록을 복사해 돈다: 보내는 동안(await) 브라우저 탭이 붙거나 떨어지면 집합이 바뀐다
+        for ws in list(self.clients):
             try:
                 await ws.send_str(text)
-            except (ConnectionResetError, RuntimeError):
+            except (ConnectionError, RuntimeError):
                 dead.append(ws)
         for ws in dead:
             self.clients.discard(ws)
@@ -532,18 +627,29 @@ def run_cmd(cmd: list[str], timeout: float = 10) -> tuple[int, str]:
         return TIMEOUT_RC, str(e)
 
 
-def docker_states() -> dict[str, str]:
-    """컨테이너 이름 → docker ps 상태(예: Up 3 minutes). docker를 쓸 수 없으면 빈 dict."""
+def docker_states() -> dict[str, str] | None:
+    """컨테이너 이름 → docker ps 상태(예: Up 3 minutes). docker를 쓸 수 없으면 None(읽지 못한 것과 컨테이너가 없는 것을 가른다)."""
     rc, out = run_cmd(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.Status}}"])
     if rc != 0:
-        return {}
+        return None
     return dict(line.split("\t", 1) for line in out.splitlines() if "\t" in line)
 
 
 def tc_wired(binding: dict) -> bool:
-    """TAP 입구에서 컨테이너 veth로 넘기는 tc 필터가 있으면 INET 망과 이어진 것이다."""
-    _, out = run_cmd(["tc", "filter", "show", "dev", binding["tap"], "ingress"])
-    return f"redirect to device {binding['veth_host']}" in out.lower()
+    """INET 망과 이어진 것인가. run.sh의 사전 점검과 같게 양방향을 본다:
+    TAP 입구에서 컨테이너 veth로, 컨테이너 veth 입구에서 TAP으로 넘기는 tc 필터가 둘 다 있어야 한다."""
+    for dev, peer in ((binding["tap"], binding["veth_host"]), (binding["veth_host"], binding["tap"])):
+        _, out = run_cmd(["tc", "filter", "show", "dev", dev, "ingress"])
+        if f"redirect to device {peer}" not in out.lower():
+            return False
+    return True
+
+
+def decode_tlm(mid: int, data: bytes) -> dict:
+    """COSMOS 정의로 텔레메트리 필드를 푼다({필드: 글자}). 정의가 없는 MID면 빈 것."""
+    names = nos3_link.dictionary()
+    defn = names.tlm.get(mid)
+    return dict(names.decode(defn, data)) if defn else {}
 
 
 def pcap_sizes(run_dir: Path | None) -> dict[str, int]:
@@ -564,25 +670,35 @@ def handle_shell_message(master: int, m: dict) -> None:
 
 
 class App:
+    dev = False      # 작업 미리보기(--dev)
+    boot = 0.0       # 서버가 뜬 때(unix 초)
     def __init__(self, args):
         self.args = args
         self.live = REPO / args.live
         self.cfg = load_console_config(self.live)
-        sot = REPO / (args.sot or self.cfg.get("sot") or "sot/current_02")
+        sot = REPO / (args.sot or self.cfg.get("sot") or "sot/ot_target")
         self.model = Model(sot, self.live, self.cfg.get("title", ""))
         nos3_spec = self.cfg.get("nos3")
         self.nos3_script = self.live / nos3_spec["script"] if nos3_spec and nos3_spec.get("script") else None
-        link = nos3_link.LinkMonitor(nos3_spec) if nos3_spec else None
+        link = nos3_link.LinkMonitor(nos3_spec, command_log=LIVE_COMMAND_LOG) if nos3_spec else None
         self.hub = PacketHub(self.model, self.live / "results", self.cfg.get("drops"), link)
+        self.trends = satstatus.Trends()   # 위성 탭 상태값 추이(새 실행이면 hub.link가 바뀌어 저절로 비운다)
+        self.run_starts: dict[Path, float] = {}   # 실행 폴더 → 시작 궤도 시각(찾은 것만 기억한다)
         self.flows = load_module(self.live / "tools" / "flows.py", "flows_mod")
         # 우주 구간(있는 실행 폴더만): 컨테이너 FDS와 같은 궤도 식(services/ot_sim.py)으로 패스를 계산한다
         self.runtime = Path(os.environ.get("LIVE_RUNTIME") or self.live / "runtime")
+        self.ivv_dir = REPO / "ivv" / "tests"
+        self.ivv_proc: subprocess.Popen | None = None   # 띄운 판정 시험 실행기(연타 방지)
         orbit_src = self.live / "services" / "ot_sim.py"
         self.ot_sim = load_module(orbit_src, "ot_sim_mod") if orbit_src.exists() else None
+        skip_src = REPO / "tools" / "space" / "pass_skip.py"   # 다음 교신으로(교신 공백 건너뛰기)
+        self.pass_skip = load_module(skip_src, "pass_skip_mod") if skip_src.exists() and self.ot_sim else None
         banner_src = self.live / "tools" / "node_banner.py"
         self.banner = load_module(banner_src, "node_banner_mod") if banner_src.exists() else None
         self.sim_limit = sim_time_limit(self.live / "simulations" / "omnetpp.ini")
-        self.token = args.token or secrets.token_urlsafe(18)
+        self.token = pick_token(args.token, os.environ)
+        self.dev = bool(getattr(args, "dev", False))
+        self.boot = time.time()
         self.allowed_origins = {f"http://localhost:{args.port}", f"http://127.0.0.1:{args.port}"}
         self.loop_task: asyncio.Task | None = None
         self.loop_state = {"running": False, "sent": 0, "ok": 0, "fail": 0}
@@ -593,7 +709,11 @@ class App:
     @web.middleware
     async def auth(self, request: web.Request, handler):
         if request.path.startswith("/static/") or request.path == "/favicon.ico":
-            return await handler(request)
+            resp = await handler(request)
+            # 정적 파일은 매번 서버에 물어보게 한다(ETag가 같으면 304로 가볍다). Cache-Control이 없으면
+            # 브라우저가 Last-Modified로 신선도를 추측해 묵은 JS를 몇 시간씩 그냥 써서, 고친 화면이 안 보인다.
+            resp.headers["Cache-Control"] = "no-cache"
+            return resp
         tok = request.query.get("token") or request.cookies.get("dt_token") or request.headers.get("X-DT-Token")
         if not secrets.compare_digest(tok or "", self.token):
             return web.Response(status=401, text="토큰이 필요하다. 서버를 실행한 터미널에 출력된 주소로 연다.")
@@ -609,7 +729,15 @@ class App:
     # -------------------------------------------------------------- 페이지·모델·상태
 
     async def index(self, request: web.Request) -> web.StreamResponse:
-        return web.FileResponse(HERE / "static" / "index.html")
+        page = HERE / "static" / "index.html"
+        if not self.dev:
+            return web.FileResponse(page)
+        text = page.read_text(encoding="utf-8")          # 작업 미리보기: 화면 파일이 바뀌면 다시 읽는 스크립트를 덧붙인다
+        return web.Response(text=text.replace("</body>", DEV_SCRIPT + "\n</body>", 1), content_type="text/html")
+
+    async def dev_stamp(self, request: web.Request) -> web.Response:
+        """작업 미리보기가 1초마다 묻는다: 서버가 다시 떴는가(boot), 화면 파일이 바뀌었는가(static)."""
+        return web.json_response({"boot": self.boot, "static": static_stamp(HERE / "static")})
 
     async def model_json(self, request: web.Request) -> web.StreamResponse:
         return web.json_response(self.model.as_json())
@@ -624,10 +752,40 @@ class App:
             return "Cmdenv"
         return None
 
+    def names_short(self, nodes: list[str]) -> str:
+        """이름은 세 개까지만 부르고 나머지는 개수로(\"A, B, C 외 22개\")."""
+        names = [self.model.label(n) for n in nodes]
+        if len(names) <= 3:
+            return ", ".join(names)
+        return f"{', '.join(names[:3])} 외 {len(names) - 3}개"
+
+    def sim_block_reason(self, states: dict[str, str] | None, wired: dict[str, bool] | None = None) -> str | None:
+        """시뮬레이션을 켤 수 없는 이유 한 문장, 켤 수 있으면 None. run.sh 사전 점검과 같은 두 조건이다.
+        wired를 안 주면 tc를 직접 본다(꺼진 컨테이너가 있으면 tc는 볼 필요가 없다)."""
+        bindings = self.model.bindings
+        if states is None and bindings:   # docker 조회 자체가 실패: 꺼졌다고 단정하지 않는다
+            return "켤 수 없다: docker에서 컨테이너 상태를 읽지 못했다. docker가 실행 중인지 확인한 뒤 켠다."
+        down = [n for n in bindings if not states.get(n, "").startswith("Up")]
+        if down:
+            labels = self.names_short(down)
+            return (f"켤 수 없다: {labels} 컨테이너가 꺼져 있다. "
+                    "컨테이너를 다시 시작하고 망 연결(sudo net-up)을 다시 실행한 뒤 켠다.")
+        if wired is None:
+            wired = {n: tc_wired(e) for n, e in bindings.items()}
+        loose = [n for n in bindings if not wired.get(n)]
+        if loose:
+            labels = self.names_short(loose)
+            return f"켤 수 없다: {labels} 컨테이너가 망 트윈에 연결되지 않았다. 망 연결(sudo net-up)을 다시 실행한 뒤 켠다."
+        return None
+
+    def net_state(self) -> tuple[dict[str, str] | None, dict[str, bool]]:
+        """(컨테이너 상태, 망 연결). docker·tc 하위 프로세스를 부르므로 이벤트 루프 밖(to_thread)에서 부른다."""
+        return docker_states(), {n: tc_wired(e) for n, e in self.model.bindings.items()}
+
     async def status(self, request: web.Request) -> web.StreamResponse:
-        states = docker_states()
-        containers = {n: states.get(n, "없음") for n in self.model.bindings}
-        wired = {n: tc_wired(e) for n, e in self.model.bindings.items()}
+        states, wired = await asyncio.to_thread(self.net_state)   # 웹소켓·셸이 멈추지 않게 루프 밖에서
+        containers = {n: (states or {}).get(n, "없음") for n in self.model.bindings}
+        sim_block = self.sim_block_reason(states, wired)   # 같은 docker·tc 결과를 다시 묻지 않는다
         sim = self.sim_ui()
         run_dir = self.hub.latest()
         hub = self.hub
@@ -635,7 +793,7 @@ class App:
         traffic = {n: [sum(c[0] for c in v["sent"].values()), sum(c[0] for c in v["recv"].values())]
                    for n, v in hub.traffic.nodes.items() if n in self.model.bindings}
         return web.json_response({
-            "containers": containers, "wired": wired, "sim": sim, "run": run_dir.name if run_dir else None,
+            "containers": containers, "wired": wired, "sim": sim, "sim_block": sim_block, "run": run_dir.name if run_dir else None,
             "pcaps": pcap_sizes(run_dir), "loop": self.loop_state, "packets": hub.next_id - 1,
             "drops": hub.drop_counts, "flow_results": self.flow_results, "traffic": traffic,
             "sim_clock": {"t": round(hub.latest_t, 1), "limit": self.sim_limit, "idle_s": idle,
@@ -649,7 +807,12 @@ class App:
         nos3 = self.runtime / "nos3"
         st = space.state(self.ot_sim.orbit_azel, sc, time.time(), space.load_json(nos3 / "time.json"),
                          space.follow_running(nos3 / "follow.pid"), subpoint=getattr(self.ot_sim, "subpoint", None))
-        return web.json_response(dict(st, available=True))
+        cfg = self.live / "space.yaml"   # 이름은 원본을 따른다: 실행 시작 때 만든 scenario.json에는 그때의 이름이 남아 있다
+        st["site"] = space.site_label(read_yaml(cfg) if cfg.exists() else None, sc)
+        # 다음 교신으로: 지금 도는 INET이 실행 중 epoch를 받아들일 때만(▶▶ 때 clock0_unix를 쓰는 모델)
+        can_skip = bool(self.pass_skip) and "clock0_unix" in sc
+        return web.json_response(dict(st, available=True, antenna=self.hub.antenna_state(),
+                                      beam_half_deg=ANTENNA_BEAM_HALF_DEG, can_skip=can_skip))
 
     async def nos3_state(self, request: web.Request) -> web.StreamResponse:
         """NOS3 연계 구간: 관측점별 수·속도, 명령 기록과 위성 도달, 텔레메트리 MID별 수·끊김, 시각 맞춤 상태."""
@@ -658,18 +821,51 @@ class App:
         nos3_dir = self.runtime / "nos3"
         timing = space.load_json(nos3_dir / "time.json") or {}
         names = nos3_link.dictionary()
-
-        def decode(mid: int, data: bytes) -> dict:
-            defn = names.tlm.get(mid)
-            return dict(names.decode(defn, data)) if defn else {}
-
         return web.json_response(dict(
             self.hub.link.snapshot(), available=True,
-            status=satstatus.build(self.hub.link.latest(), decode),
+            status=satstatus.build(self.hub.link.latest(), decode_tlm),
             sync={"offset": timing.get("offset"), "delta": timing.get("delta"),
                   "follow": space.follow_running(nos3_dir / "follow.pid")},
             dictionary={"tlm": len(names.tlm), "cmd": len(names.cmd)},
             actions=list(NOS3_ACTIONS) if self.nos3_script and self.nos3_script.exists() else []))
+
+    async def nos3_trends(self, request: web.Request) -> web.StreamResponse:
+        """위성 탭: 패스 동안의 상태값 추이·명령 수·GPS 자취, 그리고 GPS와 트윈 궤도의 거리. 탭이 보일 때만 부른다."""
+        if not self.hub.link:
+            return web.json_response({"available": False})
+        self.trends.update(self.hub.link, decode_tlm)
+        out = self.trends.json()
+        run_dir = self.hub.run_dir
+        # 그 실행의 궤도 요소(실행이 끝나면 run.sh가 실행 폴더에 남긴다). 실행 중이면 지금 시나리오
+        sc = space.load_json(run_dir / "scenario.json") if run_dir else None
+        sc = sc or space.load_json(self.runtime / "scenario.json")
+        start = self.run_starts.get(run_dir) if run_dir else None
+        if start is None and (start := space.run_start(run_dir)) is not None:
+            self.run_starts[run_dir] = start
+        sub_fn = getattr(self.ot_sim, "subpoint", None)
+        out["gps"]["twin"] = (space.gps_vs_twin(out["gps"]["trail"], sc, sub_fn, start)
+                              if sc and sub_fn and start is not None else None)
+        return web.json_response(dict(out, available=True))
+
+    def _reap_ivv_runner(self) -> bool:
+        """띄운 판정 시험 실행기를 거두고(poll) 아직 도는지 답한다. 끝난 자식이 좀비로 남아 산 것으로 보이지 않게 진행 표시를 보기 전에 부른다."""
+        proc = getattr(self, "ivv_proc", None)
+        return proc is not None and proc.poll() is None
+
+    async def space_skip(self, request: web.Request) -> web.StreamResponse:
+        """다음 교신으로(실험 관리 영역의 조작): 교신이 없는 동안 궤도 시각을 다음 교신 직전으로 옮긴다.
+        runtime/scenario.json의 epoch만 바꾸고 jumps에 남긴다(tools/space/pass_skip.py). INET 궤도는 1 s 안에,
+        NOS3는 follow가 다시 맞춘다. 교신 중이거나 곧 교신이면 409. 판정 시험이 도는 동안에도 409(같은 하늘 길이 깨진다)."""
+        path = self.runtime / "scenario.json"
+        if not (self.pass_skip and path.exists()):
+            return web.json_response({"ok": False, "error": "우주 구간이 없는 실행이다"}, status=404)
+        running = self._reap_ivv_runner()   # 진행 표시가 생기기 전 틈도 ivv_run처럼 막는다
+        if running or bundle.marker_status(self.runtime)[0] == "live":
+            return web.json_response({"ok": False, "error": "판정 시험 실행 중에는 다음 교신으로 건너뛸 수 없다"}, status=409)
+        plan = await asyncio.to_thread(self.pass_skip.apply_skip, path)
+        if not plan["ok"]:
+            return web.json_response({"ok": False, "error": plan["reason"]}, status=409)
+        return web.json_response({"ok": True, "skipped_s": round(plan["skipped_s"]), "aos_in_s": round(plan["aos_in_s"])})
 
     async def nos3_action(self, request: web.Request) -> web.StreamResponse:
         body = await request.json() if request.can_read_body else {}
@@ -753,16 +949,61 @@ class App:
             ok, msg = dbview.seed(node, f.read_text(encoding="utf-8"))
             return {"node": node, "ok": ok, "message": msg}
         results = await asyncio.gather(*(asyncio.to_thread(one, n) for n in self.db_nodes()))
+        self.__dict__.pop("ivv_ledger_cache", None)   # 시나리오 탭이 새 기록을 바로 다시 읽게 한다
         return web.json_response({"results": list(results)})
 
     async def node_commands(self, request: web.Request) -> web.StreamResponse:
-        """셸 빠른 명령: 이 노드가 시작하는 흐름과 장비 손 명령(live_ot/tools/node_banner.py)."""
+        """셸 빠른 명령: 이 노드가 평소에 하는 연결과 장비 손 명령(live_ot/tools/node_banner.py), 망 점검 명령.
+        정책이 막는 연결은 어느 쪽에도 넣지 않는다. 무엇이 어디서 막히는지는 사용자가 셸에서 직접 해 보고 알아낸다."""
         node = request.match_info["node"]
         if node not in self.model.bindings:
             return web.json_response({"error": "없는 컨테이너"}, status=404)
-        cmds = list(self.banner.commands(node)) if self.banner else []
+        cmds = netcmds.screen_commands(self.banner.commands(node)) if self.banner else []
         cmds += self.net_commands(node)
         return web.json_response({"node": node, "commands": cmds})
+
+    async def wiki_list(self, request: web.Request) -> web.StreamResponse:
+        return ivv_json({"pages": wiki.list_pages(WIKI), "nav": wiki.sidebar(WIKI), "tactics": wiki.tactics(WIKI)})
+
+    async def wiki_page(self, request: web.Request) -> web.StreamResponse:
+        name = request.match_info["name"]
+        text = wiki.read_page(WIKI, name)
+        if text is None:
+            return ivv_json({"error": "없는 문서"}, status=404)
+        return ivv_json({"name": name, "title": wiki.title_of(text, name), "markdown": text})
+
+    async def attack_flows(self, request: web.Request) -> web.StreamResponse:
+        """시나리오 탭의 Attack Flow: 빌더 파일마다 상자와 연결. 행위의 이름이 위키 문서 제목과 같으면 그 문서를 page에 담는다."""
+        titles = {p["title"]: p["name"] for p in wiki.list_pages(WIKI)}
+        flows = attackflow.list_flows(FLOWS)
+        for flow in flows:
+            for node in flow["nodes"]:
+                if node["kind"] == "action" and node["name"] in titles:
+                    node["page"] = titles[node["name"]]
+        return ivv_json({"flows": flows})
+
+    async def attack_flow_file(self, request: web.Request) -> web.StreamResponse:
+        """빌더 파일(.afb), 빌더가 내보낸 그림(.png)과 STIX 묶음(.json)을 그대로 준다. 그림 말고는 내려받기로 준다."""
+        name = request.match_info["name"]
+        path = attackflow.file_path(FLOWS, name)
+        if path is None:
+            return web.json_response({"error": "없는 파일"}, status=404)
+        headers = {} if path.suffix == ".png" else {"Content-Disposition": f'attachment; filename="{name}"'}
+        return web.FileResponse(path, headers=headers)
+
+    async def node_seat(self, request: web.Request) -> web.StreamResponse:
+        """셸 자리 카드: explain.yaml의 seats 내용에 실제 명령과 경로별 마지막 결과를 붙인다. 자리가 없으면 None."""
+        node = request.match_info["node"]
+        if node not in self.model.bindings:
+            return web.json_response({"error": "없는 컨테이너"}, status=404)
+        explain = self.model.explain
+        seat = (explain.get("seats") or {}).get(node)
+        if not seat:
+            return web.json_response({"seat": None})
+        banner_cmds = netcmds.screen_commands(self.banner.commands(node)) if self.banner else []
+        view = seats.seat_view(node, seat, self.model.policy["flows"], explain.get("flows") or {},
+                               self.model.bindings, self.container_tools(node), banner_cmds, self.conn_rows(node))
+        return web.json_response({"seat": view})
 
     _tools_cache: dict[str, set] = {}
 
@@ -782,44 +1023,26 @@ class App:
         for p in netcmds.pick_peers(node, flows):
             peers.append({"label": self.model.label(p["node"]), "ip": self.model.bindings.get(p["node"], {}).get("ip"),
                           "port": p["port"], "expect": p["expect"]})
-        peers = [p for p in peers if p["ip"]]
+        peers = [p for p in peers if p["ip"] and p["expect"] == "allow"]   # 막혀야 하는 상대는 알려 주지 않는다
         if not peers:
-            peers = self.sample_peers(node)   # 정책 흐름이 없는 노드(예: 공격자 호스트)도 실제 주소로 보이게
+            peers = self.sample_peers(node)   # 허용 흐름이 없는 노드(예: 공격자 호스트)도 실제 주소로 보이게
         return netcmds.net_commands(me, peers, self.container_tools(node))
 
     def sample_peers(self, node: str) -> list[dict]:
-        """정책 흐름이 없는 노드에 넣을 보기용 상대: 같은 구역의 실제 컨테이너 하나와 다른 사이트 하나.
+        """허용 흐름이 없는 노드에 넣을 보기용 상대: 같은 구역의 실제 컨테이너 하나(방화벽 없이 닿는다).
         포트는 그 상대가 받는 허용 흐름의 포트(없으면 443)를 쓴다. 붙여 넣어 바로 돌릴 수 있게 한다."""
-        me = self.model.node_by_id.get(node, {})
-        my_zone = me.get("zone")
-        my_site = self._site_of(node)
+        my_zone = self.model.node_by_id.get(node, {}).get("zone")
         port_for = {}
         for f in self.model.policy["flows"]:
             if f["expect"] == "allow" and f.get("scope") != "nos3":
                 port_for.setdefault(f["dst"], f["port"])
-
-        def host(pred) -> dict | None:
-            for n in self.model.topo["nodes"]:
-                nid = n["id"]
-                if nid == node or nid not in self.model.bindings or n.get("role") not in ("host", "server"):
-                    continue
-                if pred(n):
-                    return {"label": self.model.label(nid), "ip": self.model.bindings[nid]["ip"],
-                            "port": port_for.get(nid, 443), "expect": "allow"}
-            return None
-
-        peers = []
-        same = host(lambda n: n.get("zone") == my_zone)        # 같은 망: 방화벽 없이 닿는다
-        other = host(lambda n: self._site_of(n["id"]) not in (my_site, None) and n.get("zone") != my_zone)
-        if same:
-            peers.append(same)
-        if other:
-            peers.append(dict(other, expect="deny"))           # 다른 사이트: 방화벽에서 끊기는 모습을 본다
-        return peers
-
-    def _site_of(self, node: str) -> str | None:
-        zone = self.model.node_by_id.get(node, {}).get("zone")
-        return next((z.get("site") for z in self.model.topo["zones"] if z["id"] == zone), None)
+        for n in self.model.topo["nodes"]:
+            nid = n["id"]
+            if (nid != node and nid in self.model.bindings and n.get("role") in ("host", "server")
+                    and n.get("zone") == my_zone):
+                return [{"label": self.model.label(nid), "ip": self.model.bindings[nid]["ip"],
+                         "port": port_for.get(nid, 443), "expect": "allow"}]
+        return []
 
     async def node_state(self, request: web.Request) -> web.StreamResponse:
         node = request.match_info["node"]
@@ -828,16 +1051,28 @@ class App:
         snap = self.hub.traffic.snapshot(node)
         snap["flows"] = [dict(f, result=self.flow_results.get(f["id"])) for f in self.model.policy["flows"]
                          if node in (f["src"], f["dst"])]
+        snap["conns"] = self.conn_rows(node)
         return web.json_response(snap)
+
+    def conn_rows(self, node: str) -> list[dict]:
+        """이 노드의 발신 연결과 결과(관측점·차단 기록으로 본 것). 받는 쪽은 노드 ID로도 주고,
+        각 연결에 결과 다섯 칸(fields: 결과·위치·흐름·근거·의미)을 붙인다."""
+        ip = self.model.bindings.get(node, {}).get("ip")
+        rows = self.hub.conns.rows(ip, self.hub.latest_t) if ip else []
+        for r in rows:
+            r["dst"] = self.model.node_of(r["dst_ip"])
+            r["src"] = node   # 이 목록은 모두 이 노드의 발신 연결이다 → 흐름 매칭이 출발지로 좁힐 수 있다
+        return result.attach_fields(rows, self.model.result_flows, self.model.result_labels,
+                                    self.model.ip_bindings)
 
     async def packet_detail(self, request: web.Request) -> web.StreamResponse:
         pid = int(request.match_info["pid"])
         if pid in self.hub.drop_layers:
             return web.json_response({"id": pid, "layers": self.hub.drop_layers[pid],
-                                      "hex": ["(방화벽 차단 기록이다. 버려진 프레임 자체는 pcap의 같은 시각에서 볼 수 있다)"]})
+                                      "hex": ["(방화벽 차단 기록이다. 폐기된 프레임은 pcap의 같은 시각에 있다)"]})
         raw = self.hub.raw.get(pid)
         if raw is None:
-            return web.json_response({"error": "목록에서 밀려난 패킷"}, status=404)
+            return web.json_response({"error": "보관 한도를 넘어 삭제된 패킷"}, status=404)
         d = dissect.dissect(raw)
         layers = [{"name": layer["name"], "fields": [[str(k), str(v)] for k, v in layer["fields"]]}
                   for layer in d["layers"]]
@@ -859,29 +1094,29 @@ class App:
         return self.ot_sim.elevation_now(sc), self.ot_sim.horizon_mask(sc)
 
     def judge_nos3_flow(self, f: dict) -> tuple[str, str]:
-        """NOS3 흐름은 탐침을 보낼 수 없어(실제 NOS3 트래픽) 관측점에서 최근에 보였는지로 판정한다."""
+        """NOS3 흐름은 흐름 프로브를 보낼 수 없어(실제 NOS3 트래픽) 관측점에서 최근에 보였는지로 결과를 낸다."""
         snap = self.hub.link.snapshot() if self.hub.link else {"up": [], "down": []}
         hops = [h for h in snap["up"] + snap["down"] if h["flow"] == f["id"]]
         seen = [h for h in hops if h["age"] is not None and h["age"] <= NOS3_SEEN_WINDOW_S]
         if seen:
             where = ", ".join(f"{SITE_LABEL.get(h['site'], h['site'])} {h['count']}개" for h in seen)
             return "PASS", f"최근 {NOS3_SEEN_WINDOW_S} s 안에 관측: {where}"
-        return "FAIL", f"최근 {NOS3_SEEN_WINDOW_S} s 안에 관측점에서 보이지 않았다(패스 중 텔레메트리를 켜고 다시 판정)"
+        return "FAIL", f"최근 {NOS3_SEEN_WINDOW_S} s 안에 관측점 기록이 없다(교신 중에 텔레메트리 송신을 켜고 다시 보내 본다)"
 
     async def run_flow(self, f: dict) -> dict:
-        """흐름 하나를 판정한다. 허용 흐름은 성공해야, 차단 흐름은 실패해야 PASS다.
-        우주 흐름은 위성이 보일 때만 보내고(아니면 SKIP), NOS3 흐름은 관측점 집계로 판정한다."""
+        """흐름 하나를 보내 결과를 낸다. 허용 흐름은 성공해야, 차단 흐름은 실패해야 PASS다.
+        우주 흐름은 위성이 보일 때만 보내고(아니면 SKIP), NOS3 흐름은 관측점 집계로 결과를 낸다."""
         scope = f.get("scope")
         if scope in ("space-pass", "nos3"):
             sky = self.satellite_elevation()
             if sky and sky[0] < sky[1] + SPACE_MARGIN_DEG and scope == "space-pass":
-                r = self._flow_result(f, "SKIP", 0, f"위성이 안 보여 판정하지 않음(앙각 {sky[0]:.1f}°, 차폐 {sky[1]:g}°)")
+                r = self._flow_result(f, "SKIP", 0, f"위성이 가시 범위 밖이라 결과를 내지 않음(앙각 {sky[0]:.1f}°, 차폐각 {sky[1]:g}°)")
                 await self.hub.broadcast({"type": "flow", "result": r})
                 return r
             if scope == "nos3":
                 status, text = self.judge_nos3_flow(f)
                 if status == "FAIL" and sky and sky[0] < sky[1] + SPACE_MARGIN_DEG:
-                    status, text = "SKIP", f"위성이 안 보이고 최근 관측도 없다(앙각 {sky[0]:.1f}°)"
+                    status, text = "SKIP", f"위성이 가시 범위 밖이고 최근 관측도 없다(앙각 {sky[0]:.1f}°)"
                 r = self._flow_result(f, status, 0, text)
                 await self.hub.broadcast({"type": "flow", "result": r})
                 return r
@@ -922,23 +1157,14 @@ class App:
         self.loop_state["ok" if r["status"] == "PASS" else "fail"] += 1
 
     async def _traffic_loop(self, interval: float) -> None:
-        # 허용 흐름은 차례로 보낸다. 차단 흐름은 시간 초과까지 기다려야 하므로 한 바퀴에 하나씩 따로 보낸다
-        flows = self.model.policy["flows"]
-        allow = [f for f in flows if f["expect"] == "allow"]
-        deny = [f for f in flows if f["expect"] == "deny"]
-        background: set[asyncio.Task] = set()
+        # 평소 업무 트래픽: 허용 흐름만 차례로 되풀이한다. 막혀야 하는 연결(공격 시도)은 사용자가 셸에서 직접 보낸다
+        allow = [f for f in self.model.policy["flows"] if f["expect"] == "allow"]
         try:
-            for lap in itertools.count():
-                if deny:
-                    task = asyncio.create_task(self._run_counted(deny[lap % len(deny)]))
-                    background.add(task)
-                    task.add_done_callback(background.discard)
+            while allow:
                 for f in allow:
                     await self._run_counted(f)
                     await asyncio.sleep(interval)
         finally:
-            for task in background:
-                task.cancel()
             self.loop_state["running"] = False
 
     async def loop_ctl(self, request: web.Request) -> web.StreamResponse:
@@ -958,22 +1184,223 @@ class App:
     async def sim_ctl(self, request: web.Request) -> web.StreamResponse:
         action = request.match_info["action"]
         if action == "start":
-            _, sims = run_cmd(["pgrep", "-f", f"opp_run.*{self.args.live}"])
-            if sims.strip():
-                return web.json_response({"error": "이미 시뮬레이션이 실행 중이다"}, status=409)
-            ui = (await request.json()).get("ui", "Cmdenv") if request.can_read_body else "Cmdenv"
-            if ui not in SIM_UIS:   # 요청 값을 명령에 그대로 넣지 않는다
-                return web.json_response({"error": f"ui는 {'|'.join(SIM_UIS)} 중 하나"}, status=400)
-            log_path = self.live / "logs" / f"sim-web-{ui.lower()}.log"
-            log_path.parent.mkdir(parents=True, exist_ok=True)
-            with log_path.open("w") as log:   # 자식이 파일을 물려받으므로 여기서는 닫아도 된다
-                subprocess.Popen([str(self.live / "scripts" / "run.sh"), "sim", ui], stdout=log, stderr=subprocess.STDOUT,
-                                 start_new_session=True)
-            return web.json_response({"started": ui})
+            # 첫 await 앞에서 표시를 세워, 거의 동시에 온 두 번째 요청이 또 띄우지 못하게 한다
+            if self.sim_starting:
+                return web.json_response({"error": "이미 켜는 중이다"}, status=409)
+            self.sim_starting = True
+            try:
+                return await self.sim_start(request)
+            finally:
+                self.sim_starting = False
         if action == "stop":
             rc, _ = run_cmd(["pkill", "-f", f"opp_run.*--result-dir={self.live}/results"])
             return web.json_response({"stopped": rc == 0})
         return web.json_response({"error": "start|stop"}, status=400)
+
+    sim_starting = False
+
+    async def sim_start(self, request: web.Request) -> web.StreamResponse:
+        _, sims = run_cmd(["pgrep", "-f", f"opp_run.*{self.args.live}"])
+        if sims.strip():
+            return web.json_response({"error": "이미 시뮬레이션이 실행 중이다"}, status=409)
+        ui = (await request.json()).get("ui", "Cmdenv") if request.can_read_body else "Cmdenv"
+        if ui not in SIM_UIS:   # 요청 값을 명령에 그대로 넣지 않는다
+            return web.json_response({"error": f"ui는 {'|'.join(SIM_UIS)} 중 하나"}, status=400)
+        states, wired = await asyncio.to_thread(self.net_state)
+        reason = self.sim_block_reason(states, wired)   # run.sh가 거절할 것을 먼저 알린다
+        if reason:
+            return web.json_response({"error": reason}, status=409)
+        log_path = self.live / "logs" / f"sim-web-{ui.lower()}.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("w") as log:   # 자식이 파일을 물려받으므로 여기서는 닫아도 된다
+            proc = subprocess.Popen([str(self.live / "scripts" / "run.sh"), "sim", ui], stdout=log,
+                                    stderr=subprocess.STDOUT, start_new_session=True)
+        # 사전 점검에서 거절하면 몇 초 안에 멈춘다. 이벤트 루프를 막지 않고 기다려 그 까닭을 돌려준다
+        deadline = time.monotonic() + SIM_START_WAIT_S
+        while (rc := proc.poll()) is None and time.monotonic() < deadline:
+            await asyncio.sleep(0.1)
+        if rc:
+            lines = [ln.strip() for ln in log_path.read_text(errors="replace").splitlines() if ln.strip()]
+            return web.json_response(
+                {"error": f"켜지 못했다. 시작 스크립트가 중단됐다: {lines[-1] if lines else '(기록 없음)'}"}, status=409)
+        return web.json_response({"started": ui})
+
+    # -------------------------------------------------------------- 시나리오 탭
+
+    async def ivv_state(self, request: web.Request) -> web.StreamResponse:
+        self._reap_ivv_runner()   # 진행 표시(와 pick_source)를 보기 전에 끝난 자기 실행기를 거둔다
+        view = request.query.get("view") or "operator"
+        if view not in IVV_VIEWS:   # judge_all이 모르는 관점에 예외를 내므로 먼저 거른다
+            return ivv_json({"error": f"view는 {'|'.join(IVV_VIEWS)} 중 하나"}, status=400)
+        try:
+            defs = testdef.load_all(self.ivv_dir)
+        except testdef.TestDefError as e:
+            return ivv_json({"available": True, "tests": [], "error": str(e)})
+        if not defs:
+            return ivv_json({"available": True, "tests": [], "error": None, "source": "none",
+                                      "message": "시험 정의가 없다(ivv/tests)."})
+        hub = self.hub
+        results = hub.results
+        tests = [{"id": i, "title": d.title, "baseline": d.baseline,
+                  "has_bundle": bundle.latest(results, i, testdef.schedule_key(d)) is not None}
+                 for i, d in sorted(defs.items())]
+        status, marker = bundle.marker_status(self.runtime)
+        stale = marker if status == "stale" else None   # 멈춘 진행 표시는 교신 중이 아니고, 화면에 까닭을 알린다
+        if status != "live":
+            marker = None
+        test = request.query.get("test")
+        if not test:
+            test = marker["test"] if marker and marker.get("test") in defs else tests[0]["id"]
+        td = defs.get(test)
+        if td is None:
+            return ivv_json({"error": f"시험 정의에 없는 번호: {test}"}, status=400)
+        run_dir = hub.run_dir
+        source, data = ivv_view.pick_source(test, run_dir, results, self.runtime, td)
+        if source == "live" and hub.link is None:
+            # 교신 관측을 읽을 수 없으면 진행 표시가 없는 것처럼 묶음이나 빈 상태로 되돌린다
+            source, data = ivv_view.pick_source(test, run_dir, results, self.runtime / "진행 표시 없음", td)
+        now_sim = 0
+        if source == "live":
+            decode = lambda log, pk: chain.decode_reports(log, nos3_link.dictionary(), pk)  # noqa: E731
+            try:
+                now_sim = hub.link.now
+                # 교신 중에는 탑재 처리 기록을 읽지 않는다(events 없음 = 읽지 않음). 상태 확인 보고는 지금까지 센다
+                record = ivv_view.live_record(td, hub.link, decode, data["aos_sim"], data["los_sim"], data["tm_on_sim"],
+                                              now=now_sim)
+                data = {"active": data, "record": record}
+            except (OSError, ValueError, KeyError, TypeError):   # 깨진 진행 표시·관측은 없는 것으로 친다
+                now_sim = 0
+                source, data = ivv_view.pick_source(test, run_dir, results, self.runtime / "진행 표시 없음", td)
+        base = None
+        if td.baseline:
+            folder = None
+            if source == "bundle":   # 묶음의 판정을 낸 기준 묶음(없으면 가장 새 것)
+                recorded = (data.get("manifest") or {}).get("baseline_run")
+                if isinstance(recorded, str) and recorded and Path(recorded).name == recorded:
+                    cand = results / recorded / "evidence" / td.baseline
+                    folder = cand if (cand / "manifest.json").exists() else None
+            folder = folder or bundle.latest(results, td.baseline, testdef.schedule_key(td))
+            try:
+                base = bundle.read(folder) if folder else None
+            except (OSError, ValueError, KeyError, TypeError):   # 깨진 기준 묶음은 없는 것으로 친다
+                base = None
+        dt, profile, ledger_read = self.ivv_ledger(td.approved)
+        body = ivv_view.payload(td, view, source, data, base, now_sim, tests, run=run_dir.name if run_dir else None,
+                                settings=self.ivv_settings(), profile=profile, dt=dt, ledger_read=ledger_read,
+                                last=bundle.read_last(self.runtime))
+        if status == "stale":
+            body["message"] = bundle.stale_text(stale)
+        body["clock0"] = self.ivv_clock0(source, data, run_dir)
+        return ivv_json(body)
+
+    def ivv_ledger_read(self, approved: dict) -> tuple[dict, dict | None]:
+        """업무 DB에서 (배포본 불일치 표, 승인 임무 프로파일)을 읽는다. 관리 경로(docker exec psql)이고 select만 한다."""
+        def db(node: str, sql: str):
+            try:
+                return dbview.query(node, sql)
+            except dbview.DbError:
+                return None
+        points = self.model.explain.get("acceptance") or []
+        return (ledger.dt_box(acceptance.check, points, ledger.reader(db, approved)),
+                ledger.profile(db, approved.get("profile")))
+
+    def ivv_ledger(self, approved: dict) -> tuple[dict | None, dict | None, bool]:
+        """마지막으로 읽은 (배포본 불일치 표, 승인 임무 프로파일, 한 번이라도 읽었는가). 시나리오 탭은 2초마다 묻지만
+        DB는 LEDGER_TTL_S마다, 그것도 뒤에서 읽는다: 이번 물음에는 지난 값을 주고(처음이면 읽기 전), 다음 물음부터 새 값을 준다."""
+        cache = self.__dict__.setdefault("ivv_ledger_cache", {})
+        key = tuple(sorted((k, str(v)) for k, v in (approved or {}).items()))
+        entry = cache.setdefault(key, {"at": None, "value": (None, None), "read": False, "busy": False})
+        known = (*entry["value"], entry["read"])
+        if not entry["busy"] and (entry["at"] is None or time.monotonic() - entry["at"] >= LEDGER_TTL_S):
+            entry["busy"] = True
+
+            def work():
+                try:
+                    entry["value"] = self.ivv_ledger_read(dict(approved or {}))
+                    entry["read"] = True
+                except Exception:   # 읽기가 실패하면 지난 값을 그대로 둔다(처음이면 읽기 전으로 남는다)
+                    traceback.print_exc()
+                finally:
+                    entry["at"] = time.monotonic()
+                    entry["busy"] = False
+            asyncio.get_running_loop().run_in_executor(None, work)
+        return known
+
+    def ivv_settings(self) -> dict | None:
+        """마지막 [설정 읽기] 결과(runtime/ivv/settings.json). 없거나 깨졌으면 None."""
+        try:
+            v = json.loads((self.runtime / "ivv" / "settings.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return v if isinstance(v, dict) else None
+
+    async def ivv_read_settings(self, request: web.Request) -> web.StreamResponse:
+        """비행역학 컨테이너에서 지향 방위 오차를 읽어 남긴다. 읽기만 하므로 시험이 도는 중에도 막지 않는다."""
+        bias = await asyncio.get_running_loop().run_in_executor(None, equip.read_bias, run_cmd)
+        body = {"read_unix": time.time(), "pointing_bias_deg": bias}   # 못 읽으면 null이다. 0이 아니다
+        path = self.runtime / "ivv" / "settings.json"
+        tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            tmp.unlink(missing_ok=True)
+            return ivv_json({"error": "설정 기록을 저장하지 못했다"}, status=500)
+        return ivv_json(body)
+
+    def ivv_clock0(self, source: str, data: dict | None, run_dir: Path | None) -> float | None:
+        """보이는 기록이 속한 실행에서 시뮬레이션 0초의 벽시계(unix 초). 모르면 None. space.scenario_time_at과 같은 규칙.
+
+        묶음은 실행기가 적어 둔 clock0_unix가 먼저다. 없으면 지금 실행의 묶음은 runtime 시나리오(실행 폴더의 시나리오
+        기록은 실행이 끝날 때 생긴다), 지난 실행의 묶음은 그 실행 폴더의 시나리오로 정한다."""
+        try:
+            if source == "live":
+                shown, sc = run_dir, space.load_json(self.runtime / "scenario.json")
+            elif source == "bundle":
+                c0 = (data.get("manifest") or {}).get("clock0_unix")
+                if isinstance(c0, (int, float)) and not isinstance(c0, bool) and math.isfinite(c0):
+                    return float(c0)
+                shown = Path(data["folder"]).parent.parent
+                current = run_dir is not None and shown.resolve() == Path(run_dir).resolve()
+                sc = space.load_json((self.runtime if current else shown) / "scenario.json")
+            else:
+                return None
+            if not sc:
+                return None
+            if sc.get("clock0_unix"):
+                return float(sc["clock0_unix"])
+            start = self.run_starts.get(shown)
+            if start is None and shown is not None and (start := space.run_start(shown)) is not None:
+                self.run_starts[shown] = start
+            return float(sc["epoch"]) + start if start is not None else None
+        except (OSError, ValueError, TypeError, KeyError):
+            return None
+
+    async def ivv_run(self, request: web.Request) -> web.StreamResponse:
+        test = request.match_info["test"]
+        try:
+            defs = testdef.load_all(self.ivv_dir)
+        except testdef.TestDefError as e:
+            return ivv_json({"error": str(e)}, status=400)
+        if test not in defs:   # 시험 정의 폴더에 있는 번호만 실행기에 넘긴다
+            return ivv_json({"error": f"시험 정의에 없는 번호: {test}"}, status=400)
+        running = self._reap_ivv_runner()   # 먼저 거둔다: 끝난 자기 실행기가 산 것으로 보이지 않게
+        status, marker = bundle.marker_status(self.runtime)
+        if status == "stale":
+            return ivv_json({"error": bundle.stale_text(marker)}, status=409)
+        if status == "live" or running:   # running은 진행 표시가 생기기 전 연타를 막는다
+            return ivv_json({"error": "다른 판정 시험이 실행 중이다"}, status=409)
+        if not IVV_RUNNER.exists():
+            return ivv_json({"error": "시험 실행기가 아직 없다"}, status=503)
+        log_path = self.live / "logs" / f"ivv-{test}.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        # 콘솔이 보는 실행 폴더와 runtime을 그대로 넘긴다: 실행기가 다른 실행의 궤도 시각·지향 방위 오차를 건드리지 않게
+        env = {**os.environ, "LIVE_RUNTIME": str(self.runtime)}
+        with log_path.open("a") as log:   # 이전 실행의 기록을 남긴다. 자식이 파일을 물려받으므로 여기서는 닫아도 된다
+            self.ivv_proc = subprocess.Popen([sys.executable, str(IVV_RUNNER), test, "--live", str(self.live)],
+                                             stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        return ivv_json({"started": test})
 
     # -------------------------------------------------------------- pcap (Wireshark)
 
@@ -1087,7 +1514,9 @@ def main() -> int:
     ap.add_argument("--sot", help="원본 SoT 폴더(기본: console.yaml의 sot)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--token", help="고정 토큰(기본: 실행할 때마다 새로 만든다)")
+    ap.add_argument("--token", help="고정 토큰(기본: 환경 변수 CONSOLE_TOKEN, 없으면 실행할 때마다 새로 만든다)")
+    ap.add_argument("--dev", action="store_true",
+                    help="작업 미리보기: 화면 파일을 고치면 열린 화면이 스스로 다시 읽는다(console/preview.sh가 쓴다)")
     args = ap.parse_args()
     app_state = App(args)
     app = web.Application(middlewares=[app_state.auth])
@@ -1096,10 +1525,13 @@ def main() -> int:
         web.get("/api/model", app_state.model_json),
         web.get("/api/status", app_state.status),
         web.get("/api/space", app_state.space_state),
+        web.post("/api/space/next-pass", app_state.space_skip),
         web.get("/api/nos3", app_state.nos3_state),
         web.post("/api/nos3/action", app_state.nos3_action),
+        web.get("/api/nos3/trends", app_state.nos3_trends),
         web.get("/api/node/{node}", app_state.node_state),
         web.get("/api/node/{node}/commands", app_state.node_commands),
+        web.get("/api/node/{node}/seat", app_state.node_seat),
         web.get("/api/packet/{pid}", app_state.packet_detail),
         web.get("/api/db", app_state.db_list),
         web.get("/api/db/trace", app_state.db_trace),
@@ -1110,12 +1542,21 @@ def main() -> int:
         web.post("/api/flows/all", app_state.flow_all),
         web.post("/api/loop/{action}", app_state.loop_ctl),
         web.post("/api/sim/{action}", app_state.sim_ctl),
+        web.get("/api/ivv", app_state.ivv_state),
+        web.get("/api/wiki", app_state.wiki_list),
+        web.get("/api/wiki/{name}", app_state.wiki_page),
+        web.get("/api/attack-flow", app_state.attack_flows),
+        web.get("/api/attack-flow/{name}", app_state.attack_flow_file),
+        web.post("/api/ivv/run/{test}", app_state.ivv_run),
+        web.post("/api/ivv/read-settings", app_state.ivv_read_settings),
         web.get("/pcap/{site}.pcap", app_state.pcap_file),
         web.get("/pcap/{site}/live", app_state.pcap_live),
         web.get("/ws/packets", app_state.ws_packets),
         web.get("/ws/shell/{node}", app_state.ws_shell),
         web.static("/static", HERE / "static"),
     ])
+    if app_state.dev:
+        app.add_routes([web.get("/api/dev/stamp", app_state.dev_stamp)])
 
     async def start_tailers(app):
         for site in SITES:

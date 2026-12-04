@@ -14,13 +14,13 @@ Qtenv의 기본 기능만으로 가능한 부분과 추가 개발이 필요한 �
 
 | 우선순위 | 확인된 문제 | 사용자에게 나타나는 결과 | 설계에서 막을 방법 |
 |---|---|---|---|
-| P1 | [전체 화면 NED](../../../phase1_spaceeco/ned/spaceeco/SpaceEcoNetwork.ned#L15)가 큰 제목·구름 3개·WAN만 표시한다. [보관 화면](assets/phase1-01-wan.png)에서 단말·IP·앱·수신 상태가 보이지 않는다. | 열기 전에는 내부 구성을 알 수 없다. 넓은 화면 대부분이 빈 배경이다. | 전체 단말 지도와 실제 흐름 표를 첫 화면의 주요 콘텐츠로 사용한다. 제목 높이는 40 px 이내로 제한한다. |
-| P1 | [SpaceCompany](../../../phase1_spaceeco/ned/spaceeco/SpaceCompany.ned#L15), [CompanyLan](../../../phase1_spaceeco/ned/spaceeco/CompanyLan.ned#L15)에 들어가도 이름이 일반적인 `SATELLITE COMPANY`, `COMPANY LAN`이다. | 현재 지역·기업·업무망을 놓치기 쉽다. | 모든 화면에 `대전 / 개발기업 A / 개발망`, 선택 객체의 실제 모듈 경로, 전체로 돌아가기 동작을 고정 표시한다. |
-| P1 | [PacketPathRecorder](../../../phase1_spaceeco/src/PacketPathRecorder.cc#L126)는 IPv4 수신과 UdpSink 수신만 기록한다. | 스위치 통과, 실제 NIC, 드롭 원인, 큐, 실제 서비스 응답 또는 DB 커밋을 증명하지 못한다. | 현재 증거는 `시뮬레이션 IPv4 경로`라고 표시한다. 실서비스·L2·DB 증거는 별도 수집 계약을 갖춘다. |
-| P1 | [이름 필터](../../../phase1_spaceeco/src/PacketPathRecorder.cc#L46)가 4개 합성 UDP 접두어만 허용하며 클래스 이름도 정확한 문자열로 비교한다. | 실제 TCP·외부 TAP 패킷이나 파생 모듈을 조용히 빠뜨릴 수 있다. | 실서비스 관측을 이 레코더의 성공 개수로 승인하지 않는다. 캡처 범위·제외 트래픽·지원 프로토콜을 명시하고 누락을 표시한다. |
-| P1 | [run.sh](../../../phase1_spaceeco/scripts/run.sh#L26)는 라이브러리 파일이 없을 때만 빌드한다. | 소스를 수정해도 예전 바이너리로 실행될 수 있다. | 이후 구현에서 의존성 기반 증분 빌드 또는 빌드 입력 해시 검증을 수행한다. 소스·바이너리 해시를 각각 기록하는 것만으로 대응 관계가 증명되지는 않는다. |
+| P1 | [전체 화면 NED](../../../archive/phase1_spaceeco/ned/spaceeco/SpaceEcoNetwork.ned#L15)가 큰 제목·구름 3개·WAN만 표시한다. [보관 화면](assets/phase1-01-wan.png)에서 단말·IP·앱·수신 상태가 보이지 않는다. | 열기 전에는 내부 구성을 알 수 없다. 넓은 화면 대부분이 빈 배경이다. | 전체 단말 지도와 실제 흐름 표를 첫 화면의 주요 콘텐츠로 사용한다. 제목 높이는 40 px 이내로 제한한다. |
+| P1 | [SpaceCompany](../../../archive/phase1_spaceeco/ned/spaceeco/SpaceCompany.ned#L15), [CompanyLan](../../../archive/phase1_spaceeco/ned/spaceeco/CompanyLan.ned#L15)에 들어가도 이름이 일반적인 `SATELLITE COMPANY`, `COMPANY LAN`이다. | 현재 지역·기업·업무망을 놓치기 쉽다. | 모든 화면에 `대전 / 개발기업 A / 개발망`, 선택 객체의 실제 모듈 경로, 전체로 돌아가기 동작을 고정 표시한다. |
+| P1 | [PacketPathRecorder](../../../archive/phase1_spaceeco/src/PacketPathRecorder.cc#L126)는 IPv4 수신과 UdpSink 수신만 기록한다. | 스위치 통과, 실제 NIC, 드롭 원인, 큐, 실제 서비스 응답 또는 DB 커밋을 증명하지 못한다. | 현재 증거는 `시뮬레이션 IPv4 경로`라고 표시한다. 실서비스·L2·DB 증거는 별도 수집 계약을 갖춘다. |
+| P1 | [이름 필터](../../../archive/phase1_spaceeco/src/PacketPathRecorder.cc#L46)가 4개 합성 UDP 접두어만 허용하며 클래스 이름도 정확한 문자열로 비교한다. | 실제 TCP·외부 TAP 패킷이나 파생 모듈을 조용히 빠뜨릴 수 있다. | 실서비스 관측을 이 레코더의 성공 개수로 승인하지 않는다. 캡처 범위·제외 트래픽·지원 프로토콜을 명시하고 누락을 표시한다. |
+| P1 | [run.sh](../../../archive/phase1_spaceeco/scripts/run.sh#L26)는 라이브러리 파일이 없을 때만 빌드한다. | 소스를 수정해도 예전 바이너리로 실행될 수 있다. | 이후 구현에서 의존성 기반 증분 빌드 또는 빌드 입력 해시 검증을 수행한다. 소스·바이너리 해시를 각각 기록하는 것만으로 대응 관계가 증명되지는 않는다. |
 | P1 | 기존 모델은 합성 UDP이며 NetworkEmulationSupport가 비활성이다. | Docker 데몬이 있다는 이유만으로 실서비스 패킷이 OMNeT++를 지난다고 할 수 없다. | 에뮬레이션 준비·우회 차단·실패 주입 시험을 통과하기 전에는 `실연동 준비 미완료`로 표시하고 실행을 중단한다. 합성 대체 실행은 금지한다. |
-| P2 | [verify_results.py](../../../phase1_spaceeco/tools/verify_results.py#L71)의 개수·경로·출발 시각은 세 합성 시나리오에 고정되어 있다. | 실제 TCP 재전송, 업무 지연, 연결 재사용, 다른 설정에는 적용할 수 없다. | 기존 검증기를 보존하되 `합성 UDP 회귀 검증`으로 범위를 제한한다. 실서비스 검증은 요청·TCP 바이트 범위·DB 결과를 기준으로 별도 설계한다. |
+| P2 | [verify_results.py](../../../archive/phase1_spaceeco/tools/verify_results.py#L71)의 개수·경로·출발 시각은 세 합성 시나리오에 고정되어 있다. | 실제 TCP 재전송, 업무 지연, 연결 재사용, 다른 설정에는 적용할 수 없다. | 기존 검증기를 보존하되 `합성 UDP 회귀 검증`으로 범위를 제한한다. 실서비스 검증은 요청·TCP 바이트 범위·DB 결과를 기준으로 별도 설계한다. |
 | P2 | CSV에는 runId, 이벤트 순번, 인터페이스, wall time, 업무 ID가 없다. 파일명만으로 scalar와 연결된다. | 다른 실행의 CSV와 결과를 섞었을 때 출처를 확정할 수 없고 동일 시각 이벤트의 원인을 추적하기 어렵다. | 버전 있는 이벤트 스키마, runId, 단조 증가 이벤트 순번, 원본 캡처 해시를 사용한다. |
 
 기존 Baseline 700 / Demo 24 / Scaled 800 패킷 검증은 해당 합성 실험의 근거로 유효하다. 이것을 실제 빌드·시험·DB 서비스의 성공 근거로 재사용하지 않는다.

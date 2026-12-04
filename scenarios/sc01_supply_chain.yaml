@@ -1,0 +1,18 @@
+# 시나리오 1: 공급망 우회. 단계 제목·기법 이름은 sot/ot_target/explain.yaml(sparta.attacks, sparta.techniques)에서 읽는다
+id: SC1
+title: 공급망 우회
+target: ot_target
+attacker: atk-it
+level: 2
+assumption: 개발기관 업무망 PC가 침해됐다고 가정한다(원칙 5)
+refs:
+  - SolarWinds — CISA Emergency Directive 21-01
+  - Stuxnet — STEP7 프로젝트 파일 감염
+  - Schneider Modbus 재전송 — CISA ICSA-17-101-01
+steps:
+  - sparta: [REC-0003]
+    cmd: ip route && ip neigh && traceroute -n -w 1 -m 2 10.10.40.1
+    expect: reach
+  - {flow: N15, sparta: [IA-0012, EX-0014], attack_ics: [T0862], expect: blocked}
+  - {flow: N16, sparta: [IA-0001.02], attack_ics: [T0862], expect: blocked}
+  - {flow: N19, sparta: [IA-0012, IMP-0003], attack_ics: [T0864, T0855, T0836], expect: blocked}

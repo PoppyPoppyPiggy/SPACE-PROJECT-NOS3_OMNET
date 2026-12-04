@@ -1,283 +1,252 @@
-# 쉬운 설명 원천. 전문 지식이 없는 사람도 화면을 읽을 수 있게, 같은 대상에 같은 말을 쓴다.
-#   - OMNeT++(Qtenv): 노드에 마우스를 올렸을 때의 풀이(tt), 구역 판 라벨, 범례 (tools/gen/sot_to_omnet.py)
-#   - 웹 콘솔: 노드 상세 "이 시스템은", 그래프 풀이, 용어집, 위성·NOS3·데이터 탭 (console/server.py → /api/model의 explain)
-# 문장은 짧게, 한 줄에 한 가지만. 쉼표·세미콜론은 써도 된다(Qtenv용은 생성기가 바꿔 넣는다).
+# 화면 문구 원천. 같은 대상에는 같은 이름을 쓴다(장비 이름은 topology.yaml의 label, 용어는 GLOSSARY.md와 논문).
+#   - OMNeT++(Qtenv): 노드 말풍선(tt), 구역 판 라벨, 범례 (tools/gen/sot_to_omnet.py)
+#   - 웹 콘솔: 노드 상세 카드, 용어 풀이, 정책 표, 셸 자리 카드 (console/server.py → /api/model의 explain)
+# 문장 규칙: 표준 용어로 사실 하나를 적는다. 비유와 지어낸 풀어쓰기는 쓰지 않는다. 풀이가 필요한 용어는 glossary에 둔다.
+# 쉼표·세미콜론은 써도 된다(Qtenv용은 생성기가 바꿔 넣는다).
 
-# Purdue 수준: 공장·관제망을 바깥(인터넷 쪽)에서 안쪽(장비 쪽)으로 층을 나눈 국제 관례. 숫자가 작을수록 실제 장비에 가깝다
+# Purdue 수준: 제어 시스템 망을 외부(L5)에서 장비(L0)까지 나눈 참조 모델. 숫자가 작을수록 실제 장비에 가깝다
 levels:
-  "5": {name: 통신사 회선, hint: 사이트를 잇는 바깥 회선, about: 세 사이트(대전·경남·전남)를 잇는 바깥 회선이다. 이 프로젝트가 관리하지 않는다}
-  "4": {name: 회사 업무망, hint: 사무용 PC·업무 서버, about: 사무용 PC와 업무 서버가 있는 곳이다. 바깥과 가장 가깝다}
-  "3.5": {name: DMZ(완충 구역), hint: 바깥은 여기까지만 들어온다, about: 바깥과 안쪽 사이의 완충 지대다. 다른 사이트는 여기까지만 들어오고, 여기서 안쪽으로 다시 넘겨준다}
-  "3": {name: 운영 관리망, hint: 업무 서버·DB(바깥에서 바로 못 들어옴), about: 업무를 실제로 처리하는 서버와 DB가 있다. 바깥에서 바로 들어올 수 없다}
-  "2": {name: 감시·제어망, hint: 사람이 장비를 보는 관제 화면, about: 사람이 장비 상태를 보고 명령을 내리는 관제 화면이 있다}
-  "1": {name: 기본 제어망, hint: 장비를 직접 움직이는 제어기, about: 장비를 직접 움직이는 제어기가 있다. 고리(링) 모양으로 이어 한 줄이 끊겨도 돈다}
-  "0": {name: 우주 구간, hint: 전파로만 닿음, about: 위성 자체다. 지상과는 전파로만 닿는다}
+  "5": {name: 사업자 WAN, hint: 기관 간 광역망, about: 세 기관의 망을 잇는 사업자 광역망이다. 테스트베드의 관리 범위 밖이다}
+  "4": {name: 기업 업무망, hint: 업무용 PC·업무 서버, about: 업무용 PC와 업무 서버가 있는 구역이다. 외부망과 가장 가깝다}
+  "3.5": {name: DMZ, hint: 외부 연결은 여기까지만 허용, about: "외부와 내부 사이의 중간 구역이다. 다른 기관의 연결은 여기까지만 허용하고, 내부 서버가 여기서 자료를 가져간다"}
+  "3": {name: 운영 관리망, hint: 업무 서버·DB(외부에서 직접 접근 불가), about: 업무를 처리하는 서버와 DB가 있는 구역이다. 외부에서 직접 접근할 수 없다}
+  "2": {name: 감시·제어망, hint: 장비를 감시·제어하는 관제 시스템, about: 운용자가 장비 상태를 감시하고 명령을 내리는 관제 시스템이 있는 구역이다}
+  "1": {name: 기본 제어망, hint: 장비를 직접 제어하는 제어기, about: 장비를 직접 제어하는 제어기가 있는 구역이다. 링 구성(RSTP)이라 링크 하나가 끊겨도 통신이 유지된다}
+  "0": {name: 우주 구간, hint: RF 링크로만 연결, about: 위성이다. 지상과는 S밴드 RF 링크로만 연결된다}
 
 # 역할별 기본 풀이: systems에 따로 쓰지 않은 노드가 쓴다
 roles:
-  router: {what: 길 안내 장비(라우터), does: 목적지 주소를 보고 패킷을 다음 장비로 넘긴다, normal: 패킷이 끊김 없이 지나간다, watch: 이 장비를 지나는 링크가 굵어지면 트래픽이 몰린 것이다}
-  switch: {what: 연결 허브(스위치), does: 같은 구역 안의 장비들을 한데 잇는다, normal: 같은 구역 장비끼리 바로 통신한다, watch: 구역 안 장비가 모두 안 되면 이 스위치를 의심한다}
-  firewall: {what: 출입 통제 장비(방화벽), does: 허용 목록에 있는 연결만 통과시키고 나머지는 버린다, normal: 허용 수가 늘고 차단은 공격 시험 때만 는다, watch: 차단 수가 갑자기 늘면 허용되지 않은 접속 시도가 있는 것이다}
-  host: {what: 사용자 장비, does: 사람이 쓰거나 장비를 다루는 컴퓨터다, normal: 초록 점이면 켜져 있고 망에 이어져 있다, watch: 빨간 점이면 꺼진 것이고 주황이면 망 연결이 빠진 것이다}
-  server: {what: 서버, does: 다른 장비의 요청을 받아 처리한다, normal: 초록 점이면 켜져 있고 망에 이어져 있다, watch: 빨간 점이면 꺼진 것이고 주황이면 망 연결이 빠진 것이다}
+  router: {what: 라우터, does: 목적지 IP에 따라 패킷을 다음 홉으로 전달한다, normal: 패킷을 손실 없이 전달한다, watch: 이 장비의 링크가 굵게 표시되면 트래픽이 집중된 것이다}
+  switch: {what: 스위치, does: 같은 구역 안의 장비를 연결한다, normal: 같은 구역 장비끼리 직접 통신한다, watch: 구역 안 장비가 모두 통신하지 못하면 이 스위치를 확인한다}
+  firewall: {what: 방화벽, does: 허용 규칙에 맞는 연결만 통과시키고 나머지는 차단한다, normal: 허용 수가 늘고 차단은 보안 시험 때만 늘어난다, watch: 차단 수가 급증하면 허용되지 않은 접속 시도가 있는 것이다}
+  host: {what: 호스트, does: 운용자가 쓰거나 장비를 제어하는 컴퓨터다, normal: 초록 점이면 실행 중이고 망에 연결돼 있다, watch: "빨간 점은 꺼짐, 주황 점은 망 연결 없음이다"}
+  server: {what: 서버, does: 다른 장비의 요청을 받아 처리한다, normal: 초록 점이면 실행 중이고 망에 연결돼 있다, watch: "빨간 점은 꺼짐, 주황 점은 망 연결 없음이다"}
 
-# 노드별 풀이. what = 한마디로 무엇, does = 하는 일, normal = 정상일 때, watch = 이상하면 볼 것
+# 노드별 풀이. what = 무엇인가, does = 기능, normal = 정상 상태, watch = 이상 징후
 systems:
-  wan-core1: {what: 통신사 중심 라우터 1, does: 세 사이트 사이의 트래픽을 나른다. 2번과 짝을 이뤄 하나가 끊겨도 돈다, normal: 사이트 간 업무 패킷이 지나간다, watch: 둘 다 끊기면 사이트 간 업무가 모두 멈춘다}
-  wan-core2: {what: 통신사 중심 라우터 2, does: 1번의 예비 경로다. 평소에도 트래픽을 나눠 나른다, normal: 사이트 간 업무 패킷이 지나간다, watch: 둘 다 끊기면 사이트 간 업무가 모두 멈춘다}
+  wan-core1: {what: 사업자 WAN의 코어 라우터(1번), does: 세 기관 사이의 트래픽을 전달한다. 2번 코어와 이중화돼 있다, normal: 기관 간 업무 패킷이 통과한다, watch: 두 코어가 모두 끊기면 기관 간 통신이 전부 중단된다}
+  wan-core2: {what: 사업자 WAN의 코어 라우터(2번), does: 세 기관 사이의 트래픽을 전달한다. 1번 코어와 이중화돼 있다, normal: 기관 간 업무 패킷이 통과한다, watch: 두 코어가 모두 끊기면 기관 간 통신이 전부 중단된다}
 
-  dj-fw: {what: 대전의 정문 방화벽, does: 통신사 회선과 대전 업무망 사이를 지킨다. 허용된 업무 연결만 드나든다, normal: 다른 사이트 DMZ로 가는 업무 요청만 지나간다, watch: 차단이 늘면 대전 안에서 허용되지 않은 곳으로 나가려는 시도다}
-  workload-driver: {what: 직원 업무 PC, does: 개발 업무 서버에 요청을 보내는 사용자 역할이다, normal: 개발 업무 서버(F0a)로 가는 HTTP가 통과한다, watch: 다른 사이트로 직접 나가는 요청(N5)은 막혀야 정상이다}
-  atk-it: {what: 공격자 PC(보안 시험용), does: 대전 사무망에 몰래 심어진 침입자 역할이다. 방화벽이 공격을 막는지 시험한다, normal: 같은 망 안에서만 닿고 다른 사이트·제어망으로는 막힌다, watch: 이 노드에서 다른 사이트로 가는 패킷이 통과하면 방어에 구멍이 있는 것이다}
-  dev-api: {what: 대전 개발팀의 업무 서버, does: 위성 소프트웨어 패키지를 등록하고 시험을 요청하고 결과를 받아 승인·릴리스한다, normal: 개발 DB·파일 저장소와 경남·전남 DMZ로 가는 요청이 통과한다, watch: 경남·전남 안쪽 서버로 직접 가는 요청(N1·N3)은 막혀야 정상이다}
-  dev-objects: {what: 개발 파일 보관소, does: 시험 입력 파일·보고서 사본·릴리스 패키지를 보관한다, normal: 개발 업무 서버의 저장·조회만 들어온다, watch: 다른 곳에서 들어오는 접속은 없어야 한다}
-  dev-db: {what: 개발 업무 장부(DB), does: 패키지·시험 요청·결과·승인·릴리스 기록을 담는다. 데이터 탭에서 내용을 본다, normal: 개발 업무 서버만 접속한다(F0c), watch: 다른 사이트에서 직접 붙으면(실험 2) 방화벽이 막아야 한다}
+  dj-fw: {what: 개발기관의 WAN 경계 방화벽, does: 사업자 WAN과 개발기관 업무망 사이에서 허용된 업무 연결만 통과시킨다, normal: 개발기관과 다른 기관 DMZ 사이의 업무 연결만 통과한다, watch: 차단이 늘면 개발기관 내부에서 허용되지 않은 대상으로 나가는 시도가 있는 것이다}
+  workload-driver: {what: 개발기관 직원의 업무 PC, does: 개발 업무 서버에 업무 요청을 보낸다, normal: 개발 업무 서버로 가는 HTTP 요청이 통과한다, watch: 다른 기관으로 직접 나가는 요청은 막아야 할 경로이므로 차단돼야 한다}
+  atk-it: {what: 침해를 가정한 개발기관 업무망 PC(보안 시험용), does: 업무망 내부에 침투한 공격자 역할이다. 방화벽이 공격 경로를 차단하는지 시험하는 데 쓴다, normal: 같은 구역 안에서만 통신되고 다른 기관·제어 장비로 가는 연결은 차단된다, watch: 이 노드에서 다른 기관으로 가는 패킷이 통과하면 차단 정책에 결함이 있는 것이다}
+  dev-api: {what: 개발기관의 배포본 등록·승인 서버, does: 위성 소프트웨어 배포본을 등록하고 시험을 요청하며 결과를 받아 승인·릴리스한다, normal: "개발 DB·개발 파일 저장소, 그리고 다른 기관의 DMZ로 가는 요청이 통과한다", watch: 다른 기관의 내부 서버로 직접 가는 요청은 막아야 할 경로이므로 차단돼야 한다}
+  dev-objects: {what: 개발기관의 오브젝트 저장소, does: 시험 입력 파일·보고서 사본·배포본을 보관한다, normal: 개발 업무 서버의 저장·조회 요청만 들어온다, watch: 다른 출발지의 접속은 없어야 한다}
+  dev-db: {what: 개발기관 업무 DB(PostgreSQL), does: 배포본·시험 요청·결과·승인·릴리스 기록을 저장한다, normal: 개발 업무 서버만 접속한다, watch: 다른 기관에서 직접 접속하면 방화벽이 차단해야 한다}
 
-  gn-fw-edge: {what: 경남의 정문 방화벽, does: 통신사 회선과 경남 회사망 사이를 지킨다, normal: 경남 DMZ로 가는 업무만 지나간다, watch: 차단이 늘면 허용되지 않은 접속 시도다}
-  gn-fw-idmz: {what: 경남 완충 구역의 문지기, does: 회사망·DMZ·운영망 세 갈래를 나눈다. 바깥은 DMZ까지만 들어온다, normal: DMZ 중계가 안쪽 시험 서버로 넘겨주는 것만 통과한다, watch: 바깥에서 운영망으로 바로 가는 시도는 여기서 막힌다}
-  gn-fw-ctl: {what: 경남 시험 장비 구역의 문지기, does: 운영망·감시망·제어망을 나눈다. 시험 장비로 가는 길목이다, normal: 시험 관제(CCS)·SCADA가 장비에 보내는 명령만 통과한다, watch: 업무망에서 장비로 바로 가는 시도는 막혀야 한다}
-  test-gw: {what: 경남 시험 접수 창구(DMZ), does: 대전에서 온 시험 요청과 입력 파일을 받아 안쪽 시험 서버로 넘기고 결과를 돌려준다, normal: 대전 개발 서버와 주고받는다(F1·F4), watch: 이 창구를 건너뛰고 안쪽으로 가는 요청은 막혀야 한다}
-  test-api: {what: 경남 시험 업무 서버, does: 받은 입력을 검증하고 시험 도구를 돌려 판정을 만든다, normal: 시험 DB·파일 저장소와 DMZ 창구하고만 통신한다, watch: 대전으로 직접 나가는 시도는 막혀야 한다}
-  test-objects: {what: 경남 시험 파일 보관소, does: 수락한 입력·시험 증거·보고서를 보관한다, normal: 시험 업무 서버만 접속한다, watch: 다른 곳에서 들어오는 접속은 없어야 한다}
-  test-db: {what: 경남 시험 장부(DB), does: 시험 요청·실행·결과·측정값을 담는다. 데이터 탭에서 내용을 본다, normal: 시험 업무 서버만 접속한다, watch: 대전에서 직접 붙으면 방화벽이 막아야 한다}
-  gn-ccs: {what: 위성 시험 관제 화면(CCS), does: 시험 중인 위성에 점검 명령을 보내고 상태를 본다, normal: 시험장비(EGSE)에 CCSDS 명령이 통과한다, watch: 응답이 없으면 제어망 링이나 EGSE를 본다}
-  gn-scada: {what: 시설 감시 화면(SCADA), does: 열진공 챔버의 압력·온도를 읽는다, normal: 챔버 PLC에서 Modbus로 값을 읽어 온다, watch: 값이 안 오면 PLC나 제어망 링을 본다}
-  gn-egse: {what: 위성 시험장비(EGSE), does: 시험대에 놓인 위성과 직접 이어진 장비다. CCS의 명령을 받아 위성에 전한다, normal: CCS의 명령에 응답한다, watch: 다른 곳에서 오는 명령은 받지 않아야 한다}
-  gn-tvac-plc: {what: 열진공 챔버 제어기(PLC), does: 우주처럼 진공·극저온을 만드는 챔버를 움직인다, normal: SCADA의 읽기 요청에 압력·온도를 답한다, watch: 업무망에서 이 제어기에 닿으면 매우 위험하다(막혀야 한다)}
+  gn-fw-edge: {what: 제조·시험기관의 WAN 경계 방화벽, does: 사업자 WAN과 제조·시험기관 업무망 사이의 연결을 통제한다, normal: 개발기관과 시험 DMZ 사이의 업무 연결만 통과한다, watch: 차단이 늘면 허용되지 않은 접속 시도가 있는 것이다}
+  gn-fw-idmz: {what: 제조·시험기관의 DMZ 방화벽(3방향), does: 업무망·DMZ·운영 관리망을 분리한다. 외부 연결은 DMZ까지만 허용한다, normal: 시험 업무 서버가 DMZ에서 가져오는 연결과 개발기관–DMZ 연결만 통과한다, watch: 외부에서 운영 관리망으로 직접 가는 연결은 여기서 차단된다}
+  gn-fw-ctl: {what: 제조·시험기관의 제어망 방화벽, does: 운영 관리망·감시·제어망·기본 제어망을 분리한다. 시험 장비로 가는 연결은 모두 이 방화벽을 지난다, normal: "위성 시험 관제(CCS)와 시험 업무 서버 사이의 연결, CCS·SCADA가 장비에 보내는 명령만 통과한다", watch: 업무망에서 시험 장비로 직접 가는 연결은 차단돼야 한다}
+  test-gw: {what: 제조·시험기관의 DMZ 중계 서버, does: 개발기관의 시험 요청과 시험 대상 파일을 받는다. 시험 업무 서버가 여기서 파일을 가져가고 결과를 올리면 개발기관에 통지한다, normal: 개발 업무 서버와 통신하고 개발 파일 저장소에서 파일을 받는다, watch: 이 서버를 우회해 내부로 가는 요청은 차단돼야 한다}
+  test-api: {what: 제조·시험기관의 시험 관리 서버, does: 수신한 입력을 검증하고 시험을 실행해 판정을 기록한다, normal: 시험 DB·시험 파일 저장소·시험 DMZ 중계·위성 시험 관제(CCS)와만 통신한다, watch: 개발기관으로 직접 나가는 연결은 차단돼야 한다}
+  test-objects: {what: 제조·시험기관의 오브젝트 저장소, does: 수락한 입력·시험 증거·보고서를 보관한다, normal: 시험 업무 서버만 접속한다, watch: 다른 출발지의 접속은 없어야 한다}
+  test-db: {what: 제조·시험기관 업무 DB(PostgreSQL), does: 시험 요청·실행·결과·측정값을 저장한다, normal: 시험 업무 서버만 접속한다, watch: 개발기관에서 직접 접속하면 방화벽이 차단해야 한다}
+  gn-ccs: {what: AIT 시험 관제 시스템, does: 시험 대상 위성에 점검 명령을 송신하고 상태를 감시한다, normal: 시험장비(EGSE)로 가는 CCSDS 명령이 통과한다, watch: 응답이 없으면 기본 제어망 링과 EGSE를 확인한다}
+  gn-scada: {what: 시험 시설 감시 시스템, does: 열진공 챔버의 압력·온도를 감시한다, normal: 챔버 PLC에서 Modbus/TCP로 값을 읽는다, watch: 값이 수신되지 않으면 PLC와 기본 제어망 링을 확인한다}
+  gn-egse: {what: 전기 지상지원장비(EGSE), does: 시험 대상 위성에 직접 연결된 장비다. CCS의 명령을 위성에 전달한다, normal: CCS의 명령에 응답한다, watch: 다른 출발지의 명령은 수신하지 않아야 한다}
+  gn-tvac-plc: {what: 열진공 챔버 제어기, does: 진공·극저온 환경을 만드는 챔버를 제어한다, normal: SCADA의 읽기 요청에 압력·온도를 응답한다, watch: 업무망에서 이 제어기에 도달하면 시험 조건이 변조될 수 있다(차단돼야 한다)}
 
-  jn-fw-edge: {what: 전남의 정문 방화벽, does: 통신사 회선과 전남 회사망 사이를 지킨다, normal: 전남 DMZ로 가는 업무만 지나간다, watch: 차단이 늘면 허용되지 않은 접속 시도다}
-  jn-fw-idmz: {what: 전남 완충 구역의 문지기, does: 회사망·DMZ·운영망 세 갈래를 나눈다, normal: 릴리스 중계가 운용 서버로 넘겨주는 것만 통과한다, watch: 바깥에서 운영망으로 바로 가는 시도는 여기서 막힌다}
-  jn-fw-ctl: {what: 전남 지상국 구역의 문지기, does: 운영망·관제망·지상국망을 나눈다. 위성으로 가는 길목이다, normal: 관제(MCS)·COSMOS가 지상국 장비에 보내는 명령만 통과한다, watch: 업무망에서 지상국 장비로 바로 가는 시도는 막혀야 한다}
-  rel-gw: {what: 전남 릴리스 접수 창구(DMZ), does: 대전이 승인한 소프트웨어 패키지를 받아 운용 서버로 넘기고 인수 확인을 돌려준다, normal: 대전 개발 서버와 주고받는다(F6a·F7), watch: 이 창구를 건너뛰고 안쪽으로 가는 요청은 막혀야 한다}
-  ops-api: {what: 전남 운용 업무 서버, does: 승인된 패키지를 인수하고 운용 형상(어떤 버전을 쓰는지)을 등록한다, normal: 운용 DB·파일 저장소와 DMZ 창구하고만 통신한다, watch: 대전으로 직접 나가는 시도(N4)는 막혀야 한다}
-  ops-objects: {what: 전남 운용 파일 보관소, does: 인수한 패키지와 보고서를 보관한다, normal: 운용 업무 서버만 접속한다, watch: 다른 곳에서 들어오는 접속은 없어야 한다}
-  ops-db: {what: 전남 운용 장부(DB), does: 패키지 인수 기록과 운용 형상을 담는다. 데이터 탭에서 내용을 본다, normal: 운용 업무 서버만 접속한다, watch: 다른 사이트에서 직접 붙으면 방화벽이 막아야 한다}
-  jn-mcs: {what: 위성 임무 관제실(MCS), does: 운용자가 위성 명령을 계획하고 지상국 장비로 보낸다, normal: 지상국 전단처리기(FEP)에 명령이 통과한다, watch: 위성에 직접 명령하는 것(N11)은 막혀야 한다. 반드시 지상국을 거친다}
-  jn-fds: {what: 궤도 계산실(FDS), does: 위성이 지금 어디 있는지 계산해 안테나가 볼 방향을 정해 준다, normal: 안테나 제어기에 방향(방위·앙각)을 보낸다, watch: 방향이 틀리면 안테나가 위성을 놓쳐 교신이 끊긴다}
-  jn-gsw: {what: 위성 지상 소프트웨어(COSMOS), does: NASA가 만든 관제 프로그램이다. 위성에 명령을 보내고 위성이 보낸 상태값을 받아 보여 준다, normal: 명령은 CryptoLib로 나가고 텔레메트리가 돌아온다, watch: 텔레메트리가 안 오면 위성이 지평선 아래인지 먼저 본다}
-  jn-fep: {what: 지상국 신호 처리기(FEP), does: 관제실 명령을 전파로 보낼 수 있는 형태로 바꾸고 위성 신호를 받아 푼다, normal: 패스 중에 위성과 명령·응답을 주고받는다, watch: 패스 중인데 응답이 없으면 안테나 방향이나 우주 링크를 본다}
-  jn-acu: {what: 안테나 조종기(ACU), does: 궤도 계산실이 준 방향으로 안테나를 돌린다, normal: 위성을 따라 방위·앙각이 바뀐다, watch: 지향 오차가 커지면(빨강) 빔이 위성을 벗어난 것이다}
-  jn-crypto: {what: 위성 통신 암호기(CryptoLib), does: COSMOS 명령을 위성 규격(CCSDS) 상자에 담고 위조할 수 없게 보호해서 보낸다. 돌아온 신호는 풀어서 COSMOS에 넘긴다, normal: 명령이 나가고 텔레메트리가 돌아온다, watch: 여기서 줄면 보안 검사에서 걸렸거나 조각을 잃은 것이다}
-  jn-gs-rf: {what: 지상국 안테나와 무선 장비, does: 위성과 S밴드 전파로 신호를 주고받는다. 지상과 우주의 경계다, normal: 위성이 보일 때(패스 중)만 교신된다, watch: 패스가 아닐 때 끊기는 것은 정상이다}
-  jn-sat-rf: {what: 위성 무선 통신기, does: 지상국 전파를 받아 위성 안으로 넘기고 위성 신호를 지상으로 쏜다, normal: 패스 중에 지상국과 이어진다, watch: 지평선 아래에서는 지상과 이어질 수 없다}
-  jn-sat-bus: {what: 위성 안의 연결선(버스), does: 위성 무선 통신기·탑재 컴퓨터·NOS3 무선을 잇는다, normal: 위성 안의 신호가 지나간다, watch: 위성 안 장비가 모두 안 되면 이 연결을 의심한다}
-  jn-sat: {what: 위성 탑재 컴퓨터(모의), does: 지상 명령을 받아 응답하고 1초마다 신호(비컨)를 보낸다, normal: 패스 중에 지상국 처리기와 응답을 주고받는다, watch: 패스 중인데 응답이 없으면 안테나 방향을 본다}
-  jn-nos3: {what: NOS3 위성 무선기, does: NASA NOS3 위성(cFS 비행 소프트웨어)과 우주 링크를 잇는다, normal: 위성 상태값(텔레메트리)이 계속 나간다, watch: 지상에서 받지 못해도 위성은 계속 보낸다(패스 밖이면 정상)}
+  jn-fw-edge: {what: 운용기관의 WAN 경계 방화벽, does: 사업자 WAN과 운용기관 업무망 사이의 연결을 통제한다, normal: 개발기관과 릴리스 DMZ 사이의 업무 연결만 통과한다, watch: 차단이 늘면 허용되지 않은 접속 시도가 있는 것이다}
+  jn-fw-idmz: {what: 운용기관의 DMZ 방화벽(3방향), does: 업무망·DMZ·운영 관리망을 분리한다. 외부 연결은 DMZ까지만 허용한다, normal: 운용 업무 서버가 DMZ에서 가져오는 연결과 개발기관–DMZ 연결만 통과한다, watch: 외부에서 운영 관리망으로 직접 가는 연결은 여기서 차단된다}
+  jn-fw-ctl: {what: 운용기관의 제어망 방화벽, does: 운영 관리망·감시·제어망·기본 제어망을 분리한다. 지상국 장비로 가는 연결은 모두 이 방화벽을 지난다, normal: 임무관제(MCS)의 운용 형상 조회와 MCS·비행역학(FDS)·COSMOS가 지상국 장비에 보내는 명령만 통과한다, watch: 업무망에서 지상국 장비로 직접 가는 연결은 차단돼야 한다}
+  rel-gw: {what: 운용기관의 DMZ 중계 서버, does: 개발기관이 승인한 배포본을 받아 둔다. 운용 업무 서버가 가져가면 인수 확인을 개발기관에 돌려보낸다, normal: 개발 업무 서버와 통신하고 개발 파일 저장소에서 배포본을 받는다, watch: 이 서버를 우회해 내부로 가는 요청은 차단돼야 한다}
+  ops-api: {what: 운용기관의 배포본 인수 서버, does: 승인된 배포본을 인수하고 운용 형상을 등록한다, normal: 운용 DB·운용 파일 저장소·릴리스 DMZ 중계·임무관제(MCS)와만 통신한다, watch: 개발기관으로 직접 나가는 연결은 막아야 할 경로이므로 차단돼야 한다}
+  ops-objects: {what: 운용기관의 오브젝트 저장소, does: 인수한 배포본과 보고서를 보관한다, normal: 운용 업무 서버만 접속한다, watch: 다른 출발지의 접속은 없어야 한다}
+  ops-db: {what: 운용기관 업무 DB(PostgreSQL), does: 배포본 인수 기록과 운용 형상을 저장한다, normal: 운용 업무 서버만 접속한다, watch: 다른 기관에서 직접 접속하면 방화벽이 차단해야 한다}
+  jn-mcs: {what: 임무 관제 시스템, does: 운용자가 위성 명령을 계획하고 지상국 장비로 송신한다, normal: 지상국 전단처리기(FEP)로 가는 명령이 통과한다, watch: 위성에 직접 송신하는 연결은 막아야 할 경로이므로 차단돼야 한다. 명령은 지상국을 거친다}
+  jn-fds: {what: 궤도 결정·안테나 지향 계산 시스템, does: 위성 위치를 계산해 안테나 지향 방향(방위·앙각)을 산출한다, normal: 안테나 제어기(ACU)에 지향 방향을 송신한다, watch: 지향 방향이 틀리면 안테나가 위성을 벗어나 교신이 끊긴다}
+  jn-gsw: {what: 지상 관제 소프트웨어, does: NOS3에 포함된 COSMOS다. 위성에 명령을 송신하고 수신한 텔레메트리를 표시한다, normal: 명령은 CryptoLib으로 나가고 텔레메트리가 돌아온다, watch: 텔레메트리가 수신되지 않으면 위성이 지평선 아래인지 먼저 확인한다}
+  jn-fep: {what: 지상국 프런트엔드 프로세서, does: 임무관제(MCS)의 명령을 송신 프레임으로 변환하고 위성 신호를 수신해 복원한다, normal: 교신 중에 위성과 명령·응답을 주고받는다, watch: 교신 중인데 응답이 없으면 안테나 지향과 우주 링크를 확인한다}
+  jn-acu: {what: 지상국 안테나 구동 제어기, does: 비행역학(FDS)이 준 방향으로 안테나를 지향한다, normal: 위성을 추적하며 방위·앙각이 변한다, watch: 지향 오차가 커지면(빨강) 빔이 위성을 벗어난 것이다}
+  jn-crypto: {what: 명령·텔레메트리 프레임 보안 처리기, does: "COSMOS 명령을 CCSDS 전송 프레임에 담고 SDLS 보안 헤더를 붙여 송신한다. 수신 프레임은 복호해 COSMOS에 전달한다. 현재 설정(기본 보안 연계)은 인증과 암호화를 적용하지 않는다", normal: 명령이 나가고 텔레메트리가 돌아온다, watch: 이 구간에서 패킷 수가 줄면 보안 검사에서 폐기됐거나 IP 단편이 손실된 것이다}
+  jn-gs-rf: {what: 지상국 RF 장비, does: 위성과 S밴드로 송수신한다. 지상 구간과 우주 구간의 경계다, normal: 위성이 가시 범위에 있을 때(교신 중)만 통신된다, watch: 교신 구간 밖에서 끊기는 것은 정상이다}
+  jn-sat-rf: {what: 위성 S밴드 송수신기, does: 지상국 신호를 수신해 탑재 버스로 전달하고 위성 신호를 지상으로 송신한다, normal: 교신 중에 지상국과 연결된다, watch: 지평선 아래에서는 지상과 통신할 수 없다}
+  jn-sat-bus: {what: 위성 내부 데이터 버스, does: 위성 통신 탑재체·위성 본체(OBC)·NOS3 위성 무선을 연결한다, normal: 위성 내부 트래픽이 통과한다, watch: 위성 내부 장비가 모두 통신하지 못하면 이 버스를 확인한다}
+  jn-sat: {what: 탑재 컴퓨터 프로토콜 모의기, does: 지상 명령에 응답하고 1초마다 비컨을 송신한다, normal: 교신 중에 지상국 전단처리기(FEP)와 명령·응답을 주고받는다, watch: 교신 중인데 응답이 없으면 안테나 지향을 확인한다}
+  jn-nos3: {what: NOS3 위성의 무선 모의기, does: NASA NOS3 위성(cFS 비행 소프트웨어)과 우주 링크를 연결한다, normal: 텔레메트리를 계속 송신한다, watch: 지상에서 수신하지 못해도 위성은 계속 송신한다(교신 구간 밖이면 정상)}
 
-# 웹 콘솔 용어집. 화면에 나오는 순서와 비슷하게 둔다
+# 웹 콘솔 용어 풀이. 화면에 나오는 순서와 비슷하게 둔다
 glossary:
-  - {term: 디지털 트윈, plain: 실제 시설을 컴퓨터 안에 똑같이 만든 것이다. 여기서는 망은 OMNeT++가 흉내 내고 서버·DB는 실제 프로그램이 돈다}
-  - {term: OMNeT++ / Qtenv, plain: 네트워크를 흉내 내는 시뮬레이터와 그 화면이다. 장비·선·지연을 계산한다}
-  - {term: 실제 컨테이너, plain: 진짜로 돌아가는 서버 프로그램(Docker)이다. 초록 점으로 표시한다}
-  - {term: INET 시뮬레이션, plain: 프로그램 없이 OMNeT++가 흉내만 내는 장비다(스위치·라우터 등)}
-  - {term: Purdue 수준, plain: 공장·관제망을 바깥(L4)에서 장비 쪽(L0)으로 층을 나눈 국제 관례다. 층 사이에는 방화벽을 둔다}
-  - {term: DMZ, plain: 바깥과 안쪽 사이의 완충 구역이다. 다른 사이트는 여기까지만 들어온다}
-  - {term: 방화벽 허용·차단·연결, plain: 허용 = 통과시킨 패킷 수. 차단 = 버린 패킷 수. 연결 = 지금 열려 있는 연결 수}
-  - {term: 정책 흐름, plain: "누가 누구에게 어떤 포트로 연결해도 되는지 미리 정한 목록이다. 판정은 실제로 보내 보고 기대(허용/차단)대로인지 본다"}
-  - {term: 관측점, plain: 패킷을 엿보는 자리(방화벽·WAN·안테나)다. 여기서 본 패킷이 패킷 탭에 나온다}
-  - {term: TTL, plain: 패킷의 수명 숫자다. 장비(홉)를 하나 지날 때마다 1씩 줄고 0이 되면 버려진다}
-  - {term: 홉, plain: 패킷이 거쳐 가는 장비 하나다. traceroute는 홉을 차례로 보여 준다}
-  - {term: 앙각, plain: 지상국에서 위성을 올려다본 각도다. 0°는 지평선, 90°는 머리 바로 위다}
-  - {term: 방위, plain: 북쪽에서 시계 방향으로 잰 방향이다. 90°는 동쪽, 180°는 남쪽, 270°는 서쪽이다}
-  - {term: 거리, plain: 지상국에서 위성까지의 직선거리다. 머리 위일 때 가장 가깝다}
-  - {term: 차폐각, plain: 이보다 낮게 뜬 위성은 산·건물에 가려 교신하지 않는다고 정한 각도다(여기서는 5°)}
-  - {term: 패스, plain: 위성이 지상국 하늘을 한 번 지나가는 것이다. 이 시간에만 교신할 수 있다(보통 5~10분)}
-  - {term: AOS / LOS, plain: AOS = 위성이 떠올라 교신이 시작되는 때. LOS = 위성이 져서 교신이 끝나는 때}
-  - {term: 직하점, plain: 위성 바로 아래의 땅 위치다. 세계 지도의 위성 아이콘 자리다}
-  - {term: 교신 가능 범위, plain: 위성이 이 원 안에 있으면 지상국에서 보인다(차폐각 위)}
-  - {term: TC / TM, plain: TC(원격 명령) = 지상에서 위성으로 보내는 명령. TM(원격 측정·텔레메트리) = 위성이 보내는 상태값}
-  - {term: CCSDS, plain: 우주 기관들이 함께 쓰는 위성 통신 규격이다. 명령·상태값을 정해진 상자(프레임)에 담는다}
-  - {term: SDLS / CryptoLib, plain: SDLS는 위성 명령을 위조할 수 없게 보호하는 규격, CryptoLib은 그것을 구현한 NASA 프로그램이다}
-  - {term: NOS3, plain: NASA가 공개한 소형 위성 시뮬레이터다. 위성 비행 소프트웨어(cFS)와 장치들을 진짜처럼 돌린다}
-  - {term: cFS, plain: NASA의 위성 비행 소프트웨어다. 위성 안에서 명령을 실행하고 상태값을 만든다}
-  - {term: COSMOS, plain: 위성에 명령을 보내고 상태값을 보는 지상 관제 프로그램이다}
-  - {term: "42", plain: NOS3 안에서 위성의 궤도와 자세를 계산하는 프로그램이다. 디지털 트윈 궤도와 시각을 맞춘다}
-  - {term: 시각 차, plain: NOS3 위성 시계가 실제 시계보다 얼마나 앞서거나 늦는지다. 0.1초 안이면 정상이다}
+  - {term: 디지털 트윈, plain: 실제 시설을 소프트웨어로 재현한 것이다. 여기서는 망을 OMNeT++가 시뮬레이션하고 서버·DB는 실제 프로그램으로 실행한다}
+  - {term: M&S 시뮬레이션 / OMNeT++, plain: "모델링·시뮬레이션(M&S). 망의 장비·링크·지연을 계산하는 시뮬레이터가 OMNeT++다. [M&S 시뮬레이션 켜기]로 창을 띄우고 ▶▶로 실행한다"}
+  - {term: 실제 컨테이너, plain: 실제로 실행되는 서버 프로그램(Docker 컨테이너)이다. 초록 점으로 표시한다}
+  - {term: INET 시뮬레이션, plain: 프로그램 없이 OMNeT++가 모델로 시뮬레이션하는 장비다(스위치·라우터 등)}
+  - {term: Purdue 수준, plain: 제어 시스템 망을 외부(L5 사업자 WAN)에서 장비(L0)까지 수준별로 나눈 참조 모델이다. 수준 사이에 방화벽을 둔다}
+  - {term: DMZ, plain: 외부와 내부 사이의 중간 구역이다. 다른 기관의 연결은 여기까지만 허용한다}
+  - {term: 방화벽 허용·차단·연결, plain: 허용 = 통과시킨 패킷 수. 차단 = 폐기한 패킷 수. 연결 = 현재 열려 있는 연결 수}
+  - {term: 정책 흐름, plain: "출발·도착·프로토콜·포트로 정의한 연결 하나와 그 기대값(허용 또는 차단)이다. 실제로 보내 보고 기대값과 같은지 확인한다"}
+  - {term: 정상 운용 연결, plain: "업무에 필요해 허용한 연결이다. 보내 보고 도달하면 '연결됨', 도달하지 못하면 '연결 실패'다"}
+  - {term: 막아야 할 경로, plain: "정책상 차단해야 하는 연결이다. 보내 보고 방화벽이 차단하면 '차단', 통과하면 '차단 실패'다. 카드에는 차단에 실패했을 때의 영향을 적는다"}
+  - {term: 관측점, plain: 패킷을 기록하는 지점 10곳(WAN 코어·방화벽·지상국 안테나·위성 통신 탑재체·관제망 스위치)이다. 여기서 관측한 패킷이 패킷 탭에 나온다}
+  - {term: TTL, plain: 패킷의 남은 홉 수다. 라우터·방화벽을 지날 때마다 1씩 줄고 0이 되면 폐기된다}
+  - {term: 홉, plain: 패킷이 경유하는 라우터·방화벽 하나다. traceroute는 홉을 순서대로 보여 준다}
+  - {term: 앙각, plain: "지상국에서 본 위성의 고도각이다. 0° = 지평선, 90° = 천정(머리 위)"}
+  - {term: 방위, plain: "북에서 시계 방향으로 잰 수평 방향각이다. 90° = 동, 180° = 남, 270° = 서"}
+  - {term: 거리, plain: 지상국에서 위성까지의 직선거리다. 위성이 천정을 지날 때 가장 짧다}
+  - {term: 차폐각, plain: 지형·건물에 가려 교신하지 않는 것으로 정한 최소 앙각이다(여기서는 5°)}
+  - {term: 패스 / 교신 구간, plain: 위성이 지상국 가시 범위를 한 번 지나는 동안이다. 이때만 교신할 수 있다(보통 5~10분)}
+  - {term: AOS / LOS, plain: AOS = 위성이 차폐각 위로 올라와 교신이 시작되는 시각. LOS = 차폐각 아래로 내려가 교신이 끝나는 시각}
+  - {term: 직하점, plain: 위성 바로 아래 지표면의 점이다. 지도에서 위성 표시가 놓인 위치다}
+  - {term: 교신 가능 범위, plain: 지도의 점선 원이다. 직하점이 이 안에 있으면 지상국에서 위성이 차폐각보다 높게 보인다}
+  - {term: 지상 궤적, plain: 직하점이 지표면에 그리는 선이다. 지도에서 지난 구간은 흐리게 표시한다}
+  - {term: TC / TM, plain: TC(원격명령) = 지상에서 위성으로 송신하는 명령. TM(텔레메트리) = 위성이 송신하는 상태 정보}
+  - {term: CCSDS, plain: 우주 기관들이 공동으로 쓰는 우주 데이터 통신 표준이다. 명령과 텔레메트리를 전송 프레임에 담는다}
+  - {term: SDLS / CryptoLib, plain: "SDLS는 명령·텔레메트리 프레임에 인증과 암호화를 적용하는 CCSDS 표준이고, CryptoLib은 그 구현체(NASA)다. 이 테스트베드의 기본 설정은 인증과 암호화를 적용하지 않는다"}
+  - {term: NOS3, plain: NASA가 공개한 소형 위성 시뮬레이터다. 비행 소프트웨어(cFS)와 장치 모델을 함께 실행한다}
+  - {term: cFS, plain: NASA의 위성 비행 소프트웨어 프레임워크다. 위성에서 명령을 처리하고 텔레메트리를 생성한다}
+  - {term: COSMOS, plain: 위성에 명령을 송신하고 텔레메트리를 표시하는 지상 관제 소프트웨어다}
+  - {term: "42", plain: NOS3에서 위성의 궤도와 자세를 계산하는 동역학 시뮬레이터다. 망 트윈과 같은 궤도·시각으로 실행한다(따라가기)}
+  - {term: 시각 차, plain: NOS3 위성 시각과 실제 시각의 차이다. 0.1초 이내면 정상이다}
+  - {term: 망 연결, plain: 컨테이너가 망 트윈(OMNeT++)에 연결된 상태다. 끊기면 그 컨테이너의 패킷이 망을 지나지 못한다}
+  - {term: 따라가기, plain: "새 실행(▶▶)이 시작되면 NOS3를 그 궤도 시각에 맞춰 다시 시작하고, 교신 중 앙각이 8°를 넘으면 텔레메트리 송신을 켜는 자동 절차다"}
+  - {term: 대역 내 / 대역 외, plain: "명령이 가는 두 경로다. 대역 내 = 임무관제에서 관제망을 지나 COSMOS로 가는 경로(방화벽과 관측점을 지난다). 대역 외 = docker exec처럼 망을 거치지 않는 관리 경로(방화벽과 관측점을 지나지 않는다)"}
+  - {term: IT / OT, plain: IT = 사무·업무용 시스템과 망. OT = 장비를 제어하는 운영기술 시스템(PLC·지상국 장비 등)}
+  - {term: RF / S밴드, plain: RF = 무선 송수신 장비. S밴드 = 위성 교신에 쓰는 2~4 GHz 주파수 대역}
+  - {term: SPARTA, plain: 우주 시스템 공격 전술·기법 체계다(The Aerospace Corporation). 막아야 할 경로마다 대응하는 기법 번호를 붙였다}
+  - {term: pcap, plain: "관측점에서 기록한 패킷 캡처 파일 형식이다. 패킷 탭의 [pcap 받기]로 받아 Wireshark로 연다"}
+  - {term: 셸, plain: 컨테이너 안에서 명령을 실행하는 터미널이다. 셸 탭에서 연다}
+  - {term: 해시값(SHA-256), plain: 파일 내용에서 계산한 고정 길이 값이다. 내용이 조금만 달라도 값이 달라져서 두 파일이 같은지 대조할 때 쓴다}
+  - {term: 평문 / 복호, plain: 평문 = 보호(인증·암호화)를 적용하기 전의 원본. 복호 = 보호를 해제해 원본으로 되돌리는 것}
+  - {term: MID, plain: cFS 메시지 식별자(Message ID)다. 명령·텔레메트리 패킷 종류마다 다르다}
+  - {term: 운용 형상, plain: 위성 운용에 사용하도록 승인된 소프트웨어 버전과 설정의 기록이다}
+  - {term: PK / FK / XR, plain: "데이터 탭 ERD의 표기다. PK = 기본키, FK = 같은 DB의 다른 테이블을 참조하는 외래키, XR = 다른 기관 DB와 같은 값으로 대응하는 열"}
 
 # NOS3 연계 단계. 키 = 흐름@관측점(console.yaml nos3: up·down과 같다)
-#   title = 구간(보내는 곳 → 받는 곳), spec = 프로토콜·내용, from/to = 그래프 노드
-#   view = 이 관측점을 현실에서 누가 볼 수 있나: ground(지상 관측점, 지상국이 볼 수 있다) · sim(시뮬레이터만 안다, 위성 탑재)
-#   expected_drop = 줄어드는 것이 정상인 까닭(있을 때만)
+#   title = 구간(송신 측 → 수신 측), spec = 프로토콜·내용, from/to = 그래프 노드
+#   view = 이 관측점을 현실에서 누가 관측할 수 있나: ground(지상 관측점) · sim(시뮬레이터만, 위성 탑재)
+#   expected_drop = 감소가 정상인 이유(있을 때만)
 nos3_steps:
-  "O7@jn_sup": {title: 관제실 → COSMOS, spec: "TCP 7701 · 운용자 명령(한 줄)", from: jn-mcs, to: jn-gsw, view: ground}
+  "O7@jn_sup": {title: 임무관제(MCS) → COSMOS, spec: "TCP 7701 · 운용자 명령(텍스트 한 줄)", from: jn-mcs, to: jn-gsw, view: ground}
   "C1@jn_ctl": {title: COSMOS → CryptoLib, spec: "UDP 6010 · TC 패킷(평문)", from: jn-gsw, to: jn-crypto, view: ground}
-  "S3@space": {title: CryptoLib → 지상국 RF, spec: "UDP 8010 · TC 전송 프레임(SDLS 보호)", from: jn-crypto, to: jn-gs-rf, view: ground}
-  "S3@sat": {title: 위성 RF → NOS3 위성 무선, spec: "UDP 8010 · TC 전송 프레임", from: jn-sat-rf, to: jn-nos3, view: sim}
-  "S4@sat": {title: NOS3 위성 무선 → 위성 RF, spec: "UDP 8011 · TM 전송 프레임", from: jn-nos3, to: jn-sat-rf, view: sim}
-  "S4@space": {title: 지상국 RF → CryptoLib, spec: "UDP 8011 · TM 전송 프레임", from: jn-gs-rf, to: jn-crypto, view: ground, expected_drop: 패스 중에만 수신}
+  "S3@space": {title: CryptoLib → 지상국 RF, spec: "UDP 8010 · TC 전송 프레임(SDLS 헤더, 인증·암호화 미적용)", from: jn-crypto, to: jn-gs-rf, view: ground}
+  "S3@sat": {title: 위성 통신 탑재체 → NOS3 위성 무선, spec: "UDP 8010 · TC 전송 프레임", from: jn-sat-rf, to: jn-nos3, view: sim}
+  "S4@sat": {title: NOS3 위성 무선 → 위성 통신 탑재체, spec: "UDP 8011 · TM 전송 프레임", from: jn-nos3, to: jn-sat-rf, view: sim}
+  "S4@space": {title: 지상국 RF → CryptoLib, spec: "UDP 8011 · TM 전송 프레임", from: jn-gs-rf, to: jn-crypto, view: ground, expected_drop: 교신 중에만 수신}
   "C2@jn_ctl": {title: CryptoLib → COSMOS, spec: "UDP 6011 · TM 패킷(복호)", from: jn-crypto, to: jn-gsw, view: ground}
 
-# 시점: 화면의 값을 현실에서 누가 알 수 있는지
-views:
-  sim: {name: 시뮬레이터, plain: 디지털 트윈만 아는 값이다. 현실의 지상국은 직접 볼 수 없다(위성의 진짜 위치·위성 탑재 관측점)}
-  ground: {name: 지상국, plain: 고흥 지상국과 지상 관측점에서 보거나 계산할 수 있는 값이다(앙각·방위·다음 패스·지상 패킷)}
-  sat: {name: 위성 보고, plain: 위성이 텔레메트리로 보내 온 값이다. 지상국이 받은 뒤에야 알며 받은 때 기준이다}
-
-# NOS3 명령 쉬운 이름. 키 = 명령 이름 끝부분
-nos3_commands:
-  NOOP: 연결 확인(아무 동작 없이 응답만)
-  RESET_COUNTERS: 집계 숫자 초기화
-  ENABLE_OUTPUT: 텔레메트리 내려보내기 켜기
-  RESUME_OUTPUT: 텔레메트리 내려보내기 다시 시작
-  PAUSE_OUTPUT: 텔레메트리 내려보내기 잠시 멈춤
-  DISABLE_OUTPUT: 텔레메트리 내려보내기 끄기
-  ENABLE: 장치 켜기
-  DISABLE: 장치 끄기
-
-# NOS3 프로그램(앱)·장치 쉬운 이름. 키 = 텔레메트리 이름 앞부분(COSMOS 대상 또는 패킷 이름 머리)
-nos3_apps:
-  CFE_ES: {name: 실행 관리자, group: 위성 컴퓨터}
-  CFE_SB: {name: 내부 메시지 우체국, group: 위성 컴퓨터}
-  CFE_TBL: {name: 설정표 관리, group: 위성 컴퓨터}
-  CFE_TIME: {name: 위성 시계, group: 위성 컴퓨터}
-  CFE_EVS: {name: 사건 기록, group: 위성 컴퓨터}
-  CI: {name: 명령 수신기, group: 통신}
-  TO: {name: 텔레메트리 송신기, group: 통신}
-  GENERIC_RADIO: {name: 위성 무선기, group: 통신}
-  CF: {name: 파일 전송, group: 자료 관리}
-  DS: {name: 자료 저장기, group: 자료 관리}
-  FM: {name: 파일 관리자, group: 자료 관리}
-  LC: {name: 자동 감시 규칙, group: 운용}
-  SC: {name: 예약 명령 실행기, group: 운용}
-  SCH: {name: 일정표(스케줄러), group: 운용}
-  HK: {name: 상태 모음, group: 운용}
-  HS: {name: 건강 감시, group: 운용}
-  MGR: {name: 운용 모드 관리자, group: 운용}
-  GENERIC_EPS: {name: 전원 장치(배터리·태양전지), group: 전원}
-  NOVATEL_OEM615: {name: GPS 수신기, group: 위치}
-  GENERIC_IMU: {name: 관성 센서(자이로), group: 자세}
-  GENERIC_MAG: {name: 자력계, group: 자세}
-  GENERIC_CSS: {name: 태양 센서(거친), group: 자세}
-  GENERIC_FSS: {name: 태양 센서(정밀), group: 자세}
-  GENERIC_STAR_TRACKER: {name: 별 추적기, group: 자세}
-  GENERIC_REACTION_WHEEL: {name: 반작용 휠, group: 자세}
-  GENRW: {name: 반작용 휠, group: 자세}
-  GENERIC_TORQUER: {name: 자기 토커, group: 자세}
-  GENERIC_ADCS: {name: 자세 제어기, group: 자세}
-  GENERIC_THRUSTER: {name: 추력기, group: 자세}
-  ARDUCAM: {name: 카메라, group: 임무 장비}
-  SAMPLE: {name: 예제 장치, group: 임무 장비}
-
-# DB 값 쉬운 말(데이터 탭의 상태 칸)
-db_values:
-  PASS: 합격
-  FAIL: 불합격
-  APPROVED: 승인
-  REJECTED: 반려
-  REGISTERED: 등록됨
-  REQUESTED: 요청함
-  ACCEPTED: 수락함
-  RUNNING: 시험 중
-  COMPLETED: 완료
-  RESULT_REGISTERED: 결과 등록됨
-  RELEASED: 릴리스됨
-  HANDED_OFF: 인계함
-  HANDOFF_ACCEPTED: 인수 완료
-  RECEIVED: 받음
-  VERIFIED: 검증됨
-  STAGED: 운용 대기
-  ACTIVE: 운용 중
-  RETIRED: 사용 끝남
-  GOOD: 정상
-  SUSPECT: 의심
+# 콘솔 전용 사전은 explain.yaml 밖에 둔다: views·nos3_commands·db_values → console/static/plain_text.js, nos3_apps → nos3_apps.js. Qtenv는 읽지 않는다.
 
 # Qtenv 범례(왼쪽 위 상자). [글자색, 문장]
 qtenv_legend:
-  - ["#24292F", "읽는 법: 장비에 마우스를 올리면 그 장비가 하는 일을 쉬운 말로 보여 준다. 판 색은 망의 층(바깥 L4 → 장비 쪽 L0)이다"]
-  - ["#1F6FEB", "선 색: 파랑 = 업무 요청(HTTP 443) · 초록 = DB(PostgreSQL 5432) · 보라 = 장비·위성 명령(CCSDS·Modbus·안테나)"]
-  - ["#CF222E", "빨강 = 방화벽이 막은 패킷. 방화벽 글자 '허용·차단·연결'은 통과시킨 수·버린 수·열린 연결 수다"]
-  - ["#1A7F37", "초록 글씨와 점 = 실제로 돌아가는 서버 프로그램(Docker). 회색 글씨 = 시뮬레이터가 흉내만 내는 장비"]
-  - ["#E16F24", "주황 점선 = 지상국과 위성 사이 전파. 위성 글자: 어느 방향 하늘에 몇 도 높이로 떠 있는지, 지금 교신 가능한지"]
+  - ["#24292F", "장비에 마우스를 올리면 역할과 정상 상태를 보여 준다. 판 색은 Purdue 수준(L5 사업자 WAN → L0 우주 구간)이다"]
+  - ["#1F6FEB", "선 색: 파랑 = 업무 요청(HTTP 443) · 초록 = DB(PostgreSQL 5432) · 보라 = OT·위성 명령(CCSDS·Modbus·안테나 지향)"]
+  - ["#CF222E", "빨강 = 방화벽이 차단한 패킷. 방화벽 옆 '허용·차단·연결' = 통과 패킷 수·폐기 패킷 수·열린 연결 수"]
+  - ["#1A7F37", "초록 글자와 점 = 실제 컨테이너(Docker). 회색 글자 = OMNeT++가 시뮬레이션하는 장비"]
+  - ["#E16F24", "주황 점선 = 지상국–위성 S밴드 링크. 위성 옆 글자 = 방위·앙각과 교신 가능 여부"]
 
 # 정책 흐름의 설계 근거(공급망 보안). 판단 문서: docs/design/reviews/2026-11-18-architecture-assessment.md §4
-# principles: 차단 흐름이 지키는 원칙. flows: 흐름마다 공급망 단계(stage)와 까닭(why), 차단이면 원칙 번호(p)
+# principles: 막아야 할 경로를 차단하는 근거가 되는 원칙. flows: 흐름마다 공급망 단계(stage)와 이유(why),
+#   막아야 할 경로(차단)면 원칙 번호(p)와 차단에 실패했을 때의 영향(impact, 한 문장. 영향만 쓰고 공격 절차는 쓰지 않는다)
 principles:
-  "1": {name: 승인 우회 금지, plain: 개발 → 제조 시험 → 개발 승인 → 운용의 순서를 건너뛰는 연결은 막는다}
-  "2": {name: 밀어 넣기 금지, plain: 바깥이나 DMZ가 안쪽으로 연결을 시작할 수 없다. 안쪽이 DMZ에서 가져온다}
-  "3": {name: IT → OT 침투 금지, plain: 업무망(L4)에서 제어 장비·지상국(L1~L0)으로 닿지 않는다}
-  "4": {name: 위성 명령은 보안 장치를 거친다, plain: 관제가 위성에 직접 보내지 않고 COSMOS도 암호기(CryptoLib)를 건너뛰지 않는다}
-  "5": {name: 침해된 내부 호스트 가정, plain: 대전 사무망의 공격자 PC가 다른 사이트를 사칭하지 못한다}
+  "1": {name: 승인 우회 금지, plain: 개발 → 제조·시험 → 개발 승인 → 운용의 순서를 건너뛰는 연결을 차단한다}
+  "2": {name: DMZ 우회 금지, plain: "기관 간 전달은 DMZ를 경유한다. 외부나 DMZ는 내부로 연결을 시작할 수 없고(내부 서버가 DMZ에서 가져온다), 내부도 다른 기관으로 직접 연결하지 않는다"}
+  "3": {name: IT → OT 침투 금지, plain: 업무망·운영 관리망(L4~L3)에서 감시·제어 장비(L2~L1)로 연결을 시작할 수 없다. 제어기가 외부로 나가는 연결도 차단한다}
+  "4": {name: 위성 명령은 보안 장치를 거친다, plain: "임무관제(MCS)는 위성에 직접 송신하지 않고, COSMOS는 CryptoLib을 우회하지 않는다"}
+  "5": {name: 침해된 내부 호스트 가정, plain: "개발기관 업무망 PC(업무 요청 단말·공격자 호스트)가 침해됐다고 가정하고, 이 PC에서 다른 기관 DMZ로 가는 직접 연결을 차단한다"}
+# 정책표 묶음: 위성이 개발 → 시험 입고 → 지상 시험 → 배포 → 운용 → 우주 링크로 가는 단계.
+# 단계마다 정상 운용 연결(허용)과 막아야 할 경로(차단)를 함께 둔다. P1–P4는 운용 단계(설계 05)다.
 stages:
-  - {key: dev, name: 대전 개발 안}
-  - {key: dev2mfg, name: "개발 → 제조(입고)"}
-  - {key: mfg, name: 경남 제조·시험 안}
-  - {key: mfg2dev, name: "제조 → 개발(결과)"}
-  - {key: dev2ops, name: "개발 → 운용(릴리스)"}
-  - {key: ops, name: 전남 운용 안}
-  - {key: ground, name: 지상국 → 위성}
-  - {key: nos3, name: NOS3 위성 연계}
-  - {key: block, name: 막아야 하는 길}
+  - {key: dev, name: "개발", plain: "개발기관이 비행·지상 소프트웨어를 개발하고 배포본을 승인한다"}
+  - {key: intake, name: "시험 입고(개발 → 제조)", plain: "승인 전 배포본을 시험 DMZ로 전달하고 내부 시험 업무 서버가 DMZ에서 가져온다. 시험 결과는 DMZ를 거쳐 개발기관에 통지된다"}
+  - {key: ground_test, name: "지상 시험(P1)", plain: "위성 시험 관제(CCS)가 시험장비(EGSE)로 시험 대상 위성에 명령하고 열진공 챔버를 운전한다"}
+  - {key: release, name: "배포(개발 → 운용)", plain: "승인된 배포본을 릴리스 DMZ로 전달하고 운용 업무 서버가 가져와 인수한다"}
+  - {key: operations, name: "위성 운용(P2–P4)", plain: "임무관제가 운용 형상을 확인하고 지상국 장비와 COSMOS로 위성에 명령을 송신하며 텔레메트리를 수신한다"}
+  - {key: space_link, name: "우주 링크(교신 중에만)", plain: "위성이 지상국 가시 범위를 지나는 동안만 열리는 지상국 RF ↔ 위성 구간이다. 교신 구간 밖에서는 결과를 내지 않는다"}
 flows:
-  F0a: {stage: dev, why: 직원이 개발 업무 서버에 패키지 등록·승인을 요청한다}
-  F0b: {stage: dev, why: 개발 업무 서버가 패키지 파일을 보관소에 저장·조회한다}
-  F0c: {stage: dev, why: 개발 업무 서버가 장부(DB)에 기록한다}
-  F1: {stage: dev2mfg, why: 시험 요청을 제조기관의 입고 창구(DMZ)로 보낸다. 안쪽 서버로는 직접 못 간다}
-  F2a: {stage: dev2mfg, why: 입고 창구가 개발 보관소에서 시험할 파일을 받아 온다(지문 확인 전 단계)}
-  F2b: {stage: mfg, why: 안쪽 시험 서버가 입고 창구에서 파일을 가져온다(끌어오기). 창구가 안으로 밀어 넣지 않는다}
-  F3a: {stage: mfg, why: 시험 서버가 검사를 통과한 입력과 시험 증거를 보관한다}
-  F3b: {stage: mfg, why: 시험 서버가 시험 장부(DB)에 요청·결과·측정값을 기록한다}
-  F4: {stage: mfg2dev, why: 입고 창구가 시험 결과를 개발 업무 서버에 알린다}
-  F6a: {stage: dev2ops, why: 승인된 릴리스를 운용기관 릴리스 창구(DMZ)에 알린다}
-  F6b: {stage: dev2ops, why: 릴리스 창구가 개발 보관소에서 배포본을 받아 온다}
-  F6c: {stage: ops, why: 운용 서버가 릴리스 창구에서 배포본을 가져온다(끌어오기)}
-  F6d: {stage: ops, why: 운용 서버가 인수한 배포본을 보관한다}
-  F6e: {stage: ops, why: 운용 서버가 인수·운용 형상을 장부(DB)에 기록한다}
-  F7: {stage: dev2ops, why: 릴리스 창구가 인수 확인을 개발 업무 서버에 돌려준다}
-  O1: {stage: mfg, why: 시험 관제(CCS)가 시험 서버에서 시험 절차를 가져오고 원시 결과를 올린다}
-  O2: {stage: mfg, why: 시험 관제가 시험장비(EGSE)로 시험대 위성에 명령한다}
-  O3: {stage: mfg, why: 시설 감시(SCADA)가 열진공 챔버 압력·온도를 읽는다}
-  O4: {stage: ops, why: 임무관제가 승인된 운용 형상을 조회한다}
-  O5: {stage: ground, why: 임무관제가 지상국 신호 처리기(FEP)로 위성 명령을 보낸다}
-  O6: {stage: ground, why: 궤도 계산실이 안테나 조종기에 지향 방향을 보낸다}
-  O7: {stage: nos3, why: 운용자 명령이 관제실에서 NOS3 지상 SW(COSMOS) 명령 중계로 간다}
-  S1: {stage: ground, why: 지상국이 위성에 명령(TC)을 쏜다. 위성이 보이고 안테나가 맞을 때만 닿는다}
-  S2: {stage: ground, why: 위성이 상태값(TM)과 비컨을 지상국에 보낸다}
-  C1: {stage: nos3, why: COSMOS가 명령을 암호기(CryptoLib)로 넘긴다}
-  C2: {stage: nos3, why: 암호기가 풀어 낸 위성 상태값을 COSMOS로 넘긴다}
-  S3: {stage: nos3, why: 암호기가 보호한 명령 프레임이 우주 링크로 위성에 간다}
-  S4: {stage: nos3, why: 위성 상태값 프레임이 우주 링크로 지상국에 온다}
-  N1: {stage: block, p: "2", why: 개발기관이 제조기관 안쪽 업무 서버에 직접 요청한다(입고 창구 우회)}
-  N2: {stage: block, p: "2", why: 제조기관 안쪽이 바깥 사이트로 직접 나간다(정보 유출 경로)}
-  N3: {stage: block, p: "1", why: 개발기관이 제조기관의 시험 증거를 직접 고친다}
-  N4: {stage: block, p: "2", why: 운용기관 안쪽이 개발기관으로 직접 나간다}
-  N5: {stage: block, p: "5", why: 개발기관의 일반 PC가 협력기관 창구에 직접 접속한다}
-  N6: {stage: block, p: "1", why: 입고 창구에서 시험 관제로 바로 간다(검사 전 파일이 시험장으로)}
-  N7: {stage: block, p: "3", why: 업무 서버가 시설 제어기(PLC)를 직접 조작한다}
-  N8: {stage: block, p: "3", why: 개발기관이 지상국 장비에 직접 명령한다}
-  N9: {stage: block, p: "3", why: 제어기가 바깥으로 나간다(감염된 PLC의 지휘 통신)}
-  N10: {stage: block, p: "2", why: DMZ 창구가 안쪽 시험 서버로 밀어 넣는다}
-  N11: {stage: block, p: "4", why: 관제가 지상국을 건너뛰고 위성에 직접 명령한다}
-  N12: {stage: block, p: "4", why: 지상 SW가 암호기를 건너뛰고 위성에 평문 명령을 보낸다}
-  N13: {stage: block, p: "1", why: 개발기관이 제조사 입고 검사·시험을 건너뛰고 시험대 위성(EGSE)에 직접 올린다}
-  N14: {stage: block, p: "1", why: 제조기관이 개발기관 승인 없이 운용기관에 배포본을 넘긴다}
-  N15: {stage: block, p: "5", why: 침해된 대전 PC가 제조기관에 위조 시험 요청·위조 패키지를 보낸다}
-  N16: {stage: block, p: "5", why: 침해된 대전 PC가 운용기관에 위조 배포본을 넣는다}
-  N17: {stage: block, p: "3", why: 사무망에서 위성 관제 프로그램(COSMOS)에 직접 명령한다}
-  N18: {stage: block, p: "4", why: 침해된 사무망 PC가 지상국 전단 처리기에 원격명령을 넣는다(관제·암호기 우회)}
-  N19: {stage: block, p: "3", why: 침해된 사무망 PC가 제조기관 시험장 제어기를 조작한다(시험 조건을 바꿔 결과를 속임)}
+  F0a: {stage: dev, why: 직원이 개발 업무 서버에 배포본 등록·승인을 요청한다}
+  F0b: {stage: dev, why: 개발 업무 서버가 배포본 파일을 개발 파일 저장소에 저장·조회한다}
+  F0c: {stage: dev, why: 개발 업무 서버가 개발 DB에 기록한다}
+  F1: {stage: intake, why: 개발 업무 서버가 시험 요청을 시험 DMZ 중계로 송신한다. 내부 서버로는 직접 송신할 수 없다}
+  F2a: {stage: intake, why: 시험 DMZ 중계가 개발 파일 저장소에서 시험 대상 파일을 수신한다(해시값 대조 전)}
+  F2b: {stage: intake, why: 시험 업무 서버가 시험 DMZ 중계에서 파일을 가져온다. DMZ는 내부로 연결을 시작하지 않는다}
+  F3a: {stage: ground_test, why: 시험 업무 서버가 검증을 통과한 입력과 시험 증거를 보관한다}
+  F3b: {stage: ground_test, why: 시험 업무 서버가 시험 DB에 요청·결과·측정값을 기록한다}
+  F4: {stage: intake, why: 시험 DMZ 중계가 시험 결과를 개발 업무 서버에 통지한다}
+  F6a: {stage: release, why: 개발 업무 서버가 승인된 릴리스를 릴리스 DMZ 중계에 통지한다}
+  F6b: {stage: release, why: 릴리스 DMZ 중계가 개발 파일 저장소에서 배포본을 수신한다}
+  F6c: {stage: release, why: 운용 업무 서버가 릴리스 DMZ 중계에서 배포본을 가져온다}
+  F6d: {stage: release, why: 운용 업무 서버가 인수한 배포본을 보관한다}
+  F6e: {stage: release, why: 운용 업무 서버가 인수 기록과 운용 형상을 운용 DB에 기록한다}
+  F7: {stage: release, why: 릴리스 DMZ 중계가 인수 확인을 개발 업무 서버에 송신한다}
+  O1: {stage: ground_test, why: 위성 시험 관제(CCS)가 시험 업무 서버에서 시험 절차를 수신하고 원시 결과를 송신한다}
+  O2: {stage: ground_test, why: 위성 시험 관제(CCS)가 시험장비(EGSE)를 통해 시험 대상 위성에 명령한다}
+  O3: {stage: ground_test, why: 시설 SCADA가 열진공 챔버의 압력·온도를 읽는다}
+  O4: {stage: operations, why: 임무관제(MCS)가 승인된 운용 형상을 조회한다}
+  O5: {stage: operations, why: 임무관제(MCS)가 지상국 전단처리기(FEP)로 위성 명령을 송신한다}
+  O6: {stage: operations, why: 비행역학(FDS)이 안테나 제어기(ACU)에 지향 방향을 송신한다}
+  O7: {stage: operations, why: 임무관제(MCS)가 대역 내 명령 경로로 COSMOS에 운용자 명령을 송신한다}
+  S1: {stage: space_link, why: 지상국 전단처리기(FEP)가 위성 본체(OBC)에 명령(TC)을 송신한다. 위성이 가시 범위에 있고 안테나가 지향할 때만 도달한다}
+  S2: {stage: space_link, why: 위성 본체(OBC)가 텔레메트리(TM)와 비컨을 지상국 전단처리기(FEP)에 송신한다}
+  C1: {stage: operations, why: COSMOS가 명령을 CryptoLib에 전달한다}
+  C2: {stage: operations, why: CryptoLib이 복호한 텔레메트리를 COSMOS에 전달한다}
+  S3: {stage: space_link, why: CryptoLib이 보안 처리한 명령 프레임이 지상국 RF를 거쳐 NOS3 위성 무선에 도달한다}
+  S4: {stage: space_link, why: NOS3 위성 무선이 송신한 텔레메트리 프레임이 지상국 RF를 거쳐 CryptoLib에 도달한다}
+  # why = 이 연결이 무엇인가(출발 노드가 도착 노드에 하는 일). 장비 이름은 topology.yaml의 label을 쓴다.
+  # impact = 차단에 실패했을 때의 영향 한 문장(정책 표 카드의 머리, 셸 공격자 자리의 경로 줄).
+  #   누가 무엇을 할 수 있게 되는지 쓴다. 비유(길·통로)는 쓰지 않는다. 지역 이름 대신 기관(개발기관·제조·시험기관·운용기관)을 쓴다.
+  # 막아야 할 경로의 touches = 차단에 실패했을 때 시나리오 탭에서 확인하는 곳:
+  #   dt = 불일치 판정의 배포본 불일치(A), impact = 영향 판정(계획에 없는 명령), none = 대조 대상 없음(차단 기록으로만 확인)
+  N1: {stage: intake, p: "2", touches: dt, why: 개발 업무 서버가 시험 업무 서버에 직접 요청한다(DMZ 우회),
+       impact: 개발기관이 침해되면 공격자가 DMZ를 우회해 시험 업무 서버에 직접 접근할 수 있다}
+  N2: {stage: intake, p: "2", touches: none, why: 시험 업무 서버가 개발 파일 저장소로 직접 연결한다(DMZ 우회),
+       impact: 시험 자료가 DMZ 기록 없이 외부로 유출될 수 있다}
+  N3: {stage: ground_test, p: "1", touches: dt, why: 개발 업무 서버가 시험 파일 저장소의 시험 증거에 직접 접근한다,
+       impact: 개발기관이 시험 증거를 변조할 수 있어 시험 결과와 승인을 신뢰할 수 없다}
+  N4: {stage: release, p: "2", touches: none, why: 운용 업무 서버가 개발 업무 서버로 직접 연결한다(DMZ 우회),
+       impact: 운용기관 내부 자료가 DMZ 기록 없이 개발기관으로 유출될 수 있다}
+  N5: {stage: intake, p: "5", touches: dt, why: 업무 요청 단말이 시험 DMZ 중계에 직접 접속한다,
+       impact: 개발 업무 서버에 기록되지 않은 시험 요청이 업무망 PC에서 시험 DMZ 중계로 전달될 수 있다}
+  N6: {stage: ground_test, p: "1", touches: dt, why: 시험 DMZ 중계가 위성 시험 관제(CCS)에 직접 연결한다(입고 검사 우회),
+       impact: 입고 검사를 거치지 않은 파일이 위성 시험 관제(CCS)에 전달돼 미검증 소프트웨어로 시험이 수행될 수 있다}
+  N7: {stage: ground_test, p: "3", touches: none, why: 시험 업무 서버가 열진공 챔버 PLC에 직접 접속한다(Modbus/TCP),
+       impact: 업무 서버에서 열진공 챔버의 압력·온도 설정을 변경할 수 있어 시험 조건을 신뢰할 수 없다}
+  N8: {stage: operations, p: "3", touches: impact, why: 개발 업무 서버가 지상국 전단처리기(FEP)에 직접 명령한다,
+       impact: 임무관제를 거치지 않은 명령이 개발기관에서 지상국 전단처리기(FEP)를 통해 위성에 송신될 수 있다}
+  N9: {stage: ground_test, p: "3", touches: none, why: 열진공 챔버 PLC가 외부로 연결을 시작한다(감염된 PLC의 외부 통신),
+       impact: 감염된 PLC가 외부 서버와 통신해 공격자의 원격 제어가 유지될 수 있다}
+  N10: {stage: intake, p: "2", touches: dt, why: 시험 DMZ 중계가 시험 업무 서버로 연결을 시작한다(DMZ에서 내부로 전송),
+        impact: DMZ가 침해되면 공격자가 선택한 파일이 시험 업무 서버에 전달될 수 있다(정상 절차는 내부 서버가 DMZ에서 가져오는 방식이다)}
+  N11: {stage: operations, p: "4", touches: impact, why: 임무관제(MCS)가 지상국을 우회해 위성에 직접 명령한다,
+        impact: 임무관제 명령이 지상국을 거치지 않고 위성에 도달해 지상국에 송신 기록이 남지 않는다}
+  N12: {stage: operations, p: "4", touches: impact, why: COSMOS가 CryptoLib을 우회해 NOS3 위성 무선에 직접 명령한다,
+        impact: 보안 처리를 거치지 않은 COSMOS 명령이 위성에 도달할 수 있다}
+  N13: {stage: ground_test, p: "1", touches: dt, why: 개발 업무 서버가 입고 검사와 시험을 우회해 시험장비(EGSE)에 직접 연결한다,
+        impact: 입고 검사와 시험을 거치지 않은 소프트웨어가 시험장비(EGSE)를 통해 시험 대상 위성에 적재될 수 있다}
+  N14: {stage: release, p: "1", touches: dt, why: 시험 업무 서버가 개발기관의 승인 없이 릴리스 DMZ 중계에 배포본을 전달한다,
+        impact: 미승인 배포본이 릴리스 DMZ 중계에 전달돼 승인본과 다른 소프트웨어가 운용에 사용될 수 있다}
+  N15: {stage: intake, p: "5", touches: dt, why: 침해된 업무망 PC가 시험 DMZ 중계에 위조 시험 요청을 송신한다,
+        impact: 위조 시험 요청이 시험 DMZ 중계에 접수돼 승인되지 않은 입력으로 시험이 수행될 수 있다(수신 서버가 자리표시자라 이 테스트베드에서는 연결 여부만 확인한다)}
+  N16: {stage: release, p: "5", touches: dt, why: 침해된 업무망 PC가 릴리스 DMZ 중계에 위조 배포본을 송신한다,
+        impact: 위조 배포본이 릴리스 DMZ 중계에 전달돼 승인본과 다른 소프트웨어가 위성 운용에 사용될 수 있다(수신 서버가 자리표시자라 이 테스트베드에서는 연결 여부만 확인한다)}
+  N17: {stage: operations, p: "3", touches: impact, why: 침해된 업무망 PC가 COSMOS에 직접 명령한다,
+        impact: 계획에 없는 명령이 업무망 PC에서 COSMOS를 거쳐 위성에 송신되고 그 결과가 텔레메트리에 나타난다}
+  N18: {stage: operations, p: "4", touches: impact, why: 침해된 업무망 PC가 지상국 전단처리기(FEP)에 위성 명령을 송신한다(임무관제·CryptoLib 우회),
+        impact: 임무관제와 CryptoLib을 거치지 않은 위성 명령이 지상국 전단처리기(FEP)를 통해 송신될 수 있다}
+  N19: {stage: ground_test, p: "3", touches: none, why: 침해된 업무망 PC가 열진공 챔버 PLC에 접속한다(시험 조건 변조),
+        impact: 업무망 PC에서 열진공 챔버 PLC 설정을 변경할 수 있어 시험 조건과 결과를 신뢰할 수 없다}
 
-# SPARTA(The Aerospace Corporation, 우주 시스템 공격 전술·기법 목록)와의 대응. 차단 흐름이 어떤 공격 기법을 막는지 적는다.
+# SPARTA(The Aerospace Corporation, 우주 시스템 공격 전술·기법 체계)와의 대응. 차단 흐름이 어떤 공격 기법에 대응하는지 적는다.
 # 기법 번호·이름은 MITRE D3FEND의 SPARTA 재게시본으로 확인했다(2026-11-18). sparta.aerospace.org는 TLS 인증서 오류로 직접 확인하지 못했다.
-# tactics: 기법 번호 앞부분 → 전술. techniques: 번호 → 원래 이름(en)·쉬운 말(ko). flows: 차단 흐름 → 막는 기법들.
-# attacks: 공격자 호스트(atk-it)가 밟는 단계. flow가 있으면 그 차단 흐름 판정이 곧 "이 단계가 막혔나"다.
+# tactics: 기법 번호 앞부분 → 전술. techniques: 번호 → 원래 이름(en)·한국어 설명(ko). flows: 차단 흐름 → 대응 기법들.
+# attacks: 공격자 호스트(atk-it)의 공격 단계. flow가 있으면 그 차단 흐름의 결과가 이 단계의 차단 여부다.
 sparta:
   source: SPARTA(The Aerospace Corporation) 기법
   url: https://sparta.aerospace.org/technique/{id}/
-  attacker: atk-it   # 아래 attacks를 밟는 공격자 호스트
-  tactics: {REC: 정찰, IA: 초기 침투, EX: 실행, PER: 지속, LM: 측면 이동, EXF: 유출, DE: 방어 회피, IMP: 영향}
+  attacker: atk-it   # 아래 attacks를 수행하는 공격자 호스트
+  tactics: {REC: 정찰, IA: 초기 접근, EX: 실행, PER: 지속, LM: 측면 이동, EXF: 유출, DE: 방어 회피, IMP: 영향}
   techniques:
-    REC-0003: {en: Gather Spacecraft Communications Information, ko: 위성 통신 정보 수집(지상국·명령 경로 알아내기)}
-    REC-0008.04: {en: "Gather Supply Chain Information: Business Relationships", ko: 공급망 정보 수집 — 기관 사이 관계 알아내기}
-    IA-0001.02: {en: "Compromise Supply Chain: Software Supply Chain", ko: 공급망 침해 — 소프트웨어 배포 경로에 위조본 넣기}
-    IA-0007.02: {en: "Compromise Ground System: Malicious Commanding via Valid GS", ko: 지상 시스템 침해 — 정상 지상국을 통해 악성 명령 보내기}
-    IA-0009.01: {en: "Trusted Relationship: Mission Collaborator", ko: 신뢰 관계 악용 — 협력기관 연결 타고 들어오기}
-    IA-0012: {en: Assembly, Test, and Launch Operation Compromise, ko: 조립·시험·발사(ATLO) 단계 침해 — 시험장 장비로 위성에 닿기}
-    EX-0001.01: {en: "Replay: Command Packets", ko: 재전송 — 가로챈 원격명령을 다시 보내기}
-    EX-0014: {en: Spoofing, ko: 위조 — 가짜 입력을 진짜처럼 넣기}
-    EXF-0008: {en: Compromised Developer Site, ko: 개발기관 침해로 자료 빼내기}
-    EXF-0009: {en: Compromised Partner Site, ko: 협력기관 경로로 자료 빼내기}
-    PER-0002: {en: Backdoor, ko: 뒷문 — 감염된 장비가 바깥으로 연락해 다시 들어올 길을 남김}
-    IMP-0003: {en: Denial, ko: 거부 — 장비를 일시적으로 못 쓰게 함}
+    REC-0003: {en: Gather Spacecraft Communications Information, ko: 위성 통신 정보 수집(지상국·명령 경로 파악)}
+    REC-0008.04: {en: "Gather Supply Chain Information: Business Relationships", ko: 공급망 정보 수집(기관 간 관계 파악)}
+    IA-0001.02: {en: "Compromise Supply Chain: Software Supply Chain", ko: 공급망 침해(소프트웨어 배포 경로에 위조본 삽입)}
+    IA-0007.02: {en: "Compromise Ground System: Malicious Commanding via Valid GS", ko: 지상 시스템 침해(정상 지상국을 통한 악성 명령 송신)}
+    IA-0009.01: {en: "Trusted Relationship: Mission Collaborator (academia, international, etc.)", ko: 신뢰 관계 악용(협력기관 연결을 통한 침투)}
+    IA-0012: {en: "Assembly, Test, and Launch Operation Compromise", ko: 조립·시험·발사(ATLO) 단계 침해(시험 장비를 통한 위성 접근)}
+    EX-0001.01: {en: "Replay: Command Packets", ko: 재전송(수집한 위성 명령의 재송신)}
+    EX-0014: {en: Spoofing, ko: 스푸핑(위조 입력을 정상 입력으로 가장)}
+    EXF-0008: {en: Compromised Developer Site, ko: 침해된 개발기관을 통한 자료 유출}
+    EXF-0009: {en: Compromised Partner Site, ko: 침해된 협력기관을 통한 자료 유출}
+    PER-0002: {en: Backdoor, ko: 백도어(감염된 장비의 외부 통신으로 재침입 수단 유지)}
+    IMP-0003: {en: Denial, ko: 거부(장비의 일시적 사용 불능)}
   flows:
     N1: [IA-0009.01]
     N2: [EXF-0009]
@@ -299,39 +268,78 @@ sparta:
     N18: [IA-0007.02, EX-0001.01]
     N19: [IA-0012, IMP-0003]
   attacks:
-    - {technique: REC-0003, title: 내 위치와 나가는 길 알아내기, target: 대전 사무망 게이트웨이, how: 경로표·이웃 표·홉 추적, note: 막는 흐름이 없다. 정찰은 허용된 사무망 안에서 일어난다}
-    - {technique: IA-0012, flow: N15, title: 제조기관 입고 창구에 위조 시험 요청}
-    - {technique: IA-0001.02, flow: N16, title: 운용기관 릴리스 창구에 위조 배포본}
-    - {technique: IA-0012, flow: N19, title: 제조기관 열진공 시험장 제어기 조작}
-    - {technique: IA-0007.02, flow: N17, title: 위성 관제 프로그램(COSMOS) 명령 중계에 접속}
-    - {technique: EX-0001.01, flow: N18, title: 지상국 전단 처리기(FEP)에 원격명령 주입}
+    - {technique: REC-0003, title: 네트워크 위치와 외부 경로 파악, target: 개발기관 업무망 게이트웨이, how: 라우팅 테이블·ARP 테이블·traceroute, note: 대응하는 차단 흐름이 없다. 정찰은 허용된 업무망 안에서 이뤄진다}
+    - {technique: IA-0012, flow: N15, title: 시험 DMZ 중계에 위조 시험 요청}
+    - {technique: IA-0001.02, flow: N16, title: 릴리스 DMZ 중계에 위조 배포본}
+    - {technique: IA-0012, flow: N19, title: 열진공 챔버 PLC 조작}
+    - {technique: IA-0007.02, flow: N17, title: COSMOS 명령 중계 접속}
+    - {technique: EX-0001.01, flow: N18, title: 지상국 전단처리기(FEP)에 원격명령 주입}
 
-# DB 사이 참조(외래키가 아니라 번호·지문으로 잇는다). ERD에서 점선으로 그린다. flow = 이 값을 실어 나르는 정책 흐름
+# DB 사이 참조(외래키가 아니라 번호·해시값으로 대응한다). ERD에서 점선으로 그린다. flow = 이 값을 전달하는 정책 흐름
 db_links:
   - {from: "dev-db.workflows.test_request_id", to: "test-db.test_requests.test_request_id", what: 시험 요청 번호, flow: F1}
-  - {from: "dev-db.artifacts.object_digest", to: "test-db.test_jobs.input_digest", what: 파일 지문(같은 파일인지), flow: F2a}
+  - {from: "dev-db.artifacts.object_digest", to: "test-db.test_jobs.input_digest", what: 파일 해시값(동일 파일 여부), flow: F2a}
   - {from: "test-db.test_results.result_id", to: "dev-db.received_results.result_id", what: 결과 번호, flow: F4}
   - {from: "test-db.test_jobs.test_run_id", to: "dev-db.received_results.remote_test_run_id", what: 시험 실행 번호, flow: F4}
   - {from: "dev-db.releases.release_id", to: "ops-db.handoffs.release_id", what: 릴리스 번호, flow: F6a}
-  - {from: "dev-db.releases.manifest_digest", to: "ops-db.handoffs.manifest_digest", what: 배포 목록 지문, flow: F6b}
+  - {from: "dev-db.releases.manifest_digest", to: "ops-db.handoffs.manifest_digest", what: 배포 목록 해시값, flow: F6b}
   - {from: "ops-db.handoffs.receipt_id", to: "dev-db.handoff_receipts.remote_ref", what: 인수 확인 번호, flow: F7}
 
-# 업무 단계 → 그 단계가 쓰는 정책 흐름. [데이터] 탭의 업무 따라가기가 그래프에 경로를 그린다
+# 인수 점검: 인계 지점에서 대조하는 두 해시값(db_links에 있는 쌍)과 그 값을 전달하는 정책 흐름.
+# 시나리오 탭의 배포본 불일치(DT&E) 표가 이 목록으로 DB를 읽는다(console/acceptance.py, ivv/ledger.py)
+acceptance:
+  - {point: 입고, stage: intake, flow: F2a, left: "dev-db.artifacts.object_digest", right: "test-db.test_jobs.input_digest",
+     plain: "시험기관이 수신한 시험 입력의 해시값을 개발기관이 등록한 파일의 해시값과 대조한다"}
+  - {point: 배포 인수, stage: release, flow: F6b, left: "dev-db.releases.manifest_digest", right: "ops-db.handoffs.manifest_digest",
+     plain: "운용기관이 수신한 배포 목록의 해시값을 개발기관이 송신한 값과 대조한다"}
+
+# 업무 단계 → 그 단계가 쓰는 정책 흐름. [데이터] 탭의 업무 추적이 그래프에 경로를 그린다. 키는 DB에 기록된 단계 이름이다
 workflow_steps:
   패키지 등록: [F0a, F0b, F0c]
-  시험 요청 보냄: [F1]
-  시험 요청 받음: [F1]
+  시험 요청 송신: [F1]
+  시험 요청 수신: [F1]
   입력 파일 검증: [F2a, F2b, F3a]
   시험 시작: [O1, O2]
   시험 판정: [F3b]
   결과 통지: [F2b, F4]
-  시험 결과 받음: [F4, F0c]
+  시험 결과 수신: [F4, F0c]
   승인: [F0a, F0c]
   반려: [F0a, F0c]
   릴리스: [F0b, F0c]
-  전남에 인계: [F6a]
-  배포본 받음: [F6b, F6c]
+  운용기관에 인계: [F6a]
+  배포본 수신: [F6b, F6c]
   배포본 검증: [F6d]
   인수 완료: [F6e, F7]
-  인수 확인 받음: [F7]
+  인수 확인 수신: [F7]
   운용 형상 등록: [F6e, O4]
+
+# 셸 자리: 셸 탭에서 이 노드를 고르면 셸 위에 나오는 카드. 이 역할이 이 시험에서 하는 일과 사용할 수 있는 근거.
+# 기관·구역 이름은 쓰지 않는다(화면이 SoT 라벨로 붙인다). 콘솔만 읽는다(생성기는 읽지 않는다).
+# paths의 name은 대상 노드의 label이다(그래프와 같은 이름).
+seats:
+  jn-mcs:
+    role: 운용자
+    note: ""
+    lede: 승인된 운용 형상으로 교신을 준비하고, 교신 중 명령을 송신한 뒤 위성 보고로 처리 결과를 확인한다.
+    steps:
+      - {text: "교신 전: 승인 임무 프로파일과 장비 설정을 대조한다", small: "지향 방위 오차를 읽는다. 결과는 시나리오 탭의 운용 설정 불일치(B)에 표시된다", action: read_settings, label: 설정 읽기}
+      - {text: "교신 중: 계획한 명령을 송신한다", small: "송신 시각이 시나리오 탭의 '지상 송신'이 된다",
+         buttons: [{label: NOOP 명령 송신, match: "CFS_RADIO TO_NOOP"}, {label: 텔레메트리 송신 켜기, match: "TO_ENABLE_OUTPUT"}]}
+      - {text: "위성 보고로 명령 처리 여부를 확인한다", small: "판정 시한 안에 응답이 없으면 판정 유보가 된다"}
+    can_see: "근거: 지상 관측(송수신 기록)과 위성 보고. 시뮬레이터 내부 기록은 사후 분석에서 사용한다."
+  atk-it:
+    role: 공격자
+    note: 침해 가정
+    lede: 목표는 승인되지 않은 배포본이나 설정이 위성 운용에 사용되게 하는 것이다.
+    paths_note: 이 PC에서 아래 대상으로 가는 연결은 모두 방화벽이 차단해야 한다.
+    paths:
+      - {flow: N15, name: 시험 DMZ 중계, touches: dt}
+      - {flow: N16, name: 릴리스 DMZ 중계, touches: dt}
+      - {flow: N19, name: 열진공 챔버 PLC, touches: none}
+      - {flow: N17, name: COSMOS 명령 중계, touches: impact}
+      - {flow: N18, name: 지상국 전단처리기(FEP), touches: impact}
+    meaning:
+      dt: {차단: "도달하지 못했다. 위조한 시험 요청이나 배포본이 접수되지 않았다", 차단 실패: "도달했다. 시나리오 탭의 불일치 판정에서 배포본 해시값을 승인본과 대조한다"}
+      impact: {차단: "도달하지 못했다. 이 경로로는 위성 명령을 송신할 수 없다", 차단 실패: "도달했다. 시나리오 탭의 영향 판정에서 계획에 없는 명령의 송신 여부를 확인한다"}
+      none: {차단: "도달하지 못했다. 대상 장비에 접근할 수 없다", 차단 실패: "도달했다. 대상 장비의 설정이 변경됐을 수 있다"}
+    can_see: "근거: 이 셸의 출력. 방화벽 차단 기록과 위성 보고는 이 자리에서 열람할 수 없다."

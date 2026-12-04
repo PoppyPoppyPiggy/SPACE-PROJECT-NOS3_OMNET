@@ -1,0 +1,542 @@
+{
+  "type": "bundle",
+  "id": "bundle--402efa6c-3769-41f5-84a0-1ddd8aabedc8",
+  "spec_version": "2.1",
+  "created": "2026-12-04T04:04:21.056Z",
+  "modified": "2026-12-04T04:04:21.056Z",
+  "objects": [
+    {
+      "type": "extension-definition",
+      "id": "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4",
+      "spec_version": "2.1",
+      "created": "2022-08-02T19:34:35.143Z",
+      "modified": "2022-08-02T19:34:35.143Z",
+      "name": "Attack Flow",
+      "description": "Extends STIX 2.1 with features to create Attack Flows.",
+      "created_by_ref": "identity--fb9c968a-745b-4ade-9b25-c324172197f4",
+      "schema": "https://center-for-threat-informed-defense.github.io/attack-flow/stix/attack-flow-schema-2.0.0.json",
+      "version": "2.0.0",
+      "extension_types": [
+        "new-sdo"
+      ],
+      "external_references": [
+        {
+          "source_name": "Documentation",
+          "description": "Documentation for Attack Flow",
+          "url": "https://center-for-threat-informed-defense.github.io/attack-flow"
+        },
+        {
+          "source_name": "GitHub",
+          "description": "Source code repository for Attack Flow",
+          "url": "https://github.com/center-for-threat-informed-defense/attack-flow"
+        }
+      ]
+    },
+    {
+      "type": "identity",
+      "id": "identity--fb9c968a-745b-4ade-9b25-c324172197f4",
+      "spec_version": "2.1",
+      "created": "2022-08-02T19:34:35.143Z",
+      "modified": "2022-08-02T19:34:35.143Z",
+      "created_by_ref": "identity--fb9c968a-745b-4ade-9b25-c324172197f4",
+      "name": "MITRE Center for Threat-Informed Defense",
+      "identity_class": "organization"
+    },
+    {
+      "type": "attack-flow",
+      "id": "attack-flow--76727719-c067-5fab-908e-d742738fd5a6",
+      "spec_version": "2.1",
+      "created": "2026-12-04T00:00:00.000Z",
+      "modified": "2026-12-04T04:04:21.056Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "created_by_ref": "identity--ad8af634-cd49-4b9e-9b60-2c491f155b7c",
+      "start_refs": [
+        "attack-action--ba7b734e-1d17-5d82-9bcb-31e25c47b892",
+        "attack-action--18001c66-3623-5bce-841e-f120b1d19e97"
+      ],
+      "name": "대표 시나리오: 악성 탑재 소프트웨어의 자세 제어·데이터 전달 교란",
+      "description": "승인본과 다른 탑재 모듈이 공급망으로 비행 소프트웨어에 들어가 제어용 자세값과 텔레메트리 전송을 교란하는 시나리오다. 전술과 기법 번호는 SPARTA이고, 행위의 이름과 설명은 docs/wiki의 시나리오 문서와 같다.",
+      "scope": "emulation-plan",
+      "ttp_frameworks": {
+        "ENT": true,
+        "MOB": true,
+        "ICS": true
+      },
+      "external_references": [
+        {
+          "source_name": "SPARTA",
+          "description": "Space Attack Research and Tactic Analysis",
+          "url": "https://sparta.aerospace.org/"
+        },
+        {
+          "source_name": "docs/wiki/Attack-Scenarios.md",
+          "description": "이 테스트베드의 공격 시나리오 문서"
+        }
+      ]
+    },
+    {
+      "type": "identity",
+      "id": "identity--ad8af634-cd49-4b9e-9b60-2c491f155b7c",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.056Z",
+      "modified": "2026-12-04T04:04:21.056Z",
+      "name": "SSSpace 테스트베드",
+      "identity_class": "group"
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--ba7b734e-1d17-5d82-9bcb-31e25c47b892",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "데이터 버스 분석",
+      "tactic_id": "ST0001 정찰",
+      "description": "소프트웨어 버스 메시지와 탑재 트리거의 조건을 소스에서 확인한다.",
+      "effect_refs": [
+        "attack-action--8493b4e7-51cb-5050-9762-d9323892a408"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--18001c66-3623-5bce-841e-f120b1d19e97",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "소스 설계 분석",
+      "tactic_id": "ST0001 정찰",
+      "description": "비행 소프트웨어 소스에서 ADCS의 변경 후보 지점과 모드 전환 조건을 확인한다.",
+      "effect_refs": [
+        "attack-action--9216b802-4223-5ddb-9cdc-dee66f7cc8bc"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--8493b4e7-51cb-5050-9762-d9323892a408",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "명령 정보 수집",
+      "tactic_id": "ST0001 정찰",
+      "technique_id": "REC-0003.02 Gather Spacecraft Communications Information: Commanding Details",
+      "description": "부하 시작 명령의 형식과 그 명령을 전달하는 소프트웨어 버스 경로를 소스에서 확인한다.",
+      "effect_refs": [
+        "attack-action--be97fea1-3afc-530f-98c5-ec5484836e27"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--9216b802-4223-5ddb-9cdc-dee66f7cc8bc",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "ADCS 후보 준비",
+      "tactic_id": "ST0002 자원 개발",
+      "description": "정상본과 구분되는 ADCS 변경 후보 모듈을 편향 크기별로 빌드한다.",
+      "effect_refs": [
+        "attack-operator--d5b10435-3b6e-57b3-ac32-b9cb02f91a35"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--be97fea1-3afc-530f-98c5-ec5484836e27",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "텔레메트리 후보 준비",
+      "tactic_id": "ST0002 자원 개발",
+      "description": "탑재 부하 모듈과 트리거, 출력 제한 오버레이를 정상 조건과 구분해 빌드한다.",
+      "effect_refs": [
+        "attack-operator--d5b10435-3b6e-57b3-ac32-b9cb02f91a35"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--a5ecc25e-56b8-5686-b69f-6e15365f417c",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "소프트웨어 공급망",
+      "tactic_id": "ST0003 초기 접근",
+      "technique_id": "IA-0001.02 Compromise Supply Chain: Software Supply Chain",
+      "description": "개발·릴리스 권한을 보유했다는 전제에서 변경 모듈이 탑재되는 경로와 시험 범위를 구분한다.",
+      "asset_refs": [
+        "attack-asset--c74c0917-6ae7-5bfc-ad91-586ce2d1ffeb"
+      ],
+      "effect_refs": [
+        "attack-condition--6e27e506-312e-594c-877d-29ddad44be1d"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--250c843a-e82d-56f6-91dc-c555e7cfec05",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "악성 코드",
+      "tactic_id": "ST0004 실행",
+      "technique_id": "EX-0010 Malicious Code",
+      "description": "탑재 소프트웨어에 조건부 동작을 추가하고, 그 코드가 비행 프로세스에서 실행됐는지 확인한다.",
+      "asset_refs": [
+        "attack-asset--4f2e19c6-025f-5564-9906-ec31308ee28c"
+      ],
+      "effect_refs": [
+        "attack-condition--f345e8c8-3cf0-58ac-a05e-07f4426ab30d",
+        "attack-action--88fb313c-7862-5ea1-b2b6-6222e9de55cd"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--e90a23dc-c05b-578b-8326-4ce46766d799",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "자세 스푸핑",
+      "tactic_id": "ST0004 실행",
+      "technique_id": "EX-0014.03 Spoofing: Sensor Data",
+      "description": "변경된 ADCS 코드가 제어용 자세값에 편향을 넣어 실제 몸체 자세가 목표에서 벗어난다.",
+      "asset_refs": [
+        "attack-asset--d69c05c8-8163-5d2b-96f1-c024c1b65ef9"
+      ],
+      "effect_refs": [
+        "attack-action--f75b9e49-c698-5c96-a260-e2b8e792ce4d"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--f75b9e49-c698-5c96-a260-e2b8e792ce4d",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "데이터 조작",
+      "tactic_id": "ST0009 영향",
+      "technique_id": "IMP-0010 Data Manipulation",
+      "description": "변경된 ADCS가 제어용 자세값을 변경한 영향을 실제 몸체의 자세오차로 측정한다.",
+      "effect_refs": [
+        "attack-condition--077d5b31-f613-5d40-9183-4ab1530f687c"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--88fb313c-7862-5ea1-b2b6-6222e9de55cd",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "PNT 지오펜싱",
+      "tactic_id": "ST0004 실행",
+      "technique_id": "EX-0002 Position, Navigation, and Timing (PNT) Geofencing",
+      "description": "탑재 트리거가 NAV 위치로 계산한 지상국 앙각을 조건으로 부하를 시작한다.",
+      "effect_refs": [
+        "attack-condition--6fcca2c1-05aa-51c0-94b4-f0b5ec351b7a"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--4fbdd4a0-679d-55c5-8e8e-e1468897b469",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "텔레메트리 플러딩",
+      "tactic_id": "ST0004 실행",
+      "technique_id": "EX-0013.01 Flooding: Valid Commands",
+      "description": "탑재 앱이 정상 형식의 HK 텔레메트리를 반복 송신해 같은 경로의 파일 데이터 수신량이 감소한다.",
+      "asset_refs": [
+        "attack-asset--c4618d2a-eb65-5244-8035-de94cc2342e9"
+      ],
+      "effect_refs": [
+        "attack-action--7ae37ff2-1b88-5bbe-9ec2-5c1997e706f2"
+      ]
+    },
+    {
+      "type": "attack-action",
+      "id": "attack-action--7ae37ff2-1b88-5bbe-9ec2-5c1997e706f2",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "자원 경합",
+      "tactic_id": "ST0009 영향",
+      "technique_id": "IMP-0013 Resource Exhaustion or Contention",
+      "description": "HK 버스트가 파일 데이터와 같은 SB·TO 자원을 사용할 때 수신되지 않은 파일 바이트를 측정한다.",
+      "effect_refs": [
+        "attack-condition--4515401d-4db2-5098-be63-de332842b2a6"
+      ]
+    },
+    {
+      "type": "attack-condition",
+      "id": "attack-condition--6e27e506-312e-594c-877d-29ddad44be1d",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "description": "승인본과 다른 모듈이 인계 지점을 통과해 비행 소프트웨어에 탑재된다",
+      "on_true_refs": [
+        "attack-action--250c843a-e82d-56f6-91dc-c555e7cfec05"
+      ]
+    },
+    {
+      "type": "attack-condition",
+      "id": "attack-condition--f345e8c8-3cf0-58ac-a05e-07f4426ab30d",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "description": "위성이 과학모드에 있다",
+      "on_true_refs": [
+        "attack-action--e90a23dc-c05b-578b-8326-4ce46766d799"
+      ]
+    },
+    {
+      "type": "attack-condition",
+      "id": "attack-condition--6fcca2c1-05aa-51c0-94b4-f0b5ec351b7a",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "description": "지상국 앙각이 8° 이상이다",
+      "on_true_refs": [
+        "attack-action--4fbdd4a0-679d-55c5-8e8e-e1468897b469"
+      ]
+    },
+    {
+      "type": "attack-condition",
+      "id": "attack-condition--077d5b31-f613-5d40-9183-4ab1530f687c",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "description": "자세오차가 허용 기준 5°를 넘은 상태로 유지된다(마지막 60초 평균 30.8°, 30.0°)"
+    },
+    {
+      "type": "attack-condition",
+      "id": "attack-condition--4515401d-4db2-5098-be63-de332842b2a6",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "description": "파일 수신율이 정상 조건의 100 %에서 평균 16.2 %로 감소한다"
+    },
+    {
+      "type": "attack-asset",
+      "id": "attack-asset--c74c0917-6ae7-5bfc-ad91-586ce2d1ffeb",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "배포본",
+      "description": "개발기관이 시험과 운용에 인계하는 비행 소프트웨어 배포본"
+    },
+    {
+      "type": "attack-asset",
+      "id": "attack-asset--4f2e19c6-025f-5564-9906-ec31308ee28c",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "비행 소프트웨어(cFS)",
+      "description": "NOS3 위성에서 실행되는 탑재 소프트웨어"
+    },
+    {
+      "type": "attack-asset",
+      "id": "attack-asset--d69c05c8-8163-5d2b-96f1-c024c1b65ef9",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "제어용 자세값",
+      "description": "ADCS 응용이 센서값에서 계산해 제어기에 전달하는 자세값"
+    },
+    {
+      "type": "attack-asset",
+      "id": "attack-asset--c4618d2a-eb65-5244-8035-de94cc2342e9",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "name": "소프트웨어 버스(SB) · 텔레메트리 출력(TO)",
+      "description": "상태 보고와 파일 데이터가 함께 사용하는 하향 경로"
+    },
+    {
+      "type": "x-detection",
+      "id": "x-detection--08d429ce-ab15-55ca-be17-729e6cace195",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "labels": [
+        "x-detection"
+      ],
+      "name": "대조 지점 A · 배포본 불일치(DT&E)",
+      "detection_id": "A",
+      "x_description": "빌드의 식별자와 해시값을 승인본과 대조한다",
+      "x_system": "빌드 서버, AIT 시험 입력, 운용 인수"
+    },
+    {
+      "type": "x-detection",
+      "id": "x-detection--740e1c7c-2ce7-5278-b734-1808afe0e91e",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "labels": [
+        "x-detection"
+      ],
+      "name": "임무 영향 평가(OT&E)",
+      "detection_id": "OT&E",
+      "x_description": "자세오차와 파일 수신율을 운용 요구조건과 비교한다",
+      "x_system": "교신 구간의 위성 보고와 시뮬레이터 내부 기록"
+    },
+    {
+      "type": "attack-operator",
+      "id": "attack-operator--d5b10435-3b6e-57b3-ac32-b9cb02f91a35",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.057Z",
+      "modified": "2026-12-04T04:04:21.057Z",
+      "extensions": {
+        "extension-definition--fb9c968a-745b-4ade-9b25-c324172197f4": {
+          "extension_type": "new-sdo"
+        }
+      },
+      "operator": "OR",
+      "effect_refs": [
+        "attack-action--a5ecc25e-56b8-5686-b69f-6e15365f417c"
+      ]
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--16c5a965-f995-41ba-9220-c547bd570938",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.058Z",
+      "modified": "2026-12-04T04:04:21.058Z",
+      "relationship_type": "related-to",
+      "source_ref": "x-detection--08d429ce-ab15-55ca-be17-729e6cace195",
+      "target_ref": "attack-condition--6e27e506-312e-594c-877d-29ddad44be1d"
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--fcbc8204-e2da-4a46-baa7-fceb134bbc25",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.058Z",
+      "modified": "2026-12-04T04:04:21.058Z",
+      "relationship_type": "related-to",
+      "source_ref": "x-detection--740e1c7c-2ce7-5278-b734-1808afe0e91e",
+      "target_ref": "attack-condition--077d5b31-f613-5d40-9183-4ab1530f687c"
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--1cba73b1-48c6-41ed-b36f-ed1b8c80cb6e",
+      "spec_version": "2.1",
+      "created": "2026-12-04T04:04:21.058Z",
+      "modified": "2026-12-04T04:04:21.058Z",
+      "relationship_type": "related-to",
+      "source_ref": "x-detection--740e1c7c-2ce7-5278-b734-1808afe0e91e",
+      "target_ref": "attack-condition--4515401d-4db2-5098-be63-de332842b2a6"
+    }
+  ]
+}

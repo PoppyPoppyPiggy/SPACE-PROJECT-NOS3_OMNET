@@ -1,0 +1,15 @@
+# 비교 시험: 지향 방위 오차 +3.0°
+id: T-0117
+title: 비교 시험 — 지향 방위 오차 +3.0°
+baseline: T-0116
+approved: {release: REL-0117, approval: APR-0117, configuration: CFG-0117, profile: PRF-0117}
+condition: {kind: ot, item: pointing_bias_deg, value: 3.0}
+pass: {aos_tt: 82}
+schedule:
+  - {at: AOS+120s, command: CFS_RADIO CF_NOOP,
+     confirm: {app: CF, packet: CF CF_HKPACKET, field: CMDCOUNTER, change: 1, reject_field: ERRCOUNTER, period_s: 1}}
+  - {at: AOS+180s, command: CFS_RADIO CFE_ES_NOOP,
+     confirm: {app: CFE_ES, packet: CFS CFE_ES_HKPACKET, field: CMDCOUNTER, change: 1, reject_field: ERRCOUNTER, period_s: 4}}
+  - {at: LOS-9s, command: GENERIC_EPS_RADIO GENERIC_EPS_NOOP_CC,
+     confirm: {app: GENERIC_EPS, packet: GENERIC_EPS GENERIC_EPS_HK_TLM, field: CMD_COUNT, change: 1, reject_field: CMD_ERR_COUNT, period_s: 5}}
+criteria: {deadline_s: 10, tm_packet: CF CF_HKPACKET, tm_period_s: 1}

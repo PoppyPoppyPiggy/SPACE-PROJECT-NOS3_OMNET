@@ -9,24 +9,25 @@ meta:
   status: proposal
   source: docs/design/03_ot_ics_structure.md
   profile: ot
-  description: 이중 WAN core, 사이트별 경계·IDMZ·제어 방화벽, L1 RSTP 링. 48노드·53링크.
+  description: 이중 WAN core, 사이트별 경계·IDMZ·제어 방화벽, L1 RSTP 링. 56노드·61링크.
 
+# 위치 가정: dj = 대전, gn = 경남, jn = 전남. 지역 이름은 이 줄에만 둔다. 화면·문서·코드에서는 아래 name을 쓴다
 sites:
-  - {id: dj, name: 대전, role: development}
-  - {id: gn, name: 경남, role: manufacturing-test}
-  - {id: jn, name: 전남, role: operations}
+  - {id: dj, name: DT&E 클러스터, role: development}
+  - {id: gn, name: OT&E 클러스터, role: manufacturing-test}
+  - {id: jn, name: 임무 운용, role: operations}
 
 zones:
   - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: 사이트 간 사업자 WAN. 이 프로젝트가 소유하지 않는 망으로 본다}
-  # 대전: 개발기관. IT 업무망만 있다.
+  # DT&E 클러스터: 개발기관. IT 업무망만 있다.
   - {id: dj-ent, site: dj, level: 4, transit: false, sl_t: 2, note: 개발 업무(사용자·API·객체·DB)}
-  # 경남: 제조·시험(AIT)기관.
+  # OT&E 클러스터: 제조·시험(AIT)기관.
   - {id: gn-ent, site: gn, level: 4, transit: true, sl_t: 2, note: 기업망 백본. 이번 범위에서는 경계 방화벽 사이 중계만 한다}
   - {id: gn-dmz, site: gn, level: 3.5, transit: false, sl_t: 2, note: 외부 업무 수신·중계(test-gw). 흐름은 여기서 끝난다}
   - {id: gn-ops, site: gn, level: 3, transit: false, sl_t: 2, note: 시험 운영관리(test-api·test-objects·test-db)}
   - {id: gn-sup, site: gn, level: 2, transit: false, sl_t: 3, note: 감시·제어(CCS 시험 콘솔·시설 SCADA HMI)}
   - {id: gn-ctl, site: gn, level: 1, transit: false, sl_t: 3, note: 기본 제어(EGSE/SCOE·열진공 챔버 PLC)}
-  # 전남: 운용기관(지상국).
+  # 임무 운용: 운용기관(지상국).
   - {id: jn-ent, site: jn, level: 4, transit: true, sl_t: 2, note: 기업망 백본. 이번 범위에서는 경계 방화벽 사이 중계만 한다}
   - {id: jn-dmz, site: jn, level: 3.5, transit: false, sl_t: 2, note: 승인 릴리스 수신·중계(rel-gw)}
   - {id: jn-ops, site: jn, level: 3, transit: false, sl_t: 2, note: 운용 형상관리(ops-api·ops-objects·ops-db)}
@@ -39,37 +40,37 @@ nodes:
   - {id: wan-core1, label: 사업자 WAN 코어1, role: router, zone: wan, type: DtRouter}
   - {id: wan-core2, label: 사업자 WAN 코어2, role: router, zone: wan, type: DtRouter}
 
-  # ---- 대전
-  - {id: dj-fw, label: 대전 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(dj-ent↔wan),
+  # ---- DT&E 클러스터
+  - {id: dj-fw, label: DT&E 클러스터 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(dj-ent↔wan),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
-  - {id: dj-user-sw, label: 대전 사용자망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
-  - {id: dj-app-sw, label: 대전 업무망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
-  - {id: dj-data-sw, label: 대전 데이터망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
+  - {id: dj-user-sw, label: DT&E 클러스터 사용자망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
+  - {id: dj-app-sw, label: DT&E 클러스터 업무망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
+  - {id: dj-data-sw, label: DT&E 클러스터 데이터망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
   - {id: workload-driver, label: 업무 요청 단말, role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: 실험용 사용자 요청·승인 명령}
-  # ---- 적대적 공격자(보안 시험용). 대전 IT 사용자망에 심은 무단 호스트 = IT→OT 침투 발판. 지우려면 이 노드·링크(Datk)·ipam 항목만 지운다
+  # ---- 적대적 공격자(보안 시험용). DT&E 클러스터 IT 사용자망에 심은 무단 호스트 = IT→OT 침투 발판. 지우려면 이 노드·링크(Datk)·ipam 항목만 지운다
   - {id: atk-it, label: 공격자(IT망 침해 호스트), role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: 적대적 공격자 — 초기 침투 발판(스푸핑·주입·CCSDS 위조 시험)}
   - {id: dev-api, label: 개발 업무 서버, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: 개발 업무·결과 등록·승인·릴리스}
   - {id: dev-objects, label: 개발 파일 저장소, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: 입력·보고서 복제본·릴리스 객체}
   - {id: dev-db, label: 개발 DB, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: 개발 업무 PostgreSQL}
 
-  # ---- 경남 (제조·시험)
-  - {id: gn-fw-edge, label: 경남 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(wan↔gn-ent),
+  # ---- OT&E 클러스터 (제조·시험)
+  - {id: gn-fw-edge, label: OT&E 클러스터 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(wan↔gn-ent),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
-  - {id: gn-ent-sw, label: 경남 기업망 스위치, role: switch, zone: gn-ent, type: DtSwitch,
+  - {id: gn-ent-sw, label: OT&E 클러스터 기업망 스위치, role: switch, zone: gn-ent, type: DtSwitch,
      spof_accepted: "v0의 기업망 백본은 단일 스위치다. 기업망 내부 이중화는 범위 밖"}
-  - {id: gn-fw-idmz, label: 경남 DMZ 방화벽, role: firewall, type: DtFirewall, function: IDMZ 방화벽(gn-ent↔gn-dmz↔gn-ops·3다리),
+  - {id: gn-fw-idmz, label: OT&E 클러스터 DMZ 방화벽, role: firewall, type: DtFirewall, function: IDMZ 방화벽(gn-ent↔gn-dmz↔gn-ops·3다리),
      spof_accepted: "v0는 IDMZ 방화벽 HA 쌍을 생략한다"}
-  - {id: gn-dmz-sw, label: 경남 DMZ 스위치, role: switch, zone: gn-dmz, type: DtSwitch}
-  - {id: gn-ops-app-sw, label: 경남 운영 업무망 스위치, role: switch, zone: gn-ops, type: DtSwitch,
+  - {id: gn-dmz-sw, label: OT&E 클러스터 DMZ 스위치, role: switch, zone: gn-dmz, type: DtSwitch}
+  - {id: gn-ops-app-sw, label: OT&E 클러스터 운영 업무망 스위치, role: switch, zone: gn-ops, type: DtSwitch,
      spof_accepted: "제어 방화벽이 L3 앱 세그먼트에 단일 접속한다. L3 이중화는 v1에서 검토"}
-  - {id: gn-ops-data-sw, label: 경남 운영 데이터망 스위치, role: switch, zone: gn-ops, type: DtSwitch}
-  - {id: gn-fw-ctl, label: 경남 제어망 방화벽, role: firewall, type: DtFirewall, function: 제어 방화벽(gn-ops↔gn-sup↔gn-ctl·3다리),
+  - {id: gn-ops-data-sw, label: OT&E 클러스터 운영 데이터망 스위치, role: switch, zone: gn-ops, type: DtSwitch}
+  - {id: gn-fw-ctl, label: OT&E 클러스터 제어망 방화벽, role: firewall, type: DtFirewall, function: 제어 방화벽(gn-ops↔gn-sup↔gn-ctl·3다리),
      spof_accepted: "v0는 제어 방화벽 HA 쌍을 생략한다. L1 내부 통신은 링으로 보호한다"}
-  - {id: gn-sup-sw, label: 경남 감시제어망 스위치, role: switch, zone: gn-sup, type: DtSwitch}
-  - {id: gn-ctl-sw1, label: 경남 제어 링 스위치1, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp,
+  - {id: gn-sup-sw, label: OT&E 클러스터 감시제어망 스위치, role: switch, zone: gn-sup, type: DtSwitch}
+  - {id: gn-ctl-sw1, label: OT&E 클러스터 제어 링 스위치1, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp,
      spof_accepted: "L1 링의 북향 접속점이다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
-  - {id: gn-ctl-sw2, label: 경남 제어 링 스위치2, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
-  - {id: gn-ctl-sw3, label: 경남 제어 링 스위치3, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
+  - {id: gn-ctl-sw2, label: OT&E 클러스터 제어 링 스위치2, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
+  - {id: gn-ctl-sw3, label: OT&E 클러스터 제어 링 스위치3, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
   - {id: test-gw, label: 시험 DMZ 중계, role: server, zone: gn-dmz, realization: docker, type: RealEndpoint, function: 시험 요청 수신·입력 중계·결과 게시(02 test-api의 외부 면)}
   - {id: test-api, label: 시험 업무 서버, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: 입력 검증·시험 worker·결과 저장(02 test-api의 내부 면)}
   - {id: test-objects, label: 시험 파일 저장소, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: 수락 입력·시험 증거·보고서}
@@ -79,24 +80,24 @@ nodes:
   - {id: gn-egse, label: 위성 시험장비 EGSE, role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: EGSE/SCOE 전단(위성 시험 장비)}
   - {id: gn-tvac-plc, label: 열진공 챔버 PLC, role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: 열진공 챔버 PLC}
 
-  # ---- 전남 (운용·지상국)
-  - {id: jn-fw-edge, label: 전남 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(wan↔jn-ent),
+  # ---- 임무 운용 (운용·지상국)
+  - {id: jn-fw-edge, label: 임무 운용 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(wan↔jn-ent),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
-  - {id: jn-ent-sw, label: 전남 기업망 스위치, role: switch, zone: jn-ent, type: DtSwitch,
+  - {id: jn-ent-sw, label: 임무 운용 기업망 스위치, role: switch, zone: jn-ent, type: DtSwitch,
      spof_accepted: "v0의 기업망 백본은 단일 스위치다. 기업망 내부 이중화는 범위 밖"}
-  - {id: jn-fw-idmz, label: 전남 DMZ 방화벽, role: firewall, type: DtFirewall, function: IDMZ 방화벽(jn-ent↔jn-dmz↔jn-ops·3다리),
+  - {id: jn-fw-idmz, label: 임무 운용 DMZ 방화벽, role: firewall, type: DtFirewall, function: IDMZ 방화벽(jn-ent↔jn-dmz↔jn-ops·3다리),
      spof_accepted: "v0는 IDMZ 방화벽 HA 쌍을 생략한다"}
-  - {id: jn-dmz-sw, label: 전남 DMZ 스위치, role: switch, zone: jn-dmz, type: DtSwitch}
-  - {id: jn-ops-app-sw, label: 전남 운영 업무망 스위치, role: switch, zone: jn-ops, type: DtSwitch,
+  - {id: jn-dmz-sw, label: 임무 운용 DMZ 스위치, role: switch, zone: jn-dmz, type: DtSwitch}
+  - {id: jn-ops-app-sw, label: 임무 운용 운영 업무망 스위치, role: switch, zone: jn-ops, type: DtSwitch,
      spof_accepted: "제어 방화벽이 L3 앱 세그먼트에 단일 접속한다. L3 이중화는 v1에서 검토"}
-  - {id: jn-ops-data-sw, label: 전남 운영 데이터망 스위치, role: switch, zone: jn-ops, type: DtSwitch}
-  - {id: jn-fw-ctl, label: 전남 제어망 방화벽, role: firewall, type: DtFirewall, function: 제어 방화벽(jn-ops↔jn-sup↔jn-ctl·3다리),
+  - {id: jn-ops-data-sw, label: 임무 운용 운영 데이터망 스위치, role: switch, zone: jn-ops, type: DtSwitch}
+  - {id: jn-fw-ctl, label: 임무 운용 제어망 방화벽, role: firewall, type: DtFirewall, function: 제어 방화벽(jn-ops↔jn-sup↔jn-ctl·3다리),
      spof_accepted: "v0는 제어 방화벽 HA 쌍을 생략한다. L1 내부 통신은 링으로 보호한다"}
-  - {id: jn-sup-sw, label: 전남 관제망 스위치, role: switch, zone: jn-sup, type: DtSwitch}
-  - {id: jn-ctl-sw1, label: 전남 지상국 링 스위치1, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
+  - {id: jn-sup-sw, label: 임무 운용 관제망 스위치, role: switch, zone: jn-sup, type: DtSwitch}
+  - {id: jn-ctl-sw1, label: 임무 운용 지상국 링 스위치1, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
      spof_accepted: "L1 링의 북향 접속점이다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
-  - {id: jn-ctl-sw2, label: 전남 지상국 링 스위치2, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp}
-  - {id: jn-ctl-sw3, label: 전남 지상국 링 스위치3, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
+  - {id: jn-ctl-sw2, label: 임무 운용 지상국 링 스위치2, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp}
+  - {id: jn-ctl-sw3, label: 임무 운용 지상국 링 스위치3, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
      spof_accepted: "지상국 안테나·RF가 이 링 스위치 하나에 접속한다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
   - {id: rel-gw, label: 릴리스 DMZ 중계, role: server, zone: jn-dmz, realization: docker, type: RealEndpoint, function: 승인 릴리스 제안 수신·패키지 중계·인수 receipt 전달}
   - {id: ops-api, label: 운용 업무 서버, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: 승인 릴리스 인수·형상 등록}
@@ -129,7 +130,7 @@ links:
   - {id: W5, a: jn-fw-edge.eth0, b: wan-core1.eth3, channel: Eth1G, length_m: 250000, length_source: assumed}
   - {id: W6, a: jn-fw-edge.eth1, b: wan-core2.eth3, channel: Eth1G, length_m: 250000, length_source: assumed}
 
-  # ---- 대전
+  # ---- DT&E 클러스터
   - {id: D1, a: dj-fw.eth2, b: dj-user-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: D2, a: dj-fw.eth3, b: dj-app-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: D3, a: dj-fw.eth4, b: dj-data-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
@@ -139,7 +140,7 @@ links:
   - {id: D6, a: dj-data-sw.p1, b: dev-objects.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: D7, a: dj-data-sw.p2, b: dev-db.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
 
-  # ---- 경남
+  # ---- OT&E 클러스터
   - {id: G1, a: gn-fw-edge.eth2, b: gn-ent-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: G2, a: gn-ent-sw.p1, b: gn-fw-idmz.eth0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: G3, a: gn-fw-idmz.eth1, b: gn-dmz-sw.p0, channel: Eth1G, length_m: 30, length_source: assumed}
@@ -160,7 +161,7 @@ links:
   - {id: G18, a: gn-ctl-sw2.p2, b: gn-egse.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: G19, a: gn-ctl-sw3.p2, b: gn-tvac-plc.eth0, channel: Eth100M, length_m: 30, length_source: assumed}
 
-  # ---- 전남
+  # ---- 임무 운용
   - {id: J1, a: jn-fw-edge.eth2, b: jn-ent-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: J2, a: jn-ent-sw.p1, b: jn-fw-idmz.eth0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: J3, a: jn-fw-idmz.eth1, b: jn-dmz-sw.p0, channel: Eth1G, length_m: 30, length_source: assumed}

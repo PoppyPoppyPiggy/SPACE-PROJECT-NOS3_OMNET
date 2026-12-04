@@ -1,0 +1,33 @@
+# 비교 시험: 지향 방위 오차 +3.0°. 임무 운용 시나리오와 운용 요구조건은 기준 시험 T-0120과 같다
+id: T-0121
+title: 비교 시험 — 지향 방위 오차 +3.0°(임무 운용 시나리오)
+baseline: T-0120
+approved: {release: REL-0117, approval: APR-0117, configuration: CFG-0117, profile: PRF-0117}
+condition: {kind: ot, item: pointing_bias_deg, value: 3.0}
+pass: {aos_tt: 82}
+schedule:
+  - at: AOS+120s
+    command: "GENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 1, STATE 'ON'"
+    confirm: {app: GENERIC_EPS, packet: GENERIC_EPS GENERIC_EPS_HK_TLM, field: CMD_COUNT, change: 1, reject_field: CMD_ERR_COUNT, period_s: 5}
+  - at: AOS+135s
+    command: "GENERIC_STAR_TRACKER_RADIO GENERIC_STAR_TRACKER_ENABLE_CC"
+    confirm: {app: GENERIC_STAR_TRACKER, packet: GENERIC_STAR_TRACKER GENERIC_STAR_TRACKER_HK_TLM, field: CMD_COUNT, change: 1, reject_field: CMD_ERR_COUNT, period_s: 5}
+  - at: AOS+150s
+    command: "GENERIC_ADCS_RADIO GENERIC_ADCS_INERTIAL_QUATERNION_CC with GNC_INER_QUAT1 0.0, GNC_INER_QUAT2 0.0, GNC_INER_QUAT3 0.0, GNC_INER_QUAT4 1.0"
+    confirm: {app: GENERIC_ADCS, packet: GENERIC_ADCS GENERIC_ADCS_HK_TLM, period_s: 1}
+  - at: AOS+165s
+    command: "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'INERTIAL_MODE'"
+    confirm: {app: GENERIC_ADCS, packet: GENERIC_ADCS GENERIC_ADCS_HK_TLM, period_s: 1}
+  - at: AOS+180s
+    command: "CFS_RADIO CF_TX_FILE with CLASS 0, KEEP 1, CHAN_NUM 0, PRIORITY 0, DEST_ID 21, SRCFILENAME '/data/dummy.txt', DSTFILENAME '/tmp/nos3/data/dummy.txt'"
+    confirm: {app: CF, packet: CF CF_HKPACKET, field: CMDCOUNTER, change: 1, reject_field: ERRCOUNTER, period_s: 1}
+criteria: {deadline_s: 10, tm_packet: CF CF_HKPACKET, tm_period_s: 1, nos3_clock_tol_s: 2.0}
+mission:
+  attitude:
+    commands: [1, 2, 3, 4]
+    target_q: [0.0, 0.0, 0.0, 1.0]
+    from: AOS+405s
+    to: LOS-0s
+    limit_deg: 5.0
+    sensor: {packet: GENERIC_STAR_TRACKER GENERIC_STAR_TRACKER_DATA_TLM, field: STAR_TRACKER_IS_VALID, commands: [1, 2]}
+  file: {command: 5, size_bytes: 1048576, min_pct: 100.0}

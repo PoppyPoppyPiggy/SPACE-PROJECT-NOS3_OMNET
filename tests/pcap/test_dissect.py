@@ -70,6 +70,16 @@ def test_acu_line_protocol():
     assert d["proto"] == "acu" and d["app"].startswith("ACU TRACK")
 
 
+def test_acu_reply_gives_pointing_and_error():
+    # ACU 응답의 err는 INET 안테나 받침이 잰 위성 방향과의 차이(도). INET이 답하지 않으면 ?가 온다
+    assert dissect.acu_reply(b"ACU TRACK az=123.40 el=45.60 err=0.12\n") == {
+        "state": "TRACK", "az": 123.4, "el": 45.6, "err": 0.12}
+    assert dissect.acu_reply(b"ACU STOW az=10.00 el=2.00 err=?\n")["err"] is None
+    assert dissect.acu_reply(b"POINT 123.40 45.60\n") is None
+    assert dissect.acu_reply(b"ACU TRACK az=x el=1\n") is None
+    assert dissect.acu_reply(b"ACU TRACK az=. el=1.2.3 err=0\n") is None   # 숫자가 아니면 버린다
+
+
 def udp_frame(src_ip, dst_ip, sport, dport, payload):
     udp = struct.pack("!HHHH", sport, dport, 8 + len(payload), 0) + payload
     eth = bytes.fromhex("0aaa0000000c" "02000a1e0a0a" "0800")

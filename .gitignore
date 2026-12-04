@@ -12,6 +12,7 @@ out/
 *.o
 
 # 도구의 지역 상태
+.claude/
 .qtenvrc
 .cmdenv-log
 __pycache__/

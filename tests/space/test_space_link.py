@@ -143,3 +143,36 @@ def test_fragmented_datagrams_cross_space_link(results, config):
     assert denied > 0
     assert r("gs.acl", "dropped") == denied
     assert r("gs.acl", "orphanFragmentsDropped") == denied
+
+
+def test_orbit_follows_epoch_moved_while_running(tmp_path):
+    """'다음 교신으로'(tools/space/pass_skip.py)가 실행 중에 scenario.json의 epoch를 옮기면 INET 궤도가 1–2 s 안에 따라간다.
+    시뮬레이션 시각 0의 벽시계(clock0_unix)는 실행 시작 때 한 번 쓰고 그대로 둔다."""
+    import os
+    import subprocess
+    from toolchain import cmdenv_command
+    orbit = {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}
+    site = {"name": "시험", "latitude_deg": 34.43, "longitude_deg": 127.53}
+    sc = tmp_path / "scenario.json"
+    sc.write_text(json.dumps({"epoch": time.time() - 36000, "epoch_utc": "stale", "site": site, "orbit": orbit,
+                              "horizon_mask_deg": 5}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    cmd = cmdenv_command(TEST, "-c", "WallJump", f"--result-dir={tmp_path}", f"'--**.orbit.scenarioFile=\"{sc}\"'")
+    p = subprocess.Popen(["bash", "-c", cmd], cwd=TEST, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    started = {}
+    deadline = time.time() + 120
+    while time.time() < deadline and "clock0_unix" not in started:   # 실행을 시작하면 INET이 clock0_unix를 쓴다
+        time.sleep(0.2)
+        started = json.loads(sc.read_text(encoding="utf-8"))
+    assert "clock0_unix" in started, "실행 시작 때 clock0_unix를 쓰지 않았다"
+    moved = dict(started, epoch=started["epoch"] - 1000)           # 궤도 시각 1000 s 앞으로: 위성이 지평선 아래로
+    tmp = tmp_path / "scenario.json.new"
+    tmp.write_text(json.dumps(moved, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, sc)
+    out, _ = p.communicate(timeout=120)
+    assert p.returncode == 0, out[-2000:]
+    assert "궤도 시각을 1000 s 옮김" in out
+    final = json.loads(sc.read_text(encoding="utf-8"))
+    assert final["epoch"] == pytest.approx(moved["epoch"]) and final["clock0_unix"] == pytest.approx(started["clock0_unix"])
+    scalar = scalar_reader((tmp_path / "WallJump-#0.sca").read_text(), "SpaceLinkTest")
+    assert scalar("sat.orbit", "satElevation:max") > 5        # 옮기기 전: 200 s 무렵 떠 있다
+    assert scalar("sat.orbit", "satElevation:min") < 0        # 옮긴 뒤: 1200 s 무렵 지평선 아래

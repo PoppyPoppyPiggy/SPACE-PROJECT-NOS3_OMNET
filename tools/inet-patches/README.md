@@ -1,6 +1,6 @@
 # INET 4.5.4 수정 패치
 
-격리 INET 빌드(기본 `~/inet-4.5.4-emu`, `PILOT_INET_EMU`로 바꿀 수 있다)에 적용한다. [pilot_a/scripts/build-inet-emu.sh](../../pilot_a/scripts/build-inet-emu.sh)가 빌드 전에 자동으로 적용하고, 이미 적용된 패치는 건너뛴다. 설치본 `~/inet-4.5.4`는 건드리지 않는다.
+격리 INET 빌드(기본 `~/inet-4.5.4-emu`, `LIVE_INET_EMU`로 바꿀 수 있다)에 적용한다. [tools/setup/build-inet-emu.sh](../setup/build-inet-emu.sh)가 빌드 전에 자동으로 적용하고, 이미 적용된 패치는 건너뛴다. 설치본 `~/inet-4.5.4`는 건드리지 않는다.
 
 | 패치 | 결함 | 영향 | 시험 |
 | --- | --- | --- | --- |

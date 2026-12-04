@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>콘솔 판정·셸 시안</title>
+<!-- 콘솔의 실제 스타일을 그대로 쓴다(콘솔 static 옆에서 열 때). 새 칸만 아래에서 더한다 -->
+<link rel="stylesheet" href="/static/app.css">
+<style>
+body { display: block; height: auto; overflow: auto; padding: 18px 0 40px; }
+.note { width: 1568px; margin: 0 auto 10px; color: var(--steel); font-size: 13px; line-height: 1.6; }
+.note b { color: var(--ink); }
+.cap { width: 1568px; margin: 0 auto 6px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.cap span { font-weight: 400; color: var(--steel); margin-left: 8px; }
+.frame { width: 1568px; height: 860px; display: flex; flex-direction: column; margin: 0 auto 34px; border: 1px solid var(--rule); overflow: hidden; background: var(--bg); }
+.frame .layout { flex: 1; }
+.shot { flex: 1; background: url(assets/console-now.jpg) no-repeat; background-size: 1725px auto; background-position: -10px -109px; opacity: .92; }
+
+.m-pad { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.m-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.m-head h3 small { font-weight: 400; color: var(--steel); font-size: 12px; margin-left: 6px; }
+.m-seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; flex: none; }
+.m-seg span { padding: 4px 10px; font-size: 12px; color: var(--steel); }
+.m-seg span.on { background: var(--sel); color: var(--ink); font-weight: 600; }
+.m-unit { display: grid; grid-template-columns: 76px 1fr; gap: 3px 12px; font-size: 12.5px; margin: 0; }
+.m-unit dt { color: var(--faint); }
+.m-unit dd { margin: 0; }
+.m-sec h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
+.m-sec h4 small { font-weight: 400; color: var(--steel); margin-left: 6px; }
+.m-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.m-box { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; }
+.m-box h5 { margin: 0 0 4px; font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+table.m-t { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.m-t th { text-align: left; color: var(--faint); font-weight: 500; padding: 3px 4px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+table.m-t td { padding: 4px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+.m-hash { font-family: var(--mono); font-size: 11.5px; color: var(--steel); }
+.m-v { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; white-space: nowrap; }
+.m-v.ok { background: rgba(86, 240, 0, .12); color: var(--ok); }
+.m-v.diff { background: rgba(255, 179, 2, .15); color: var(--serious); }
+.m-v.bad { background: rgba(255, 56, 56, .15); color: var(--bad); }
+.m-v.hold { background: rgba(252, 232, 58, .13); color: var(--warn); }
+.m-v.off { background: var(--raise); color: var(--off); }
+.src { font-size: 10.5px; font-weight: 600; padding: 0 5px; border-radius: 4px; margin-left: 4px; }
+.src.g { color: var(--steel); border: 1px solid var(--rule); }
+.src.s { color: var(--standby); border: 1px solid rgba(45, 204, 255, .45); }
+.src.m { color: var(--faint); border: 1px dashed var(--faint); }
+td.m-hid { background: repeating-linear-gradient(135deg, rgba(109, 129, 150, .12) 0 4px, transparent 4px 8px); color: var(--faint); font-size: 11px; }
+td.m-new { box-shadow: inset 0 0 0 1px var(--standby); }
+.m-none { color: var(--bad); }
+.m-tm { font-size: 12.5px; color: var(--ink); line-height: 1.55; }
+.m-tm em { font-style: normal; color: var(--steel); }
+.m-judge { background: var(--raise); border-radius: 6px; padding: 8px 12px; }
+.m-judge h5 { margin: 0 0 4px; font-size: 12.5px; font-weight: 700; }
+.m-judge ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 12.5px; }
+.m-judge li { display: grid; grid-template-columns: 128px 1fr; gap: 8px; align-items: baseline; }
+.m-judge li > .m-v { justify-self: start; }
+.m-judge li b { font-weight: 600; }
+.m-fold { color: var(--steel); font-size: 12px; border-top: 1px solid var(--rule); padding-top: 8px; }
+.m-changed { color: var(--standby); font-size: 11.5px; margin-left: 6px; }
+
+.m-shellbar { display: flex; gap: 8px; align-items: center; }
+.m-select { flex: 1; border: 1px solid var(--rule); border-radius: 6px; padding: 5px 10px; background: var(--raise); font-size: 12.5px; }
+.m-seat { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+.m-who { display: flex; align-items: baseline; gap: 8px; }
+.m-who b { font-size: 15px; }
+.m-who span { color: var(--steel); font-size: 12px; }
+.m-seat.atk { border-color: rgba(255, 56, 56, .45); }
+.m-seat.atk .m-who b { color: var(--bad); }
+.m-lede { margin: 0; font-size: 12.5px; color: var(--ink); line-height: 1.55; }
+.m-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 6px; }
+.m-steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; counter-increment: s; }
+.m-steps li::before { content: counter(s); width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--rule); display: grid; place-items: center; font-size: 11px; color: var(--steel); }
+.m-steps li.now::before { border-color: var(--accent); color: var(--accent); }
+.m-steps li small { display: block; color: var(--steel); font-size: 11.5px; }
+.m-btns { display: flex; gap: 6px; }
+.m-paths { display: grid; gap: 0; border-top: 1px solid var(--rule-soft); }
+.m-path { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rule-soft); font-size: 12.5px; }
+.m-path small { display: block; color: var(--steel); font-size: 11.5px; }
+.m-id { color: var(--faint); font-weight: 600; margin-right: 6px; }
+.m-can { font-size: 12px; color: var(--steel); }
+.m-term { background: #05090e; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: #cdd9e5; }
+.m-term .p { color: var(--faint); }
+.m-last { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; display: grid; gap: 7px; }
+.m-last .t { display: flex; justify-content: space-between; align-items: center; }
+.m-last .t b { font-size: 14px; }
+.m-chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--steel); }
+.m-chain .st { border: 1px solid var(--rule); border-radius: 5px; padding: 2px 7px; color: var(--ink); }
+.m-chain .st.no { border-style: dashed; color: var(--faint); }
+.m-link { color: var(--accent); }
+
+.brand .mark2 { width: 30px; height: 30px; color: var(--ink); flex: none; }
+.brand-title.ss { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.brand-sub { font-size: 11.5px; color: var(--steel); font-weight: 500; margin-left: 8px; letter-spacing: 0; }
+.pass2 { flex: none; height: 168px; display: grid; grid-template-columns: 206px minmax(0, 1fr) 132px; }
+.p2-text { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--rule); }
+.p2-site { font-size: 11.5px; color: var(--steel); }
+.p2-main { font-size: 16px; font-weight: 700; margin-top: 4px; }
+.p2-sub { font-size: 12.5px; }
+.p2-now { font-size: 12px; color: var(--steel); margin-top: auto; }
+.p2-chart { position: relative; min-width: 0; }
+.p2-chart svg, .p2-polar svg { display: block; width: 100%; height: 100%; }
+.p2-polar { border-left: 1px solid var(--rule); display: grid; grid-template-rows: 1fr auto; padding: 6px 6px 8px; }
+.p2-polar span { font-size: 11px; color: var(--steel); text-align: center; }
+
+.logo-sheet { width: 1568px; margin: 0 auto 30px; display: grid; grid-template-columns: 1.3fr .7fr 1.3fr; gap: 12px; }
+.ls-tile { border: 1px solid var(--rule); border-radius: 8px; padding: 22px 24px; display: flex; align-items: center; gap: 18px; }
+.ls-tile.dark { background: var(--bar); }
+.ls-tile.light { background: #f3f6f9; color: #0f1924; }
+.ls-tile.small { justify-content: center; gap: 22px; }
+.ls-word b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -0.015em; }
+.ls-word span { display: block; font-size: 13px; color: var(--steel); margin-top: 4px; max-width: 300px; line-height: 1.5; }
+.ls-tile.light .ls-word span { color: #4b5d6f; }
+</style>
+</head>
+<body>
+
+<p class="note"><b>콘솔 판정·셸 시안 (2026-11-29, 논문 SSSpace 기준).</b> 왼쪽 그래프와 위쪽 줄은 지금 콘솔 그대로이고, 오른쪽 패널만 바꾼다. '정책' 탭은 논문의 판정 절차를 따르는 '판정' 탭이 되고, 셸은 그 자리의 역할이 이 시험에서 하는 일과 볼 수 있는 기록을 보인다. 시각·지문·건수는 예시다.</p>
+
+<p class="cap">0. 로고<span>지평선, 교신 아크, 지상국에서 올라가는 링크, 그 위의 위성</span></p>
+<section class="logo-sheet" aria-label="로고 시안">
+  <div class="ls-tile dark"><svg viewBox="0 0 32 32" width="120" height="120" aria-hidden="true" style="color: #e9eff6"><path d="M3 22.5H29" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/><path d="M7.5 22.5A8.5 8.5 0 0 1 11.5 15.29M20.5 15.29A8.5 8.5 0 0 1 24.5 22.5" fill="none" stroke="#2dccff" stroke-width="1.9" stroke-linecap="round"/><path d="M16 20.4V16.3" stroke="#2dccff" stroke-width="1.2" stroke-dasharray="1.4 1.4"/><circle cx="16" cy="22.5" r="1.7" fill="currentColor"/><g transform="translate(16 14)"><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="currentColor"/><rect x="-4.5" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/><rect x="1.9" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/></g></svg><div class="ls-word"><b>SSSpace</b><span>위성 소프트웨어 보안 검증 테스트베드</span></div></div>
+  <div class="ls-tile dark small"><svg viewBox="0 0 32 32" width="48" height="48" aria-hidden="true" style="color: #e9eff6"><path d="M3 22.5H29" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/><path d="M7.5 22.5A8.5 8.5 0 0 1 11.5 15.29M20.5 15.29A8.5 8.5 0 0 1 24.5 22.5" fill="none" stroke="#2dccff" stroke-width="1.9" stroke-linecap="round"/><path d="M16 20.4V16.3" stroke="#2dccff" stroke-width="1.2" stroke-dasharray="1.4 1.4"/><circle cx="16" cy="22.5" r="1.7" fill="currentColor"/><g transform="translate(16 14)"><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="currentColor"/><rect x="-4.5" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/><rect x="1.9" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/></g></svg><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" style="color: #e9eff6"><path d="M3 22.5H29" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/><path d="M7.5 22.5A8.5 8.5 0 0 1 11.5 15.29M20.5 15.29A8.5 8.5 0 0 1 24.5 22.5" fill="none" stroke="#2dccff" stroke-width="1.9" stroke-linecap="round"/><path d="M16 20.4V16.3" stroke="#2dccff" stroke-width="1.2" stroke-dasharray="1.4 1.4"/><circle cx="16" cy="22.5" r="1.7" fill="currentColor"/><g transform="translate(16 14)"><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="currentColor"/><rect x="-4.5" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/><rect x="1.9" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/></g></svg><div class="ls-word"><b style="font-size:17px">SSSpace</b></div></div>
+  <div class="ls-tile light"><svg viewBox="0 0 32 32" width="120" height="120" aria-hidden="true" style="color: #0f1924"><path d="M3 22.5H29" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/><path d="M7.5 22.5A8.5 8.5 0 0 1 11.5 15.29M20.5 15.29A8.5 8.5 0 0 1 24.5 22.5" fill="none" stroke="#0a7fb0" stroke-width="1.9" stroke-linecap="round"/><path d="M16 20.4V16.3" stroke="#0a7fb0" stroke-width="1.2" stroke-dasharray="1.4 1.4"/><circle cx="16" cy="22.5" r="1.7" fill="currentColor"/><g transform="translate(16 14)"><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="currentColor"/><rect x="-4.5" y="-0.8" width="2.6" height="1.6" fill="#0a7fb0"/><rect x="1.9" y="-0.8" width="2.6" height="1.6" fill="#0a7fb0"/></g></svg><div class="ls-word"><b>SSSpace</b><span>지상국이 지평선 위의 위성과 교신하는 순간: 시험과 운용이 이어지는 자리</span></div></div>
+</section>
+<p class="cap">1. 판정 탭, 운용자 관점<span>교신 중 운용자가 알 수 있는 것(지상 관측·위성 보고)만으로 판정한다</span></p>
+<section class="frame" data-now="21:11 교신 종료. 명령 #3의 응답이 오지 않았다: 판정 유보." data-level="warn" data-clock="76290">
+  <div class="slot">
+    <section class="card side">
+      <nav class="tabs"><button>패킷</button><button class="active">판정</button><button>노드</button><button>위성</button><button>NOS3</button><button>데이터</button><button>셸</button><button>캡처</button></nav>
+      <div class="m-pad">
+        <div class="m-head"><h3>시험 T-0117<small>기준 시험 T-0116과 같은 일정</small></h3><div class="m-seg"><span>개발 담당자</span><span class="on">운용자 · 교신 중</span><span>사후 분석자</span></div></div>
+        <dl class="m-unit">
+          <dt>승인 기준</dt><dd>배포본 REL-0117(승인 APR-0117), 운용 형상 CFG-0117</dd>
+          <dt>바꾼 조건</dt><dd>OT 설정: 안테나 지향 방위 +3.0°. 나머지 입력은 기준 시험과 같다</dd>
+          <dt>교신 구간</dt><dd>21:01:30–21:11:01 고흥, 최고 앙각 49.9°, 명령 3건</dd>
+          <dt>판정 기준</dt><dd>명령 뒤 5초 안에 위성 보고, 텔레메트리 1초 주기</dd>
+        </dl>
+        <div class="m-sec"><h4>1. 승인 기준과 실제가 같은가</h4>
+          <div class="m-two">
+            <div class="m-box"><h5>DT 배포본<span class="m-v ok">일치</span></h5>
+              <table class="m-t"><tr><th>지점</th><th>지문</th><th></th></tr>
+                <tr><td>승인본 APR-0117</td><td class="m-hash">9f3c…21a7</td><td>기준</td></tr>
+                <tr><td>빌드 서버</td><td class="m-hash">9f3c…21a7</td><td>같음</td></tr>
+                <tr><td>AIT EGSE</td><td class="m-hash">9f3c…21a7</td><td>같음</td></tr>
+                <tr><td>운용 인수 HO-0117</td><td class="m-hash">9f3c…21a7</td><td>같음</td></tr></table></div>
+            <div class="m-box"><h5>OT 교신 설정<span class="m-v diff">불일치</span></h5>
+              <table class="m-t"><tr><th>항목</th><th>승인 프로파일</th><th>교신 전 읽음</th></tr>
+                <tr><td>교신 시작</td><td>21:01:30</td><td>21:01:30</td></tr>
+                <tr><td>안테나 지향</td><td>궤도 예측대로</td><td class="m-none">방위 +3.0°</td></tr>
+                <tr><td>TM 켜기 앙각</td><td>8°</td><td>8°</td></tr></table></div>
+          </div>
+        </div>
+        <div class="m-sec"><h4>2. 운용에 영향이 있었나<small>불일치와 따로 판정한다</small></h4>
+          <table class="m-t">
+            <tr><th>명령</th><th>지상 송신<span class="src g">지상</span></th><th>위성 수신<span class="src m">모의기</span></th><th>탑재 처리<span class="src m">모의기</span></th><th>위성 보고<span class="src s">위성</span></th><th>지상 수신<span class="src g">지상</span></th></tr>
+            <tr><td>#1 TO_NOOP</td><td>21:02:05.120</td><td class="m-hid">교신 중 못 봄</td><td class="m-hid">교신 중 못 봄</td><td>명령 수 +1</td><td>21:02:06.031</td></tr>
+            <tr><td>#2 출력 켜기</td><td>21:02:40.008</td><td class="m-hid">교신 중 못 봄</td><td class="m-hid">교신 중 못 봄</td><td>출력 시작</td><td>21:02:41.204</td></tr>
+            <tr><td>#3 전력 스위치</td><td>21:10:52.300</td><td class="m-hid">교신 중 못 봄</td><td class="m-hid">교신 중 못 봄</td><td class="m-none">없음</td><td class="m-none">없음</td></tr>
+          </table>
+          <p class="m-tm">지상 관측 왕복시간(송신 → 응답 수신): #1 0.91초, #2 1.20초 <em>(탑재 처리 시각은 교신 중에 알 수 없어 따로 적는다)</em>.<br>텔레메트리(1초 주기): 교신 중 받은 보고 512건, 순번으로 센 누락 41건 <em>(기준 시험 3건)</em>. 누락을 뺀 간격은 0.97–1.06초.</p>
+        </div>
+        <div class="m-judge"><h5>판정</h5><ul>
+          <li><span class="m-v hold">판정 유보</span><span><b>명령 #3 처리.</b> 교신이 끝나기 전에 응답이 없었다. 지상 기록만으로는 명령이 닿지 않았는지, 위성이 거부했는지, 응답 뒤 교신이 끝났는지 가를 수 없다.</span></li>
+          <li><span class="m-v bad">영향 확인</span><span><b>상태 확인.</b> 텔레메트리 누락이 기준 시험보다 38건 많다. 그만큼 위성 상태를 확인할 기회를 잃었다.</span></li>
+        </ul></div>
+        <div class="m-fold">▸ 망 정책 표(허용 28, 차단 19): 경계를 지났는지는 판정의 한 근거로만 쓴다</div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<p class="cap">2. 같은 판정 탭, 사후 분석자 관점<span>모의기 내부 기록이 더해지면 판정이 어떻게 바뀌는지 보인다</span></p>
+<section class="frame" data-now="사후 분석: 명령 #3은 위성 무선에 닿지 않았다. 판정 유보 → 영향 확인." data-level="bad" data-clock="76290">
+  <div class="slot">
+    <section class="card side">
+      <nav class="tabs"><button>패킷</button><button class="active">판정</button><button>노드</button><button>위성</button><button>NOS3</button><button>데이터</button><button>셸</button><button>캡처</button></nav>
+      <div class="m-pad">
+        <div class="m-head"><h3>시험 T-0117<small>기준 시험 T-0116과 같은 일정</small></h3><div class="m-seg"><span>개발 담당자</span><span>운용자 · 교신 중</span><span class="on">사후 분석자</span></div></div>
+        <dl class="m-unit">
+          <dt>승인 기준</dt><dd>배포본 REL-0117(승인 APR-0117), 운용 형상 CFG-0117</dd>
+          <dt>바꾼 조건</dt><dd>OT 설정: 안테나 지향 방위 +3.0°. 나머지 입력은 기준 시험과 같다</dd>
+          <dt>교신 구간</dt><dd>21:01:30–21:11:01 고흥, 최고 앙각 49.9°, 명령 3건</dd>
+          <dt>판정 기준</dt><dd>명령 뒤 5초 안에 위성 보고, 텔레메트리 1초 주기</dd>
+        </dl>
+        <div class="m-sec"><h4>1. 승인 기준과 실제가 같은가</h4>
+          <div class="m-two">
+            <div class="m-box"><h5>DT 배포본<span class="m-v ok">일치</span></h5><table class="m-t"><tr><td>네 지점의 지문이 승인본 9f3c…21a7과 같다</td></tr></table></div>
+            <div class="m-box"><h5>OT 교신 설정<span class="m-v diff">불일치</span></h5><table class="m-t"><tr><td>안테나 지향이 승인 프로파일과 방위 3.0° 다르다</td></tr></table></div>
+          </div>
+        </div>
+        <div class="m-sec"><h4>2. 운용에 영향이 있었나<small>불일치와 따로 판정한다</small></h4>
+          <table class="m-t">
+            <tr><th>명령</th><th>지상 송신<span class="src g">지상</span></th><th>위성 수신<span class="src m">모의기</span></th><th>탑재 처리<span class="src m">모의기</span></th><th>위성 보고<span class="src s">위성</span></th><th>지상 수신<span class="src g">지상</span></th></tr>
+            <tr><td>#1 TO_NOOP</td><td>21:02:05.120</td><td class="m-new">21:02:05.142</td><td class="m-new">21:02:05.150</td><td>명령 수 +1</td><td>21:02:06.031</td></tr>
+            <tr><td>#2 출력 켜기</td><td>21:02:40.008</td><td class="m-new">21:02:40.031</td><td class="m-new">21:02:40.040</td><td>출력 시작</td><td>21:02:41.204</td></tr>
+            <tr><td>#3 전력 스위치</td><td>21:10:52.300</td><td class="m-new m-none">없음</td><td class="m-new m-none">없음</td><td class="m-none">없음</td><td class="m-none">없음</td></tr>
+          </table>
+          <p class="m-tm">명령 처리 지연(탑재 처리 − 지상 송신): #1 30 ms, #2 32 ms <em>(기준 시험 29·31 ms)</em>. 지상국 RF는 #3 프레임을 21:10:52.318에 내보냈다.</p>
+        </div>
+        <div class="m-judge"><h5>판정</h5><ul>
+          <li><span class="m-v bad">영향 확인</span><span><b>명령 #3 처리.</b> 지상국은 보냈지만 위성 무선이 받지 못했다. 명령이 위성에 닿지 않았다.<span class="m-changed">판정 유보에서 바뀜</span></span></li>
+          <li><span class="m-v bad">영향 확인</span><span><b>상태 확인.</b> 텔레메트리 누락 41건(기준 3건). 누락은 앙각이 낮은 교신 끝 구간에 몰렸다.</span></li>
+          <li><span class="m-v ok">관측 범위 내 차이 없음</span><span><b>명령 #1·#2 처리.</b> 지연이 기준 시험과 같은 범위다.</span></li>
+        </ul></div>
+        <div class="m-fold">▸ 이 판정을 받친 원문: 지상국 RF·위성 무선 패킷 기록, COSMOS 수신 기록, cFS 처리 기록</div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<p class="cap">3. 셸 탭, 운용자 자리<span>이 역할이 이 시험에서 하는 일, 볼 수 있는 기록, 방금 한 일의 결과</span></p>
+<section class="frame" data-now="21:02 운용자가 TO_NOOP을 보냈고 위성 보고로 처리가 확인됐다." data-level="" data-clock="75725">
+  <div class="slot">
+    <section class="card side">
+      <nav class="tabs"><button>패킷</button><button>판정</button><button>노드</button><button>위성</button><button>NOS3</button><button>데이터</button><button class="active">셸</button><button>캡처</button></nav>
+      <div class="m-pad">
+        <div class="m-shellbar"><span class="m-select">위성 임무관제(MCS) (jn-mcs)</span><button>셸 열기</button></div>
+        <div class="m-seat">
+          <div class="m-who"><b>운용자</b><span>위성 임무관제(MCS), 임무 운용</span></div>
+          <p class="m-lede">승인된 운용 형상으로 교신을 준비하고, 교신 중에 명령을 보내 위성 보고로 결과를 확인한다.</p>
+          <ol class="m-steps">
+            <li><div>교신 전: 승인 프로파일 CFG-0117과 장비 설정을 대조한다<small>안테나 지향, 교신 시작, TM 켜기 앙각</small></div><span class="m-btns"><button class="small">설정 읽기</button></span></li>
+            <li class="now"><div>교신 중: 계획한 명령을 보낸다<small>보낸 시각이 판정 탭의 '지상 송신'이 된다</small></div><span class="m-btns"><button class="small">NOOP 보내기</button><button class="small">출력 켜기</button></span></li>
+            <li><div>위성 보고로 처리됐는지 확인한다<small>판정 시한 5초 안에 응답이 없으면 판정 유보로 남는다</small></div><span></span></li>
+          </ol>
+          <div class="m-can">볼 수 있는 기록: 지상 송수신과 위성 보고. 위성 안(모의기) 기록은 사후 분석에서만 본다.</div>
+        </div>
+        <div class="m-term"><span class="p">[jn-mcs 10.30.20.10] #</span> python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'<br>COSMOS에 보냄 21:02:05.120<br><span class="p">[jn-mcs 10.30.20.10] #</span> ▌</div>
+        <div class="m-last">
+          <div class="t"><b>방금: 명령 #1 TO_NOOP</b><span class="m-v ok">관측 범위 내 차이 없음</span></div>
+          <div class="m-chain"><span class="st">지상 송신 21:02:05.120</span>→<span class="st">위성 보고: 명령 수 +1</span>→<span class="st">지상 수신 21:02:06.031</span></div>
+          <div><span class="m-link">판정 탭에서 이 명령 보기</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<p class="cap">4. 셸 탭, 공격자 자리<span>이 자리에서 시도하는 것이 판정 탭의 어느 대조에 걸리는지 보인다</span></p>
+<section class="frame" data-now="21:14 공격자 PC의 위조 배포본 전달을 DT&amp;E 경계 방화벽이 막았다." data-level="" data-clock="76443">
+  <div class="slot">
+    <section class="card side">
+      <nav class="tabs"><button>패킷</button><button>판정</button><button>노드</button><button>위성</button><button>NOS3</button><button>데이터</button><button class="active">셸</button><button>캡처</button></nav>
+      <div class="m-pad">
+        <div class="m-shellbar"><span class="m-select">공격자(IT망 침해 호스트) (atk-it)</span><button>셸 열기</button></div>
+        <div class="m-seat atk">
+          <div class="m-who"><b>공격자</b><span>침해 가정, DT&amp;E 클러스터 업무망 PC</span></div>
+          <p class="m-lede">승인과 다른 배포본이나 설정이 운용에 쓰이게 만들려 한다. 이 자리에서 바로 가는 길은 모두 막혀 있어야 한다.</p>
+          <div class="m-paths">
+            <div class="m-path"><button class="small">시도</button><div><span class="m-id">N16</span>릴리스 DMZ에 위조 배포본 넣기<small>뚫리면 운용 인수 지문이 승인본과 달라진다: 판정 탭 DT 배포본</small></div><span class="m-v ok">막힘</span></div>
+            <div class="m-path"><button class="small">시도</button><div><span class="m-id">N18</span>지상국 전단처리기에 명령 넣기<small>뚫리면 관제·암호기를 건너뛴 명령이 위성에 닿는다: 판정 탭 영향</small></div><span class="m-v off">아직</span></div>
+            <div class="m-path"><button class="small">시도</button><div><span class="m-id">N17</span>COSMOS에 직접 명령하기<small>뚫리면 업무망에서 위성 명령이 나간다: 판정 탭 영향</small></div><span class="m-v off">아직</span></div>
+          </div>
+          <div class="m-can">볼 수 있는 기록: 이 셸의 출력뿐. 방화벽 기록과 위성 보고는 운용·분석 쪽에서 본다.</div>
+        </div>
+        <div class="m-term"><span class="p">[atk-it 10.10.40.11] #</span> nc -z -w 3 10.30.35.10 443<br>연결 시간 초과(3초)<br><span class="p">[atk-it 10.10.40.11] #</span> ▌</div>
+        <div class="m-last">
+          <div class="t"><b>방금: N16 위조 배포본 넣기</b><span class="m-v ok">기대대로 막힘</span></div>
+          <div class="m-chain"><span class="st">atk-it 보냄 21:14:03</span>→<span class="st">DT&amp;E 경계 방화벽 차단 기록</span>→<span class="st no">릴리스 DMZ 못 닿음</span></div>
+          <div>위조 배포본이 운용 인수에 닿지 못해, 판정 탭의 DT 배포본 대조는 '일치'로 남는다. <span class="m-link">차단 기록 원문</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<template id="chrome">
+  <header class="bar">
+    <div class="brand">
+      <svg class="mark2" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M3 22.5H29" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M7.5 22.5A8.5 8.5 0 0 1 11.5 15.29M20.5 15.29A8.5 8.5 0 0 1 24.5 22.5" fill="none" stroke="#2dccff" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M16 20.4V16.3" stroke="#2dccff" stroke-width="1.2" stroke-dasharray="1.4 1.4"/>
+        <circle cx="16" cy="22.5" r="1.7" fill="currentColor"/>
+        <g transform="translate(16 14)"><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="currentColor"/><rect x="-4.5" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/><rect x="1.9" y="-0.8" width="2.6" height="1.6" fill="#2dccff"/></g>
+      </svg>
+      <div class="brand-text"><h1 class="brand-title ss">SSSpace<span class="brand-sub">위성 소프트웨어 보안 검증 테스트베드</span></h1><span class="run">20261129-210009-Run</span></div>
+    </div>
+    <div class="simclock"><div class="sim-line"><span class="sim-state">시뮬레이션 도는 중</span><span class="sim-ctl"><button class="small danger">정지</button></span></div><div class="sim-line"><span class="sim-time">0:12:41 / 2:00:00</span><span class="sim-bar" aria-hidden="true"><i style="width: 11%"></i></span></div></div>
+    <div class="contact"><span class="contact-label">위성 교신</span><span class="contact-time"></span></div>
+    <div class="actions"><button class="quiet">용어</button><button class="quiet">밝게</button><button class="quiet" aria-pressed="true">그래프</button><button>업무 트래픽 켜기</button></div>
+  </header>
+  <div class="status-strip"><button class="status-now"><span class="now-tag">방금</span><span class="now-text"></span><span class="now-more" aria-hidden="true">상태 수치</span></button></div>
+</template>
+
+<script type="application/json" id="pass-data">{"mask": 5.0, "site": "전남 고흥 지상국(가정 위치)", "near": [[72089, -55.5], [72119, -56.4], [72149, -57.4], [72179, -58.4], [72209, -59.4], [72239, -60.4], [72269, -61.4], [72299, -62.3], [72329, -63.3], [72359, -64.3], [72389, -65.3], [72419, -66.3], [72449, -67.2], [72479, -68.2], [72509, -69.2], [72539, -70.1], [72569, -71.1], [72599, -72.1], [72629, -73.1], [72659, -74.0], [72689, -75.0], [72719, -75.9], [72749, -76.9], [72779, -77.9], [72809, -78.8], [72839, -79.8], [72869, -80.7], [72899, -81.6], [72929, -82.5], [72959, -83.4], [72989, -84.2], [73019, -85.0], [73049, -85.8], [73079, -86.4], [73109, -86.8], [73139, -86.9], [73169, -86.7], [73199, -86.3], [73229, -85.7], [73259, -84.9], [73289, -84.1], [73319, -83.3], [73349, -82.4], [73379, -81.5], [73409, -80.5], [73439, -79.6], [73469, -78.7], [73499, -77.7], [73529, -76.7], [73559, -75.8], [73589, -74.8], [73619, -73.8], [73649, -72.9], [73679, -71.9], [73709, -70.9], [73739, -69.9], [73769, -69.0], [73799, -68.0], [73829, -67.0], [73859, -66.0], [73889, -65.0], [73919, -64.0], [73949, -63.0], [73979, -62.0], [74009, -61.1], [74039, -60.1], [74069, -59.1], [74099, -58.1], [74129, -57.1], [74159, -56.1], [74189, -55.1], [74219, -54.1], [74249, -53.1], [74279, -52.1], [74309, -51.0], [74339, -50.0], [74369, -49.0], [74399, -48.0], [74429, -47.0], [74459, -46.0], [74489, -45.0], [74519, -43.9], [74549, -42.9], [74579, -41.9], [74609, -40.9], [74639, -39.8], [74669, -38.8], [74699, -37.7], [74729, -36.7], [74759, -35.7], [74789, -34.6], [74819, -33.5], [74849, -32.5], [74879, -31.4], [74909, -30.3], [74939, -29.3], [74969, -28.2], [74999, -27.1], [75029, -26.0], [75059, -24.9], [75089, -23.8], [75119, -22.6], [75149, -21.5], [75179, -20.3], [75209, -19.2], [75239, -18.0], [75269, -16.8], [75299, -15.6], [75329, -14.3], [75359, -13.0], [75389, -11.7], [75419, -10.4], [75449, -9.0], [75479, -7.6], [75509, -6.1], [75539, -4.5], [75569, -2.9], [75599, -1.2], [75629, 0.7], [75659, 2.7], [75689, 4.9], [75719, 7.4], [75749, 10.2], [75779, 13.5], [75809, 17.3], [75839, 22.0], [75869, 27.7], [75899, 34.7], [75929, 42.6], [75959, 48.8], [75989, 49.1], [76019, 43.1], [76049, 35.3], [76079, 28.2], [76109, 22.3], [76139, 17.6], [76169, 13.7], [76199, 10.4], [76229, 7.6], [76259, 5.1], [76289, 2.9], [76319, 0.9], [76349, -1.0], [76379, -2.8], [76409, -4.4], [76439, -6.0], [76469, -7.5], [76499, -8.9], [76529, -10.3], [76559, -11.6], [76589, -12.9], [76619, -14.2], [76649, -15.5], [76679, -16.7], [76709, -17.9], [76739, -19.1], [76769, -20.2], [76799, -21.4], [76829, -22.5], [76859, -23.7], [76889, -24.8], [76919, -25.9], [76949, -27.0], [76979, -28.1], [77009, -29.2], [77039, -30.3], [77069, -31.3], [77099, -32.4], [77129, -33.4], [77159, -34.5], [77189, -35.5], [77219, -36.6], [77249, -37.6], [77279, -38.7], [77309, -39.7], [77339, -40.7], [77369, -41.8], [77399, -42.8], [77429, -43.8], [77459, -44.8], [77489, -45.8], [77519, -46.8], [77549, -47.9], [77579, -48.9], [77609, -49.9], [77639, -50.9], [77669, -51.9], [77699, -52.9], [77729, -53.9], [77759, -54.9], [77789, -55.8], [77819, -56.8], [77849, -57.8], [77879, -58.8], [77909, -59.8], [77939, -60.8], [77969, -61.7], [77999, -62.7], [78029, -63.7], [78059, -64.6], [78089, -65.6], [78119, -66.6], [78149, -67.5], [78179, -68.5], [78209, -69.4], [78239, -70.4], [78269, -71.3], [78299, -72.2], [78329, -73.1], [78359, -74.0], [78389, -74.9], [78419, -75.8], [78449, -76.7], [78479, -77.5], [78509, -78.3], [78539, -79.1], [78569, -79.9], [78599, -80.6], [78629, -81.2], [78659, -81.8], [78689, -82.3], [78719, -82.7], [78749, -83.0], [78779, -83.2], [78809, -83.2], [78839, -83.0], [78869, -82.8], [78899, -82.4], [78929, -81.9], [78959, -81.3], [78989, -80.6], [79019, -79.9], [79049, -79.2], [79079, -78.4], [79109, -77.6], [79139, -76.8], [79169, -75.9], [79199, -75.0], [79229, -74.1], [79259, -73.2], [79289, -72.3], [79319, -71.4], [79349, -70.5], [79379, -69.6], [79409, -68.6], [79439, -67.7], [79469, -66.8], [79499, -65.8], [79529, -64.9], [79559, -63.9], [79589, -62.9], [79619, -62.0], [79649, -61.0], [79679, -60.0], [79709, -59.1], [79739, -58.1], [79769, -57.1], [79799, -56.2], [79829, -55.2], [79859, -54.2], [79889, -53.2], [79919, -52.3], [79949, -51.3], [79979, -50.3], [80009, -49.3], [80039, -48.3], [80069, -47.4], [80099, -46.4], [80129, -45.4], [80159, -44.4], [80189, -43.4], [80219, -42.4], [80249, -41.4], [80279, -40.4], [80309, -39.4], [80339, -38.4], [80369, -37.4], [80399, -36.4], [80429, -35.4], [80459, -34.4], [80489, -33.4], [80519, -32.4], [80549, -31.4], [80579, -30.4], [80609, -29.4], [80639, -28.3], [80669, -27.3], [80699, -26.3], [80729, -25.3], [80759, -24.2], [80789, -23.2], [80819, -22.2], [80849, -21.1], [80879, -20.1], [80909, -19.0], [80939, -18.0], [80969, -16.9], [80999, -15.9], [81029, -14.8], [81059, -13.8], [81089, -12.7], [81119, -11.6], [81149, -10.6], [81179, -9.5], [81209, -8.4], [81239, -7.4], [81269, -6.3], [81299, -5.3], [81329, -4.3], [81359, -3.4], [81389, -2.5], [81419, -1.6], [81449, -0.9], [81479, -0.2], [81509, 0.3], [81539, 0.7], [81569, 0.9], [81599, 1.0], [81629, 0.9], [81659, 0.6], [81689, 0.2], [81719, -0.4], [81749, -1.0], [81779, -1.8], [81809, -2.6], [81839, -3.6], [81869, -4.5], [81899, -5.5], [81929, -6.5], [81959, -7.6], [81989, -8.6], [82019, -9.7], [82049, -10.7], [82079, -11.8], [82109, -12.8], [82139, -13.9], [82169, -14.9], [82199, -16.0], [82229, -17.0], [82259, -18.0], [82289, -19.1], [82319, -20.1], [82349, -21.1], [82379, -22.2], [82409, -23.2], [82439, -24.2], [82469, -25.2], [82499, -26.2], [82529, -27.2], [82559, -28.2], [82589, -29.2], [82619, -30.2], [82649, -31.1], [82679, -32.1], [82709, -33.1], [82739, -34.1], [82769, -35.1], [82799, -36.0], [82829, -37.0], [82859, -37.9], [82889, -38.9], [82919, -39.9], [82949, -40.8], [82979, -41.8], [83009, -42.7], [83039, -43.6], [83069, -44.6], [83099, -45.5], [83129, -46.4], [83159, -47.4], [83189, -48.3], [83219, -49.2], [83249, -50.1], [83279, -51.0], [83309, -51.9], [83339, -52.8], [83369, -53.7], [83399, -54.6], [83429, -55.5], [83459, -56.4], [83489, -57.2], [83519, -58.1], [83549, -58.9], [83579, -59.8], [83609, -60.6], [83639, -61.4], [83669, -62.3], [83699, -63.1], [83729, -63.8], [83759, -64.6], [83789, -65.4], [83819, -66.1], [83849, -66.8], [83879, -67.6], [83909, -68.2], [83939, -68.9], [83969, -69.5], [83999, -70.2], [84029, -70.7], [84059, -71.3], [84089, -71.8], [84119, -72.3], [84149, -72.7], [84179, -73.1], [84209, -73.4], [84239, -73.7], [84269, -73.9], [84299, -74.1], [84329, -74.2], [84359, -74.3], [84389, -74.3], [84419, -74.2], [84449, -74.1], [84479, -73.9], [84509, -73.6], [84539, -73.4], [84569, -73.0], [84599, -72.6], [84629, -72.2], [84659, -71.7], [84689, -71.2], [84719, -70.7], [84749, -70.1], [84779, -69.5], [84809, -68.9], [84839, -68.2], [84869, -67.6], [84899, -66.9], [84929, -66.1], [84959, -65.4], [84989, -64.7], [85019, -63.9], [85049, -63.1], [85079, -62.4], [85109, -61.6], [85139, -60.8], [85169, -59.9], [85199, -59.1], [85229, -58.3], [85259, -57.5], [85289, -56.6], [85319, -55.8], [85349, -54.9], [85379, -54.1], [85409, -53.2], [85439, -52.4], [85469, -51.5], [85499, -50.6], [85529, -49.8], [85559, -48.9], [85589, -48.0], [85619, -47.2], [85649, -46.3], [85679, -45.4], [85709, -44.5], [85739, -43.6], [85769, -42.8], [85799, -41.9], [85829, -41.0], [85859, -40.1], [85889, -39.2], [85919, -38.4], [85949, -37.5], [85979, -36.6], [86009, -35.7], [86039, -34.8], [86069, -34.0], [86099, -33.1], [86129, -32.2], [86159, -31.4], [86189, -30.5], [86219, -29.6], [86249, -28.8], [86279, -27.9], [86309, -27.1], [86339, -26.2], [86369, -25.4], [86399, -24.6], [86429, -23.8], [86459, -23.0], [86489, -22.2], [86519, -21.4], [86549, -20.6], [86579, -19.8], [86609, -19.1], [86639, -18.4], [86669, -17.7], [86699, -17.0], [86729, -16.4], [86759, -15.7], [86789, -15.2], [86819, -14.6], [86849, -14.1], [86879, -13.6], [86909, -13.2], [86939, -12.8], [86969, -12.5], [86999, -12.2], [87029, -12.0], [87059, -11.8], [87089, -11.7], [87119, -11.7], [87149, -11.7], [87179, -11.8], [87209, -12.0], [87239, -12.2], [87269, -12.5], [87299, -12.8], [87329, -13.1], [87359, -13.6], [87389, -14.0], [87419, -14.5], [87449, -15.1], [87479, -15.7], [87509, -16.3], [87539, -16.9], [87569, -17.6], [87599, -18.3], [87629, -19.0], [87659, -19.7], [87689, -20.4], [87719, -21.2], [87749, -21.9], [87779, -22.7], [87809, -23.5], [87839, -24.3], [87869, -25.1], [87899, -25.9], [87929, -26.7], [87959, -27.5], [87989, -28.3], [88019, -29.2], [88049, -30.0], [88079, -30.8], [88109, -31.6], [88139, -32.5], [88169, -33.3], [88199, -34.1], [88229, -35.0], [88259, -35.8], [88289, -36.7], [88319, -37.5], [88349, -38.3], [88379, -39.1], [88409, -40.0], [88439, -40.8], [88469, -41.6], [88499, -42.5], [88529, -43.3], [88559, -44.1], [88589, -44.9], [88619, -45.7], [88649, -46.5], [88679, -47.3], [88709, -48.1], [88739, -48.9], [88769, -49.7], [88799, -50.5], [88829, -51.2], [88859, -52.0], [88889, -52.7], [88919, -53.5], [88949, -54.2], [88979, -55.0], [89009, -55.7], [89039, -56.4], [89069, -57.1], [89099, -57.8], [89129, -58.4], [89159, -59.1], [89189, -59.7], [89219, -60.3], [89249, -61.0], [89279, -61.5], [89309, -62.1], [89339, -62.7], [89369, -63.2], [89399, -63.7], [89429, -64.2], [89459, -64.6], [89489, -65.1], [89519, -65.4], [89549, -65.8], [89579, -66.1], [89609, -66.5], [89639, -66.7], [89669, -67.0], [89699, -67.1], [89729, -67.3], [89759, -67.4], [89789, -67.5], [89819, -67.6], [89849, -67.6], [89879, -67.5], [89909, -67.4], [89939, -67.3], [89969, -67.2], [89999, -67.0], [90029, -66.8], [90059, -66.5], [90089, -66.2], [90119, -65.9], [90149, -65.5], [90179, -65.1], [90209, -64.7], [90239, -64.3], [90269, -63.8], [90299, -63.3], [90329, -62.8], [90359, -62.3], [90389, -61.7], [90419, -61.2], [90449, -60.6], [90479, -60.0], [90509, -59.3], [90539, -58.7], [90569, -58.1], [90599, -57.4], [90629, -56.7], [90659, -56.0]], "far": [[113228, -34.6], [113243, -34.1], [113258, -33.5], [113273, -33.0], [113288, -32.5], [113303, -32.0], [113318, -31.4], [113333, -30.9], [113348, -30.3], [113363, -29.8], [113378, -29.3], [113393, -28.7], [113408, -28.2], [113423, -27.6], [113438, -27.1], [113453, -26.5], [113468, -26.0], [113483, -25.4], [113498, -24.9], [113513, -24.3], [113528, -23.8], [113543, -23.2], [113558, -22.6], [113573, -22.1], [113588, -21.5], [113603, -20.9], [113618, -20.3], [113633, -19.8], [113648, -19.2], [113663, -18.6], [113678, -18.0], [113693, -17.4], [113708, -16.8], [113723, -16.2], [113738, -15.6], [113753, -14.9], [113768, -14.3], [113783, -13.7], [113798, -13.0], [113813, -12.4], [113828, -11.7], [113843, -11.1], [113858, -10.4], [113873, -9.7], [113888, -9.0], [113903, -8.3], [113918, -7.6], [113933, -6.8], [113948, -6.1], [113963, -5.3], [113978, -4.5], [113993, -3.7], [114008, -2.9], [114023, -2.0], [114038, -1.2], [114053, -0.2], [114068, 0.7], [114083, 1.7], [114098, 2.7], [114113, 3.8], [114128, 4.9], [114143, 6.1], [114158, 7.4], [114173, 8.8], [114188, 10.2], [114203, 11.8], [114218, 13.5], [114233, 15.3], [114248, 17.4], [114263, 19.6], [114278, 22.1], [114293, 24.9], [114308, 28.0], [114323, 31.4], [114338, 35.3], [114353, 39.4], [114368, 43.6], [114383, 47.5], [114398, 50.5], [114413, 51.8], [114428, 51.0], [114443, 48.4], [114458, 44.6], [114473, 40.4], [114488, 36.2], [114503, 32.3], [114518, 28.8], [114533, 25.6], [114548, 22.8], [114563, 20.2], [114578, 17.9], [114593, 15.8], [114608, 13.9], [114623, 12.2], [114638, 10.6], [114653, 9.1], [114668, 7.7], [114683, 6.4], [114698, 5.2], [114713, 4.1], [114728, 3.0], [114743, 1.9], [114758, 0.9], [114773, -0.0], [114788, -0.9], [114803, -1.8], [114818, -2.7], [114833, -3.5], [114848, -4.3], [114863, -5.1], [114878, -5.9], [114893, -6.7], [114908, -7.4], [114923, -8.1], [114938, -8.8], [114953, -9.5], [114968, -10.2], [114983, -10.9], [114998, -11.6], [115013, -12.2], [115028, -12.9], [115043, -13.5], [115058, -14.2], [115073, -14.8], [115088, -15.4], [115103, -16.0], [115118, -16.6], [115133, -17.3], [115148, -17.9], [115163, -18.5], [115178, -19.0], [115193, -19.6], [115208, -20.2], [115223, -20.8], [115238, -21.4], [115253, -21.9], [115268, -22.5], [115283, -23.1], [115298, -23.6], [115313, -24.2], [115328, -24.8], [115343, -25.3], [115358, -25.9], [115373, -26.4], [115388, -27.0], [115403, -27.5], [115418, -28.1], [115433, -28.6], [115448, -29.2], [115463, -29.7], [115478, -30.2], [115493, -30.8], [115508, -31.3], [115523, -31.8], [115538, -32.4], [115553, -32.9], [115568, -33.4], [115583, -34.0], [115598, -34.5]], "passes": [{"aos": 75690, "los": 76261, "max_el": 49.9, "sky": [[2.9, 5.0], [2.7, 5.4], [2.5, 5.8], [2.3, 6.2], [2.0, 6.6], [1.8, 7.0], [1.6, 7.5], [1.3, 7.9], [1.1, 8.4], [0.8, 8.8], [0.6, 9.3], [0.3, 9.8], [360.0, 10.3], [359.7, 10.8], [359.3, 11.3], [359.0, 11.9], [358.7, 12.4], [358.3, 13.0], [357.9, 13.5], [357.5, 14.1], [357.1, 14.8], [356.6, 15.4], [356.1, 16.0], [355.6, 16.7], [355.1, 17.4], [354.6, 18.1], [354.0, 18.9], [353.3, 19.6], [352.7, 20.4], [352.0, 21.3], [351.2, 22.1], [350.5, 23.0], [349.6, 23.9], [348.7, 24.8], [347.7, 25.8], [346.7, 26.8], [345.6, 27.9], [344.4, 29.0], [343.1, 30.1], [341.7, 31.3], [340.2, 32.5], [338.6, 33.7], [336.8, 34.9], [334.9, 36.2], [332.8, 37.5], [330.5, 38.9], [328.1, 40.2], [325.4, 41.5], [322.4, 42.8], [319.2, 44.0], [315.8, 45.2], [312.1, 46.3], [308.1, 47.3], [303.9, 48.2], [299.4, 48.9], [294.8, 49.4], [290.0, 49.8], [285.1, 49.9], [280.3, 49.8], [275.5, 49.5], [270.8, 49.0], [266.3, 48.3], [262.1, 47.4], [258.1, 46.4], [254.3, 45.4], [250.9, 44.2], [247.7, 42.9], [244.7, 41.6], [242.0, 40.3], [239.5, 39.0], [237.2, 37.7], [235.1, 36.4], [233.1, 35.1], [231.4, 33.8], [229.7, 32.6], [228.2, 31.4], [226.8, 30.2], [225.5, 29.1], [224.3, 28.0], [223.2, 26.9], [222.1, 25.9], [221.1, 24.9], [220.2, 24.0], [219.4, 23.1], [218.6, 22.2], [217.8, 21.3], [217.1, 20.5], [216.5, 19.7], [215.8, 18.9], [215.2, 18.2], [214.7, 17.5], [214.1, 16.8], [213.6, 16.1], [213.2, 15.5], [212.7, 14.8], [212.3, 14.2], [211.8, 13.6], [211.5, 13.0], [211.1, 12.5], [210.7, 11.9], [210.4, 11.4], [210.0, 10.8], [209.7, 10.3], [209.4, 9.8], [209.1, 9.4], [208.8, 8.9], [208.6, 8.4], [208.3, 8.0], [208.1, 7.5], [207.8, 7.1], [207.6, 6.7], [207.4, 6.2], [207.2, 5.8], [207.0, 5.4], [206.8, 5.0]], "words": {"rise": "북", "peak": "서", "set": "남서"}}, {"aos": 114129, "los": 114701, "max_el": 51.8, "sky": [[154.2, 5.0], [154.0, 5.4], [153.8, 5.8], [153.6, 6.2], [153.4, 6.6], [153.1, 7.1], [152.9, 7.5], [152.7, 7.9], [152.4, 8.4], [152.2, 8.9], [151.9, 9.3], [151.7, 9.8], [151.4, 10.3], [151.1, 10.8], [150.8, 11.4], [150.5, 11.9], [150.1, 12.4], [149.8, 13.0], [149.4, 13.6], [149.0, 14.2], [148.6, 14.8], [148.2, 15.5], [147.7, 16.1], [147.3, 16.8], [146.8, 17.5], [146.2, 18.2], [145.7, 19.0], [145.1, 19.8], [144.5, 20.6], [143.8, 21.4], [143.1, 22.3], [142.3, 23.2], [141.5, 24.1], [140.7, 25.1], [139.7, 26.1], [138.8, 27.1], [137.7, 28.2], [136.6, 29.3], [135.3, 30.5], [134.0, 31.7], [132.5, 32.9], [131.0, 34.2], [129.2, 35.5], [127.4, 36.8], [125.3, 38.2], [123.1, 39.6], [120.7, 41.0], [118.0, 42.4], [115.1, 43.8], [111.9, 45.2], [108.4, 46.5], [104.6, 47.7], [100.5, 48.8], [96.1, 49.8], [91.4, 50.6], [86.5, 51.2], [81.4, 51.6], [76.3, 51.8], [71.1, 51.7], [65.9, 51.4], [61.0, 50.9], [56.2, 50.2], [51.7, 49.2], [47.5, 48.2], [43.6, 47.0], [40.0, 45.7], [36.7, 44.4], [33.6, 43.0], [30.9, 41.6], [28.3, 40.2], [26.0, 38.8], [23.9, 37.4], [22.0, 36.0], [20.2, 34.7], [18.6, 33.4], [17.1, 32.1], [15.7, 30.9], [14.5, 29.7], [13.3, 28.6], [12.2, 27.5], [11.2, 26.4], [10.2, 25.4], [9.4, 24.4], [8.5, 23.5], [7.8, 22.6], [7.1, 21.7], [6.4, 20.9], [5.7, 20.1], [5.1, 19.3], [4.6, 18.5], [4.0, 17.8], [3.5, 17.1], [3.1, 16.4], [2.6, 15.7], [2.2, 15.1], [1.8, 14.4], [1.4, 13.8], [1.0, 13.2], [0.6, 12.7], [0.3, 12.1], [360.0, 11.6], [359.7, 11.0], [359.4, 10.5], [359.1, 10.0], [358.8, 9.5], [358.6, 9.0], [358.3, 8.6], [358.1, 8.1], [357.9, 7.7], [357.6, 7.2], [357.4, 6.8], [357.2, 6.4], [357.0, 6.0], [356.8, 5.6], [356.7, 5.2]], "words": {"rise": "남동", "peak": "동", "set": "북"}}]}</script>
+<script>
+
+var PASS = JSON.parse(document.getElementById("pass-data").textContent);
+var C = { sky: "#060b12", ground: "#0d1823", line: "#9db0c4", faint: "#6d8196", rule: "#223548", ink: "#e9eff6", cyan: "#2dccff" };
+function pad(n) { return String(n).padStart(2, "0"); }
+function hm(t, sec) {
+  t = Math.round(t); var d = Math.floor(t / 86400), r = ((t % 86400) + 86400) % 86400;
+  return (d > 0 ? "내일 " : "") + pad(Math.floor(r / 3600)) + ":" + pad(Math.floor(r / 60) % 60) + (sec ? ":" + pad(r % 60) : "");
+}
+function span(s) { var h = Math.floor(s / 3600), m = Math.round(s / 60) % 60; return (h ? h + "시간 " : "") + m + "분"; }
+function elAt(tr, t) {
+  for (var i = 1; i < tr.length; i++) if (tr[i][0] >= t) {
+    var a = tr[i - 1], b = tr[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+  }
+  return tr[tr.length - 1][1];
+}
+function stars(w, h) {
+  var s = 11, out = "";
+  function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
+  for (var i = 0; i < 46; i++) {
+    var x = r() * w, y = 4 + r() * (h - 12), k = r();
+    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (0.5 + k * 0.8).toFixed(2) + '" fill="#cfe3ff" opacity="' + (0.18 + k * 0.45).toFixed(2) + '"/>';
+  }
+  return out;
+}
+function satGlyph(x, y) {
+  return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(-24)"><rect x="-2.4" y="-2.4" width="4.8" height="4.8" fill="' + C.ink + '"/><rect x="-9" y="-1.5" width="5.2" height="3" fill="' + C.cyan + '"/><rect x="3.8" y="-1.5" width="5.2" height="3" fill="' + C.cyan + '"/></g>';
+}
+function runs(pts, thr) {
+  var out = [], cur = null;
+  for (var i = 0; i < pts.length; i++) {
+    var q = pts[i], up = q[1] >= thr;
+    if (up && !cur) {
+      cur = [];
+      if (i > 0) { var o = pts[i - 1]; cur.push([o[0] + (q[0] - o[0]) * (thr - o[1]) / (q[1] - o[1]), thr]); }
+    }
+    if (up) cur.push(q);
+    if (!up && cur) { var o2 = pts[i - 1]; cur.push([o2[0] + (q[0] - o2[0]) * (thr - o2[1]) / (q[1] - o2[1]), thr]); out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function trackSvg(pts, X, Y) {
+  function d(r) { return r.map(function (q, i) { return (i ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1); }).join(""); }
+  var out = '<path d="' + d(pts) + '" fill="none" stroke="' + C.faint + '" stroke-width="1.2" stroke-dasharray="3 4"/>';
+  runs(pts, 0).forEach(function (r) { out += '<path d="' + d(r) + '" fill="none" stroke="' + C.faint + '" stroke-width="1.4"/>'; });
+  runs(pts, PASS.mask).forEach(function (r) {
+    var ym = Y(PASS.mask).toFixed(1);
+    out += '<path d="' + d(r) + "L" + X(r[r.length - 1][0]).toFixed(1) + " " + ym + "L" + X(r[0][0]).toFixed(1) + " " + ym + 'Z" fill="' + C.cyan + '" fill-opacity=".18"/>';
+    out += '<path d="' + d(r) + '" fill="none" stroke="' + C.cyan + '" stroke-width="2"/>';
+  });
+  return out;
+}
+function strip(host, now) {
+  var W = host.clientWidth, H = host.clientHeight, top = 22, yH = 110, yG = 138, yAx = 156;
+  function Y(e) { return e >= 0 ? yH - (yH - top) * Math.sqrt(Math.min(90, e) / 90) : yH + (yG - yH) * Math.min(1, -e / 90); }
+  var cur = PASS.passes.filter(function (p) { return p.aos <= now && now < p.los; })[0];
+  var next = PASS.passes.filter(function (p) { return p.aos > now; })[0];
+  var a0 = now - 1800, a1 = now + 9000, far = next && next.aos > a1;
+  var brk = far ? 34 : 0, wB = far ? Math.round(W * 0.2) : 0, wA = W - 20 - brk - wB;
+  function XA(t) { return 10 + (t - a0) / (a1 - a0) * wA; }
+  var b0 = far ? next.aos - 900 : 0, b1 = far ? next.los + 900 : 1;
+  function XB(t) { return 10 + wA + brk + (t - b0) / (b1 - b0) * wB; }
+  var g = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="고흥 지상국에서 본 위성 높이. 지평선 위로 솟은 부분이 교신 구간이다">';
+  g += '<rect width="' + W + '" height="' + yH + '" fill="' + C.sky + '"/>' + stars(W, yH);
+  g += '<rect y="' + yH + '" width="' + W + '" height="' + (H - yH) + '" fill="' + C.ground + '"/>';
+  var ym = Y(PASS.mask);
+  g += '<line x1="0" x2="' + W + '" y1="' + ym + '" y2="' + ym + '" stroke="' + C.line + '" stroke-opacity=".35" stroke-dasharray="2 4"/>';
+  g += '<text x="' + (W - 6) + '" y="' + (ym - 4) + '" text-anchor="end" font-size="10.5" fill="' + C.faint + '">차폐 ' + PASS.mask + '°</text>';
+  var hx = 10 + wA + brk / 2;
+  g += '<line x1="0" x2="' + (far ? hx - 9 : W) + '" y1="' + yH + '" y2="' + yH + '" stroke="' + C.line + '" stroke-opacity=".6"/>';
+  if (far) {
+    g += '<line x1="' + (hx + 9) + '" x2="' + W + '" y1="' + yH + '" y2="' + yH + '" stroke="' + C.line + '" stroke-opacity=".6"/>';
+    g += '<path d="M' + (hx - 9) + " " + (yH + 6) + "l6 -12M" + (hx + 3) + " " + (yH + 6) + 'l6 -12" stroke="' + C.line + '" stroke-opacity=".8"/>';
+    g += '<text x="' + hx + '" y="' + (yAx) + '" text-anchor="middle" font-size="10.5" fill="' + C.faint + '">' + span(next.aos - a1) + ' 생략</text>';
+  }
+  g += '<text x="6" y="' + (yH - 5) + '" font-size="10.5" fill="' + C.faint + '">지평선</text>';
+  g += trackSvg(PASS.near.filter(function (q) { return q[0] >= a0 && q[0] <= a1; }), XA, Y);
+  if (far) g += trackSvg(PASS.far.filter(function (q) { return q[0] >= b0 && q[0] <= b1; }), XB, Y);
+  PASS.passes.forEach(function (p) {
+    var inA = p.los > a0 && p.aos < a1, inB = far && p === next;
+    if (!inA && !inB) return;
+    var X = inA ? XA : XB, mid = (p.aos + p.los) / 2, x = X(mid), y = Y(p.max_el);
+    g += '<text x="' + x.toFixed(1) + '" y="' + (y - 8).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="600" fill="' + C.ink + '">' + hm(p.aos) + '</text>';
+    g += '<text x="' + x.toFixed(1) + '" y="' + (y + 3 > yH - 14 ? y - 21 : y - 21).toFixed(1) + '" text-anchor="middle" font-size="10.5" fill="' + C.cyan + '">최고 ' + p.max_el + '°</text>';
+  });
+  for (var t = Math.ceil(a0 / 3600) * 3600; t <= a1; t += 3600) {
+    var x = XA(t); if (x < 30) continue;
+    g += '<line x1="' + x + '" x2="' + x + '" y1="' + yG + '" y2="' + (yG + 4) + '" stroke="' + C.faint + '"/><text x="' + x + '" y="' + yAx + '" text-anchor="middle" font-size="10.5" fill="' + C.faint + '">' + hm(t) + '</text>';
+  }
+  var nx = XA(now), ne = elAt(PASS.near, now);
+  g += '<line x1="' + nx + '" x2="' + nx + '" y1="8" y2="' + yG + '" stroke="' + C.ink + '" stroke-opacity=".55"/>';
+  g += '<text x="' + (nx + 5) + '" y="' + (yG - 6) + '" font-size="11" font-weight="600" fill="' + C.ink + '">지금 ' + hm(now) + '</text>';
+  g += satGlyph(nx, Y(ne));
+  host.innerHTML = g + "</svg>";
+  return { cur: cur, next: next, el: ne };
+}
+function polar(host, p, now) {
+  var S = 120, cx = 60, cy = 58, R = 48, g = '<svg viewBox="0 0 ' + S + " " + S + '" role="img" aria-label="교신 하늘 길: 지상국 위 하늘을 위에서 본 그림">';
+  [0, 30, 60].forEach(function (e) { g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * (90 - e) / 90).toFixed(1) + '" fill="none" stroke="' + C.rule + '"/>'; });
+  g += '<path d="M' + cx + " " + (cy - R) + "V" + (cy + R) + "M" + (cx - R) + " " + cy + "H" + (cx + R) + '" stroke="' + C.rule + '"/>';
+  [["북", cx, cy - R - 3], ["동", cx + R + 6, cy + 3], ["남", cx, cy + R + 11], ["서", cx - R - 6, cy + 3]].forEach(function (l) {
+    g += '<text x="' + l[1] + '" y="' + l[2] + '" text-anchor="middle" font-size="9.5" fill="' + C.faint + '">' + l[0] + '</text>';
+  });
+  function P(az, el) { var r = R * (90 - el) / 90, a = az * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; }
+  var pts = p.sky.map(function (q) { return P(q[0], q[1]); });
+  g += '<path d="' + pts.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("") + '" fill="none" stroke="' + C.cyan + '" stroke-width="1.8"/>';
+  g += '<circle cx="' + pts[0][0].toFixed(1) + '" cy="' + pts[0][1].toFixed(1) + '" r="2.6" fill="' + C.sky + '" stroke="' + C.cyan + '"/>';
+  var e = pts[pts.length - 1], d = pts[pts.length - 2];
+  var ang = Math.atan2(e[1] - d[1], e[0] - d[0]) * 180 / Math.PI;
+  g += '<path d="M0 -3 L6 0 L0 3Z" fill="' + C.cyan + '" transform="translate(' + e[0].toFixed(1) + " " + e[1].toFixed(1) + ") rotate(" + ang.toFixed(0) + ')"/>';
+  if (p.aos <= now && now < p.los) {
+    var k = Math.round((now - p.aos) / (p.los - p.aos) * (pts.length - 1));
+    var q = pts[Math.max(0, Math.min(pts.length - 1, k))];
+    g += '<g transform="scale(.8) translate(' + (q[0] / 0.8 - q[0]) + " " + (q[1] / 0.8 - q[1]) + ')">' + satGlyph(q[0], q[1]) + "</g>";
+  }
+  g += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="' + C.ink + '"/>';
+  host.innerHTML = g + "</svg>";
+}
+document.querySelectorAll(".frame").forEach(function (f) {
+  var chrome = document.getElementById("chrome").content.cloneNode(true);
+  chrome.querySelector(".now-text").textContent = f.dataset.now;
+  if (f.dataset.level) chrome.querySelector(".status-now").dataset.level = f.dataset.level;
+  var side = f.querySelector(".slot").firstElementChild;
+  var main = document.createElement("main");
+  main.className = "layout";
+  main.innerHTML = '<div class="stage"><section class="card topo-wrap"><div class="shot" role="img" aria-label="지금 콘솔의 네트워크 그래프(그대로 둔다)"></div></section>' +
+    '<section class="card pass2" aria-label="우주 구간"><div class="p2-text"><div class="p2-site"></div><div class="p2-main"></div><div class="p2-sub"></div><div class="p2-sub p2-sub2"></div><div class="p2-now"></div></div>' +
+    '<div class="p2-chart"></div><div class="p2-polar"><div class="p2-polar-svg"></div><span></span></div></section></div>';
+  main.appendChild(side);
+  f.replaceChildren(chrome, main);
+  var now = Number(f.dataset.clock), st = strip(f.querySelector(".p2-chart"), now);
+  var txt = f.querySelector(".p2-text"), contact = f.querySelector(".contact-time");
+  txt.querySelector(".p2-site").textContent = "고흥 지상국 하늘";
+  if (st.cur) {
+    var p = st.cur;
+    txt.querySelector(".p2-main").textContent = "교신 중";
+    txt.querySelector(".p2-sub").textContent = p.words.rise + "쪽에서 떠 " + p.words.peak + "쪽에서 최고 " + p.max_el + "°";
+    txt.querySelector(".p2-sub2").textContent = hm(p.los, true) + "에 " + p.words.set + "쪽으로 진다";
+    txt.querySelector(".p2-now").textContent = "지금 앙각 " + st.el.toFixed(1) + "°";
+    contact.textContent = "교신 중, " + span(p.los - now) + " 남음";
+    polar(f.querySelector(".p2-polar-svg"), p, now);
+    f.querySelector(".p2-polar span").textContent = "지금 교신의 하늘 길";
+  } else if (st.next) {
+    var n = st.next;
+    txt.querySelector(".p2-main").textContent = "다음 교신 " + hm(n.aos);
+    txt.querySelector(".p2-sub").textContent = n.words.rise + "쪽에서 떠 " + n.words.peak + "쪽에서 최고 " + n.max_el + "°";
+    txt.querySelector(".p2-sub2").textContent = n.words.set + "쪽으로 진다, 약 " + span(n.los - n.aos);
+    txt.querySelector(".p2-now").textContent = st.el >= 0 ? "지금 앙각 " + st.el.toFixed(1) + "° (차폐 " + PASS.mask + "° 아래)" : "지금 지평선 아래 " + Math.round(-st.el) + "°";
+    contact.textContent = "다음 교신 " + span(n.aos - now) + " 뒤";
+    polar(f.querySelector(".p2-polar-svg"), n, now);
+    f.querySelector(".p2-polar span").textContent = "다음 교신의 하늘 길";
+  }
+});
+</script>
+</body>
+</html>

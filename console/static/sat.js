@@ -1,8 +1,21 @@
-// [위성] 탭: 위성이 지금 어디 있는지(하늘 지도·세계 지도·문장)와 위성이 보낸 상태값(전원·위치·자세…)을 쉬운 말로.
+// [위성] 탭: 위성 상태 한 줄(NOS3 운용 모드), 위성이 지금 어디 있는지(문장·세계 지도·하늘 지도), 위성이 보낸 상태값과 패스 동안의 흐름.
 // 위치는 서버(/api/space)가 컨테이너 FDS·INET과 같은 궤도 식으로 계산한 값, 상태값은 NOS3 텔레메트리(/api/nos3의 status)다.
+// 세계 지도에는 밤(지구 그늘)과 NOS3 GPS 자취를, 하늘 지도에는 안테나(ACU)가 보는 곳을 함께 그린다.
 import { el, svg, svgText, fmtCount } from "./dom.js";
 import { LAND } from "./world.js";
 import { term, viewBadge } from "./explain.js";
+import { renderTrends } from "./satchart.js";
+
+const ANTENNA_FRESH_S = 10;   // ACU 응답이 이보다 오래되면(시뮬레이션 시각) 안테나 십자를 그리지 않는다
+const R_EARTH_KM = 6378.137;
+const rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI;
+const wrap180 = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+
+function titleOf(text) {   // SVG 도형에 마우스를 올리면 보이는 글
+  const t = svg("title");
+  t.textContent = text;
+  return t;
+}
 
 const R = 1;                         // 하늘 지도 반지름(지평선)
 const rOf = (elev) => (R * (90 - Math.max(0, Math.min(90, elev)))) / 90;
@@ -37,6 +50,65 @@ function fmtMin(sec) {
   return m ? `${m}분 ${s % 60}초` : `${s}초`;
 }
 
+// ---------------------------------------------------------------- 태양
+// 태양 바로 아래 지점(위도·경도). 천문 연감의 간단한 식이라 0.1° 안팎 틀린다. 밤 그늘과 위성 그림자에만 쓴다
+function subsolar(ms) {
+  const d = ms / 86400000 - 10957.5;   // J2000.0(2000-01-01 12:00 UTC)부터 지난 날
+  const g = rad(357.529 + 0.98560028 * d);
+  const L = rad(280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g));
+  const e = rad(23.439 - 0.00000036 * d);
+  const ra = deg(Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)));
+  const gmst = 280.46061837 + 360.98564736629 * d;   // 그리니치 항성시(도)
+  return { lat: deg(Math.asin(Math.sin(e) * Math.sin(L))), lon: wrap180(ra - gmst) };
+}
+
+// 밤인 땅: 해가 지평선에 걸린 선(tan 위도 = −cos 시간각 / tan 적위)과, 해가 없는 쪽 극을 잇는다
+function nightPolygon(sun) {
+  const dec = rad(Math.abs(sun.lat) < 0.1 ? (sun.lat < 0 ? -0.1 : 0.1) : sun.lat);
+  const pts = [];
+  for (let lon = -180; lon <= 180; lon += 3) {
+    const lat = deg(Math.atan(-Math.cos(rad(lon - sun.lon)) / Math.tan(dec)));
+    pts.push(`${mx(lon).toFixed(1)},${my(lat).toFixed(1)}`);
+  }
+  const pole = my(sun.lat > 0 ? -90 : 90);   // 해가 북반구 쪽이면 남극이 밤이다
+  return `${pts.join(" ")} ${mx(180)},${pole} ${mx(-180)},${pole}`;
+}
+
+const ecef = (lat, lon, r) => [r * Math.cos(rad(lat)) * Math.cos(rad(lon)), r * Math.cos(rad(lat)) * Math.sin(rad(lon)), r * Math.sin(rad(lat))];
+
+// 위성이 지구 그림자(원기둥으로 본다) 속인가
+function inShadow(lat, lon, altKm, sun) {
+  const p = ecef(lat, lon, R_EARTH_KM + altKm), u = ecef(sun.lat, sun.lon, 1);
+  const along = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+  if (along >= 0) return false;
+  return Math.hypot(p[0] - along * u[0], p[1] - along * u[1], p[2] - along * u[2]) < R_EARTH_KM;
+}
+
+// ---------------------------------------------------------------- 위성 상태 한 줄(NOS3 운용 모드)
+function healthLine(status) {
+  if (!status || !status.received) {
+    return el("div", { class: "sat-health none" }, el("p", {}, "수신한 텔레메트리가 없다. 교신 중에 ",
+      el("b", {}, "NOS3 탭의 [텔레메트리 송신 켜기]"), "로 켠다. ", term("따라가기"), "가 켜져 있으면 앙각 8° 이상에서 자동으로 켜진다."));
+  }
+  const m = status.mode;
+  const lines = [];
+  if (m) {
+    const warn = m.state !== "ok";
+    lines.push(el("p", { class: "sat-health-lead" }, el("span", { class: "sat-health-mark", "aria-hidden": "true" }, warn ? "▲" : "●"),
+      "운용 모드 ", el("b", {}, m.name), `: ${m.note}다.`));
+    if (m.boots !== null) {
+      const when = ageText(m.age) || "방금";
+      lines.push(el("p", {}, `탑재 컴퓨터 부팅 ${m.boots}회` + (m.anom ? `, 그중 비정상 재부팅 ${m.anom}회` : "") + ` (${when} 수신)`));
+    }
+  }
+  if (status.tm_enabled === false) {
+    lines.push(el("p", {}, "텔레메트리 송신이 꺼져 있다. NOS3 탭의 [텔레메트리 송신 켜기]로 켠다."));
+  }
+  if (!lines.length) lines.push(el("p", {}, "운용 모드를 아직 수신하지 못했다."));
+  const state = !m ? "none" : m.state === "ok" && status.tm_enabled !== false ? "ok" : "warn";
+  return el("div", { class: `sat-health ${state}` }, ...lines);
+}
+
 // ---------------------------------------------------------------- 문장
 function nowSentence(sp, dt, clock, dayClock) {
   // 하늘 경로 표본은 그 패스 앞뒤 구간만 있다. 그 밖이면(다음 패스가 몇 시간 뒤) 받은 순간의 방위·앙각을 쓴다
@@ -50,47 +122,48 @@ function nowSentence(sp, dt, clock, dayClock) {
   const next = (sp.passes || []).find((p) => p.aos > dt) || sp.next_far || null;
   let lead, cls;
   if (cur && elev >= mask) {
-    lead = [`위성은 지금 `, el("b", {}, `${dir}쪽 하늘 ${elev.toFixed(0)}° 높이`), `에 떠 있다. 지상국에서 보이므로 교신할 수 있다.`];
+    lead = [`위성은 `, el("b", {}, `방위 ${dir}, 앙각 ${elev.toFixed(0)}°`), `에 있다. 교신할 수 있다.`];
     cls = "live";
   } else if (elev >= 0) {
-    lead = [`위성이 `, el("b", {}, `${dir}쪽 지평선 가까이(${elev.toFixed(1)}°)`), ` 있다. 차폐각 ${mask}°보다 낮아 교신하지 않는다.`];
+    lead = [`위성은 `, el("b", {}, `방위 ${dir}, 앙각 ${elev.toFixed(1)}°`), `에 있다. 차폐각 ${mask}° 미만이라 교신하지 않는다.`];
     cls = "near";
   } else {
-    lead = [`위성은 지금 `, el("b", {}, `${dir}쪽 지평선 아래(${Math.abs(elev).toFixed(0)}° 아래)`), `에 있어 지상국에서 보이지 않는다.`];
+    lead = [`위성은 `, el("b", {}, "지평선 아래"), `(방위 ${dir}, 앙각 −${Math.abs(elev).toFixed(0)}°)에 있다. 지상국의 가시 범위 밖이다.`];
     cls = "below";
   }
   let follow;
   if (cur) {
-    follow = `${fmtMin(cur.los - dt)} 뒤(${clock(cur.los)}) ${sp.sky_words ? `${sp.sky_words.set}쪽으로 ` : ""}진다. 이번 패스는 최고 ${cur.max_el}°까지 오른다.`;
+    follow = `LOS까지 ${fmtMin(cur.los - dt)}(${clock(cur.los)}${sp.sky_words ? `, 방위 ${sp.sky_words.set}` : ""}). 이번 교신의 최고 앙각은 ${cur.max_el}°다.`;
   } else if (next) {
     const w = sp.sky_words;
     const wait = next.aos - dt > 3600 ? `${Math.floor((next.aos - dt) / 3600)}시간 ${Math.round(((next.aos - dt) % 3600) / 60)}분` : fmtMin(next.aos - dt);
-    follow = `다음 교신: ${dayClock ? dayClock(next.aos) : clock(next.aos)} (${wait} 뒤)` +
-      (w ? ` ${w.rise}쪽에서 떠서 ${w.peak}쪽 하늘 ${next.max_el}°까지 올랐다가 ${w.set}쪽으로 진다` : ` 최고 ${next.max_el}°`) +
-      ` (약 ${Math.round((next.los - next.aos) / 60)}분).`;
+    follow = `다음 교신 ${dayClock ? dayClock(next.aos) : clock(next.aos)}(${wait} 뒤, 약 ${Math.round((next.los - next.aos) / 60)}분)` +
+      (w ? `: 최고 앙각 ${next.max_el}°, 방위 ${w.rise} → ${w.peak} → ${w.set}.` : `: 최고 앙각 ${next.max_el}°.`);
   } else {
-    follow = "36시간 안에는 이 지상국 하늘을 지나지 않는다.";
+    follow = "36시간 안에 이 지상국과의 교신이 없다.";
   }
   return { az, elev, cls, node: el("div", { class: `sat-now ${cls}` },
-    el("div", { class: "sat-head" }, "지금 위치", viewBadge("ground")),
+    el("div", { class: "sat-head" }, "현재 위치", viewBadge("ground")),
     el("p", { class: "sat-lead" }, ...lead), el("p", { class: "sat-follow" }, follow)) };
 }
 
-function facts(sp, pos) {
+function facts(sp, pos, lit) {
   const on = sp.orbit_numbers || {};
-  const sub = pos ? `${pos[0] >= 0 ? "북위" : "남위"} ${Math.abs(pos[0]).toFixed(1)}°, ${pos[1] >= 0 ? "동경" : "서경"} ${Math.abs(pos[1]).toFixed(1)}°` : "–";
+  const sub = pos ? `${pos[0] >= 0 ? "북위" : "남위"}\u00a0${Math.abs(pos[0]).toFixed(1)}°, ${pos[1] >= 0 ? "동경" : "서경"}\u00a0${Math.abs(pos[1]).toFixed(1)}°` : "–";
   const item = (k, v, t, view) => el("div", { class: "fact", title: t || "" }, el("dt", {}, k, " ", viewBadge(view)), el("dd", {}, v));
   return el("dl", { class: "sat-facts" },
-    item("지상국까지 거리", `${fmtCount(sp.range_km)} km`, "지상국에서 위성까지 직선거리. 머리 위일 때 가장 가깝다", "ground"),
-    item("고도", `${sp.orbit.altitude_km} km`, "땅에서 위성까지 높이(시나리오 궤도)", "sim"),
-    item("속도", on.speed_kms ? `${on.speed_kms} km/s` : "–", "지구를 도는 빠르기(시나리오 궤도)", "sim"),
-    item("지구 한 바퀴", on.period_min ? `${on.period_min}분` : "–", "궤도를 한 바퀴 도는 데 걸리는 시간", "sim"),
-    item("위성 바로 아래", sub, "직하점: 위성 바로 아래 땅의 위치(시뮬레이터의 진짜 위치)", "sim"));
+    item("지상국–위성 거리", `${fmtCount(sp.range_km)} km`, "지상국에서 위성까지의 직선거리", "ground"),
+    item("고도", `${sp.orbit.altitude_km} km`, "지표면 기준 높이(시나리오 궤도)", "sim"),
+    item("속도", on.speed_kms ? `${on.speed_kms} km/s` : "–", "궤도 속도(시나리오 궤도)", "sim"),
+    item("궤도 주기", on.period_min ? `${on.period_min}분` : "–", "궤도를 한 번 도는 시간", "sim"),
+    item("직하점", sub, "위성 바로 아래 지표면의 위도·경도(시뮬레이터 실제값)", "sim"),
+    ...(lit === null ? [] : [item("일조", lit ? "일조 중" : "식(지구 그림자)",
+      "트윈 궤도와 태양 위치로 계산한 값이다. 아래 태양 센서 보고값과 대조할 수 있다", "sim")]));
 }
 
 // ---------------------------------------------------------------- 하늘 지도(지상국에서 올려다본 하늘)
-function skyPlot(sp, dt, now, clock) {
-  const s = svg("svg", { viewBox: "-1.32 -1.32 2.64 2.64", class: "sky", role: "img", "aria-label": "지상국에서 올려다본 하늘" });
+function skyPlot(sp, dt, now, clock, ant) {
+  const s = svg("svg", { viewBox: "-1.32 -1.32 2.64 2.64", class: "sky", role: "img", "aria-label": "지상국 하늘 지도(방위·앙각)" });
   s.append(svg("circle", { r: R, class: "sky-disc" }));
   for (const e of [30, 60]) s.append(svg("circle", { r: rOf(e), class: "sky-ring" }));
   s.append(svg("circle", { r: rOf(sp.mask), class: "sky-mask" }));
@@ -102,7 +175,7 @@ function skyPlot(sp, dt, now, clock) {
   }
   s.append(svgText({ x: 0.02, y: -rOf(30) - 0.03, class: "sky-lbl" }, "30°"),
     svgText({ x: 0.02, y: -rOf(60) - 0.03, class: "sky-lbl" }, "60°"),
-    svgText({ x: 0, y: 0.05, class: "sky-lbl", "text-anchor": "middle" }, "머리 위"));
+    svgText({ x: 0, y: 0.05, class: "sky-lbl", "text-anchor": "middle" }, "천정"));
 
   const sky = (sp.sky || []).filter((p) => p[2] >= 0);
   if (sky.length > 1) {
@@ -111,16 +184,34 @@ function skyPlot(sp, dt, now, clock) {
     if (past.length > 1) s.append(svg("polyline", { points: pts(past), class: "sky-path past" }));
     if (future.length > 1) s.append(svg("polyline", { points: pts(future), class: "sky-path" }));
     const p = sp.sky_pass;
-    if (p) {   // 뜨는 곳·지는 곳(차폐각을 지나는 때)
-      for (const [t, label] of [[p.aos, "뜸"], [p.los, "짐"]]) {
+    if (p) {   // 1분마다 눈금. 천정 부근에서는 간격이 넓고 지평선 부근에서는 좁다(하늘에서의 각속도 차이)
+      for (let t = p.aos + 60; t < p.los; t += 60) {
+        const ae = sampleAt(sp.sky, t, [true, false]);
+        if (!ae || ae[1] < 0) continue;
+        const [x, y] = skyXY(ae[0], ae[1]);
+        const tick = svg("circle", { cx: x, cy: y, r: 0.018, class: `sky-tick${t <= dt ? " past" : ""}` });
+        tick.append(titleOf(`${clock(t).slice(0, 5)} 앙각 ${ae[1].toFixed(0)}°`));
+        s.append(tick);
+      }
+    }
+    if (p) {   // AOS·LOS 지점(차폐각을 지나는 시각). 글자는 두 줄(이름, 시각)로 써서 그림 밖으로 나가지 않게 한다
+      for (const [t, label] of [[p.aos, "AOS"], [p.los, "LOS"]]) {
         const ae = sampleAt(sp.sky, t, [true, false]);
         if (!ae) continue;
         const [x, y] = skyXY(ae[0], Math.max(sp.mask, ae[1]));
-        const side = x >= 0 ? 1 : -1;   // 점 옆(가로)에 둔다. 바깥쪽에는 방향 글자(북·동·남·서)가 있다
+        const side = x >= 0 ? 1 : -1;   // 점 옆(가로)에 둔다. 위아래에는 방위 글자(북·동·남·서)가 있다
+        const at = { x: x + side * 0.07, class: "sky-time", "text-anchor": side > 0 ? "start" : "end" };
         s.append(svg("circle", { cx: x, cy: y, r: 0.035, class: "sky-edge" }),
-          svgText({ x: x + side * 0.07, y: y + 0.03, class: "sky-time", "text-anchor": side > 0 ? "start" : "end" }, `${label} ${clock(t).slice(0, 5)}`));
+          svgText({ ...at, y: y - 0.015 }, label), svgText({ ...at, y: y + 0.08 }, clock(t).slice(0, 5)));
       }
     }
+  }
+  if (ant) {   // 안테나가 보는 곳: 가운데가 빈 십자(위성 점을 가리지 않는다)
+    const [x, y] = skyXY(ant.az, Math.max(0, ant.el));
+    const cls = `sky-ant${ant.out ? " out" : ""}`;
+    s.append(svg("circle", { cx: x, cy: y, r: 0.085, class: cls }),
+      ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) =>
+        svg("line", { x1: x + a * 0.085, y1: y + b * 0.085, x2: x + a * 0.14, y2: y + b * 0.14, class: cls })));
   }
   if (now.elev >= 0) {
     const [x, y] = skyXY(now.az, now.elev);
@@ -164,7 +255,7 @@ function trackSegments(list) {   // 날짜 변경선(경도 ±180)을 넘는 곳
 let ZOOM = false;   // false = 지구 전체, true = 지상국 주변(가로 100°)
 const ZOOM_W = 100, ZOOM_H = 50;
 
-function worldMap(sp, dt, gps) {
+function worldMap(sp, dt, gps, trail, sun) {
   const st0 = sp.station;
   let vb = "0 0 360 180", k = 1;
   if (ZOOM && st0) {
@@ -173,8 +264,9 @@ function worldMap(sp, dt, gps) {
     vb = `${x0} ${y0} ${ZOOM_W} ${ZOOM_H}`;
     k = ZOOM_W / 360;   // 표시·글자 크기를 화면에서 같게 유지
   }
-  const s = svg("svg", { viewBox: vb, class: `world${ZOOM ? " zoomed" : ""}`, role: "img", "aria-label": "위성 궤적과 지상국" });
-  s.append(svg("rect", { x: 0, y: 0, width: 360, height: 180, class: "w-sea" }), svg("path", { d: LAND, class: "w-land" }));
+  const s = svg("svg", { viewBox: vb, class: `world${ZOOM ? " zoomed" : ""}`, role: "img", "aria-label": "위성 지상 궤적과 지상국" });
+  s.append(svg("rect", { x: 0, y: 0, width: 360, height: 180, class: "w-sea" }), svg("path", { d: LAND, class: "w-land" }),
+    svg("polygon", { points: nightPolygon(sun), class: "w-night" }));
   for (let lon = -150; lon <= 150; lon += 30) s.append(svg("line", { x1: mx(lon), x2: mx(lon), y1: 0, y2: 180, class: "w-grid" }));
   for (let lat = -60; lat <= 60; lat += 30) s.append(svg("line", { x1: 0, x2: 360, y1: my(lat), y2: my(lat), class: `w-grid${lat ? "" : " eq"}` }));
   const st = sp.station;
@@ -189,17 +281,47 @@ function worldMap(sp, dt, gps) {
     s.append(svg("path", { d: `M${x},${y - d}L${x + d},${y}L${x},${y + d}L${x - d},${y}Z`, class: "w-station" }),
       svgText({ x: x + 4 * k, y: y + 6 * k, class: "w-lbl", style: `font-size:${4.2 * k}px;stroke-width:${k}px` }, "고흥 지상국"));
   }
-  if (gps) {   // NOS3 위성의 GPS가 알린 위치. 궤도 계산과 같은 궤적 위에 있으면 둘이 맞는 것이다
+  for (const [, la, lo] of trail) {   // NOS3 GPS 자취(10초마다 한 점). 트윈 궤적 위에 놓이면 두 궤도가 맞는 것이다
+    s.append(svg("rect", { x: mx(lo) - 0.9 * k, y: my(la) - 0.9 * k, width: 1.8 * k, height: 1.8 * k, class: "w-gps-trail" }));
+  }
+  if (gps) {   // NOS3 위성의 GPS가 마지막으로 알린 위치
     const x = mx(gps.lon), y = my(gps.lat);
-    s.append(svg("rect", { x: x - 1.8 * k, y: y - 1.8 * k, width: 3.6 * k, height: 3.6 * k, class: "w-gps" }));
+    const mark = svg("rect", { x: x - 1.8 * k, y: y - 1.8 * k, width: 3.6 * k, height: 3.6 * k, class: "w-gps" });
+    mark.append(titleOf(`NOS3 GPS: ${gps.lat.toFixed(2)}°, ${gps.lon.toFixed(2)}°`));
+    s.append(mark);
   }
   const pos = sampleAt(ground, dt, [false, true]);
+  let lit = null;
   if (pos) {
+    lit = !inShadow(pos[0], pos[1], Number(sp.orbit.altitude_km), sun);
     const x = mx(pos[1]), y = my(pos[0]);
-    s.append(svg("circle", { cx: x, cy: y, r: 5 * k, class: "w-sat-halo" }), svg("circle", { cx: x, cy: y, r: 2.4 * k, class: "w-sat" }),
-      svgText({ x: x + 4 * k, y: y - 3 * k, class: "w-lbl sat", style: `font-size:${4.2 * k}px;stroke-width:${k}px` }, "위성"));
+    s.append(svg("circle", { cx: x, cy: y, r: 5 * k, class: "w-sat-halo" }),
+      svg("circle", { cx: x, cy: y, r: 2.4 * k, class: `w-sat${lit ? "" : " shadow"}` }),
+      svgText({ x: x + 4 * k, y: y - 3 * k, class: "w-lbl sat", style: `font-size:${4.2 * k}px;stroke-width:${k}px` },
+        lit ? "위성" : "위성(식)"));
   }
-  return { node: s, pos };
+  return { node: s, pos, lit };
+}
+
+// NOS3 GPS와 트윈 궤도 계산의 거리(같은 순간끼리). 위성이 그만큼 가는 데 걸리는 시간으로도 말한다
+function twinLine(twin, speed) {
+  if (!twin) return "";
+  const sec = speed ? ` 위성이 ${(twin.median_km / speed).toFixed(1)}초에 이동하는 거리다.` : "";
+  return el("p", { class: "sat-cap twin" }, viewBadge("sat"), " ", viewBadge("sim"),
+    ` 같은 시각의 GPS 보고 위치와 트윈 계산 위치는 중앙값 ${twin.median_km} km 차이 난다(최대 ${twin.max_km} km, ${fmtCount(twin.n)}쌍 대조).${sec}`);
+}
+
+// 하늘 지도 아래 안테나 문장. 시뮬레이션이 돌 때 들어온 ACU 응답으로만 말한다
+function antennaLine(ant, raw, beam, simOn) {
+  if (ant) {
+    const where = `방위 ${ant.az.toFixed(0)}°, 앙각 ${ant.el.toFixed(0)}°`;
+    if (ant.state === "STOW") return `안테나(십자): ${where}에서 다음 교신 대기.`;
+    if (ant.err === null) return `안테나(십자): ${where}. 지향 오차는 확인 안 됨(시뮬레이터 응답 없음).`;
+    if (ant.out) return `안테나 지향 오차 ${ant.err.toFixed(1)}°(빔 반폭 ${beam}° 초과). 위성이 빔 밖이라 교신할 수 없다.`;
+    return `안테나(십자): ${where}. 지향 오차 ${ant.err.toFixed(1)}°로 빔 안이다.`;
+  }
+  if (raw && !simOn) return "안테나 지향은 시뮬레이션 실행 중에만 표시한다.";
+  return "";
 }
 
 // ---------------------------------------------------------------- 위성 상태(텔레메트리)
@@ -213,44 +335,61 @@ function ageText(sec) {
 
 function statusCards(status) {
   if (!status || !status.received) {
-    return [el("p", { class: "sat-empty" }, "아직 위성 상태값을 받은 적이 없다. 위성이 지상국 하늘을 지날 때(패스) ",
-      el("b", {}, "NOS3 탭의 [텔레메트리 켜기]"), "를 누르면 들어온다.")];
+    return [el("p", { class: "sat-empty" }, "수신한 텔레메트리가 없다.")];
   }
-  return status.groups.map((g) => el("section", { class: "stat-card" },
+  // 운용 모드는 맨 위 위성 상태 줄에 있다
+  return status.groups.filter((g) => g.key !== "mode").map((g) => el("section", { class: "stat-card" },
     el("header", {}, el("h4", {}, g.title), el("span", { class: "muted" }, g.about)),
     g.readings.length
       ? el("dl", {}, ...g.readings.map((r) => el("div", { class: `stat-row ${r.state || ""}`, title: r.note || "" },
         el("dt", {}, r.label), el("dd", {}, r.value), el("small", {}, ageText(r.age)))))
-      : el("p", { class: "muted" }, "이 묶음의 값은 아직 받지 못했다.")));
+      : el("p", { class: "muted" }, "수신한 값 없음")));
 }
 
 // ---------------------------------------------------------------- 그리기
-export function renderSat(parts, sp, dt, clock, status, dayClock) {
+// v: {sp: /api/space, dt: 받은 뒤 지난 초, nowMs: 지금 벽시계(ms), clock, dayClock, status: /api/nos3 status,
+//     trends: /api/nos3/trends, simOn: 시뮬레이션이 돌고 있는가}
+export function renderSat(parts, v) {
+  const { sp, dt, clock, dayClock, status, trends, simOn } = v;
+  parts.health.replaceChildren(healthLine(status));
+  parts.status.replaceChildren(...statusCards(status));
+  renderTrends(parts.trends, trends);
   if (!sp) {
-    parts.now.replaceChildren(el("p", { class: "muted" }, "이 실행 폴더에는 우주 구간(위성 시나리오)이 없다."));
+    parts.now.replaceChildren(el("p", { class: "muted" }, "이 실행에는 우주 구간이 없다."));
     parts.sky.replaceChildren();
     parts.map.replaceChildren();
-    parts.status.replaceChildren(...statusCards(status));
     return;
   }
+  const sun = subsolar(v.nowMs);
+  const raw = sp.antenna, beam = sp.beam_half_deg;
+  // 대기 자세(STOW)는 위성이 지평선 아래라 차이가 큰 것이 정상이다: 빔 이탈(빨강)로 치지 않는다
+  const ant = raw && simOn && raw.age <= ANTENNA_FRESH_S
+    ? { ...raw, out: raw.state !== "STOW" && raw.err !== null && raw.err > beam } : null;
   const now = nowSentence(sp, dt, clock, dayClock);
-  const world = worldMap(sp, dt, status && status.gps);
-  parts.now.replaceChildren(now.node, facts(sp, world.pos));
+  const trail = (trends && trends.gps && trends.gps.trail) || [];
+  const world = worldMap(sp, dt, status && status.gps, trail, sun);
+  parts.now.replaceChildren(now.node, facts(sp, world.pos, world.lit));
+  const antText = antennaLine(ant, raw, beam, simOn);
   parts.sky.replaceChildren(
-    el("h3", {}, "지상국에서 올려다본 하늘 ", viewBadge("ground")),
-    skyPlot(sp, dt, now, clock),
-    el("p", { class: "sat-cap" }, "가운데가 머리 위, 바깥 원이 지평선이다. 점선 원(", term("차폐각", `차폐각 ${sp.mask}°`),
-      ") 안으로 들어온 동안만 교신한다. 선은 이번(또는 다음) ", term("패스"), "의 길이다."));
+    el("h3", {}, "지상국 하늘 지도 ", viewBadge("ground")),
+    skyPlot(sp, dt, now, clock, ant),
+    el("div", { class: "sky-notes" },
+      el("p", { class: "sat-cap" }, "중심 = 천정, 바깥 원 = 지평선, 점선 = ", term("차폐각", `차폐각 ${sp.mask}°`),
+        "(이 안에서만 교신한다). 선 = 현재 또는 다음 ", term("교신 구간", "교신"), "의 위성 궤적, 점 = 1분 간격."),
+      ...(antText ? [el("p", { class: `sat-cap ant${ant && ant.out ? " out" : ""}` }, antText)] : [])));
   const zoomBtn = (on, label) => el("button", { class: `small${ZOOM === on ? " on" : ""}`, "aria-pressed": String(ZOOM === on),
-    onclick: () => { ZOOM = on; renderSat(parts, sp, dt, clock, status, dayClock); } }, label);
+    onclick: () => { ZOOM = on; renderSat(parts, v); } }, label);
+  const twin = trends && trends.gps ? trends.gps.twin : null;
   parts.map.replaceChildren(
-    el("h3", { class: "map-head" }, el("span", {}, "지구 위 위치 ", viewBadge("sim"), " ", viewBadge("sat")),
+    el("h3", { class: "map-head" }, el("span", {}, "지상 궤적 ", viewBadge("sim"), " ", viewBadge("sat")),
       el("span", { class: "map-zoom" }, zoomBtn(false, "지구 전체"), zoomBtn(true, "지상국 주변"))),
     world.node,
     el("p", { class: "sat-cap" },
-      el("i", { class: "key sat" }), "위성(궤도 계산) ",
-      el("i", { class: "key track" }), "앞으로 갈 길(지난 길은 흐리게) ",
+      el("i", { class: "key sat" }), "위성(트윈 계산) ",
+      el("i", { class: "key track" }), term("지상 궤적"), "(지난 구간은 흐림) ",
       el("i", { class: "key foot" }), term("교신 가능 범위"), " ",
-      el("i", { class: "key gps" }), status && status.gps ? `NOS3 위성 GPS가 알린 위치(${ageText(status.gps.age)})` : "NOS3 GPS 위치(아직 없음)"));
-  parts.status.replaceChildren(...statusCards(status));
+      el("i", { class: "key night" }), "밤 지역 ",
+      el("i", { class: "key gps" }), status && status.gps
+        ? `GPS 보고 위치(${ageText(status.gps.age)} 수신, 작은 점 = 이전 보고)` : "GPS 보고 위치(수신 없음)"),
+    twinLine(twin, sp.orbit_numbers && sp.orbit_numbers.speed_kms));
 }

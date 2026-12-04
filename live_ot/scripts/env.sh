@@ -18,9 +18,9 @@ LIVE_OT_IMAGE="${LIVE_OT_IMAGE:-python@sha256:233de06753d30d120b1a3ce359d8d3be8b
 
 # 설치·빌드 확인
 for d in "$LIVE_OMNET_ROOT" "$LIVE_INET_EMU"; do
-    [[ -f "$d/setenv" ]] || { echo "설치 없음: $d (pilot_a/scripts/build-inet-emu.sh 먼저)" >&2; return 1; }
+    [[ -f "$d/setenv" ]] || { echo "설치 없음: $d (빠진 것은 tools/setup/doctor.sh가 보인다)" >&2; return 1; }
 done
-[[ -f "$LIVE_INET_EMU/src/libINET.so" ]] || { echo "INET 에뮬레이션 빌드 없음: pilot_a/scripts/build-inet-emu.sh" >&2; return 1; }
+[[ -f "$LIVE_INET_EMU/src/libINET.so" ]] || { echo "INET 에뮬레이션 빌드 없음: tools/setup/build-inet-emu.sh" >&2; return 1; }
 [[ -f "$LIVE_DTWIN_LIB" ]] || { echo "DtFirewall 빌드 없음: cd model/src && make MODE=release" >&2; return 1; }
 
 # OMNeT++·INET 환경. setenv는 정의되지 않은 변수를 읽으므로 그동안만 set -u를 끈다

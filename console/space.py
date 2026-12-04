@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -16,6 +17,9 @@ BEFORE_S = 30 * 60          # 지난 30분부터
 AFTER_S = 3 * 3600          # 앞으로 3시간까지 그린다(550 km 궤도 약 2바퀴)
 FAR_S = 36 * 3600           # 3시간 안에 패스가 없으면 다음 패스를 여기까지 찾는다(띠에는 그리지 않고 시각만 알린다)
 FAR_STEP_S = 60
+NEAR_S = 9000               # 띠 가까운 창의 끝(2시간 30분). 다음 교신이 이 뒤에 끝나면 띠에 먼 궤적을 따로 붙인다
+FAR_PAD_S = 900             # 먼 궤적에 교신 앞뒤로 붙이는 시간(15분)
+FAR_TRACK_STEP_S = 15       # 먼 궤적 표본 간격
 STEP_S = 10                 # 그림용 표본 간격(패스 하나 약 10분 → 60개)
 EDGE_TOL_S = 0.5            # AOS·LOS 이분법을 멈추는 폭
 EPOCH_MATCH_S = 0.01        # NOS3(42)의 epoch가 시나리오 epoch와 이만큼 안이면 맞춘 것으로 본다
@@ -113,6 +117,61 @@ def compass(az: float) -> str:
     return names[int(((az % 360) + 22.5) // 45) % 8]
 
 
+RUN_START_RE = re.compile(r"DtOrbitMobility: 실행 시작 — 궤도 시각 ([-+0-9.eE]+) s부터")
+RUN_START_SCAN = 64 * 1024   # 이 줄은 ▶▶ 때 나와 sim.log 앞쪽에 있다(로그는 10 MB를 넘기도 한다)
+
+
+def run_start(run_dir: Path | None) -> float | None:
+    """실행을 시작(Qtenv ▶▶)한 때의 궤도 시각(s). INET이 sim.log에 남긴다(DtOrbitMobility::startClock).
+    궤도 시각 = 시뮬레이션 시각 + 이 값. 아직 시작 전이거나 기록이 없으면 None."""
+    try:
+        with (run_dir / "sim.log").open("rb") as f:
+            text = f.read(RUN_START_SCAN).decode("utf-8", errors="replace")
+    except (OSError, TypeError):
+        return None
+    m = RUN_START_RE.search(text)
+    return float(m.group(1)) if m else None
+
+
+def _ground_km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """두 지점(위도°, 경도°) 사이 땅 위 거리(km, 구면)."""
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * R_EARTH_KM * math.asin(min(1.0, math.sqrt(h)))
+
+
+def scenario_time_at(sc: dict, run_start: float, sim_t: float) -> float:
+    """시뮬레이션 시각 sim_t의 궤도 시각.
+    시뮬레이션 시각 0의 벽시계는 clock0_unix(INET이 ▶▶ 때 쓴다)이고, 없으면(예전 실행) epoch + run_start다.
+    실행 중 '다음 교신으로'로 epoch를 옮겼으면(jumps) 그 벽시계에 쓰던 epoch를 고른다."""
+    epoch = float(sc["epoch"])
+    wall = float(sc.get("clock0_unix") or epoch + run_start) + sim_t
+    for j in reversed(sc.get("jumps") or []):   # 이 시각 뒤에 옮긴 것은 되돌린다
+        if wall < j["at_unix"]:
+            epoch = float(j["epoch_before"])
+    return wall - epoch
+
+
+def gps_vs_twin(trail: list, sc: dict, subpoint: SubPoint, run_start: float) -> dict | None:
+    """NOS3 위성 GPS가 알린 위치(trail: [[시뮬레이션 s, 위도, 경도], …])와 같은 순간 트윈 궤도의 직하점 거리(km).
+    둘이 따로 계산한 궤도(NOS3 42와 INET·FDS 궤도 식)가 얼마나 맞는지를 본다."""
+    if not trail:
+        return None
+    dist = sorted(_ground_km((lat, lon), subpoint(sc, scenario_time_at(sc, run_start, t))) for t, lat, lon in trail)
+    last = trail[-1]
+    return {"n": len(dist), "median_km": round(dist[len(dist) // 2], 1), "max_km": round(dist[-1], 1),
+            "last_km": round(_ground_km((last[1], last[2]), subpoint(sc, scenario_time_at(sc, run_start, last[0]))), 1)}
+
+
+def site_label(cfg: dict | None, sc: dict) -> str:
+    """화면에 쓰는 지상국 이름. 원본(space.yaml)의 이름이 있으면 그것, 없으면 실행을 시작할 때 만든 scenario.json의 이름."""
+    site = (cfg or {}).get("site")
+    name = site.get("name") if isinstance(site, dict) else None
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return str((sc.get("site") or {}).get("name", ""))
+
+
 def state(azel: AzEl, sc: dict, now: float, nos3: dict | None = None, follow: bool = False,
           subpoint: SubPoint | None = None) -> dict:
     """화면에 그릴 우주 구간 상태. 시각은 모두 지금 기준 상대 초(앞이 +)."""
@@ -136,12 +195,18 @@ def state(azel: AzEl, sc: dict, now: float, nos3: dict | None = None, follow: bo
     out["orbit_numbers"] = orbit_numbers(sc["orbit"])
     out["footprint_deg"] = round(footprint_deg(float(sc["orbit"]["altitude_km"]), mask), 2)
     # 3시간 안에 패스가 없으면 더 멀리(36시간) 찾는다. 화면이 "다음 교신: 내일 02:14"처럼 말할 수 있게
-    if not out["pass"] and not out["next"]:
+    if out["next"] is None:
         far = passes(azel, sc, sc_now + AFTER_S, sc_now + FAR_S, mask, step=FAR_STEP_S)
         if far:
             p = far[0]
             out["next_far"] = {"aos": round(p["aos"] - sc_now, 1), "los": round(p["los"] - sc_now, 1),
                                "max_el": round(p["max_el"], 1)}
+    # 다음 교신이 띠의 가까운 창 밖이면 그 교신 앞뒤 궤적을 더 준다(띠가 끊어 그린 뒤 붙인다)
+    target = out["next"] or out.get("next_far")
+    if target and target["los"] > NEAR_S:
+        out["far_track"] = [[k, round(azel(sc, sc_now + k)[1], 1)]
+                            for k in range(int(target["aos"]) - FAR_PAD_S, int(target["los"]) + FAR_PAD_S + 1,
+                                           FAR_TRACK_STEP_S)]
     # 하늘 지도: 지금 패스, 없으면 다음 패스를 앞뒤 1분 더해. 시각은 지금 기준 상대 초
     focus = out["pass"] or out["next"] or out.get("next_far")
     if focus:

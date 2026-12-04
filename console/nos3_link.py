@@ -13,6 +13,7 @@ live_ot의 NOS3 경로(sot/ot_target/policy.yaml의 C1·S3·S4·C2):
 """
 from __future__ import annotations
 
+import bisect
 import collections
 import os
 import re
@@ -30,9 +31,9 @@ SDLS_IV_LEN = 12                     # NOS3 CryptoLib 기본 보안 연계(평�
 CCSDS_HEADER_LEN = 6
 TM_TIME_LEN = 6                      # cFS 텔레메트리 2차 머리: 초 4 B + 1/65536초 2 B
 IDLE_APID = 0x7FF                    # 빈 패킷(프레임 채움)
-NO_PACKET_START = 0x7FF              # 첫 패킷 위치(FHP): 이 프레임에서 시작하는 패킷이 없다
+NO_PACKET_START = 0x7FF              # 첫 헤더 포인터(FHP): 이 프레임에서 시작하는 패킷이 없다
 SEQ_MOD = 1 << 14                    # 우주 패킷 순서 번호
-FRAME_COUNT_MOD = 1 << 8             # 마스터·가상 채널 프레임 수(1바이트)
+FRAME_COUNT_MOD = 1 << 8             # 마스터·가상 채널 프레임 카운트(1바이트)
 GAP_LIMIT = 1000                     # 이보다 큰 순서 건너뜀은 끊김이 아니라 재시작으로 본다
 
 CMD_PORT, TLM_PORT = 6010, 6011      # COSMOS ↔ CryptoLib
@@ -145,7 +146,7 @@ class TmFrame:
 
 
 def parse_tm_frame(p: bytes) -> TmFrame | None:
-    """radio-sim이 보내는 TM 전송 프레임(동기 표지로 시작). 첫 IP 조각만 있어도 앞부분 패킷은 푼다."""
+    """radio-sim이 보내는 TM 전송 프레임(동기 표지로 시작). 첫 IP 단편만 있어도 앞부분 패킷은 푼다."""
     data_start = len(ASM) + TM_HEADER_LEN + SDLS_SPI_LEN + SDLS_IV_LEN
     if not p.startswith(ASM) or len(p) < data_start:
         return None
@@ -398,7 +399,7 @@ def _packet(pkt: SpacePacket, detail: bool) -> tuple[dict, dict]:
     elif pkt.time is not None:
         fields.append(("우주선 시각", f"{pkt.time:.3f} s"))
     if pkt.truncated:
-        fields.append(("잘림", "나머지는 다음 IP 조각에 있다"))
+        fields.append(("잘림", "나머지는 다음 IP 단편에 있다"))
     params = ""
     if defn and (is_cmd or detail):   # 명령은 드물어 늘 풀고, 텔레메트리는 상세를 볼 때만 푼다
         decoded = d.decode(defn, pkt.data)
@@ -419,7 +420,7 @@ def _short(name: str) -> str:
 
 def _sdls_layer(spi: int, iv: bytes) -> dict:
     iv_text = "모두 0(평문 보안 연계)" if not any(iv) else iv.hex()
-    return {"name": "SDLS 보안 머리(CryptoLib)", "fields": [("SPI", spi), (f"IV {len(iv)} B", iv_text)],
+    return {"name": "SDLS 보안 헤더(CryptoLib)", "fields": [("SPI", spi), (f"IV {len(iv)} B", iv_text)],
             "summary": f"SPI {spi}"}
 
 
@@ -456,7 +457,7 @@ def _first_header_text(fhp: int) -> str:
     if fhp == NO_PACKET_START:
         return f"{fhp}: 이 프레임에서 시작하는 패킷 없음(앞 프레임에서 이어짐)"
     if fhp == NO_PACKET_START - 1:
-        return f"{fhp}: 채움 데이터만 있다(보낼 텔레메트리가 없었다)"
+        return f"{fhp}: 유휴 데이터만 있다(송신할 텔레메트리가 없었다)"
     return f"{fhp} B"
 
 
@@ -464,15 +465,15 @@ def _tm_frame_app(f: TmFrame, detail: bool) -> dict:
     pairs = [_packet(p, detail) for p in f.packets]
     layers = [layer for layer, _ in pairs]
     infos = [info for _, info in pairs]
-    fields = [("우주선 ID", f.scid), ("가상 채널", f.vcid), ("마스터 채널 프레임 수", f.mc_count),
-              ("가상 채널 프레임 수", f.vc_count), ("첫 패킷 위치", _first_header_text(f.first_header)),
+    fields = [("우주선 ID", f.scid), ("가상 채널", f.vcid), ("마스터 채널 프레임 카운트", f.mc_count),
+              ("가상 채널 프레임 카운트", f.vc_count), ("첫 헤더 포인터(FHP)", _first_header_text(f.first_header)),
               ("OCF", "있음" if f.ocf else "없음")]
     if f.idle_bytes:
-        fields.append(("빈 패킷(채움)", f"{f.idle_bytes} B"))
+        fields.append(("유휴 패킷", f"{f.idle_bytes} B"))
     if f.truncated:
-        fields.append(("잘림", "프레임 뒷부분은 다음 IP 조각에 있다"))
-    frame = {"name": "CCSDS TM 전송 프레임(하향, 동기 표지 1ACFFC1D)", "fields": fields}
-    what = f"{_short(infos[0]['name'])} seq {infos[0]['seq']}" if infos else "채움 프레임(텔레메트리 없음)"
+        fields.append(("잘림", "프레임 뒷부분은 다음 IP 단편에 있다"))
+    frame = {"name": "CCSDS TM 전송 프레임(하향, ASM 1ACFFC1D)", "fields": fields}
+    what = f"{_short(infos[0]['name'])} seq {infos[0]['seq']}" if infos else "유휴 프레임(텔레메트리 없음)"
     summary = f"TM 프레임 VC{f.vcid} #{f.vc_count} · {what}"
     return {**frame, "summary": summary, "more": [_sdls_layer(f.spi, f.iv), *layers],
             "nos3": {"kind": "tm_frame", "packets": infos,
@@ -499,8 +500,18 @@ def udp_app(payload: bytes, sport: int, dport: int, detail: bool = True) -> dict
 
 RATE_WINDOW_S = 10.0
 COMMAND_LOG = 30
+TM_LOG = 20000             # 상태값 추이용 텔레메트리 원본(10분 패스 하나에 약 9000개)
 DELIVERY_WINDOW_S = 60.0   # 명령을 본 뒤 이 안에 위성 쪽에서 같은 명령(MID·기능 코드·순서)을 보면 도달로 본다
 OPERATOR_WINDOW_S = 10.0   # 운용자 명령이 중계를 지난 뒤 이 안에 COSMOS가 같은 명령을 내면 그 운용자 명령에서 나온 것으로 본다
+
+
+def command_token(line: str) -> str:
+    """명령 이름. 운용자 명령 줄('대상 명령 with 인자 …')에서는 인자 앞의 토큰, 인자가 없으면 끝 토큰이다."""
+    return line.split(" with ", 1)[0].split(" ")[-1]
+
+
+def _non_decreasing(times: list) -> bool:
+    return all(a <= b for a, b in zip(times, times[1:]))
 
 
 class _Hop:
@@ -535,15 +546,24 @@ class LinkMonitor:
       손실로 세지 않는다
     """
 
-    def __init__(self, spec: dict):
+    def __init__(self, spec: dict, tm_log: int = TM_LOG, command_log: int | None = None):
         self.spec = spec
+        # 기억할 명령 수. 안 주면 지금의 COMMAND_LOG(화면은 최근 것만 본다). 판정이 읽는 쪽은 넉넉히 준다
+        self.command_log = COMMAND_LOG if command_log is None else command_log
         self.up = [_Hop(s) for s in spec.get("up", [])]
         self.down = [_Hop(s) for s in spec.get("down", [])]
         self.now = 0.0
-        self.commands: collections.deque = collections.deque(maxlen=COMMAND_LOG)
+        # COSMOS에 닿은 텔레메트리 원본(번호, MID, 이름, 시각, 원본). 상태값 추이가 번호 순으로 한 번씩 읽어 푼다
+        self.tm_log: collections.deque = collections.deque(maxlen=tm_log)
+        self.tm_n = 0
+        # 위성 통신 탑재체가 받은 TC(번호, 시각, 명령 이름). 위성 탭이 "위성에 닿은 명령"을 센다
+        self.tc_log: collections.deque = collections.deque(maxlen=tm_log)
+        self.tc_n = 0
+        self.commands: collections.deque = collections.deque(maxlen=self.command_log)
         # 상향 단계마다 지난 TC 패킷(MID, 기능, 순서, 시각). 명령 하나가 어느 단계까지 닿았는지 맞춘다
-        self.arrivals: dict[int, collections.deque] = {i: collections.deque(maxlen=COMMAND_LOG * 4) for i in range(len(self.up))}
-        self.operator: collections.deque = collections.deque(maxlen=COMMAND_LOG)   # 운용자 명령(관제실 → COSMOS 중계)
+        self.arrivals: dict[int, collections.deque] = {i: collections.deque(maxlen=self.command_log * 4)
+                                                       for i in range(len(self.up))}
+        self.operator: collections.deque = collections.deque(maxlen=self.command_log)   # 운용자 명령(관제실 → COSMOS 중계)
         self.cmd_hop: int | None = None   # COSMOS가 낸 명령(C1)을 본 단계
         self.telemetry: dict[int, dict] = {}
         self.frame_gaps = 0
@@ -566,6 +586,9 @@ class LinkMonitor:
             for p in info.get("packets", []):
                 if p.get("kind") == "TC":
                     self.arrivals[up].append((p["mid"], p.get("fc"), p["seq"], t))
+                    if up == len(self.up) - 1:
+                        self.tc_n += 1
+                        self.tc_log.append((self.tc_n, t, p.get("name", "")))
         if down is not None:
             self.down[down].seen(t)
             if down == len(self.down) - 1:
@@ -579,23 +602,59 @@ class LinkMonitor:
                 self.commands.append({"t": t, "name": p["name"], "params": p.get("params", ""),
                                       "mid": p["mid"], "fc": p.get("fc"), "seq": p["seq"]})
 
-    def _reached(self, c: dict, hop: int) -> float | None:
-        """명령 c가 상향 단계 hop에 닿은 pcap 시각. 못 닿았으면 None."""
-        return next((t for mid, fc, seq, t in self.arrivals[hop]
-                     if mid == c["mid"] and fc == c["fc"] and seq == c["seq"] and 0 <= t - c["t"] <= DELIVERY_WINDOW_S), None)
+    def _pairing(self):
+        """한 번 부를 때마다 새로 짓는 짝짓기 조회 둘: (운용자 줄 찾기, 도달 시각 찾기). 덱은 한 번씩만 훑는다.
 
-    def _operator_for(self, c: dict) -> dict | None:
-        """COSMOS 명령 c를 낸 운용자 명령: 같은 명령 이름(끝부분)이 바로 앞 OPERATOR_WINDOW_S 안에 중계로 들어왔다."""
-        tail = c["name"].split(" ")[-1]
-        return next((o for o in reversed(self.operator)
-                     if o["name"].split(" ")[-1] == tail and 0 <= c["t"] - o["t"] <= OPERATOR_WINDOW_S), None)
+        - operator_for(c): COSMOS 명령 c를 낸 운용자 명령. 같은 명령 이름(command_token)의 줄 중 덱 순서로 가장
+          나중의 것이 바로 앞 OPERATOR_WINDOW_S 안(양끝 포함)에 있으면 그것.
+        - reached(c, hop): 명령 c가 상향 단계 hop에 닿은 pcap 시각. (MID, 기능, 순서)가 같은 도착 중 덱 순서로
+          처음 것이 DELIVERY_WINDOW_S 안(양끝 포함)에 있으면 그 시각, 없으면 None.
+        묶음의 시각이 줄지 않는 순서면(관측점 하나의 pcap을 파일 순서로 읽으면 늘 그렇다) bisect로 같은 답을 찾고,
+        아니면 그 묶음만 선형으로 훑는다. 창 비교는 원래 식(빼서 비교)을 그대로 써 부동소수 끝값까지 같다."""
+        ops: dict[str, list] = {}
+        for o in self.operator:
+            ops.setdefault(command_token(o["name"]), []).append(o)
+        op_times: dict[str, tuple[list, bool]] = {}
+        for tail, g in ops.items():
+            times = [o["t"] for o in g]
+            op_times[tail] = (times, _non_decreasing(times))
+        arrivals: dict[int, dict] = {}   # 단계 → {(MID, 기능, 순서): (시각들, 줄지 않는가)}, 쓸 때 만든다
+
+        def operator_for(c: dict) -> dict | None:
+            tail = command_token(c["name"])
+            group = ops.get(tail)
+            if group is None:
+                return None
+            times, ordered = op_times[tail]
+            if not ordered:
+                return next((o for o in reversed(group) if 0 <= c["t"] - o["t"] <= OPERATOR_WINDOW_S), None)
+            i = bisect.bisect_right(times, c["t"])   # t <= c.t 중 가장 나중. 더 앞 줄은 더 멀어 창 밖이다
+            return group[i - 1] if i and c["t"] - times[i - 1] <= OPERATOR_WINDOW_S else None
+
+        def reached(c: dict, hop: int) -> float | None:
+            if hop not in arrivals:
+                grouped: dict[tuple, list] = {}
+                for mid, fc, seq, t in self.arrivals[hop]:
+                    grouped.setdefault((mid, fc, seq), []).append(t)
+                arrivals[hop] = {k: (ts, _non_decreasing(ts)) for k, ts in grouped.items()}
+            found = arrivals[hop].get((c["mid"], c["fc"], c["seq"]))
+            if found is None:
+                return None
+            times, ordered = found
+            if not ordered:
+                return next((t for t in times if 0 <= t - c["t"] <= DELIVERY_WINDOW_S), None)
+            i = bisect.bisect_left(times, c["t"])    # t >= c.t 중 처음. 더 뒤 도착은 더 멀어 창 밖이다
+            return times[i] if i < len(times) and times[i] - c["t"] <= DELIVERY_WINDOW_S else None
+
+        return operator_for, reached
 
     def _command_rows(self) -> list[dict]:
         """명령 표: COSMOS가 낸 명령마다 단계별 도달·지연·경로(운용자/관리). COSMOS까지 못 간 운용자 명령도 넣는다."""
         n, last = len(self.up), len(self.up) - 1
         rows, used = [], set()
+        operator_for, reached = self._pairing()
         for c in self.commands:
-            op = self._operator_for(c)
+            op = operator_for(c)
             hops = [False] * n
             for i in range(n):
                 if i == self.cmd_hop:
@@ -603,8 +662,8 @@ class LinkMonitor:
                 elif op is not None and i == op["hop"]:
                     hops[i] = True
                 elif self.cmd_hop is not None and i > self.cmd_hop:
-                    hops[i] = self._reached(c, i) is not None
-            sat_t = self._reached(c, last) if last > (self.cmd_hop or 0) else None
+                    hops[i] = reached(c, i) is not None
+            sat_t = reached(c, last) if last > (self.cmd_hop or 0) else None
             start = op["t"] if op else c["t"]
             if op:
                 used.add(id(op))
@@ -613,11 +672,41 @@ class LinkMonitor:
                          "via": "operator" if op else "management",
                          "latency_ms": round((sat_t - start) * 1000) if sat_t is not None else None})
         for o in self.operator:   # 중계를 지났지만 COSMOS 명령으로 나가지 않은 것(거절·COSMOS 오류)
-            if id(o) not in used and not any(self._operator_for(c) is o for c in self.commands):
+            if id(o) not in used:   # used가 곧 어느 명령에 짝지어진 줄들이다
                 hops = [i == o["hop"] for i in range(n)]
                 rows.append({"t": round(o["t"], 3), "name": o["name"], "params": "", "mid": "", "seq": None,
                              "delivered": False, "hops": hops, "via": "operator", "latency_ms": None})
         return sorted(rows, key=lambda r: r["t"], reverse=True)
+
+    def command_chains(self) -> list[dict]:
+        """명령별 단계 시각(오래된 것부터). 판정이 읽는 원천이며 `_command_rows`와 같은 짝짓기를 쓴다.
+
+        hops는 상향 단계("흐름@관측점")마다 그 명령이 닿은 pcap 시각, 못 닿았으면 None.
+        t는 지상 송신 시각: 운용자 중계를 지났으면 그 시각, 아니면 COSMOS가 낸 시각.
+        """
+        keys = [f"{h['flow']}@{h['site']}" for h in self.spec.get("up", [])]
+        n = len(keys)
+        chains, used = [], set()
+        operator_for, reached = self._pairing()
+        for c in self.commands:
+            op = operator_for(c)
+            times: list[float | None] = [None] * n
+            for i in range(n):
+                if i == self.cmd_hop:
+                    times[i] = c["t"]
+                elif op is not None and i == op["hop"]:
+                    times[i] = op["t"]
+                elif self.cmd_hop is not None and i > self.cmd_hop:
+                    times[i] = reached(c, i)
+            if op:
+                used.add(id(op))
+            chains.append({"t": op["t"] if op else c["t"], "name": c["name"], "mid": c["mid"], "fc": c["fc"],
+                           "via": "operator" if op else "management", "hops": dict(zip(keys, times))})
+        for o in self.operator:   # 중계를 지났지만 COSMOS 명령으로 나가지 않은 것
+            if id(o) not in used:   # used가 곧 어느 명령에 짝지어진 줄들이다
+                chains.append({"t": o["t"], "name": o["name"], "mid": None, "fc": None, "via": "operator",
+                               "hops": {k: (o["t"] if i == o["hop"] else None) for i, k in enumerate(keys)}})
+        return sorted(chains, key=lambda r: r["t"])
 
     def _count_telemetry(self, info: dict, t: float) -> None:
         for p in info.get("packets", []):
@@ -631,6 +720,8 @@ class LinkMonitor:
             row.update(count=row["count"] + 1, last_seq=p["seq"], last_t=t)
             if p.get("data") is not None:
                 row["data"] = p["data"]
+                self.tm_n += 1
+                self.tm_log.append((self.tm_n, p["mid"], p["name"], t, p["data"]))
 
     def _count_frame_gap(self, info: dict) -> None:
         mc = info.get("frame", {}).get("mc_count")

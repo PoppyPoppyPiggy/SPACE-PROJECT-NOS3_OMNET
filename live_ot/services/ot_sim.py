@@ -62,7 +62,7 @@ SERVER_PORTS = {"egse": EGSE_PORT, "plc": PLC_PORT, "fep": FEP_PORT, "acu": ACU_
 APID_CCS_TC = 0x081       # CCS → EGSE
 APID_MCS_TC = 0x0C1       # MCS → FEP
 APID_MANUAL_TC = 0x0FE    # 손으로 쓰는 명령(tc, udptc)
-APID_PROBE_TC = 0x0FF     # 흐름 판정 탐침
+APID_PROBE_TC = 0x0FF     # 흐름 프로브
 APID_EGSE_TM = 0x101      # 시험 대상 위성 버스
 APID_FEP_TM = 0x201       # 운용 위성 궤도·자세(FEP가 돌려준다)
 APID_SAT_BEACON = 0x301   # 위성 비컨
@@ -631,7 +631,7 @@ def probe(kind: str, host: str, port: int, name: str = "") -> int:
         elif kind == "modbus":
             print("registers", modbus_read(host, port))
         elif kind == "acu":
-            # 판정용 탐침이 운용 중인 안테나를 엉뚱한 곳으로 돌리지 않게, 위성이 보이면 지금 위성 방향을 지향한다
+            # 흐름 프로브가 운용 중인 안테나를 엉뚱한 곳으로 돌리지 않게, 위성이 보이면 지금 위성 방향을 지향한다
             # (고정값 120°/30°로 보냈더니 바로 뒤 우주 링크 판정(S1)의 TC가 빔 밖으로 나가 사라졌다)
             sc = load_scenario()
             az, el = 120.0, 30.0

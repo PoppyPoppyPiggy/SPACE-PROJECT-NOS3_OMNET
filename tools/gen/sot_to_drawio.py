@@ -106,6 +106,12 @@ class Page:
         self.sites = {s["id"]: s for s in topo["sites"]}
         self.links = topo["links"]
         self.flows = self.sot["policy"]["flows"]
+        # 차단 흐름의 글자는 화면 문구 원천(explain.yaml의 why)에서 가져온다. 없는 구조는 policy의 desc를 쓴다
+        self.why: dict[str, str] = {}
+        explain = sot_dir / "explain.yaml"
+        if explain.exists():
+            with explain.open(encoding="utf-8") as fh:
+                self.why = {k: v.get("why", "") for k, v in (yaml.safe_load(fh).get("flows") or {}).items()}
         self.addr = {i["if"].split(".")[0]: i["addr"].split("/")[0]
                      for i in self.sot["ipam"]["interfaces"]}
         for n in self.nodes.values():
@@ -344,7 +350,7 @@ class Page:
             style = ("curved=1;html=1;dashed=1;dashPattern=3 3;strokeWidth=2;strokeColor=#CF222E;endArrow=cross;"
                      "endFill=0;exitX=0.5;exitY=0.5;exitPerimeter=0;entryX=0.5;entryY=0.5;entryPerimeter=0;"
                      "fontSize=10;fontColor=#CF222E;labelBackgroundColor=#FFFFFF;")
-            self.edge(f"d-{f['id']}", f"{f['id']} ✕ {f.get('desc', '')}", style, f"n-{f['src']}", f"n-{f['dst']}",
+            self.edge(f"d-{f['id']}", f"{f['id']} ✕ {self.why.get(f['id']) or f.get('desc', '')}", style, f"n-{f['src']}", f"n-{f['dst']}",
                       "L-deny", *self._arc(f["src"], f["dst"], -0.12))
 
     def draw_context(self) -> None:
@@ -365,7 +371,7 @@ class Page:
             X, Y = self.to_xy(at)
             s = self.sites[sid]
             x, y = self.xy(X, Y)
-            self.add(f"site-{sid}", f"<b>{s['name']}</b> · {self.view.get('site_roles', {}).get(sid, s['role'])}",
+            self.add(f"site-{sid}", f"<b>{self.view.get('site_roles', {}).get(sid, s['role'])}</b>",
                      "text;html=1;align=left;fontSize=16;fontColor=#24292F;whiteSpace=nowrap;", x, y, SITE_LABEL_W, 28,
                      "L-context")
 
@@ -383,12 +389,12 @@ class Page:
         self.add("subtitle", sub, "text;html=1;align=left;fontSize=11;fontColor=#57606A;whiteSpace=nowrap;",
                  x0, y0 + 34, 900, 20, "L-context")
         legend = [
-            ("#1A7F37", "● 실제 Docker 단말: 업무 TCP가 실제 컨테이너에서 나와 INET 망을 지난다"),
-            ("#6E7781", "○ INET 시뮬레이션 단말: 트래픽 모델이 정해지기 전까지 구조 검증용"),
-            ("#C05A00", "벽돌 = 방화벽(관로 장비). 구역은 방화벽에서만 만난다"),
-            ("#1F6FEB", "파란 점선 = 사이트 간 허용 업무 흐름. 화살표는 연결을 시작하는 방향"),
-            ("#0F9D8A", "청록 점선 = 사이트 내부 구역 간 흐름 / 보라 점선 = OT 내부 흐름(확장 범위)"),
-            ("#CF222E", "빨간 ✕ = 막혀야 하는 흐름. '차단 확인' 레이어를 켜면 보인다"),
+            ("#1A7F37", "● = 실제 컨테이너. 업무 TCP 트래픽이 망 트윈을 경유한다"),
+            ("#6E7781", "○ = INET 시뮬레이션 단말. 트래픽 모델을 정하기 전까지 구조 검증에만 쓴다"),
+            ("#C05A00", "벽돌 = 방화벽(관로 장비). 구역 간 연결은 방화벽만 경유한다"),
+            ("#1F6FEB", "파란 점선 = 기관 간 허용 업무 흐름. 화살표 = 연결을 시작하는 방향"),
+            ("#0F9D8A", "청록 점선 = 기관 내부 구역 간 흐름 / 보라 점선 = OT 내부 흐름(확장 범위)"),
+            ("#CF222E", "빨간 ✕ = 차단 흐름. '차단 확인' 레이어를 켜면 표시한다"),
         ]
         legend = self.view.get("legend_override", legend)
         for i, (color, text) in enumerate(legend):

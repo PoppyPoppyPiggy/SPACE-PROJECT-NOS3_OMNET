@@ -123,6 +123,9 @@ def flow_cmd(mode: str, f: dict, ip: str) -> tuple[str, str]:
         kind = PROBE_KIND.get(port, "tcp")
         env = "" if mode == "docker" else f"SCENARIO={SCENARIO} "   # 컨테이너는 /run/dtwin/scenario.json을 본다
         return f"{env}python3 {sim} probe {kind} {ip} {port} {f['id']}", PROBE_EXPECT[kind]
+    if f.get("proto") == "udp":   # busybox nc로 UDP를 보내고 2초 동안 답을 읽는다. 무엇이든 답이 와야 닿은 것으로 본다
+        return (f"r=$(printf 'PROBE {f['id']}' | nc -u -w 2 {ip} {port}); [ -n \"$r\" ] && echo \"udp-reply $r\"",
+                "udp-reply")
     if port == 5432:
         return f"PGCONNECT_TIMEOUT=6 psql -h {ip} -U postgres -tAc \"select 'flow-{f['id']}'\"", f"flow-{f['id']}"
     if port == 443:
@@ -150,13 +153,23 @@ def read_drops(run_dir: Path) -> list[dict]:
     return out
 
 
+PROTO_NUM = {"tcp": "6", "udp": "17", "icmp": "1"}   # 차단 기록의 proto 칸은 IP 프로토콜 번호다
+
+
+def same_flow(d: dict, ip: dict, f: dict) -> bool:
+    """차단 기록 한 줄이 흐름 f(출발·도착·프로토콜·포트)의 것인지. 프로토콜을 모르는 흐름은 프로토콜을 보지 않는다."""
+    proto = PROTO_NUM.get(str(f.get("proto", "")).lower())
+    return (d["src"] == ip[f["src"]] and d["dst"] == ip[f["dst"]] and int(d["dport"]) == int(f["port"])
+            and (proto is None or str(d.get("proto", proto)) == proto))
+
+
 def in_drops(log: list[dict], ip: dict, f: dict) -> bool:
-    """흐름 f(출발·도착·포트)가 방화벽 차단 기록에 있는지."""
-    return any(d["src"] == ip[f["src"]] and d["dst"] == ip[f["dst"]] and int(d["dport"]) == f["port"] for d in log)
+    """흐름 f가 방화벽 차단 기록에 있는지."""
+    return any(same_flow(d, ip, f) for d in log)
 
 
 def logged_cell(r: dict) -> str:
-    """판정표의 방화벽 로그 칸: 허용 흐름은 해당 없음."""
+    """판정표의 차단 기록 칸: 허용 흐름은 해당 없음."""
     if r.get("firewall_logged"):
         return "예"
     if r["expect"] == "allow":
@@ -177,11 +190,11 @@ def loop_allowed(mode: str, pids: dict, flows: list[dict], ip: dict, minutes: fl
 
 
 def enable_nos3_tm() -> None:
-    """COSMOS로 무선 텔레메트리 켜기(명령 2개) → 명령·텔레메트리 트래픽이 생긴다. 패킷이 찍히도록 잠깐 기다린다."""
+    """COSMOS로 텔레메트리 송신 켜기(명령 2개) → 명령·텔레메트리 트래픽이 생긴다. 패킷이 찍히도록 잠깐 기다린다."""
     out = subprocess.run([str(NOS3), "enable-radio-tm"], capture_output=True, text=True, timeout=60)
     lines = out.stdout.strip().splitlines()
     said = lines[-1] if lines else out.stderr.strip()[-80:]   # stderr에는 env.sh 경고가 섞인다
-    print(f"       NOS3: COSMOS로 무선 텔레메트리 켜기 → {said}", flush=True)
+    print(f"       NOS3: COSMOS로 텔레메트리 송신 켜기 → {said}", flush=True)
     time.sleep(6)
 
 
@@ -198,8 +211,8 @@ def report(run_dir: Path, mode: str, results: list[dict], ip: dict) -> int:
     skipped = sum(r["status"] == "SKIP" for r in results)
     judged = len(results) - skipped
 
-    skipped_note = f" (건너뜀 {skipped}: 위성이 안 보이거나 리허설에 NOS3가 없음)" if skipped else ""
-    print(f"\n{passed}/{judged} PASS{skipped_note} · 차단 흐름 {len(denied)}개 중 방화벽 차단 로그로 확인 {logged}개")
+    skipped_note = f" (건너뜀 {skipped}: 위성이 가시 범위 밖이거나 리허설에 NOS3가 없음)" if skipped else ""
+    print(f"\n{passed}/{judged} PASS{skipped_note} · 차단 흐름 {len(denied)}개 중 방화벽 차단 기록으로 확인 {logged}개")
 
     summary = {"checked_utc": datetime.now(timezone.utc).isoformat(), "mode": mode, "passed": passed,
                "total": judged, "skipped": skipped, "deny_logged": logged, "results": results}
@@ -207,8 +220,8 @@ def report(run_dir: Path, mode: str, results: list[dict], ip: dict) -> int:
 
     md_skipped = f" · 건너뜀 {skipped}" if skipped else ""
     lines = [f"# OT 구조 흐름 판정 ({mode})", "",
-             f"{passed}/{judged} PASS{md_skipped} · 차단 흐름 방화벽 로그 확인 {logged}/{len(denied)}", "",
-             "| 흐름 | 기대 | 출발 → 도착 | 판정 | 시간 | 방화벽 로그 |", "| --- | --- | --- | --- | --- | --- |"]
+             f"{passed}/{judged} PASS{md_skipped} · 차단 흐름 차단 기록 확인 {logged}/{len(denied)}", "",
+             "| 흐름 | 기대 | 출발 → 도착 | 판정 | 시간 | 차단 기록 |", "| --- | --- | --- | --- | --- | --- |"]
     for r in results:
         lines.append(f"| {r['id']} | {r['expect']} | {r['src']} → {r['dst']}:{r['port']} | {r['status']} | {r['seconds']} s | "
                      f"{logged_cell(r)} |")
@@ -235,8 +248,8 @@ def main() -> int:
     results = []
 
     def record(f: dict, status: str, seconds: float, output: str, line: str) -> None:
-        results.append({"id": f["id"], "src": f["src"], "dst": f["dst"], "port": f["port"], "expect": f["expect"],
-                        "status": status, "seconds": round(seconds, 2), "output": output})
+        results.append({"id": f["id"], "src": f["src"], "dst": f["dst"], "proto": f.get("proto"), "port": f["port"],
+                        "expect": f["expect"], "status": status, "seconds": round(seconds, 2), "output": output})
         print(f"[{status}] {f['id']:<4} {f['expect']:<5} {f['src']} → {f['dst']}:{f['port']} {line}", flush=True)
 
     nos3_marks = None   # NOS3 흐름을 처음 볼 때 적어 둔 pcap 크기
@@ -244,7 +257,7 @@ def main() -> int:
         if f.get("scope") == "nos3":
             visible, why = space_visible()
             if a.mode != "docker" or not visible:
-                reason = "리허설에는 NOS3가 없다" if a.mode != "docker" else f"위성이 안 보임({why})"
+                reason = "리허설에는 NOS3가 없다" if a.mode != "docker" else f"위성이 가시 범위 밖({why})"
                 record(f, "SKIP", 0, reason, f" {reason}")
                 continue
             if nos3_marks is None:   # 처음 한 번: 지금 pcap 크기를 적고 무선 텔레메트리를 켠다
@@ -260,7 +273,7 @@ def main() -> int:
         if f.get("scope") == "space-pass":
             visible, why = space_visible()
             if not visible:
-                record(f, "SKIP", 0, f"위성이 안 보여 판정하지 않음: {why}", f" 위성 안 보임({why})")
+                record(f, "SKIP", 0, f"위성이 가시 범위 밖이라 판정하지 않음: {why}", f" 위성이 가시 범위 밖({why})")
                 continue
         cmd, want = flow_cmd(a.mode, f, ip[f["dst"]])
         t0 = time.monotonic()

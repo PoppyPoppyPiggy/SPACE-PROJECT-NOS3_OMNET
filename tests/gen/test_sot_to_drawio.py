@@ -50,6 +50,19 @@ def test_deny_flows_are_on_hidden_layer(tmp_path):
     assert cells(page, "d-") == {f"d-{i}" for i in deny}
 
 
+def test_deny_flow_labels_come_from_explain_when_present(tmp_path):
+    """차단 흐름의 글자는 화면 문구 원천(explain.yaml의 why)을 쓴다. explain.yaml이 없는 구조는 policy의 desc를 쓴다."""
+    root = generate(tmp_path, REPO / "sot" / "current_02", REPO / "sot" / "ot_target")
+    pilot, target = root.findall("diagram")
+    explain = yaml.safe_load((REPO / "sot" / "ot_target" / "explain.yaml").read_text(encoding="utf-8"))
+    label = {c.get("id"): c.get("value") for c in target.iter("mxCell") if (c.get("id") or "").startswith("d-")}
+    assert label["d-N15"] == f"N15 ✕ {explain['flows']['N15']['why']}"
+    for f in sot("current_02")["policy"]["flows"]:
+        if f["expect"] == "deny":
+            cell = next(c for c in pilot.iter("mxCell") if c.get("id") == f"d-{f['id']}")
+            assert cell.get("value") == f"{f['id']} ✕ {f.get('desc', '')}"
+
+
 def test_missing_view_position_is_an_error(tmp_path):
     src = REPO / "sot" / "current_02"
     dst = tmp_path / "s"

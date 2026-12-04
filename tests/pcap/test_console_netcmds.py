@@ -23,7 +23,7 @@ def test_busybox_node_gets_ttl_and_hop_commands_with_real_addresses():
     assert "ping -c 1 -t 1 10.20.35.10" in got                       # TTL 1: 첫 홉에서 버려진다
     assert "traceroute -n -q 1 -w 2 -m 8 10.20.35.10" in got
     assert "traceroute -n -q 1 -w 2 -m 8 10.20.30.12" in got         # 막혀야 하는 상대도 본다
-    assert "nc -w 3 10.20.35.10 443 < /dev/null && echo 열림 || echo 막힘" in got
+    assert "nc -w 3 10.20.35.10 443 < /dev/null && echo 도달 || echo 미도달" in got
     assert not any("<IP>" in c for c in got)
 
 
@@ -56,3 +56,11 @@ def test_pick_peers_takes_one_allowed_and_one_denied_outgoing_first():
 
 def test_tools_from_ignores_unknown_lines():
     assert netcmds.tools_from("ping\nip\nsomething else\n") == {"ping", "ip"}
+
+
+def test_reach_command_per_tool():
+    assert netcmds.reach_command("10.30.35.10", 443, "tcp", {"nc"}) == "nc -w 3 10.30.35.10 443 < /dev/null && echo 도달 || echo 미도달"
+    py = netcmds.reach_command("10.30.35.10", 443, "tcp", {"python3"})
+    assert "connect_ex(('10.30.35.10', 443))" in py and "'도달'" in py and "'미도달'" in py
+    assert netcmds.reach_command("10.30.35.10", 5100, "udp", {"nc", "python3"}) is None
+    assert netcmds.reach_command("10.30.35.10", 443, "tcp", set()) is None

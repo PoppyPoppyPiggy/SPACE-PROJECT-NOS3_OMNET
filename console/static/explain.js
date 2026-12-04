@@ -1,8 +1,10 @@
 // 쉬운 설명(sot/ot_target/explain.yaml → /api/model의 explain). Qtenv 툴팁과 같은 원천을 읽는다
 import { el } from "./dom.js";
+import { NOS3_APPS } from "./nos3_apps.js";                         // 콘솔 전용 사전(explain.yaml 밖). 서버 explain엔
+import { VIEWS, NOS3_COMMANDS, DB_VALUES } from "./plain_text.js";  // 이 키들이 없어 아래 EX 기본값이 남는다(setExplain은 top-level 병합)
 
-let EX = { levels: {}, roles: {}, systems: {}, glossary: [], nos3_steps: {}, nos3_commands: {}, nos3_apps: {}, db_values: {},
-  views: {}, principles: {}, stages: [], flows: {}, db_links: [], workflow_steps: {},
+let EX = { levels: {}, roles: {}, systems: {}, glossary: [], nos3_steps: {}, nos3_commands: NOS3_COMMANDS, nos3_apps: NOS3_APPS, db_values: DB_VALUES,
+  views: VIEWS, principles: {}, stages: [], flows: {}, db_links: [], workflow_steps: {},
   sparta: { tactics: {}, techniques: {}, flows: {}, attacks: [] } };
 
 export function setExplain(e) {
@@ -25,9 +27,14 @@ export function stepOf(flow, site) {
   return EX.nos3_steps[`${flow}@${site}`] || null;
 }
 
-// NOS3 명령 쉬운 이름: "TO TO_ENABLE_OUTPUT" → "텔레메트리 내려보내기 켜기". 가장 긴 끝부분이 맞는 것을 쓴다
+// 명령 이름: "대상 명령 with 인자 …"에서 인자 앞의 토큰, 인자가 없으면 끝 토큰(console/nos3_link.py command_token과 같다)
+export function commandToken(line) {
+  return String(line || "").split(" with ")[0].split(" ").pop();
+}
+
+// NOS3 명령 한국어 이름: "TO TO_ENABLE_OUTPUT" → "텔레메트리 송신 켜기". 가장 긴 끝부분이 맞는 것을 쓴다
 export function commandPlain(name) {
-  const tail = String(name || "").split(" ").pop();
+  const tail = commandToken(name);
   let best = "";
   for (const key of Object.keys(EX.nos3_commands)) {
     if ((tail === key || tail.endsWith(`_${key}`)) && key.length > best.length) best = key;
@@ -41,7 +48,7 @@ export function telemetryPlain(name) {
   const keys = Object.keys(EX.nos3_apps).sort((a, b) => b.length - a.length);
   const key = keys.find((k) => packet.startsWith(k)) || keys.find((k) => target === k || target.startsWith(k));
   const app = key ? EX.nos3_apps[key] : null;
-  const kind = /DATA/.test(packet) ? "측정값" : /HK/.test(packet) ? "상태 요약" : "";
+  const kind = /DATA/.test(packet) ? "측정값" : /HK/.test(packet) ? "HK" : "";
   return app ? { name: app.name, group: app.group, kind } : null;
 }
 
@@ -60,8 +67,9 @@ export function term(word, label = word) {
   return g ? el("abbr", { class: "term", title: g.plain, tabindex: "0" }, label) : document.createTextNode(label);
 }
 
-// "이 시스템은" 카드: 무엇 · 하는 일 · 정상일 때 · 이상하면
-export function systemCard(node, zoneLevel) {
+// "이 시스템은" 카드: 무엇 · 기능 · Purdue 수준. withExpect면 정책이 기대하는 모습(정상 상태 · 이상 시 확인)도 넣는다.
+// 기대하는 모습은 차단 대상을 미리 알려 주므로 망 정책 표를 폈을 때만 표시한다
+export function systemCard(node, zoneLevel, withExpect = false) {
   const s = systemOf(node);
   if (!s) return null;
   const lv = levelOf(zoneLevel);
@@ -69,17 +77,16 @@ export function systemCard(node, zoneLevel) {
   return el("section", { class: "sys-card" },
     el("div", { class: "sys-what" }, s.what),
     el("dl", {},
-      row("하는 일", s.does, "does"),
-      row("정상일 때", s.normal, "normal"),
-      row("이상하면", s.watch, "watch"),
-      ...(lv ? [row("놓인 곳", `${lv.name} — ${lv.about}`, "where")] : [])));
+      row("기능", s.does, "does"),
+      ...(lv ? [row("Purdue 수준", `${lv.name}: ${lv.about}`, "where")] : []),
+      ...(withExpect ? [row("정상 상태", s.normal, "normal"), row("이상 시 확인", s.watch, "watch")] : [])));
 }
 
 // 용어집 서랍
 export function glossaryList(filter = "") {
   const q = filter.trim();
   const items = glossary().filter((g) => !q || String(g.term).includes(q) || String(g.plain).includes(q));
-  if (!items.length) return [el("p", { class: "muted" }, "찾는 용어가 없다.")];
+  if (!items.length) return [el("p", { class: "muted" }, "일치하는 용어가 없다.")];
   return items.map((g) => el("div", { class: "gl-item" }, el("dt", {}, g.term), el("dd", {}, g.plain)));
 }
 
@@ -112,6 +119,11 @@ export function dbLinks() {
   return EX.db_links || [];
 }
 
+// 인수 점검 항목(대조 지점 A의 대조 위치): [{point, stage, flow, left, right, plain}]
+export function acceptance() {
+  return EX.acceptance || [];
+}
+
 // SPARTA(우주 공격 전술·기법 목록) 대응. 기법 번호 → {id, en, ko, tactic}
 export function spartaTech(id) {
   const sp = EX.sparta || {};
@@ -125,14 +137,6 @@ export function spartaOfFlow(flowId) {
   return (((EX.sparta || {}).flows || {})[flowId] || []).map(spartaTech).filter(Boolean);
 }
 
-export function spartaAttacks() {
-  return (EX.sparta || {}).attacks || [];
-}
-
-export function spartaAttacker() {
-  return (EX.sparta || {}).attacker || null;
-}
-
 export function spartaSource() {
   return (EX.sparta || {}).source || "SPARTA";
 }
@@ -141,7 +145,8 @@ export function spartaSource() {
 export function spartaChip(id, withName = false) {
   const t = spartaTech(id);
   if (!t) return document.createTextNode("");
-  const url = String((EX.sparta || {}).url || "").replace("{id}", id);
+  // 하위 기법(IA-0001.02)의 SPARTA 주소는 점 대신 빗금이다(/technique/IA-0001/02/). 점 꼴은 오류 쪽을 연다(2026-11-25 확인)
+  const url = String((EX.sparta || {}).url || "").replace("{id}", id.replace(".", "/"));
   return el("a", { class: "sparta-chip", href: url, target: "_blank", rel: "noopener noreferrer",
     title: `SPARTA ${id} · ${t.tactic}\n${t.en}\n${t.ko}` },
   el("span", { class: "sp-tac" }, t.tactic), el("b", {}, id), withName ? el("span", { class: "sp-name" }, t.ko) : "");

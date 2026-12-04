@@ -1,27 +1,27 @@
 # 웹 콘솔 설정(console/run.sh --live live_ot)
 sot: sot/ot_target
-title: 위성산업 OT/ICS 디지털 트윈
+title: SSSpace
 pcaps:
   wan1: {file: wan_core1.pcap, label: WAN 코어1}
   wan2: {file: wan_core2.pcap, label: WAN 코어2}
-  dj: {file: dj_fw.pcap, label: 대전 경계 방화벽}
-  gn_dmz: {file: gn_fw_idmz.pcap, label: 경남 DMZ 방화벽}
-  gn_ctl: {file: gn_fw_ctl.pcap, label: 경남 제어망 방화벽}
-  jn_dmz: {file: jn_fw_idmz.pcap, label: 전남 DMZ 방화벽}
-  jn_ctl: {file: jn_fw_ctl.pcap, label: 전남 제어망 방화벽}
+  dj: {file: dj_fw.pcap, label: DT&E 클러스터 경계 방화벽}
+  gn_dmz: {file: gn_fw_idmz.pcap, label: OT&E 클러스터 DMZ 방화벽}
+  gn_ctl: {file: gn_fw_ctl.pcap, label: OT&E 클러스터 제어망 방화벽}
+  jn_dmz: {file: jn_fw_idmz.pcap, label: 임무 운용 DMZ 방화벽}
+  jn_ctl: {file: jn_fw_ctl.pcap, label: 임무 운용 제어망 방화벽}
   space: {file: jn_gs_rf.pcap, label: 지상국 안테나·RF}
   sat: {file: jn_sat_rf.pcap, label: 위성 통신 탑재체}
-  jn_sup: {file: jn_sup_sw.pcap, label: 전남 관제망 스위치}
+  jn_sup: {file: jn_sup_sw.pcap, label: 임무 운용 관제망 스위치}
 drops: "*-drops.csv"
 # NOS3 연계 구간: 정책 흐름(O7·C1·S3·S4·C2)을 어느 관측점(pcaps 키)에서 세는지. 위에서 아래로 데이터가 지나는 순서다
 nos3:
-  script: nos3/nos3.sh            # 웹 콘솔의 NOS3 명령(NOOP·텔레메트리 켜기·COSMOS 집계·시각 차)이 부르는 스크립트
+  script: nos3/nos3.sh            # 웹 콘솔의 NOS3 명령(NOOP·텔레메트리 송신 켜기·COSMOS 수신 집계·시각 차 측정)이 부르는 스크립트
   up:
-    - {flow: O7, site: jn_sup, label: 관제실 → COSMOS 운용자 명령}
+    - {flow: O7, site: jn_sup, label: 임무관제(MCS) → COSMOS 운용자 명령}
     - {flow: C1, site: jn_ctl, label: COSMOS → CryptoLib 명령}
-    - {flow: S3, site: space, label: 지상국 안테나로 보낸 TC 프레임}
-    - {flow: S3, site: sat, label: 위성이 받은 TC 프레임}
+    - {flow: S3, site: space, label: 지상국 RF 송신 TC 프레임}
+    - {flow: S3, site: sat, label: 위성 수신 TC 프레임}
   down:
-    - {flow: S4, site: sat, label: 위성이 보낸 TM 프레임}
-    - {flow: S4, site: space, label: 지상국이 받은 TM 프레임}
+    - {flow: S4, site: sat, label: 위성 송신 TM 프레임}
+    - {flow: S4, site: space, label: 지상국 수신 TM 프레임}
     - {flow: C2, site: jn_ctl, label: CryptoLib → COSMOS 텔레메트리}

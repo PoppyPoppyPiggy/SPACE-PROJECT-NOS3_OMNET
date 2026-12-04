@@ -55,16 +55,16 @@ def test_quote_ident_doubles_quotes():
 
 def test_trace_joins_events_by_workflow_in_time_order():
     per_db = {
-        "dev-db": [{"workflow_id": "WF-1", "at": "2026-11-02T09:12:00+09:00", "site": "대전", "step": "패키지 등록", "detail": ""},
-                   {"workflow_id": "WF-1", "at": "2026-11-04T18:02:00+09:00", "site": "대전", "step": "결과 받음", "detail": ""}],
-        "test-db": [{"workflow_id": "WF-1", "at": "2026-11-03T10:00:00+09:00", "site": "경남", "step": "시험 시작", "detail": ""}],
-        "ops-db": [{"workflow_id": "WF-2", "at": "2026-11-01T00:00:00+09:00", "site": "전남", "step": "인수 완료", "detail": ""}],
+        "dev-db": [{"workflow_id": "WF-1", "at": "2026-11-02T09:12:00+09:00", "site": "DT&E 클러스터", "step": "패키지 등록", "detail": ""},
+                   {"workflow_id": "WF-1", "at": "2026-11-04T18:02:00+09:00", "site": "DT&E 클러스터", "step": "시험 결과 수신", "detail": ""}],
+        "test-db": [{"workflow_id": "WF-1", "at": "2026-11-03T10:00:00+09:00", "site": "OT&E 클러스터", "step": "시험 시작", "detail": ""}],
+        "ops-db": [{"workflow_id": "WF-2", "at": "2026-11-01T00:00:00+09:00", "site": "임무 운용", "step": "인수 완료", "detail": ""}],
     }
     flows = dbview.trace(per_db)
     assert [f["workflow_id"] for f in flows] == ["WF-1", "WF-2"]   # 최근에 시작한 업무가 아니라 번호순
-    assert [e["step"] for e in flows[0]["events"]] == ["패키지 등록", "시험 시작", "결과 받음"]
+    assert [e["step"] for e in flows[0]["events"]] == ["패키지 등록", "시험 시작", "시험 결과 수신"]
     assert flows[0]["events"][1]["db"] == "test-db"
-    assert flows[0]["sites"] == ["대전", "경남"]
+    assert flows[0]["sites"] == ["DT&E 클러스터", "OT&E 클러스터"]
 
 
 def test_seed_sends_the_file_on_stdin():

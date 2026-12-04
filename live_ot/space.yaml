@@ -4,7 +4,7 @@
 # 시각 기준(epoch): 실행을 시작한(Qtenv ▶▶) 벽시계 − pass_offset_s. 그때 INET이 scenario.json의 epoch를 고쳐 쓴다.
 # 기본 0이면 ▶▶ 약 85 s 뒤 위성이 뜬다.
 site:
-  name: 전남 고흥 지상국(가정 위치)
+  name: 고흥 지상국(가정 위치)
   latitude_deg: 34.43
   longitude_deg: 127.53
 orbit:              # 원궤도, 섭동 없음. 태양동기궤도 경사각

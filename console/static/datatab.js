@@ -1,18 +1,35 @@
-// [데이터] 탭: 세 사이트의 업무 장부(DB)를 읽는다. 업무 한 건이 대전(개발) → 경남(시험) → 전남(운용)으로 넘어가며
-// 남긴 기록을 이어 보고, DB마다 테이블·행을 한국어 설명(COMMENT)과 쉬운 값으로 보인다. 화면은 읽기만 한다
+// [데이터] 탭: 세 기관의 업무 DB를 V모델(논문 그림 2)의 단계에 맞춰 읽는다. 맨 위가 V모델과 단계별 기록(대조 지점 A·B의 값)이고,
+// 그 아래가 업무 한 건이 DT&E 클러스터(개발) → OT&E 클러스터(시험) → 임무 운용(운용)으로 넘어가며 남긴 기록(공정 흐름),
+// DB 구조, DB별 내용이다. 화면은 읽기만 한다
 import { el, svg, api, fmtCount } from "./dom.js";
-import { dbValue, systemOf, stepFlows, dbLinks } from "./explain.js";
+import { dbValue, systemOf, stepFlows, dbLinks, flowWhy, stages } from "./explain.js";
+import { BADGE, CHECKPOINT } from "./judge.js";
+import { SCENARIOS } from "./scenarios.js";
+import { vmodel, boxName, POINT_BOX, STAGE_BOX } from "./vmodel.js";
 
-const S = { dbs: null, trace: null, erd: null, node: null, table: null, rows: null, busy: false, msg: "", expand: new Set() };
+const S = { dbs: null, trace: null, erd: null, ivv: null, box: null, openWf: null, node: null, table: null, rows: null, busy: false, msg: "", expand: new Set() };
 let NODES = {};
-let CTX = { flowById: () => null, showPath: () => {}, clearPath: () => {} };
+let CTX = { flowById: () => null, showPath: () => {}, clearPath: () => {}, openCheck: () => {}, openScenario: () => {} };
 const LANE_ORDER = ["test-db", "dev-db", "ops-db"];   // 개발 DB가 가운데: DB 사이 참조가 모두 이웃 칸끼리 이어진다
 
-// ctx: {flowById(id) → {src, dst, port, expect}, showPath(src, dst), clearPath()}
+// ctx: {flowById(id) → {src, dst, port, expect}, showPath(src, dst), clearPath(), openCheck(key) 시나리오 탭의 대조 지점 카드, openScenario()}
 export function setDataCtx(ctx) {
   CTX = { ...CTX, ...ctx };
 }
-const SITE_CLASS = { 대전: "dj", 경남: "gn", 전남: "jn" };
+// DB의 site 값(사이트 이름) → 사이트 ID(색 클래스 dj·gn·jn). 모델의 구역 메타(zone_info)에서 만든다.
+// 모델에 없는 이름은 색 없이 글자만 그린다(예시 데이터를 다시 넣기 전의 DB에는 이전 값이 남아 있다)
+let SITE_ID = null;
+const siteClass = (name) => (SITE_ID && SITE_ID.get(name)) || "";
+
+async function loadSites() {
+  if (SITE_ID) return;
+  try {
+    const info = (await api("/api/model")).zone_info || {};
+    SITE_ID = new Map(Object.values(info).filter((z) => z.site && z.site_name).map((z) => [z.site_name, z.site]));
+  } catch (e) {
+    SITE_ID = null;   // 다음에 다시 읽는다. 색이 없어도 기록은 그린다
+  }
+}
 
 export function setDataNodes(nodes) {
   NODES = nodes;
@@ -38,50 +55,231 @@ function cell(v) {
   }
   const s = String(v);
   if (ISO.test(s)) return el("td", { class: "nowrap", title: s }, fmtTime(s));
-  if (HEX64.test(s)) return el("td", { class: "mono digest", title: `지문 전체: ${s}` }, `${s.slice(0, 10)}…`);
+  if (HEX64.test(s)) return el("td", { class: "mono digest", title: `해시값 전체: ${s}` }, `${s.slice(0, 10)}…`);
   const plain = dbValue(s);
   if (plain) return el("td", {}, el("span", { class: `chip v-${s.toLowerCase()}`, title: s }, plain));
   return el("td", {}, s);
 }
 
-// ---------------------------------------------------------------- 업무 한 건 따라가기
+// ---------------------------------------------------------------- V모델과 단계별 기록
+// 업무 단계(DB에 기록된 이름) → V모델의 상자. 통합·평가 쪽을 시간 순서로 올라간다:
+// 빌드·구성(패키지 등록) → 통합시험(시험 입고) → 체계 검증(지상 시험, 배포 기준 확정, 운용 인수) → 임무 타당성 확인(운용 형상)
+const STEP_BOX = {
+  "패키지 등록": "build",
+  "시험 요청 송신": "itest", "시험 요청 수신": "itest", "입력 파일 검증": "itest",
+  "시험 시작": "sysv", "시험 판정": "sysv", "결과 통지": "sysv", "시험 결과 수신": "sysv", "승인": "sysv", "반려": "sysv", "릴리스": "sysv",
+  "운용기관에 인계": "sysv", "배포본 수신": "sysv", "배포본 검증": "sysv", "인수 완료": "sysv", "인수 확인 수신": "sysv",
+  "운용 형상 등록": "mval",
+};
+const POINT_NAME = { approval: "승인본", build: "빌드 서버", ait: "AIT 시험 입력", ops: "운용 인수" };
+const HELD = new Set(["mission", "build", "itest", "sysv", "mval"]);   // 이 테스트베드에 기록이 있는 상자
+const stageShort = (name) => String(name || "").replace(/\(.*\)$/, "").trim();
+const shortHash = (h) => (typeof h === "string" && h.length > 12 ? `${h.slice(0, 4)}…${h.slice(-4)}` : String(h));
+
+// 상자 → 그 상자에 해당하는 테스트베드 단계의 이름들
+function stagesOf(box) {
+  return stages().filter((st) => STAGE_BOX[st.key] === box).map((st) => stageShort(st.name));
+}
+
+// 업무(workflow)마다 도달한 V모델 상자: 상자 → 그 상자에 기록된 업무 단계들
+function reached(w) {
+  const out = new Map();
+  for (const e of w.events) {
+    const box = STEP_BOX[e.step];
+    if (!box) continue;
+    if (!out.has(box)) out.set(box, []);
+    out.get(box).push(e);
+  }
+  return out;
+}
+
+// V모델 상자 아래에 적는 한 줄: 테스트베드의 단계 이름과 그 단계까지 기록된 업무 수
+function boxNotes() {
+  const flows = (S.trace && S.trace.workflows) || [];
+  const notes = {};
+  for (const box of ["build", "itest", "sysv", "mval"]) {
+    const n = flows.filter((w) => reached(w).has(box)).length;
+    notes[box] = [stagesOf(box).join(" · "), flows.length ? `업무 ${n}건` : ""].filter(Boolean).join(" · ");
+  }
+  return notes;
+}
+
+const pin = (letter, tone) => el("span", { class: `vm-pin still ${tone}` }, el("i", {}, letter));
+const blockHead = (letter, key, tone, label) => el("h4", {}, pin(letter, tone), CHECKPOINT[key].title.replace(/^[AB] · /, ""),
+  el("button", { class: `m-v ${tone}`, type: "button", title: "시나리오 탭의 대조 지점 카드를 연다", onclick: () => CTX.openCheck(key) }, label));
+
+// 대조 지점 A: 인계 지점마다 기록된 해시값을 왼쪽에서 오른쪽으로 잇는다(승인본 → 빌드 서버 → AIT 시험 입력 → 운용 인수)
+function chainBlock(dt, tone, label) {
+  const cards = (dt.rows || []).map((r) => {
+    let word = "", cls = "";
+    if (r.role === "baseline") word = "기준";
+    else if (r.seen == null) { word = "못 읽음"; cls = "bad"; }
+    else if (r.ref == null) word = "기준 없음";
+    else { word = r.ref === r.seen ? "같음" : "다름"; cls = r.ref === r.seen ? "ok" : "bad"; }
+    const h = r.role === "baseline" ? r.ref : r.seen;
+    return el("li", { class: `hc ${cls}`, title: h ? `해시값 전체: ${h}${r.role !== "baseline" && r.ref ? `\n기준: ${r.ref}` : ""}` : "" },
+      el("b", {}, POINT_NAME[r.point] || r.point), el("span", { class: "hc-what" }, r.what || ""),
+      h == null ? el("span", { class: "hc-none" }, "–") : el("code", {}, shortHash(h)),
+      el("span", { class: "hc-cmp" }, word), el("small", {}, boxName(POINT_BOX[r.point] || "")));
+  });
+  return el("div", { class: "vblock" }, blockHead("A", "dt", tone, label), el("p", { class: "vs-note" }, `${CHECKPOINT.dt.check}.`),
+    cards.length ? el("ol", { class: "hchain" }, ...cards) : el("p", { class: "vs-note" }, dt.note ? `${dt.note}.` : "읽은 기록이 없다."));
+}
+
+// 대조 지점 B: 승인 임무 프로파일과 교신 전에 장비에서 읽은 설정
+function settingsBlock(ot, approved, tone, label) {
+  const rows = (ot.rows || []).map((r) => {
+    const u = r.unit || "", val = (v) => (v == null ? "–" : `${v}${u}`);
+    const differs = r.seen != null && r.ref != null && (typeof r.ref === "number" && typeof r.seen === "number" && r.tol != null
+      ? Math.abs(r.seen - r.ref) > r.tol : r.ref !== r.seen);
+    return el("tr", {}, el("td", {}, r.name || r.item || ""), el("td", {}, r.ref_text || val(r.ref)),
+      el("td", { class: r.seen == null || differs ? "bad" : "" }, r.seen == null ? "못 읽음" : (r.seen_text || val(r.seen))),
+      el("td", { class: `vs-cmp ${r.seen == null || differs ? "bad" : "ok"}` }, r.seen == null ? "" : differs ? "다름" : "같음"));
+  });
+  const lead = [approved.profile ? `승인 임무 프로파일 ${approved.profile}` : "", approved.configuration ? `운용 형상 ${approved.configuration}` : ""].filter(Boolean).join(", ");
+  return el("div", { class: "vblock" }, blockHead("B", "ot", tone, label), el("p", { class: "vs-note" }, `${CHECKPOINT.ot.check}.`),
+    lead ? el("p", { class: "vs-lead" }, lead) : "",
+    rows.length ? el("table", { class: "vs-t" }, el("thead", {}, el("tr", {}, ...["항목", "승인 프로파일", "교신 전 설정", "대조"].map((h) => el("th", {}, h)))), el("tbody", {}, ...rows))
+      : el("p", { class: "vs-note" }, ot.note ? `${ot.note}.`.replace(/\.\.$/, ".") : "교신 전 설정을 읽은 기록이 없다."));
+}
+
+// 임무 목적(운용 요구) ↔ 임무 타당성 확인: 운용 요구조건과 대표 시나리오의 측정 기록
+function requirementBlock() {
+  const fmt = (x, v) => `${v.toFixed(1)}${x.unit === "%" ? " %" : x.unit}`;
+  const runs = (x, name) => ((x.conditions.find((c) => c.name === name) || {}).runs || []).map((v) => fmt(x, v)).join(" · ");
+  const rows = SCENARIOS.map((x) => el("tr", {}, el("td", {}, el("b", {}, x.metric), el("small", {}, x.dimension)),
+    el("td", { ...(x.basisNote ? { title: x.basisNote } : {}) }, x.basis.replace(/^비교 기준: /, "기준: ")),
+    el("td", {}, runs(x, "정상")), el("td", { class: "bad" }, runs(x, "공격"))));
+  return el("div", { class: "vblock" }, el("h4", {}, "운용 요구조건과 측정 기록", el("button", { class: "link m-link", type: "button", onclick: () => CTX.openScenario() }, "시나리오 탭에서 보기")),
+    el("p", { class: "vs-note" }, "임무 목적의 운용 요구조건을 임무 타당성 확인에서 측정값과 비교한다. 측정값은 망 트윈과 분리한 NOS3 시험의 기록이다."),
+    el("table", { class: "vs-t" }, el("thead", {}, el("tr", {}, ...["지표", "운용 요구조건", "정상 조건", "공격 조건"].map((h) => el("th", {}, h)))), el("tbody", {}, ...rows)));
+}
+
+// 업무별 진행: 업무마다 V모델의 통합·평가 단계 가운데 어디까지 기록됐는지. 반려된 업무는 그 단계에 표시한다
+function progressBlock() {
+  const flows = (S.trace && S.trace.workflows) || [];
+  if (!flows.length) return "";
+  const cols = ["build", "itest", "sysv", "mval"];
+  const rows = flows.map((w) => {
+    const at = reached(w), first = w.events[0];
+    return el("tr", { onclick: () => openWorkflow(w.workflow_id) }, el("th", { scope: "row" }, el("code", {}, w.workflow_id), el("small", {}, first ? first.detail : "")),
+      ...cols.map((box) => {
+        const steps = at.get(box) || [], stop = steps.find((e) => e.step === "반려");
+        if (!steps.length) return el("td", { class: "pg none" }, "–");
+        return el("td", { class: `pg ${stop ? "stop" : "done"}`, title: steps.map((e) => `${fmtTime(e.at)} ${e.step}`).join("\n") },
+          el("i", { "aria-hidden": "true" }), stop ? "반려" : `${steps.length}단계`);
+      }));
+  });
+  return el("div", { class: "vblock" }, el("h4", {}, "업무별 진행"),
+    el("div", { class: "m-scroll" }, el("table", { class: "vs-t pg-t" }, el("thead", {}, el("tr", {}, el("th", {}, "업무"), ...cols.map((box) => el("th", {}, boxName(box))))),
+      el("tbody", {}, ...rows))));
+}
+
+// 업무별 진행의 행을 누르면 공정 흐름에서 그 업무를 펴고 그 자리로 간다
+function openWorkflow(id) {
+  S.openWf = id;
+  render();
+  const box = document.getElementById(`wf-${id}`);
+  if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function pick(box) {
+  S.box = S.box === box ? null : box;
+  render();
+}
+
+function vSection() {
+  const mm = (S.ivv && S.ivv.mismatch) || {}, dt = mm.dt || {}, ot = mm.ot || {};
+  const approved = (S.ivv && S.ivv.unit && S.ivv.unit.approved) || {};
+  const label = (key) => (mm[key] || {}).label || "확인 안 됨";
+  const tone = { dt: BADGE[label("dt")] || "off", ot: BADGE[label("ot")] || "off" };
+  const tip = { dt: `${CHECKPOINT.dt.title}: ${label("dt")}`, ot: `${CHECKPOINT.ot.title}: ${label("ot")}` };
+  return el("section", { class: "vsec" },
+    vmodel({ held: HELD, tone, tip, picked: S.box, onPick: pick, onPoint: (key) => CTX.openCheck(key), notes: boxNotes(),
+      label: "V모델: 단계를 누르면 공정 흐름에서 그 단계를 짙게 표시한다" }),
+    chainBlock(dt, tone.dt, label("dt")),
+    settingsBlock(ot, approved, tone.ot, label("ot")),
+    requirementBlock(),
+    progressBlock());
+}
+
+// ---------------------------------------------------------------- 공정 흐름(업무 추적)
+// 업무 한 건이 지나간 단계를 위에서 아래로 잇는다. 단계 = 원 하나, 원의 색 = 수행 기관. 단계마다 DB에 기록된 내용과
+// 그 단계가 망에서 만드는 패킷 흐름(출발 → 도착, 프로토콜·포트, 그 연결이 하는 일)을 적는다.
+// 대조 지점 A(배포본 불일치)의 해시값을 대조하는 단계에는 표지를 붙인다(시나리오 탭의 표와 같은 지점이다)
+const CHECK_AT = {
+  "입력 파일 검증": "AIT 시험 입력의 해시값을 승인본과 대조하는 지점",
+  "릴리스": "승인본을 확정하는 지점",
+  "배포본 검증": "운용 인수에서 배포 목록 해시값을 대조하는 지점",
+};
+const ORG = { dj: "개발기관", gn: "제조·시험기관", jn: "운용기관" };   // 사이트 ID → 기관(띠 머리글)
+
+function flowLine([id, f]) {
+  const why = flowWhy(id);
+  const name = (n) => (NODES[n] ? (NODES[n].label || n) : n);
+  return el("li", {},
+    el("button", { class: "prc-flow", title: `정책 흐름 ${id}(누르면 그래프에 경로를 표시한다)`,
+      onmouseenter: () => CTX.showPath(f.src, f.dst), onmouseleave: () => CTX.clearPath(), onclick: () => CTX.showPath(f.src, f.dst) },
+    el("span", { class: "prc-route" }, `${name(f.src)} → ${name(f.dst)}`),
+    el("span", { class: "prc-port" }, `${f.proto ? String(f.proto).toUpperCase() : "포트"} ${f.port}`)),
+    why && why.why ? el("span", { class: "prc-why" }, why.why) : "");
+}
+
+function stepNode(e) {
+  const flows = stepFlows(e.step).map((id) => [id, CTX.flowById(id)]).filter(([, f]) => f);
+  const check = CHECK_AT[e.step];
+  const box = STEP_BOX[e.step];
+  return el("li", { class: `prc-step site-${siteClass(e.site) || "x"}${S.box && box !== S.box ? " dim" : ""}` },
+    el("span", { class: "prc-node", "aria-hidden": "true" }),
+    el("div", { class: "prc-main" },
+      el("div", { class: "prc-head" }, el("b", { class: "prc-name" }, e.step),
+        box ? el("span", { class: "prc-v", title: "V모델의 단계" }, boxName(box)) : "",
+        check ? el("span", { class: "prc-check", title: check }, "대조 지점 A") : "",
+        el("time", { class: "prc-time" }, fmtTime(e.at))),
+      e.detail ? el("p", { class: "prc-detail" }, e.detail) : "",
+      flows.length ? el("ul", { class: "prc-flows", "aria-label": "이 단계의 패킷 흐름" }, ...flows.map(flowLine))
+        : el("p", { class: "prc-none" }, "망을 경유하는 패킷이 없는 단계다")));
+}
+
+function processFlow(events) {
+  const items = [];
+  let last = null;
+  for (const e of events) {
+    if (e.site !== last) {   // 수행 기관이 바뀌는 곳에 띠 머리글: 인계가 일어나는 자리다
+      const id = siteClass(e.site);
+      items.push(el("li", { class: `prc-band site-${id || "x"}` }, el("span", { class: `site ${id}` }, e.site), ORG[id] ? el("span", { class: "prc-org" }, ORG[id]) : ""));
+      last = e.site;
+    }
+    items.push(stepNode(e));
+  }
+  return el("ol", { class: "prc" }, ...items);
+}
+
 function traceView() {
   const flows = (S.trace && S.trace.workflows) || [];
   if (!flows.length) {
-    return el("p", { class: "muted" }, "아직 이어 볼 업무 기록이 없다. 아래 [예시 업무 데이터 넣기]로 업무 세 건을 넣어 본다.");
+    return el("p", { class: "muted" }, "업무 기록이 없다. 아래 [예시 업무 데이터 넣기]로 추가한다.");
   }
   return el("div", { class: "wf-list" }, ...flows.map((w, i) => {
     const last = w.events[w.events.length - 1];
     const first = w.events[0];
-    return el("details", { class: "wf", ...(i === 0 ? { open: "" } : {}) },
+    return el("details", { class: "wf", id: `wf-${w.workflow_id}`, ...((S.openWf ? S.openWf === w.workflow_id : i === 0) ? { open: "" } : {}) },
       el("summary", {},
         el("b", { class: "mono" }, w.workflow_id),
         el("span", { class: "wf-what" }, first ? first.detail : ""),
-        el("span", { class: "wf-path" }, ...w.sites.flatMap((s, k) => [k ? el("i", { class: "arrow" }, "→") : "", el("span", { class: `site ${SITE_CLASS[s] || ""}` }, s)])),
-        el("span", { class: "wf-last" }, `마지막: ${last.step}`)),
-      el("ol", { class: "wf-steps" }, ...w.events.map((e) => {
-        const flows = stepFlows(e.step).map((id) => [id, CTX.flowById(id)]).filter(([, f]) => f);
-        const first = flows[0] && flows[0][1];
-        return el("li", { class: `site-${SITE_CLASS[e.site] || "x"}`,
-          onmouseenter: () => first && CTX.showPath(first.src, first.dst), onmouseleave: () => CTX.clearPath() },
-        el("span", { class: "wf-time" }, fmtTime(e.at)),
-        el("span", { class: `site ${SITE_CLASS[e.site] || ""}` }, e.site),
-        el("span", { class: "wf-step" }, e.step),
-        el("span", { class: "wf-detail" }, e.detail || ""),
-        el("span", { class: "wf-flows" }, ...flows.map(([id, f]) => el("button", {
-          class: "flow-chip", title: `${f.src} → ${f.dst} :${f.port} — 그래프에 경로`,
-          onmouseenter: () => CTX.showPath(f.src, f.dst), onclick: () => CTX.showPath(f.src, f.dst) }, id))));
-      })));
+        el("span", { class: "wf-path" }, ...w.sites.flatMap((s, k) => [k ? el("i", { class: "arrow" }, "→") : "", el("span", { class: `site ${siteClass(s)}` }, s)])),
+        el("span", { class: "wf-last" }, `마지막 단계: ${last.step}`)),
+      processFlow(w.events));
   }));
 }
 
-// ---------------------------------------------------------------- ERD(장부 구조와 사이트 사이 연결)
-// 테이블은 상자, 같은 DB 안의 외래키는 실선, DB 사이 참조(번호·지문)는 점선이다. 점선에는 그 값을 실어 나르는 정책 흐름을 적는다.
+// ---------------------------------------------------------------- ERD(DB 구조와 DB 간 참조)
+// 테이블은 상자, 같은 DB 안의 외래키는 실선, DB 사이 참조(번호·해시값)는 점선이다. 점선에는 그 값을 실어 나르는 정책 흐름을 적는다.
 // 상자에는 기본키·외래키·DB 사이 참조에 쓰는 열만 보이고, 누르면 모든 열을 편다
 function erdView() {
-  if (!S.erd) return el("p", { class: "muted" }, "장부 구조를 읽는 중…");
+  if (!S.erd) return el("p", { class: "muted" }, "DB 구조를 읽는 중…");
   const dbs = LANE_ORDER.map((n) => S.erd.dbs.find((d) => d.node === n)).filter(Boolean);
-  if (!dbs.some((d) => d.tables.length)) return el("p", { class: "muted" }, "테이블이 없다. 아래 [예시 업무 데이터 넣기] 뒤에 다시 본다.");
+  if (!dbs.some((d) => d.tables.length)) return el("p", { class: "muted" }, "테이블이 없다. 아래 [예시 업무 데이터 넣기]로 추가한다.");
   const linked = new Set();   // "db.table.column" 가운데 DB 사이 참조에 쓰이는 것
   for (const l of dbLinks()) { linked.add(l.from); linked.add(l.to); }
   const wrap = el("div", { class: "erd" });
@@ -97,23 +295,23 @@ function erdView() {
         el("div", { class: "erd-tname" }, el("b", {}, t.name), el("small", {}, t.comment || "")),
         ...cols.map((c) => el("div", { class: "erd-col", "data-key": `${d.node}.${t.name}.${c.name}`, title: `${c.comment || ""} (${c.type})` },
           el("span", { class: "erd-tags" }, c.pk ? el("i", { class: "pk" }, "PK") : "", fkCols.has(`${t.name}.${c.name}`) ? el("i", { class: "fk" }, "FK") : "",
-            linked.has(`${d.node}.${t.name}.${c.name}`) ? el("i", { class: "xr", title: "다른 사이트 DB가 이 값을 가리킨다" }, "XR") : ""),
+            linked.has(`${d.node}.${t.name}.${c.name}`) ? el("i", { class: "xr", title: "다른 기관 DB와 이 값으로 대응하는 열" }, "XR") : ""),
           el("span", { class: "mono" }, c.name), el("small", { class: "muted" }, c.comment || ""))),
-        hidden ? el("div", { class: "erd-more muted" }, `+${hidden}열(누르면 펼침)`) : ""));
+        hidden ? el("div", { class: "erd-more muted" }, `+${hidden}열 펼치기`) : ""));
     }
     return lane;
   });
   const edges = svg("svg", { class: "erd-edges", "aria-hidden": "true" });
   wrap.append(...lanes, edges);
   requestAnimationFrame(() => drawErdEdges(wrap, edges, dbs));
-  const legend = el("ul", { class: "erd-legend" }, ...dbLinks().map((l) => {
+  const legend = el("ul", { class: "erd-legend" }, ...dbLinks().map((l, k) => {
     const f = CTX.flowById(l.flow);
-    return el("li", { onmouseenter: () => f && CTX.showPath(f.src, f.dst), onmouseleave: () => CTX.clearPath() },
-      el("b", { class: "flow-chip" }, l.flow), el("span", {}, l.what),
+    return el("li", { title: `정책 흐름 ${l.flow}`, onmouseenter: () => f && CTX.showPath(f.src, f.dst), onmouseleave: () => CTX.clearPath() },
+      el("b", { class: "flow-chip" }, String(k + 1)), el("span", {}, l.what),
       el("small", { class: "mono muted" }, `${l.from.replace(/^(\w+)-db\./, "$1:")} → ${l.to.replace(/^(\w+)-db\./, "$1:")}`));
   }));
   return el("div", {}, wrap, legend, el("p", { class: "muted small" },
-    "실선: 같은 DB 안의 외래키. 점선: 다른 사이트 DB를 번호·지문으로 가리키는 것(DB끼리는 직접 잇지 않는다). 점선의 흐름 번호에 마우스를 올리면 그 값을 실어 나르는 망 경로가 그래프에 그려진다."));
+    "실선 = 같은 DB 안의 외래키. 점선 = 다른 기관 DB와 번호·해시값으로 대응하는 열(DB 간 직접 연결은 없다). 점선 번호 = 그 값을 전달하는 망 경로(마우스를 올리면 그래프에 표시)."));
 }
 
 function drawErdEdges(wrap, edges, dbs) {
@@ -133,27 +331,28 @@ function drawErdEdges(wrap, edges, dbs) {
     const off = 8 + (i % 4) * 4;
     kids.push(svg("path", { class: "erd-fk", d: `M${a.l},${a.y} C${a.l - off * 2},${a.y} ${b.l - off * 2},${b.y} ${b.l},${b.y}` }));
   }));
-  for (const l of dbLinks()) {   // DB 사이: 이웃 칸의 마주 보는 쪽끼리
+  dbLinks().forEach((l, k) => {   // DB 사이: 이웃 칸의 마주 보는 쪽끼리
     const a = at(l.from), b = at(l.to);
-    if (!a || !b) continue;
+    if (!a || !b) return;
     const [p, q] = a.l < b.l ? [a, b] : [b, a];
     const x1 = p.r, x2 = q.l, mx = (x1 + x2) / 2;
     const path = svg("path", { class: "erd-xr", d: `M${x1},${p.y} C${mx},${p.y} ${mx},${q.y} ${x2},${q.y}` });
     const f = CTX.flowById(l.flow);
     const tag = svg("g", { class: "erd-xr-tag", transform: `translate(${mx},${(p.y + q.y) / 2})` });
-    const w = l.flow.length * 7 + 10;   // 선 위에는 흐름 번호만. 무엇을 잇는지는 아래 범례와 말풍선
+    const num = String(k + 1);
+    const w = num.length * 7 + 10;   // 선 위에는 범례와 같은 번호만. 무엇을 잇는지는 아래 범례와 말풍선
     tag.append(svg("rect", { x: -w / 2, y: -8, width: w, height: 16, rx: 8 }));
     const t = svg("text", { "text-anchor": "middle", y: 4 });
-    t.textContent = l.flow;
+    t.textContent = num;
     const tip = svg("title");
-    tip.textContent = `${l.what}: ${l.from} → ${l.to}`;
+    tip.textContent = `${l.what}: ${l.from} → ${l.to} (정책 흐름 ${l.flow})`;
     tag.append(t, tip);
     if (f) {
       tag.addEventListener("mouseenter", () => CTX.showPath(f.src, f.dst));
       tag.addEventListener("mouseleave", () => CTX.clearPath());
     }
     kids.push(path, tag);
-  }
+  });
   edges.replaceChildren(...kids);
 }
 
@@ -167,20 +366,20 @@ function dbCards() {
       el("b", {}, d.label),
       el("span", { class: "muted" }, `${d.zone} · ${d.ip}`),
       el("span", { class: "db-about" }, about ? about.does.split(".")[0] : ""),
-      d.ok ? el("span", { class: "db-count" }, `테이블 ${d.tables.length}개 · 기록 ${fmtCount(rows)}줄`)
-        : el("span", { class: "db-err" }, `읽을 수 없음: ${d.error}`));
+      d.ok ? el("span", { class: "db-count" }, `테이블 ${d.tables.length}개 · ${fmtCount(rows)}행`)
+        : el("span", { class: "db-err" }, `읽기 실패: ${d.error}`));
   }));
 }
 
 function tableList() {
   const d = S.dbs && S.dbs.find((x) => x.node === S.node);
-  if (!d) return el("p", { class: "muted" }, "위에서 DB를 고르면 그 안의 테이블(표)이 나온다.");
+  if (!d) return el("p", { class: "muted" }, "위에서 DB를 선택한다.");
   if (!d.tables.length) return el("p", { class: "muted" }, `${d.label}에는 아직 테이블이 없다.`);
   return el("ul", { class: "tbl-list" }, ...d.tables.map((t) => el("li", {},
     el("button", { class: S.table === t.name ? "on" : "", onclick: () => pickTable(t.name) },
       el("span", { class: "tbl-what" }, t.comment || t.name),
       el("small", { class: "mono muted" }, t.name),
-      el("span", { class: "tbl-n" }, `${fmtCount(t.rows || 0)}줄`)))));
+      el("span", { class: "tbl-n" }, `${fmtCount(t.rows || 0)}행`)))));
 }
 
 function rowsView() {
@@ -191,7 +390,7 @@ function rowsView() {
   const t = (S.dbs.find((x) => x.node === S.node) || { tables: [] }).tables.find((x) => x.name === S.table) || {};
   return el("section", { class: "rows-view" },
     el("h4", {}, t.comment || S.table),
-    el("p", { class: "muted small" }, `${S.table} · 전체 ${fmtCount(S.rows.total)}줄${S.rows.total > S.rows.rows.length ? `, 앞 ${S.rows.rows.length}줄` : ""}. 열 이름에 마우스를 올리면 원래 이름이 보인다.`),
+    el("p", { class: "muted small" }, `${S.table} · 전체 ${fmtCount(S.rows.total)}행${S.rows.total > S.rows.rows.length ? `, 처음 ${S.rows.rows.length}행` : ""}`),
     el("div", { class: "rows-scroll" },
       el("table", { class: "status-table rows" },
         el("thead", {}, el("tr", {}, ...cols.map((c) => el("th", { title: `${c.name} (${c.type})` }, c.comment || c.name)))),
@@ -203,9 +402,9 @@ function seedBox() {
   return el("section", { class: `seed${empty ? " empty" : ""}` },
     el("div", {},
       el("b", {}, "예시 업무 데이터"),
-      el("p", { class: "muted small" }, "대전 개발 → 경남 시험 → 전남 운용으로 이어지는 업무 세 건(비행 소프트웨어 1.3.2·1.4.0, 안테나 지향표 0.9.0)을 세 DB에 넣는다. ",
-        "다시 눌러도 같은 결과다. 관리 경로로 넣으므로 시뮬레이션 망에 패킷이 생기지 않는다(망을 지나는 DB 쓰기는 실험 1).")),
-    el("button", { class: empty ? "primary" : "", onclick: seed, ...(S.busy ? { disabled: "" } : {}) }, S.busy ? "넣는 중…" : "예시 업무 데이터 넣기"),
+      el("p", { class: "muted small" }, "업무 세 건을 세 DB에 기록한다. 비행 소프트웨어 1.3.2(운용 중)와 1.4.0(운용 대기)은 운용기관 인수까지 진행하고, 안테나 지향표 0.9.0은 시험 불합격으로 반려된다. ",
+        "다시 실행해도 결과는 같다. DB에 직접 기록하므로 망 트윈에 패킷이 발생하지 않는다.")),
+    el("button", { class: empty ? "primary" : "", onclick: seed, ...(S.busy ? { disabled: "" } : {}) }, S.busy ? "기록 중…" : "예시 업무 데이터 넣기"),
     S.msg ? el("p", { class: "small seed-msg" }, S.msg) : "");
 }
 
@@ -213,12 +412,16 @@ function render() {
   const root = document.getElementById("data-body");
   if (!root) return;
   root.replaceChildren(
-    el("p", { class: "tab-intro" }, "세 사이트의 업무 장부(DB)다. 소프트웨어 패키지 하나가 개발 → 시험 → 승인 → 운용 인수로 넘어가며 각 장부에 남긴 기록을 본다. 이 화면은 읽기만 한다."),
-    el("h3", {}, "업무 한 건 따라가기"),
+    el("p", { class: "tab-intro" }, "세 기관의 업무 DB 기록을 V모델의 단계에 맞춰 표시한다. 이 탭은 DB를 읽기만 하고, [예시 업무 데이터 넣기]만 세 DB에 기록한다."),
+    el("h3", {}, "V모델과 단계별 기록"),
+    vSection(),
+    el("h3", {}, "공정 흐름", S.box ? el("span", { class: "prc-filter" }, `${boxName(S.box)} 단계를 짙게 표시한다`,
+      el("button", { class: "small quiet", type: "button", onclick: () => pick(S.box) }, "모두 보기")) : ""),
+    el("p", { class: "muted small" }, "원 = 단계, 원의 색 = 수행 기관. 단계 아래의 줄 = 그 단계의 패킷 흐름(출발 → 도착, 프로토콜·포트)."),
     traceView(),
-    el("h3", {}, "장부 구조(ERD)와 사이트 사이 연결"),
+    el("h3", {}, "DB 구조(ERD)와 DB 간 참조"),
     erdView(),
-    el("h3", {}, "장부(DB)별 내용"),
+    el("h3", {}, "DB별 내용"),
     dbCards(),
     tableList(),
     rowsView(),
@@ -228,14 +431,16 @@ function render() {
 // ---------------------------------------------------------------- 불러오기
 export async function loadData() {
   try {
-    const [dbs, trace, erd] = await Promise.all([api("/api/db"), api("/api/db/trace"), api("/api/db/erd")]);
+    const [dbs, trace, erd, ivv] = await Promise.all([api("/api/db"), api("/api/db/trace"), api("/api/db/erd"),
+      api("/api/ivv?view=operator").catch(() => null), loadSites()]);   // 대조 지점의 값은 못 받아도 나머지를 그린다
+    S.ivv = ivv && ivv.mismatch ? ivv : null;
     S.dbs = dbs.dbs || [];
     S.trace = trace;
     S.erd = erd;
     if (!S.node && S.dbs.length) S.node = S.dbs[0].node;
   } catch (e) {
     S.dbs = [];
-    S.msg = "콘솔 서버에서 DB 목록을 받지 못했다.";
+    S.msg = "콘솔 서버에서 DB 목록을 수신하지 못했다.";
   }
   render();
 }
@@ -274,9 +479,9 @@ async function seed() {
   try {
     const r = await api("/api/db/seed", { method: "POST" });
     const bad = r.results.filter((x) => !x.ok);
-    S.msg = bad.length ? `넣지 못한 DB: ${bad.map((x) => `${x.node}(${x.message})`).join(", ")}` : "세 DB에 넣었다. 위의 업무 한 건 따라가기와 표를 본다.";
+    S.msg = bad.length ? `기록하지 못한 DB: ${bad.map((x) => `${(NODES[x.node] && NODES[x.node].label) || x.node}(${x.message})`).join(", ")}` : "세 DB에 기록했다.";
   } catch (e) {
-    S.msg = "콘솔 서버에 닿지 못했다.";
+    S.msg = "콘솔 서버에 연결하지 못했다.";
   }
   S.busy = false;
   await loadData();

@@ -44,6 +44,35 @@ def test_host_scripts_follow_contract(tmp_path):
     assert "network_mode none" in up
 
 
+def test_net_down_succeeds_when_nothing_is_left(tmp_path):
+    # 다 지웠으면(또는 처음부터 없으면) 성공으로 끝나야 `sudo net-down.sh && run.sh down`이 down까지 간다.
+    # 빈 사용자·네트워크 네임스페이스에서 돌려 실제 호스트 인터페이스는 건드리지 않는다.
+    import pytest
+    if subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode != 0:
+        pytest.skip("사용자 네임스페이스를 만들 수 없다")
+    assert gen(tmp_path, "pilot_a").returncode == 0
+    r = subprocess.run(["unshare", "-rn", "bash", str(tmp_path / "net-down.sh")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_net_down_fails_when_a_tap_is_still_held(tmp_path):
+    # 실행 중인 시뮬레이션이 TAP을 쥐고 있으면(지운 뒤에도 보이면) 실패로 끝나 다음 단계(down)로 넘어가지 않는다.
+    # 가짜 ip: 지우기는 실패하고 'link show'만 성공한다 = TAP이 남아 있다.
+    import os
+    import pytest
+    if subprocess.run(["unshare", "-r", "true"], capture_output=True).returncode != 0:
+        pytest.skip("사용자 네임스페이스를 만들 수 없다")
+    assert gen(tmp_path, "pilot_a").returncode == 0
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "ip").write_text('#!/bin/sh\ncase "$*" in "link show"*) exit 0;; *) exit 1;; esac\n')
+    (fake / "ip").chmod(0o755)
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}"}
+    r = subprocess.run(["unshare", "-r", "bash", str(tmp_path / "net-down.sh")], capture_output=True, text=True, env=env)
+    assert r.returncode == 1
+    assert "지우지 못했다" in r.stderr
+
+
 def test_current_02_needs_explicit_acceptance_of_known_gaps(tmp_path):
     # 02 구조는 G2·G8 미충족을 스스로 밝힌다(02 §1). 명시적으로 수용해야만 생성하고, 생성물에 남긴다.
     assert gen(tmp_path / "a", "current_02").returncode != 0
@@ -55,7 +84,7 @@ def test_current_02_needs_explicit_acceptance_of_known_gaps(tmp_path):
 def test_ot_target_generates_firewall_acl_from_policy(tmp_path):
     assert gen(tmp_path, "ot_target", "LiveOt").returncode == 0
     ini = (tmp_path / "generated.ini").read_text()
-    # 경남 DMZ 방화벽: 인터페이스→구역, DMZ에서 L3로 들어오는 규칙은 없고 L3→DMZ(test-api→test-gw)만 있다
+    # OT&E 클러스터 DMZ 방화벽: 인터페이스→구역, DMZ에서 L3로 들어오는 규칙은 없고 L3→DMZ(test-api→test-gw)만 있다
     assert '*.gn_fw_idmz.acl.zones = "eth0=gn-ent eth1=gn-dmz eth2=gn-ops eth3=gn-ops"' in ini
     rules = next(l for l in ini.splitlines() if l.startswith("*.gn_fw_idmz.acl.rules"))
     assert "gn-ops gn-dmz 10.20.30.10/32 10.20.35.10/32 tcp 443" in rules
@@ -79,17 +108,30 @@ def test_space_radio_link_generates_wireless_not_cable(tmp_path):
 
 
 def test_ot_target_qtenv_shows_plain_explanations(tmp_path):
-    """Qtenv 노드 툴팁(tt)·구역 라벨·범례가 웹 콘솔과 같은 쉬운 설명(explain.yaml)을 쓴다."""
+    """Qtenv 노드 툴팁(tt)·구역 라벨·범례가 웹 콘솔과 같은 문구 원천(explain.yaml)을 쓴다."""
     assert gen(tmp_path, "ot_target", "LiveOt").returncode == 0
     ned = (tmp_path / "LiveOt.ned").read_text()
     subs = re.findall(r'^\s+(\w+): \w+ \{ parameters: @display\("([^"]*)"\);', ned, re.M)
     assert subs and all("tt=" in d for _, d in subs)                       # 모든 장비에 풀이
     fds = dict(subs)["jn_fds"]
-    assert "tt=궤도 계산실(FDS) — 위성이 지금 어디 있는지" in fds
+    assert "tt=궤도 결정·안테나 지향 계산 시스템 — 위성 위치를 계산해" in fds
     tt = re.search(r"tt=([^;]*)", fds).group(1)
     assert "," not in tt                                                  # 쉼표는 display string 인자 구분이다
-    assert "L3.5 DMZ — 바깥은 여기까지만 들어온다" in ned                   # 구역 라벨 뒤 쉬운 풀이
-    assert "읽는 법: 장비에 마우스를 올리면" in ned                          # 쉬운 범례
+    assert "L3.5 DMZ — 외부 연결은 여기까지만 허용" in ned                 # 구역 라벨 뒤 풀이
+    assert "장비에 마우스를 올리면 역할과 정상 상태를" in ned                # 범례
+
+
+def test_ot_target_labels_use_cluster_names(tmp_path):
+    """사이트 이름은 DT&E 클러스터 · OT&E 클러스터 · 임무 운용이다. 이름만 바뀌고 노드 ID(dj-·gn-·jn-)는 그대로다.
+    생성물에 지역 이름이 남지 않는지는 tests/pcap/test_no_region_names.py가 확인한다."""
+    assert gen(tmp_path, "ot_target", "LiveOt").returncode == 0
+    ned = (tmp_path / "LiveOt.ned").read_text()
+    ini = (tmp_path / "generated.ini").read_text()
+    # 구역 판 라벨은 사이트 이름 뒤에 Purdue 수준을 그대로 싣는다
+    assert "DT&E 클러스터 · L4 기업 업무" in ned and "OT&E 클러스터 · L3.5 DMZ" in ned and "임무 운용 · L1 기본 제어" in ned
+    for module, label in (("dj_fw", "DT&E 클러스터 경계 방화벽"), ("gn_fw_idmz", "OT&E 클러스터 DMZ 방화벽"),
+                          ("jn_sup_sw", "임무 운용 관제망 스위치")):
+        assert f'*.{module}.display-name = "{label}"' in ini
 
 
 def test_display_text_removes_display_string_separators():

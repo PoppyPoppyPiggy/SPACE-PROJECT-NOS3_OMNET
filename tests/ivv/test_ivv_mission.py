@@ -1,0 +1,426 @@
+"""임무 성능 지표: 자세오차와 파일 수신율의 계산, 운용 요구조건에 따른 판정."""
+import math
+
+import pytest
+
+from pathlib import Path
+
+from ivv import judge, mission, testdef
+
+REPO = Path(__file__).resolve().parents[2]
+
+S = math.sin(math.radians(15))   # 30° 회전의 반각
+C = math.cos(math.radians(15))
+
+
+def test_rotation_angle_between_quaternions():
+    assert mission.rotation_deg([0, 0, 0, 1], [0, 0, 0, 1]) == pytest.approx(0.0, abs=1e-9)
+    assert mission.rotation_deg([S, 0, 0, C], [0, 0, 0, 1]) == pytest.approx(30.0)
+    assert mission.rotation_deg([-S, 0, 0, -C], [0, 0, 0, 1]) == pytest.approx(30.0), "부호가 반대여도 같은 자세다"
+    assert mission.rotation_deg([0.7071068, 0, 0, 0.7071068], [0.7071068, 0, 0, 0.7071068]) == pytest.approx(0.0, abs=1e-3)
+    assert mission.rotation_deg([2 * S, 0, 0, 2 * C], [0, 0, 0, 3]) == pytest.approx(30.0), "크기가 1이 아니어도 된다"
+    assert mission.rotation_deg([1, 0, 0, 0], [0, 0, 0, 1]) == pytest.approx(180.0)
+    with pytest.raises(ValueError):
+        mission.rotation_deg([0, 0, 0, 0], [0, 0, 0, 1])
+
+
+def test_attitude_stats_over_the_window():
+    samples = [(t, 1.0) for t in range(0, 100)] + [(t, 8.0) for t in range(100, 130)] + [(t, 2.0) for t in range(130, 200)]
+    st = mission.attitude_stats(samples, 50, 199, 5.0)
+    assert st["n"] == 150 and st["first"] == 50 and st["last"] == 199
+    assert st["max"] == 8.0 and st["max_at"] == 100
+    assert st["over_s"] == pytest.approx(30.0), "허용 기준을 넘은 표본에서 다음 표본까지의 간격을 더한다"
+    assert st["tail_mean"] == pytest.approx(2.0)
+    assert st["series"][0] == [50, 1.0] and st["series"][-1] == [199, 2.0]
+
+
+def test_attitude_stats_tail_and_end_of_window():
+    samples = [(0, 0.0), (10, 9.0)]
+    st = mission.attitude_stats(samples, 0, 60, 5.0, tail_s=5)
+    assert st["tail_mean"] == 9.0 and st["over_s"] == 10.0, "마지막 표본은 표본 간격만큼만 더한다(구간 끝까지 늘리지 않는다)"
+    assert st["complete"] is False, "기록이 구간 끝(60초)까지 없다"
+    assert mission.attitude_stats([(0, 9.0), (10, 0.0)], 0, 60, 5.0)["over_s"] == 10.0
+    assert mission.attitude_stats([(0, 9.0), (10, 9.0)], 0, 12, 5.0)["over_s"] == 12.0, "구간 끝을 넘겨 더하지 않는다"
+    done = mission.attitude_stats([(t, 0.1) for t in range(0, 59)], 0, 60, 5.0)
+    assert done["complete"] is True, "마지막 표본이 구간 끝에서 3초 안이면 구간을 다 본 것이다"
+    late = mission.attitude_stats([(t, 0.1) for t in range(30, 61)], 0, 60, 5.0)
+    assert late["complete"] is False, "기록이 구간 중간에서 시작하면 구간을 다 본 것이 아니다"
+    holed = mission.attitude_stats([(t, 0.1) for t in list(range(0, 20)) + list(range(40, 61))], 0, 60, 5.0)
+    assert holed["complete"] is False, "표본 사이가 10초보다 벌어지면 구간을 다 본 것이 아니다"
+    edge = mission.attitude_stats([(t, 0.1) for t in range(0, 60)] + [(60, 9.0)], 0, 60, 5.0)
+    assert edge["over_s"] == 0.0 and edge["max"] == 9.0, "구간의 마지막 표본만 넘으면 넘은 시간은 0이다"
+
+
+def test_a_slew_that_is_still_settling_when_the_window_opens_fails_the_requirement():
+    # 지향 모드 명령 뒤 자세오차가 125°에서 1초에 1°씩 줄어 120초 뒤 5° 아래로 내려오는 기동
+    slew = [(float(t), max(0.3, 125.0 - t)) for t in range(0, 601)]
+    early = mission.attitude_stats(slew, 90.0, 600.0, 5.0)                 # 기동이 끝나기 전에 연 구간
+    assert early["max"] == 35.0 and early["max_at"] == 90.0 and early["over_s"] == 30.0 and early["complete"]
+    v = mission.judge_attitude(early, None, True)
+    assert (v["label"], v["text"]) == (mission.UNMET, "자세오차가 허용 기준 5.0°를 30초 동안 넘었다")
+    late = mission.attitude_stats(slew, 240.0, 600.0, 5.0)                 # 기동이 끝난 뒤에 연 구간
+    assert late["max"] == 0.3 and late["over_s"] == 0.0
+    assert mission.judge_attitude(late, None, True)["label"] == mission.MET
+
+
+def test_attitude_stats_without_samples():
+    st = mission.attitude_stats([(5, 1.0), (300, float("nan"))], 10, 400, 5.0)
+    assert st["n"] == 0 and st["max"] is None and st["series"] == [] and st["over_s"] == 0.0 and st["complete"] is False
+
+
+def test_attitude_series_can_start_before_the_window():
+    samples = [(t, 90.0) for t in range(0, 50)] + [(t, 1.0) for t in range(50, 100)]
+    st = mission.attitude_stats(samples, 50, 99, 5.0, show0=0)
+    assert st["max"] == 1.0 and st["n"] == 50, "통계는 평가 구간의 표본으로만 낸다"
+    assert st["series"][0] == [0, 90.0] and st["series"][-1] == [99, 1.0], "추이는 교신 시작부터 남긴다"
+
+
+def test_attitude_series_is_bounded_and_keeps_the_peak():
+    samples = [(t, 0.5) for t in range(5000)]
+    samples[1234] = (1234, 40.0)
+    st = mission.attitude_stats(samples, 0, 5000, 5.0)
+    assert len(st["series"]) <= mission.SERIES_MAX + 2
+    assert [1234, 40.0] in st["series"] and st["series"] == sorted(st["series"])
+
+
+def test_file_coverage_counts_unique_bytes():
+    cov = mission.file_coverage([(0, 100), (100, 100), (50, 100), (300, 50)], 400)
+    assert cov == {"size": 400, "received": 250, "pct": 62.5, "segments": 4, "gaps": 2}
+    assert mission.file_coverage([(0, 400)], 400)["gaps"] == 0
+    assert mission.file_coverage([(390, 100), (0, 0)], 400)["received"] == 10, "파일 크기 밖의 바이트는 세지 않는다"
+    beyond = mission.file_coverage([(0, 100), (1200, 100)], 1000)
+    assert (beyond["received"], beyond["pct"], beyond["gaps"]) == (100, 10.0, 1), \
+        "파일 크기 밖에서 시작한 조각은 빼지도 더하지도 않고, 빠진 뒷부분은 빈 곳으로 센다"
+    timed = [(1.0, 0, 100), (2.0, 1200, 100)]
+    assert mission.coverage_series(timed, 1000)[-1][1] == beyond["pct"], "표의 값과 추이의 마지막 값이 같다"
+    assert mission.file_coverage([], 400) == {"size": 400, "received": 0, "pct": 0.0, "segments": 0, "gaps": 0}
+    with pytest.raises(ValueError):
+        mission.file_coverage([(0, 1)], 0)
+
+
+def test_coverage_series_matches_the_final_coverage():
+    timed = [(1.0, 0, 100), (2.0, 100, 100), (3.0, 50, 100), (4.0, 300, 50), (5.0, 250, 50), (6.0, 390, 100), (7.0, 0, 0)]
+    series = mission.coverage_series(timed, 400)
+    assert series == [[1.0, 25.0], [2.0, 50.0], [3.0, 50.0], [4.0, 62.5], [5.0, 75.0], [6.0, 77.5]]
+    assert series[-1][1] == mission.file_coverage([(off, n) for _t, off, n in timed], 400)["pct"]
+    out_of_order = mission.coverage_series([(2.0, 200, 100), (1.0, 0, 100), (3.0, 100, 100)], 400)
+    assert out_of_order == [[1.0, 25.0], [2.0, 50.0], [3.0, 75.0]], "수신 시각순으로 쌓고, 사이를 메우는 조각은 이웃 구간과 합친다"
+    many = mission.coverage_series([(float(i), i * 10, 10) for i in range(3000)], 30000)
+    assert len(many) <= mission.SERIES_MAX + 1 and many[-1] == [2999.0, 100.0]
+    assert mission.coverage_series([], 400) == []
+
+
+def att(max_deg, over=0.0, n=100, limit=5.0, tail=None, **more):
+    return {"w0": 100.0, "w1": 400.0, "limit_deg": limit, "tail_s": 60.0, "n": n, "complete": True,
+            "max": max_deg if n else None, "max_at": 200.0 if n else None,
+            "tail_mean": (max_deg if tail is None else tail) if n else None,
+            "over_s": over, "first": 100.0, "last": 400.0, "series": [], "unsent": [], **more}
+
+
+def test_judge_attitude_comparison_test():
+    v = mission.judge_attitude(att(30.8, over=170.1), att(0.2), False)
+    assert v["label"] == judge.IMPACT and v["text"] == "자세오차가 허용 기준 5.0°를 170초 동안 넘었다"
+    assert v["metric"] == {"kind": "attitude", "cmp": 30.8, "base": 0.2, "limit": 5.0, "over_s": 170.1, "tail_mean": 30.8}
+    ok = mission.judge_attitude(att(4.5, tail=0.2), att(0.2), False)
+    assert ok["label"] == mission.MET and ok["text"] == "자세오차가 평가 구간에서 허용 기준 5.0° 이내였다"
+    assert ok["metric"]["tail_mean"] == 0.2, "최대값과 평균은 문장이 아니라 metric에 담는다"
+
+
+def test_judge_attitude_holds_without_a_usable_baseline():
+    assert mission.judge_attitude(att(30.0), None, False)["text"] == "기준 시험의 자세 기록이 없다"
+    assert mission.judge_attitude(att(30.0), att(0.0, n=0), False)["label"] == judge.HOLD
+    assert mission.judge_attitude(att(30.0), {"pending": True}, False)["label"] == judge.HOLD
+    for bad, why in ((att(7.0), "기준 시험이 자세오차의 운용 요구조건을 충족하지 못했다"),
+                     (att(0.2, complete=False), "기준 시험의 자세 기록이 평가 구간의 일부에만 있다"),
+                     (att(0.2, unsent=[3]), "기준 시험에서 자세 과업 명령을 위성으로 송신하지 못했다"),
+                     (att(140.0, sensor={"t0": 165.0, "n": 200, "valid": 0, "at_start": False}),
+                      "기준 시험에서 과업을 시작할 때 별 추적기가 유효한 자세를 보고하지 않았다"),
+                     (att(140.0, sensor={"t0": 165.0, "n": 0, "valid": 0, "at_start": None}),
+                      "기준 시험에서 과업을 시작할 때의 별 추적기 보고가 없어 자세 제어가 시작됐는지 확인할 수 없다")):
+        v = mission.judge_attitude(att(30.0), bad, False)
+        assert v["label"] == judge.HOLD and v["text"] == why, "기준 시험을 쓸 수 없는 까닭을 그대로 적는다"
+    assert mission.judge_attitude(None, att(0.2), False)["text"] == "자세 기록을 읽지 못했다"
+    assert mission.judge_attitude(att(0.0, n=0), att(0.2), False)["text"] == "평가 구간에 자세 기록이 없다"
+
+
+def test_judge_attitude_holds_when_the_task_was_not_commanded_or_the_record_is_short():
+    unsent = mission.judge_attitude(att(160.0, over=300.0, unsent=[4]), att(0.2), False)
+    assert unsent["label"] == judge.HOLD and unsent["text"] == "자세 과업 명령을 위성으로 송신하지 못했다"
+    assert mission.judge_attitude(att(160.0, unsent=[1]), None, True)["label"] == judge.HOLD, "기준 시험에서도 과업을 수행하지 않은 것이다"
+    short = mission.judge_attitude(att(0.3, complete=False), att(0.2), False)
+    assert short["label"] == judge.HOLD and short["text"] == "자세 기록이 평가 구간의 일부에만 있다"
+    last = mission.judge_attitude(att(9.0, over=0.0), None, True)
+    assert last["label"] == mission.UNMET and last["text"] == "자세오차가 허용 기준 5.0°를 넘었다", \
+        "구간의 마지막 표본만 넘었으면 '0초 동안'이라고 쓰지 않는다"
+    assert mission.judge_attitude(att(30.0, over=20.0, complete=False), att(0.2), False)["label"] == judge.IMPACT, \
+        "이미 허용 기준을 넘었으면 남은 구간과 무관하게 넘은 것이다"
+
+
+def test_sensor_validity_reads_the_first_report_after_the_task_start():
+    reports = [(160.0, 1), (166.0, 0), (167.0, 0), (168.0, 1), (400.0, 1), (401.0, 0), (170.0, "x"), (171.0, True)]
+    got = mission.sensor_validity(reports, 165.0, 400.0)
+    assert got == {"t0": 165.0, "n": 4, "valid": 2, "at_start": False}, "과업을 시작한 뒤의 첫 보고(166초)가 0이다"
+    assert mission.sensor_validity([(166.0, 1), (167.0, 0)], 165.0, 400.0)["at_start"] is True
+    # 명령 직전의 보고가 더 가까워도, 명령 뒤의 첫 보고로 본다: 명령은 그 뒤에 위성에 닿는다
+    just_before = [(164.6, 0)] + [(165.6 + k, 1) for k in range(235)]
+    assert mission.sensor_validity(just_before, 165.0, 400.0) == {"t0": 165.0, "n": 235, "valid": 235, "at_start": True}
+    assert mission.sensor_validity([(164.9, 1), (174.9, 0)], 165.0, 400.0)["at_start"] is False
+    assert mission.sensor_validity([(165.0, 0), (165.5, 1)], 165.0, 400.0)["at_start"] is False, "시작 시각의 보고도 뒤의 보고다"
+    assert mission.sensor_validity([(167.0, 1), (166.0, 0)], 165.0, 400.0)["at_start"] is False, "보고는 시각순으로 본다"
+    assert mission.sensor_validity([(190.0, 0)], 165.0, 400.0) == {"t0": 165.0, "n": 1, "valid": 0, "at_start": None}, \
+        "시작 앞뒤 10초 안에 보고가 없으면 시작할 때의 유효 여부는 모른다"
+    before = mission.sensor_validity([(156.0, 0), (158.0, 1), (190.0, 0)], 165.0, 400.0)
+    assert before == {"t0": 165.0, "n": 1, "valid": 0, "at_start": True}, \
+        "시작 뒤 10초 안에 보고가 없으면 시작 전의 마지막 보고로 본다. 구간의 수는 뒤의 것만 센다"
+    assert mission.sensor_validity([(154.9, 1)], 165.0, 400.0)["at_start"] is None
+    assert mission.sensor_validity([(175.1, 1)], 165.0, 400.0)["at_start"] is None
+    assert mission.sensor_validity([], 165.0, 400.0)["at_start"] is None
+    assert mission.sensor_validity([(166.0, 1)], None, 400.0) == {"t0": None, "n": 0, "valid": 0, "at_start": None}
+
+
+def test_lost_commands_are_the_ones_that_explain_why_the_task_did_not_run():
+    silent, blocked, valid = ({"at_start": None, "n": 0}, {"at_start": False, "n": 200}, {"at_start": True, "n": 200})
+    assert mission.lost_commands(silent, 4, (1, 2), {1, 2, 3, 4}) == []
+    assert mission.lost_commands(silent, 4, (1, 2), {1, 3, 4}) == [2], "보고가 없고 센서를 켜는 명령이 도달하지 않았다"
+    assert mission.lost_commands(silent, 4, (1, 2), {3}) == [1, 2, 4]
+    assert mission.lost_commands(silent, 4, (1, 2), {1, 2, 4}) == [], "목표 자세 명령(3번)은 과업을 시작하는 명령이 아니다"
+    for reported in (blocked, valid, {"at_start": None, "n": 30}):
+        assert mission.lost_commands(reported, 4, (1, 2), {3, 4}) == [], "보고가 있으면 센서는 켜져 있었다"
+        assert mission.lost_commands(reported, 4, (1, 2), {1, 2, 3}) == [4], "모드 명령이 도달하지 않으면 과업은 시작되지 않는다"
+    assert mission.lost_commands(silent, 2, (), {1}) == [2]
+
+
+def test_a_requirement_miss_is_judged_only_when_the_star_tracker_was_valid_at_the_start():
+    # 별 추적기가 유효하지 않으면 자세 제어가 시작되지 않는다: 그때 넘은 자세오차를 과업의 결과로 판정하지 않는다
+    blocked = {"t0": 165.0, "n": 200, "valid": 0, "at_start": False}
+    unknown = {"t0": 165.0, "n": 0, "valid": 0, "at_start": None}
+    valid = {"t0": 165.0, "n": 200, "valid": 180, "at_start": True}
+    for is_baseline, base in ((True, None), (False, att(0.2, sensor=valid))):
+        v = mission.judge_attitude(att(140.0, over=300.0, sensor=blocked), base, is_baseline)
+        assert (v["label"], v["text"]) == (judge.HOLD, "과업을 시작할 때 별 추적기가 유효한 자세를 보고하지 않았다")
+        assert v["metric"]["cmp"] == 140.0, "읽은 값은 그대로 보인다"
+        v = mission.judge_attitude(att(140.0, over=300.0, sensor=unknown), base, is_baseline)
+        assert (v["label"], v["text"]) == (
+            judge.HOLD, "과업을 시작할 때의 별 추적기 보고가 없어 자세 제어가 시작됐는지 확인할 수 없다")
+    over = mission.judge_attitude(att(140.0, over=300.0, sensor=valid), att(0.2, sensor=valid), False)
+    assert over["label"] == judge.IMPACT, "유효했다는 보고가 있으면 자세 기록대로 판정한다"
+    assert mission.judge_attitude(att(140.0, over=300.0, sensor=valid), None, True)["label"] == mission.UNMET
+
+
+def test_a_requirement_miss_is_judged_when_a_command_that_starts_the_task_did_not_arrive():
+    # 과업이 수행되지 않은 원인이 명령 기록에 있다: 별 추적기의 보고가 없거나 유효하지 않아도 넘은 자세오차를 판정한다
+    valid = {"t0": 165.0, "n": 200, "valid": 200, "at_start": True, "lost": []}
+    off = {"t0": 165.0, "n": 0, "valid": 0, "at_start": None, "lost": [2]}
+    no_mode = {"t0": 165.0, "n": 200, "valid": 0, "at_start": False, "lost": [4]}
+    for sensor in (off, no_mode):
+        v = mission.judge_attitude(att(140.0, over=174.0, sensor=sensor), att(0.2, sensor=valid), False)
+        assert (v["label"], v["text"]) == (judge.IMPACT, "자세오차가 허용 기준 5.0°를 174초 동안 넘었다")
+        assert mission.judge_attitude(att(140.0, over=174.0, sensor=sensor), None, True)["label"] == mission.UNMET
+        held = mission.judge_attitude(att(30.0), att(140.0, sensor=sensor), False)
+        assert held["text"] == "기준 시험이 자세오차의 운용 요구조건을 충족하지 못했다", "기준 시험도 같은 규칙으로 읽는다"
+    kept = mission.judge_attitude(att(140.0, sensor={**no_mode, "lost": []}), att(0.2, sensor=valid), False)
+    assert kept["label"] == judge.HOLD, "도달하지 않은 명령이 없으면 별 추적기의 보고로 가린다"
+
+
+def test_an_attitude_within_the_limit_meets_the_requirement_whatever_the_sensor_reported():
+    blocked = {"t0": 165.0, "n": 200, "valid": 150, "at_start": False}
+    unknown = {"t0": 165.0, "n": 0, "valid": 0, "at_start": None}
+    valid = {"t0": 165.0, "n": 200, "valid": 200, "at_start": True}
+    for sensor in (blocked, unknown, valid):
+        assert mission.judge_attitude(att(0.3, sensor=sensor), None, True)["label"] == mission.MET
+        assert mission.judge_attitude(att(0.3, sensor=sensor), att(0.2, sensor=valid), False)["label"] == mission.MET
+        # 요구조건을 충족한 기준 시험은 센서 보고와 무관하게 기준으로 쓴다
+        assert mission.judge_attitude(att(30.0, sensor=valid), att(0.2, sensor=sensor), False)["label"] == judge.IMPACT
+    assert mission.judge_attitude(att(30.0), att(0.2), False)["label"] == judge.IMPACT, "센서를 보지 않는 시험은 그대로다"
+
+
+def test_judge_attitude_waits_until_the_window_ends():
+    assert mission.judge_attitude(att(30.0), att(0.2), False, now=399.0) == {"label": judge.WAIT, "text": "", "metric": None}
+    assert mission.judge_attitude(att(30.0), att(0.2), False, now=400.0)["label"] == judge.IMPACT
+    assert mission.judge_attitude({"pending": True, "limit_deg": 5.0}, att(0.2), False)["label"] == judge.WAIT
+
+
+def test_judge_attitude_baseline_test_states_the_requirement_only():
+    assert mission.judge_attitude(att(0.2), None, True)["label"] == mission.MET
+    unmet = mission.judge_attitude(att(9.0, over=12.0), None, True)
+    assert unmet["label"] == mission.UNMET and "12초" in unmet["text"]
+
+
+def fil(pct, sent=120.0, need=100.0, size=119054):
+    return {"w1": 400.0, "min_pct": need, "size": size, "received": round(size * pct / 100), "pct": pct, "sent": sent}
+
+
+def test_judge_file():
+    v = mission.judge_file(fil(16.2), fil(100.0), False)
+    assert v["label"] == judge.IMPACT and v["text"] == "파일 수신율이 운용 요구조건 100.0 %에 미치지 못했다"
+    assert v["metric"] == {"kind": "file", "cmp": 16.2, "base": 100.0, "limit": 100.0, "received": 19287, "size": 119054}
+    assert mission.judge_file(fil(100.0), fil(100.0), False)["label"] == mission.MET
+    assert mission.judge_file(fil(100.0), None, False)["text"] == "기준 시험의 파일 수신 기록이 없다"
+    assert mission.judge_file(fil(50.0), fil(100.0, sent=None), False)["label"] == judge.HOLD
+    held = mission.judge_file(fil(50.0), fil(90.0), False)
+    assert held["label"] == judge.HOLD and held["text"] == "기준 시험이 파일 수신율의 운용 요구조건을 충족하지 못했다"
+    assert mission.judge_file(fil(50.0, sent=None), fil(100.0), False)["text"] == "파일 전송 명령을 위성으로 송신하지 못했다"
+    assert mission.judge_file(fil(50.0), fil(100.0), False, now=10.0)["label"] == judge.WAIT
+    assert mission.judge_file({"pending": True, "min_pct": 100.0}, fil(100.0), False)["label"] == judge.WAIT
+    assert mission.judge_file(None, fil(100.0), False)["text"] == "파일 수신 기록을 읽지 못했다"
+    assert mission.judge_file(fil(99.0, need=95.0), fil(100.0, need=95.0), False)["label"] == mission.MET
+    assert mission.judge_file(fil(0.0), fil(100.0), False)["label"] == judge.IMPACT, "명령은 송신했는데 파일 데이터가 하나도 오지 않았다"
+
+
+def test_judge_file_baseline_test():
+    assert mission.judge_file(fil(100.0), None, True)["label"] == mission.MET
+    assert mission.judge_file(fil(97.0), None, True)["label"] == mission.UNMET
+
+
+def test_sentences_follow_the_report_register():
+    for v in (mission.judge_attitude(att(30.8, over=170.1), att(0.2), False), mission.judge_file(fil(16.2), fil(100.0), False),
+              mission.judge_attitude(att(0.2), None, True), mission.judge_file(fil(100.0), None, True)):
+        assert not v["text"].endswith("."), "문장 끝의 마침표는 화면이 붙인다"
+        assert v["text"].endswith("다")
+
+
+MISSION = """mission:
+  attitude: {commands: [1, 2], target_q: [0, 0, 0, 1], from: AOS+240s, to: LOS-0s, limit_deg: 5.0}
+  file: {command: 3, size_bytes: 119054, min_pct: 100.0}
+"""
+
+
+def mission_td(tmp_path, name="T-0117"):
+    path = tmp_path / f"{name}.yaml"
+    path.write_text((REPO / "ivv/tests" / f"{name}.yaml").read_text(encoding="utf-8") + MISSION, encoding="utf-8")
+    return testdef.load(path)
+
+
+def test_judge_mission_by_view(tmp_path):
+    td = mission_td(tmp_path)
+    cmp, base = {"attitude": att(30.8, over=170.0), "file": fil(16.2)}, {"attitude": att(0.2), "file": fil(100.0)}
+    assert mission.judge_mission(cmp, base, "developer", math.inf, td, True, True) == []
+    op = mission.judge_mission(cmp, base, "operator", math.inf, td, True, True)
+    assert [(r["key"], r["task"], r["label"]) for r in op] == [("attitude", "자세 제어", judge.HOLD), ("file", "데이터 전달", judge.IMPACT)]
+    assert op[0]["text"] == mission.ATTITUDE_HIDDEN and op[0]["metric"] is None, "운용자에게 자세오차 값을 넘기지 않는다"
+    an = mission.judge_mission(cmp, base, "analyst", math.inf, td, True, True)
+    assert [r["label"] for r in an] == [judge.IMPACT, judge.IMPACT]
+    assert an[0]["changed_from"] == judge.HOLD and "changed_from" not in an[1]
+    live = mission.judge_mission(cmp, base, "analyst", 300.0, td, True, True)          # 평가 구간이 끝나기 전(w1 = 400)
+    assert [r["label"] for r in live] == [judge.WAIT, judge.WAIT]
+    assert all("changed_from" not in r for r in live), "기다리는 동안은 운용자 판정에서 바뀐 것이 아니다"
+
+
+def test_judge_mission_holds_like_the_command_rows(tmp_path):
+    td = mission_td(tmp_path)
+    cmp, base = {"attitude": att(30.8, over=170.0), "file": fil(16.2)}, {"attitude": att(0.2), "file": fil(100.0)}
+    no_base = mission.judge_mission(cmp, None, "analyst", math.inf, td, False, True)
+    assert [(r["label"], r["text"]) for r in no_base] == [(judge.HOLD, mission.NO_BASE)] * 2
+    other = mission.judge_mission(cmp, base, "analyst", math.inf, td, True, False)
+    assert [(r["label"], r["text"]) for r in other] == [(judge.HOLD, mission.OTHER_PASS)] * 2
+    assert other[1]["metric"]["cmp"] == 16.2, "유보여도 관측한 값은 근거 줄에 보인다"
+    live = mission.judge_mission(mission.pending(td), base, "analyst", 100.0, td, True, True)
+    assert [r["label"] for r in live] == [judge.WAIT, judge.WAIT]
+    unread = mission.judge_mission({"attitude": None, "file": fil(100.0)}, base, "analyst", math.inf, td, True, True)
+    assert unread[0]["text"] == "자세 기록을 읽지 못했다" and unread[1]["label"] == mission.MET
+
+
+def test_judge_mission_baseline_test_and_partial_tasks(tmp_path):
+    td = mission_td(tmp_path, "T-0116")
+    rows = mission.judge_mission({"attitude": att(0.2), "file": fil(100.0)}, None, "analyst", math.inf, td, False, False)
+    assert [r["label"] for r in rows] == [mission.MET, mission.MET], "기준 시험은 기준 기록·교신 구간 없이 요구조건만 본다"
+    path = tmp_path / "T-0116.yaml"
+    path.write_text((REPO / "ivv/tests/T-0116.yaml").read_text(encoding="utf-8")
+                    + "mission:\n  file: {command: 3, size_bytes: 10, min_pct: 95}\n", encoding="utf-8")
+    only_file = testdef.load(path)
+    assert [r["key"] for r in mission.judge_mission({"file": fil(100.0, need=95.0)}, None, "operator", math.inf, only_file, False, False)] == ["file"]
+    assert mission.pending(only_file) == {"file": {"pending": True, "min_pct": 95.0, "size": 10}}
+    plain = testdef.load(REPO / "ivv/tests/T-0116.yaml")
+    assert mission.judge_mission(None, None, "analyst", math.inf, plain, False, False) == []
+
+
+def test_requirement_rows_judge_each_test_against_the_requirement_only(tmp_path):
+    td = mission_td(tmp_path)
+    cmp, base = {"attitude": att(30.8, over=170.0, tail=30.2), "file": fil(16.2)}, {"attitude": att(0.2), "file": fil(100.0)}
+    rows = mission.requirement_rows(td, cmp, base, "analyst", math.inf, True)
+    assert [(r["key"], r["task"], r["metric"], r["source"], r["need"]) for r in rows] == [
+        ("attitude", "자세 제어", "자세오차", "m", "평가 구간에서 5.0° 이내"),
+        ("file", "데이터 전달", "파일 수신율", "g", "교신 구간 안에 100.0 % 이상")]
+    assert rows[0]["cmp"] == {"state": "unmet", "note": None,
+                              "values": {"max": 30.8, "tail_mean": 30.2, "tail_s": 60.0, "over_s": 170.0}}
+    assert rows[0]["base"]["state"] == "met" and rows[0]["base"]["values"]["max"] == 0.2
+    assert rows[1]["cmp"] == {"state": "unmet", "note": None, "values": {"pct": 16.2, "received": 19287, "size": 119054}}
+    assert rows[1]["base"]["state"] == "met"
+    assert mission.requirement_rows(td, cmp, base, "developer", math.inf, True) == []
+    assert mission.requirement_rows(testdef.load(REPO / "ivv/tests/T-0116.yaml"), None, None, "analyst", math.inf, False) == []
+
+
+def test_requirement_rows_hide_the_simulator_record_from_the_operator(tmp_path):
+    td = mission_td(tmp_path)
+    cmp, base = {"attitude": att(30.8, over=170.0), "file": fil(16.2)}, {"attitude": att(0.2), "file": fil(100.0)}
+    rows = mission.requirement_rows(td, cmp, base, "operator", math.inf, True)
+    hidden = {"state": "hidden", "note": None, "values": None}
+    assert rows[0]["cmp"] == hidden and rows[0]["base"] == hidden, "운용자에게 자세오차 값을 넘기지 않는다"
+    assert rows[1]["cmp"]["state"] == "unmet" and rows[1]["base"]["state"] == "met", "파일 수신율은 지상 관측이다"
+
+
+def test_requirement_rows_without_records(tmp_path):
+    td = mission_td(tmp_path)
+    live = mission.requirement_rows(td, mission.pending(td), None, "analyst", 100.0, False)
+    assert [r["cmp"] for r in live] == [{"state": "wait", "note": None, "values": None}] * 2
+    assert [r["base"] for r in live] == [{"state": "hold", "note": mission.NO_BASE, "values": None}] * 2
+    unread = mission.requirement_rows(td, {"attitude": None, "file": fil(100.0, sent=None)}, {"file": fil(100.0)},
+                                      "analyst", math.inf, True)
+    assert unread[0]["cmp"] == {"state": "hold", "note": "자세 기록을 읽지 못했다", "values": None}
+    assert unread[0]["base"]["note"] == "자세 기록을 읽지 못했다"
+    assert unread[1]["cmp"] == {"state": "hold", "note": "파일 전송 명령을 위성으로 송신하지 못했다", "values": None}
+    short = mission.requirement_rows(td, {"attitude": att(1.0, complete=False), "file": fil(100.0)}, None, "analyst", math.inf, False)
+    assert short[0]["cmp"]["state"] == "hold" and short[0]["cmp"]["values"]["max"] == 1.0, "유보여도 읽은 값은 보인다"
+    baseline = mission_td(tmp_path, "T-0116")
+    rows = mission.requirement_rows(baseline, {"attitude": att(0.2), "file": fil(100.0)}, None, "analyst", math.inf, False)
+    assert [r["base"] for r in rows] == [None, None] and [r["cmp"]["state"] for r in rows] == ["met", "met"]
+
+
+def test_requirement_cell_shows_what_arrived_so_far_during_the_pass(tmp_path):
+    td = mission_td(tmp_path)
+    live = {"attitude": {"pending": True, "limit_deg": 5.0}, "file": fil(36.4)}     # 교신 구간(w1 400초)이 끝나기 전이다
+    rows = mission.requirement_rows(td, live, None, "operator", 300.0, False)
+    assert rows[1]["cmp"]["state"] == "wait" and rows[1]["cmp"]["values"]["pct"] == 36.4
+    assert mission.requirement_rows(td, live, None, "operator", 400.0, False)[1]["cmp"]["state"] == "unmet"
+    unsent = mission.requirement_rows(td, {"attitude": att(9.0, unsent=[2]), "file": fil(100.0)}, None, "analyst", math.inf, False)
+    assert unsent[0]["cmp"]["note"] == "자세 과업 명령을 위성으로 송신하지 못했다" and unsent[0]["cmp"]["values"]["max"] == 9.0
+
+
+@pytest.mark.parametrize("bad", [(float("nan"), 0, 0, 1), (0, 0, 0, float("inf")), (0, 0, 0, 1e200)])
+def test_rotation_refuses_components_that_are_not_finite(bad):
+    # NaN은 min(1.0, nan)에서 0°가 되고, 큰 값은 크기가 넘쳐 180°가 된다: 둘 다 잰 값이 아니다
+    with pytest.raises(ValueError):
+        mission.rotation_deg(bad, (0, 0, 0, 1))
+    with pytest.raises(ValueError):
+        mission.rotation_deg((0, 0, 0, 1), bad)
+
+
+def test_the_requirement_text_follows_the_limits_the_record_was_judged_with():
+    td = testdef.load(REPO / "ivv/tests/T-0120.yaml")            # 지금의 정의: 5.0°, 100.0 %
+    def needs(rec):
+        return [r["need"] for r in mission.requirement_rows(td, rec, None, "analyst", 0.0, False)]
+    assert needs(None) == ["평가 구간에서 5.0° 이내", "교신 구간 안에 100.0 % 이상"]
+    old = {"attitude": {"pending": True, "limit_deg": 3.0}, "file": {"pending": True, "min_pct": 90.0, "size": 1}}
+    assert needs(old) == ["평가 구간에서 3.0° 이내", "교신 구간 안에 90.0 % 이상"], "기록한 뒤에 정의가 바뀌어도 기록의 기준을 쓴다"
+    odd = {"attitude": {"pending": True, "limit_deg": True}, "file": {"pending": True, "min_pct": float("nan"), "size": 1}}
+    assert needs(odd) == needs(None), "기록의 값이 숫자가 아니면 정의의 값을 쓴다"
+    assert needs({"attitude": None, "file": None}) == needs(None)
+
+
+def test_only_simulator_sourced_metrics_are_hidden_and_only_from_the_operator():
+    assert [(k, v) for k, _t in mission.TASKS for v in judge.VIEWS if mission.hidden(k, v)] == [("attitude", "operator")]
+
+
+def test_an_unusable_record_holds_both_tasks_and_keeps_the_values_it_read():
+    td = testdef.load(REPO / "ivv/tests/T-0120.yaml")
+    why = "NOS3 시각이 벽시계보다 40.0초 뒤처졌다"
+    rec = {"attitude": mission.attitude_stats([(t, 0.4) for t in range(100, 201)], 100.0, 200.0, 5.0),
+           "file": {"pct": 100.0, "min_pct": 100.0, "sent": 50.0, "received": 10, "size": 10, "w1": 200.0}}
+    assert [v["label"] for v in mission.judge_mission(rec, None, "analyst", math.inf, td, False, True)] == [mission.MET, mission.MET]
+    held = mission.judge_mission(rec, None, "analyst", math.inf, td, False, True, why)
+    assert [(v["label"], v["text"]) for v in held] == [(judge.HOLD, why), (judge.HOLD, why)]
+    op = mission.judge_mission(rec, None, "operator", math.inf, td, False, True, why)
+    assert op[0]["text"] == mission.ATTITUDE_HIDDEN and op[1]["text"] == why
+    rows = mission.requirement_rows(td, rec, None, "analyst", math.inf, False, why)
+    assert [(r["cmp"]["state"], r["cmp"]["note"]) for r in rows] == [("hold", why), ("hold", why)]
+    assert rows[0]["cmp"]["values"]["max"] == 0.4 and rows[1]["cmp"]["values"]["pct"] == 100.0

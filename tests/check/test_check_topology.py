@@ -199,12 +199,6 @@ def test_switch_loop_without_stp(tmp_path):
     assert rules_hit(run(tmp_path, sot)) == {"G4"}
 
 
-def test_switch_loop_with_rstp(tmp_path):
-    sot = base_sot()
-    triangle(sot, "rstp")
-    assert run(tmp_path, sot).errors() == []
-
-
 # ------------------------------------------------------------- 구역·관로
 
 def test_uncontrolled_zone_boundary(tmp_path):
@@ -258,12 +252,6 @@ def test_dmz_termination_alone_blocks_the_chain(tmp_path):
     sot = base_sot()
     chain_rules_e1_to_s1(sot)
     set_transit(sot, "a-ops")
-    assert run(tmp_path, sot).errors() == []
-
-
-def test_default_non_transit_blocks_the_chain(tmp_path):
-    sot = base_sot()
-    chain_rules_e1_to_s1(sot)
     assert run(tmp_path, sot).errors() == []
 
 

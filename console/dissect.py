@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import struct
 
 import nos3_link
@@ -21,6 +22,8 @@ IPV4_FRAME_MIN = 34                  # 이더넷 머리 + 옵션 없는 IPv4 머
 IP_ICMP, IP_TCP, IP_UDP = 1, 6, 17
 IP_PROTO_NAME = {IP_ICMP: "ICMP", IP_TCP: "TCP", IP_UDP: "UDP"}
 TCP_FLAGS = ((0x02, "SYN"), (0x10, "ACK"), (0x08, "PSH"), (0x01, "FIN"), (0x04, "RST"))
+ICMP_KIND = {8: "Echo 요청", 0: "Echo 응답", 3: "목적지 도달 불가", 11: "TTL 초과"}
+ICMP_ERRORS = (3, 11)                # 원래 패킷의 IP 머리와 앞 8 B를 싣고 오는 오류 알림
 
 HTTP_PORTS = {443, 80}
 PG_PORT = 5432
@@ -75,6 +78,17 @@ def ip4(b: bytes) -> str:
     return str(ipaddress.IPv4Address(b))
 
 
+def icmp_inner(b: bytes) -> dict | None:
+    """ICMP 오류 알림에 실린 원래 패킷의 주소와 포트. 이것으로 알림을 원래 연결에 붙인다."""
+    if len(b) < 20 or b[0] >> 4 != 4:
+        return None
+    ihl = (b[0] & 0x0F) * 4
+    out = {"src": ip4(b[12:16]), "dst": ip4(b[16:20]), "ipproto": b[9]}
+    if b[9] in (IP_TCP, IP_UDP) and len(b) >= ihl + 4:
+        out["sport"], out["dport"] = struct.unpack("!HH", b[ihl:ihl + 4])
+    return out
+
+
 def printable(b: bytes, n: int = 160) -> str:
     s = "".join(chr(x) if 32 <= x < 127 else "·" for x in b[:n])
     return s + ("…" if len(b) > n else "")
@@ -96,7 +110,7 @@ def _data_layer(payload: bytes) -> dict:
 
 
 def relay_layer(p: bytes, to_server: bool) -> dict | None:
-    """COSMOS 명령 중계: 요청은 COSMOS 명령 한 줄, 답은 JSON 한 줄. 요청이면 NOS3 연계 집계용 정보도 붙인다."""
+    """COSMOS 명령 중계: 요청은 COSMOS 명령 한 줄, 응답은 JSON 한 줄. 요청이면 NOS3 연계 집계용 정보도 붙인다."""
     try:
         text = p.decode("utf-8").strip()
     except UnicodeDecodeError:
@@ -104,15 +118,15 @@ def relay_layer(p: bytes, to_server: bool) -> dict | None:
     if not text or "\n" in text:
         return None
     if to_server:
-        return {"name": "운용자 명령(COSMOS 중계)", "fields": [("명령", text), ("경로", "관제실 → COSMOS → CryptoLib → 우주 링크 → 위성")],
+        return {"name": "운용자 명령(COSMOS 중계)", "fields": [("명령", text), ("경로", "임무관제(MCS) → COSMOS → CryptoLib → 우주 링크 → 위성")],
                 "summary": f"운용자 명령 {text}",
                 "nos3": {"kind": "opcmd", "packets": [{"kind": "OPCMD", "name": text}], "frame": {}}}
     try:
         r = json.loads(text)
     except ValueError:
         return None
-    verdict = f"보냄 {r.get('sent', '')}" if r.get("ok") else f"거절 {r.get('error', '')}"
-    return {"name": "COSMOS 중계 답", "fields": [("결과", verdict), ("시각", r.get("at", ""))], "summary": f"중계 답 · {verdict}"}
+    verdict = f"송신 {r.get('sent', '')}" if r.get("ok") else f"거부 {r.get('error', '')}"
+    return {"name": "COSMOS 중계 응답", "fields": [("결과", verdict), ("시각", r.get("at", ""))], "summary": f"중계 응답 · {verdict}"}
 
 
 def http_layer(p: bytes) -> dict | None:
@@ -288,8 +302,24 @@ def acu_layer(p: bytes) -> dict | None:
     if not text.startswith(("POINT", "ACU")):
         return None
     lines = [l for l in text.splitlines() if l]
-    return {"name": "ACU 안테나 제어", "fields": [("명령" if l.startswith("POINT") else "응답", l) for l in lines],
+    return {"name": "안테나 제어기(ACU)", "fields": [("명령" if l.startswith("POINT") else "응답", l) for l in lines],
             "summary": " · ".join(lines)[:120]}
+
+
+ACU_REPLY_RE = re.compile(r"ACU (\w+) az=(-?\d+(?:\.\d+)?) el=(-?\d+(?:\.\d+)?) err=(\S+)")
+
+
+def acu_reply(p: bytes) -> dict | None:
+    """ACU 응답 한 줄 → {상태(TRACK·STOW), 지향 방위°, 지향 앙각°, 위성 방향과의 차이° | None}.
+    err는 INET 안테나 받침이 잰 값이다(live_ot/services/ot_sim.py antenna_command). INET이 답하지 않으면 ?가 온다."""
+    m = ACU_REPLY_RE.search(p.decode("ascii", errors="replace"))
+    if not m:
+        return None
+    try:
+        err = float(m.group(4))
+    except ValueError:
+        err = None
+    return {"state": m.group(1), "az": float(m.group(2)), "el": float(m.group(3)), "err": err}
 
 
 def _looks_like_tls(payload: bytes) -> bool:
@@ -345,7 +375,7 @@ def _tcp_app(payload: bytes, sport: int, dport: int) -> tuple[str, dict]:
     if app:
         return "http", app
     if _looks_like_tls(payload):
-        return "tcp", {"name": "TLS", "fields": [("내용", "암호화되어 보이지 않음")], "summary": "TLS 암호화 데이터"}
+        return "tcp", {"name": "TLS", "fields": [("내용", "암호화됨(해석 불가)")], "summary": "TLS 암호화 데이터"}
     return "tcp", _data_layer(payload)
 
 
@@ -381,7 +411,7 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
         (op,) = struct.unpack("!H", raw[20:22])
         d.update(proto="arp", src=ip4(raw[28:32]), dst=ip4(raw[38:42]), op=op)
         d["layers"].append({"name": "ARP", "fields": [
-            ("동작", "요청" if op == 1 else "응답"), ("보낸 MAC", mac(raw[22:28])), ("보낸 IP", d["src"]),
+            ("동작", "요청" if op == 1 else "응답"), ("송신자 MAC", mac(raw[22:28])), ("송신자 IP", d["src"]),
             ("대상 MAC", mac(raw[32:38])), ("대상 IP", d["dst"])]})
         return d
     if etype != ETHERTYPE_IPV4 or len(raw) < IPV4_FRAME_MIN:
@@ -396,23 +426,31 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
     ip_fields = [("출발", d["src"]), ("도착", d["dst"]), ("TTL", ttl), ("프로토콜", IP_PROTO_NAME.get(proto, proto)),
                  ("ID", ipid), ("전체 길이", total)]
     if more_fragments and not frag_offset:
-        ip_fields.append(("조각", "첫 조각(나머지는 같은 ID의 다음 조각)"))
+        ip_fields.append(("단편", "첫 단편(나머지는 같은 ID의 다음 단편)"))
     d["layers"].append({"name": "IPv4", "fields": ip_fields})
     body = ip[ihl:total]   # 전체 길이로 잘라 FCS를 뺀다
 
     if frag_offset:   # 둘째 조각부터는 UDP·TCP 머리가 없다. 데이터를 머리로 읽지 않는다
         d["frag_offset"] = frag_offset
-        d["layers"].append({"name": "IPv4 조각", "fields": [
-            ("조각 위치", f"{frag_offset} B"), ("뒤 조각", "있음" if more_fragments else "없음(마지막)"),
-            ("데이터", f"{len(body)} B · 같은 ID 첫 조각의 {IP_PROTO_NAME.get(proto, proto)} 데이터에 이어진다")]})
+        d["layers"].append({"name": "IPv4 단편", "fields": [
+            ("단편 오프셋", f"{frag_offset} B"), ("추가 단편(MF)", "있음" if more_fragments else "없음(마지막)"),
+            ("데이터", f"{len(body)} B · 같은 ID 첫 단편의 {IP_PROTO_NAME.get(proto, proto)} 데이터에 이어진다")]})
         return d
 
     if proto == IP_ICMP and len(body) >= 8:
         icmp_type = body[0]
-        ident, seq = struct.unpack("!HH", body[4:8])
         d.update(proto="icmp", icmp_type=icmp_type)
-        d["layers"].append({"name": "ICMP", "fields": [
-            ("종류", {8: "Echo 요청", 0: "Echo 응답"}.get(icmp_type, icmp_type)), ("ID", ident), ("seq", seq)]})
+        fields = [("종류", ICMP_KIND.get(icmp_type, icmp_type))]
+        inner = icmp_inner(body[8:]) if icmp_type in ICMP_ERRORS else None
+        if inner:
+            d["inner"] = inner
+            l4 = IP_PROTO_NAME.get(inner["ipproto"], inner["ipproto"])
+            port = f" 포트 {inner['dport']}" if "dport" in inner else ""
+            fields.append(("원래 패킷", f"{inner['src']} → {inner['dst']} {l4}{port}"))
+        else:
+            ident, seq = struct.unpack("!HH", body[4:8])
+            fields += [("ID", ident), ("seq", seq)]
+        d["layers"].append({"name": "ICMP", "fields": fields})
         return d
 
     if proto == IP_UDP and len(body) >= 8:

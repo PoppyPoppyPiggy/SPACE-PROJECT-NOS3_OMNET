@@ -4,6 +4,12 @@ export const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").mat
 
 export const $ = (s) => document.querySelector(s);
 
+// 문장 끝의 괄호 메모를 문장과 가른다: "…한다 (메모)" → ["…한다", "(메모)"], 메모가 없으면 [글, ""]
+export function splitNote(text) {
+  const m = /^(.*\S)\s*(\([^()]*\))$/.exec(text || "");
+  return m ? [m[1], m[2]] : [text || "", ""];
+}
+
 export function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
