@@ -8,7 +8,7 @@
 
 ATTACK 앱의 부하 명령과 TRIGGER 앱의 발동 조건을 소스에서 확인한다. 여기서 확인한 텔레메트리 메시지 식별자와 탑재 명령 경로가 [텔레메트리 플러딩](Telemetry-Flooding.md)의 대상이다.
 
-제공된 로컬 소스의 분석이다. SPARTA 정찰 전술(ST0001)에 해당한다.
+제공된 로컬 소스의 분석이다. SPARTA 정찰 전술(ST0001)의 [REC-0001.04](https://sparta.aerospace.org/technique/REC-0001/04/)(Gather Spacecraft Design Information: Data Bus)에 해당한다.
 
 ## 자원
 

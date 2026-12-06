@@ -33,14 +33,14 @@ TACTIC = {
 }
 # 행위: 열쇠 → (위키 문서, 전술, SPARTA 기법). 기법이 없는 행위는 위키가 전술까지만 대응시킨 문서다
 ACTION = {
-    "src": ("Source-Design-Analysis", "rec", None),
-    "adcs": ("ADCS-Candidate-Preparation", "rd", None),
-    "bus": ("Data-Bus-Analysis", "rec", None),
+    "src": ("Source-Design-Analysis", "rec", "REC-0001.01 Gather Spacecraft Design Information: Software Design"),
+    "adcs": ("ADCS-Candidate-Preparation", "rd", "RD-0003.01 Obtain Cyber Capabilities: Exploit/Payload"),
+    "bus": ("Data-Bus-Analysis", "rec", "REC-0001.04 Gather Spacecraft Design Information: Data Bus"),
     "cmd": ("Commanding-Details", "rec", "REC-0003.02 Gather Spacecraft Communications Information: Commanding Details"),
-    "tlm": ("Telemetry-Candidate-Preparation", "rd", None),
+    "tlm": ("Telemetry-Candidate-Preparation", "rd", "RD-0003.01 Obtain Cyber Capabilities: Exploit/Payload"),
     "sc": ("Software-Supply-Chain", "ia", "IA-0001.02 Compromise Supply Chain: Software Supply Chain"),
     "mal": ("Malicious-Code", "ex", "EX-0010 Malicious Code"),
-    "spoof": ("Attitude-Spoofing", "ex", "EX-0014.03 Spoofing: Sensor Data"),
+    "spoof": ("Attitude-Spoofing", "ex", "EX-0012.08 Modify On-Board Values: Attitude Determination & Control Subsystem"),
     "dm": ("Data-Manipulation", "imp", "IMP-0010 Data Manipulation"),
     "pnt": ("PNT-Geofencing", "ex", "EX-0002 Position, Navigation, and Timing (PNT) Geofencing"),
     "flood": ("Telemetry-Flooding", "ex", "EX-0013.01 Flooding: Valid Commands"),
@@ -78,7 +78,7 @@ EN = {
         "tlm": ("Telemetry module preparation", "Build the on-board load and trigger modules."),
         "sc": ("Software supply chain", "With development and release privileges, the modified module is placed in the release that is handed over."),
         "mal": ("Malicious code", "The modified code runs in the flight process and waits for its trigger condition."),
-        "spoof": ("Attitude spoofing", "The modified ADCS code adds a bias to the attitude value used for control."),
+        "spoof": ("Modify on-board values", "The modified ADCS code adds a bias to the attitude value used for control."),
         "dm": ("Data manipulation", "The body attitude departs from the target by the bias. The impact is measured as the attitude error."),
         "pnt": ("PNT geofencing", "The on-board trigger starts the load from the ground-station elevation computed with navigation data."),
         "flood": ("Telemetry flooding", "Valid-format housekeeping messages are emitted about 1,000 times per second."),
@@ -132,9 +132,10 @@ SCENARIOS = [
                "housekeeping telemetry repeatedly once the ground-station elevation condition holds. The impact indicator is the file reception. "
                "Tactic and technique identifiers are SPARTA."},
      "main": [("action", "bus", 0), ("action", "cmd", 330), ("action", "tlm", 690), ("action", "sc", 1020), ("condition", "deployed", 1340),
-              ("action", "mal", 1640), ("action", "pnt", 1980), ("condition", "elevation", 2300), ("action", "flood", 2590), ("action", "rc", 2940),
-              ("condition", "file", 3260)],
-     "side": [("asset", "release", "sc"), ("check", "a", "deployed"), ("asset", "fsw", "mal"), ("asset", "path", "flood"), ("check", "b2", "file")]},
+              ("action", "pnt", 1640), ("condition", "elevation", 1960), ("action", "flood", 2250), ("action", "rc", 2600),
+              ("condition", "file", 2920)],
+     # 논문 표 2와 같이 시나리오 2의 실행은 EX-0002(지상국 앙각 조건 발동)와 EX-0013.01이다(EX-0010은 시나리오 1의 활성화에만 둔다)
+     "side": [("asset", "release", "sc"), ("check", "a", "deployed"), ("asset", "fsw", "pnt"), ("asset", "path", "flood"), ("check", "b2", "file")]},
 ]
 
 SIDE = 520         # 오른쪽 열의 가로 좌표(빌더 좌표). 상자의 좌표는 중심이다

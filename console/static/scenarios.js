@@ -17,7 +17,7 @@ export const SCENARIOS = [
   {
     scenario: "시나리오 1",
     flow: "scenario-1-attitude-control",
-    title: "자세 스푸핑",
+    title: "자세값 변경",
     page: "Attitude-Spoofing",
     record: "Data-Manipulation",
     dimension: "자세 제어",
@@ -29,7 +29,7 @@ export const SCENARIOS = [
     limit: 5,
     basis: "허용 기준 5° 이하",
     basisNote: "5°는 연구 지표다. 실제 위성 임무의 인수 기준이 아니다.",
-    sparta: ["EX-0014.03", "IMP-0010"],
+    sparta: ["EX-0012.08", "IMP-0010"],
     chip: "허용 기준 초과",
     conditions: [
       { name: "정상", tone: "ok", runs: [0.206, 1.892] },

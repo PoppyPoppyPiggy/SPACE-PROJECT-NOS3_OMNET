@@ -8,7 +8,7 @@
 
 텔레메트리 시험에 사용할 탑재 모듈을 정상 조건과 구분해 별도로 빌드한다. 대상은 부하를 발생시키는 ATTACK 앱, 위치 조건으로 부하를 시작하는 TRIGGER 앱, MID별 출력 제한을 적용한 TO다. 대응 적용 여부는 시험 시작 전에 정한다.
 
-외부에서 공격 도구를 구매하거나 인프라를 확보하지 않았다. SPARTA 자원 개발 전술(ST0002)에 해당한다.
+외부에서 공격 도구를 구매하거나 인프라를 확보하지 않았다. SPARTA 자원 개발 전술(ST0002)의 [RD-0003.01](https://sparta.aerospace.org/technique/RD-0003/01/)(Obtain Cyber Capabilities: Exploit/Payload)에 해당한다.
 
 ## 자원
 

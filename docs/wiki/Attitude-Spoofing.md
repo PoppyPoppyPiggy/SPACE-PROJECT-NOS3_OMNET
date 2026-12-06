@@ -1,14 +1,14 @@
-# 자세 스푸핑
+# 자세값 변경
 
 *변경된 ADCS 코드가 제어용 자세값에 편향을 넣어 실제 몸체 자세가 목표에서 벗어난다.*
 
-[위키](Home.md) > [공격 시나리오](Attack-Scenarios.md) > 실행 > 자세 스푸핑
+[위키](Home.md) > [공격 시나리오](Attack-Scenarios.md) > 실행 > 자세값 변경
 
 ## 설명
 
 `generic_adcs`에서 센서값을 제어 입력으로 변환하는 부분을 변경한다. 센서 장치와 전송선은 변경하지 않는다. 제어기는 편향된 자세값으로 반작용 휠을 구동하고, 실제 몸체 자세가 목표에서 벗어난다. 편향은 5°·15°·30°이며 정상, 공격·무대응, 공격·대응의 세 조건을 비교한다.
 
-SPARTA [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/)(Spoofing: Sensor Data)에 대응한다. 제어기가 사용하는 자세값을 소프트웨어 내부에서 변조한 시험이다. 변경 코드의 실행은 [EX-0010](https://sparta.aerospace.org/technique/EX-0010/)(Malicious Code), 소스 변경은 [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/)로 구분한다.
+SPARTA [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/)(Modify On-Board Values: Attitude Determination & Control Subsystem)에 대응한다. 제어기가 사용하는 자세값을 탑재 소프트웨어 안에서 바꾼 시험이며, 센서 신호를 외부에서 속이는 Spoofing: Sensor Data(EX-0014.03)가 아니다(논문 표 2와 같다). 변경 코드의 실행은 [EX-0010](https://sparta.aerospace.org/technique/EX-0010/)(Malicious Code), 소스 변경은 [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/)로 구분한다.
 
 원시 센서, 감시값의 전달 경로, 사전 적재한 정상본을 신뢰하는 시험이다. 후보가 감시값까지 함께 위조하는 공격은 평가하지 않았다. 두 정상 회차의 마지막 평균이 달라 공격 전 상태가 완전히 같다고 보지 않는다. 전체 궤도, 망 트윈, 업링크부터 이어지는 운용 시험은 별도다.
 
@@ -25,7 +25,7 @@ SPARTA [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/)(Spoofing
 
 - 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경. 명령은 호스트의 프로젝트 셸에서 실행하며 웹 콘솔 셸 명령이 아니다
 - 전제: 개발·빌드 권한과 변경 모듈을 배치할 권한을 보유했다. 계정 탈취는 수행하지 않았다
-- SPARTA 기법: [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/) Spoofing: Sensor Data, [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) Software, Firmware, or Programmable Logic Manipulation
+- SPARTA 기법: [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/) Modify On-Board Values: Attitude Determination & Control Subsystem, [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) Software, Firmware, or Programmable Logic Manipulation
 - 증거(`research` 브랜치 `evidence/adcs/`): `science_gate.jsonl`(게이트), `mission_commands.jsonl`(명령·SC), `adcs_guard.jsonl`(탐지·대응), `summary.json`(측정), `execution.json`(실행 설정), `evidence/manifest.json`(원본 해시값)
 - 원본 디렉터리: `live_ot/results/closed-loop-final-matrix/r1-b30-d1/`(`research` 브랜치). 전체 `Sc.csv`와 `bus.ccsds`는 VM 원시 기록에 있다
 
@@ -151,4 +151,4 @@ python3 live_ot/scenarios/closed_loop/run.py live_ot/results/adcs-walkthrough-30
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#자세-스푸핑)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#자세값-변경)에 있다.

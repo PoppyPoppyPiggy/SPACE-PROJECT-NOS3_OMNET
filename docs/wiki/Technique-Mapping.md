@@ -19,14 +19,14 @@ SPARTA 기법 번호는 SPARTA 원문으로 연결된다. ATT&CK 열의 번호�
 | 전술 | 시나리오 | 수행 환경 | SPARTA | ATT&CK | 대조 지점 |
 | --- | --- | --- | --- | --- | --- |
 | 정찰 | [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md) | 운용 경로 | [REC-0005.01](https://sparta.aerospace.org/technique/REC-0005/01/), [REC-0005.02](https://sparta.aerospace.org/technique/REC-0005/02/) | T0842 | – |
-| 정찰 | [소스 설계 분석](Source-Design-Analysis.md) | 비행 소프트웨어 | 정찰 전술(ST0001) | – | – |
-| 정찰 | [데이터 버스 분석](Data-Bus-Analysis.md) | 비행 소프트웨어 | 정찰 전술(ST0001) | – | – |
+| 정찰 | [소스 설계 분석](Source-Design-Analysis.md) | 비행 소프트웨어 | [REC-0001.01](https://sparta.aerospace.org/technique/REC-0001/01/) | – | – |
+| 정찰 | [데이터 버스 분석](Data-Bus-Analysis.md) | 비행 소프트웨어 | [REC-0001.04](https://sparta.aerospace.org/technique/REC-0001/04/) | – | – |
 | 정찰 | [명령 정보 수집](Commanding-Details.md) | 비행 소프트웨어 | [REC-0003.02](https://sparta.aerospace.org/technique/REC-0003/02/) | – | – |
-| 자원 개발 | [ADCS 후보 준비](ADCS-Candidate-Preparation.md) | 비행 소프트웨어 | 자원 개발 전술(ST0002) | – | A |
-| 자원 개발 | [텔레메트리 후보 준비](Telemetry-Candidate-Preparation.md) | 비행 소프트웨어 | 자원 개발 전술(ST0002) | – | A |
+| 자원 개발 | [ADCS 후보 준비](ADCS-Candidate-Preparation.md) | 비행 소프트웨어 | [RD-0003.01](https://sparta.aerospace.org/technique/RD-0003/01/) | – | A |
+| 자원 개발 | [텔레메트리 후보 준비](Telemetry-Candidate-Preparation.md) | 비행 소프트웨어 | [RD-0003.01](https://sparta.aerospace.org/technique/RD-0003/01/) | – | A |
 | 초기 접근 | [계획에 없는 명령 송신](Unplanned-Commanding.md) | 운용 경로 | [IA-0007.02](https://sparta.aerospace.org/technique/IA-0007/02/) | T0855 | – |
 | 초기 접근 | [소프트웨어 공급망](Software-Supply-Chain.md) | 비행 소프트웨어 | [IA-0001.02](https://sparta.aerospace.org/technique/IA-0001/02/) | T1078, T1195.002 | A |
-| 실행 | [자세 스푸핑](Attitude-Spoofing.md) | 비행 소프트웨어 | [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/), [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) | T1565.003 | A |
+| 실행 | [자세값 변경](Attitude-Spoofing.md) | 비행 소프트웨어 | [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/), [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) | T1565.003 | A |
 | 실행 | [텔레메트리 플러딩](Telemetry-Flooding.md) | 비행 소프트웨어 | [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/) | – | A |
 | 실행 | [악성 코드](Malicious-Code.md) | 비행 소프트웨어 | [EX-0010](https://sparta.aerospace.org/technique/EX-0010/) | – | A |
 | 실행 | [PNT 지오펜싱](PNT-Geofencing.md) | 비행 소프트웨어 | [EX-0002](https://sparta.aerospace.org/technique/EX-0002/) | – | A |
@@ -53,15 +53,15 @@ SPARTA 기법에서 시나리오 문서로 가는 색인이다. 기법 번호는
 | 실행 | [EX-0002](https://sparta.aerospace.org/technique/EX-0002/) | Position, Navigation, and Timing (PNT) Geofencing | [PNT 지오펜싱](PNT-Geofencing.md) |
 | 실행 | [EX-0010](https://sparta.aerospace.org/technique/EX-0010/) | Malicious Code | [악성 코드](Malicious-Code.md) |
 | 실행 | [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/) | Flooding: Valid Commands | [텔레메트리 플러딩](Telemetry-Flooding.md) |
-| 실행 | [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/) | Spoofing: Sensor Data | [자세 스푸핑](Attitude-Spoofing.md) |
+| 실행 | [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/) | Modify On-Board Values: Attitude Determination & Control Subsystem | [자세값 변경](Attitude-Spoofing.md) |
 | 방어 회피 | [DE-0002](https://sparta.aerospace.org/technique/DE-0002/) | Disrupt or Deceive Downlink | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) |
 | 방어 회피 | [DE-0002.03](https://sparta.aerospace.org/technique/DE-0002/03/) | Disrupt or Deceive Downlink: Inhibit Spacecraft Functionality | [텔레메트리 송신 중단](Telemetry-Output-Stop.md) |
 | 영향 | [IMP-0009](https://sparta.aerospace.org/technique/IMP-0009/) | Configuration Manipulation | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) |
 | 영향 | [IMP-0010](https://sparta.aerospace.org/technique/IMP-0010/) | Data Manipulation | [데이터 조작](Data-Manipulation.md) |
-| 영향 | [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) | Software, Firmware, or Programmable Logic Manipulation | [자세 스푸핑](Attitude-Spoofing.md) |
+| 영향 | [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) | Software, Firmware, or Programmable Logic Manipulation | [자세값 변경](Attitude-Spoofing.md) |
 | 영향 | [IMP-0013](https://sparta.aerospace.org/technique/IMP-0013/) | Resource Exhaustion or Contention | [자원 경합](Resource-Contention.md) |
 
-- 악성 코드([EX-0010](https://sparta.aerospace.org/technique/EX-0010/))는 자세 스푸핑과 텔레메트리 플러딩의 코드 실행 단계에도 해당한다.
+- 악성 코드([EX-0010](https://sparta.aerospace.org/technique/EX-0010/))는 시나리오 1에서 과학 모드 진입 때 변경 코드가 활성화되는 단계다. 시나리오 2의 활성화는 지상국 앙각 조건이므로 PNT 지오펜싱(EX-0002)에 대응시킨다(논문 표 2와 같다).
 - 망 트윈의 방화벽 정책에 대응시킨 기법은 [보안 통제와 한계](Controls-and-Limits.md#막아야-할-경로-19개)의 표에 있다. 그 경로는 시나리오의 대상이 아니다.
 
 ## 비행 소프트웨어 시나리오의 단계별 대응
@@ -85,7 +85,7 @@ SPARTA 기법에서 시나리오 문서로 가는 색인이다. 기법 번호는
 | A4 자세 데이터 무결성 | [IMP-0010](https://sparta.aerospace.org/technique/IMP-0010/) | Data Manipulation · 처리 자세값 변경의 보조 분류 |
 | T3 자원 경합 | [IMP-0013](https://sparta.aerospace.org/technique/IMP-0013/) | Resource Exhaustion or Contention · SB/출력 경합의 분석적 대응 |
 | 조건부 탑재 코드 실행 | [EX-0010](https://sparta.aerospace.org/technique/EX-0010/) | Malicious Code · 과학모드 또는 NAV 조건에서 실행 |
-| 자세 입력 편향 | [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/) | Spoofing: Sensor Data · 소프트웨어 내부 편향. 외부 센서/선로 침해 아님 |
+| 제어용 자세값 편향 | [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/) | Modify On-Board Values: ADCS · 탑재 소프트웨어 안에서 자세값을 바꾼다. 외부 센서 신호를 속이는 Spoofing: Sensor Data가 아니다 |
 | 위치 기반 버스트 발동 | [EX-0002](https://sparta.aerospace.org/technique/EX-0002/) | PNT Geofencing · 통제 NAV 입력으로 조건을 시험 |
 | HK 메시지 버스트 | [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/) | Flooding: Valid Commands · 정상 형식의 내부 버스/HK 메시지 과다 발생에 대응 |
 
@@ -100,7 +100,7 @@ TM:   사전 탑재 전제 → NAV 수신 → 앙각 조건 충족 → SB 부하
 
 - 이번 결과의 탑재는 부분 시험의 시작 적재다. 앞선 통합 업링크와 한 실행으로 이어진 증거는 없다.
 - [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/)에 대응시켰으나 부하 방식이 다르다. TRIGGER는 시작 명령을 한 번만 송신하고, 이후의 HK 메시지는 ATTACK이 반복 생성한다. 지상에서 원격명령을 반복 송신한 시험이 아니다.
-- [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/)은 제어 입력의 편향 효과를 소프트웨어에서 재현한 것이다. 주입 위치는 [자세 스푸핑](Attitude-Spoofing.md)에 있다.
+- [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/)은 탑재 소프트웨어 안에서 자세 결정·제어 값을 바꾸는 기법이다. 처음에는 [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/)(Spoofing: Sensor Data)에 대응시켰으나, 센서 신호를 외부에서 속인 것이 아니므로 논문 표 2와 같이 EX-0012.08로 바꿨다. 변경 위치는 [자세값 변경](Attitude-Spoofing.md)에 있다.
 
 ## ATT&CK for ICS 번호
 

@@ -43,7 +43,7 @@
     - [계획에 없는 명령 송신](Unplanned-Commanding.md)
     - [소프트웨어 공급망](Software-Supply-Chain.md)
   - 실행
-    - [자세 스푸핑](Attitude-Spoofing.md)
+    - [자세값 변경](Attitude-Spoofing.md)
     - [텔레메트리 플러딩](Telemetry-Flooding.md)
     - [악성 코드](Malicious-Code.md)
     - [PNT 지오펜싱](PNT-Geofencing.md)

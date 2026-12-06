@@ -6,7 +6,7 @@
 
 | 정찰 | 자원 개발 | 초기 접근 | 실행 | 방어 회피 | 영향 |
 | --- | --- | --- | --- | --- | --- |
-| [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md) | [ADCS 후보 준비](ADCS-Candidate-Preparation.md) | [계획에 없는 명령 송신](Unplanned-Commanding.md) | [자세 스푸핑](Attitude-Spoofing.md) | [텔레메트리 송신 중단](Telemetry-Output-Stop.md) | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) |
+| [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md) | [ADCS 후보 준비](ADCS-Candidate-Preparation.md) | [계획에 없는 명령 송신](Unplanned-Commanding.md) | [자세값 변경](Attitude-Spoofing.md) | [텔레메트리 송신 중단](Telemetry-Output-Stop.md) | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) |
 | [소스 설계 분석](Source-Design-Analysis.md) | [텔레메트리 후보 준비](Telemetry-Candidate-Preparation.md) | [소프트웨어 공급망](Software-Supply-Chain.md) | [텔레메트리 플러딩](Telemetry-Flooding.md) | | [데이터 조작](Data-Manipulation.md) |
 | [데이터 버스 분석](Data-Bus-Analysis.md) | | | [악성 코드](Malicious-Code.md) | | [자원 경합](Resource-Contention.md) |
 | [명령 정보 수집](Commanding-Details.md) | | | [PNT 지오펜싱](PNT-Geofencing.md) | | |
@@ -34,7 +34,7 @@
 | DT&E 침해(개발기관) | 개발·릴리스 작업 공간의 권한을 보유했다 | 소스 설계 분석, 데이터 버스 분석, 명령 정보 수집, ADCS 후보 준비, 텔레메트리 후보 준비, 소프트웨어 공급망 | 대조 지점 A |
 | OT&E 침해(제조·시험기관) | 제조·시험기관의 업무 서버나 시험 DMZ 중계를 확보했다 | 문서화한 시나리오 없음 | 대조 지점 A(AIT 시험 입력) |
 | 임무 운용 침해(운용기관·지상국) | 임무 운용의 운용 자리를 확보했다 | 명령·텔레메트리 도청, 계획에 없는 명령 송신, 텔레메트리 송신 중단, 교신 전 지향 설정 변경 | 대조 지점 B, 영향 판정 |
-| 위성 침해(탑재 소프트웨어) | 승인본과 다른 모듈이 비행 소프트웨어에 탑재됐다 | 악성 코드, PNT 지오펜싱, 자세 스푸핑, 텔레메트리 플러딩, 데이터 조작, 자원 경합 | 대조 지점 A(탑재 전), 임무 영향 평가 |
+| 위성 침해(탑재 소프트웨어) | 승인본과 다른 모듈이 비행 소프트웨어에 탑재됐다 | 악성 코드, PNT 지오펜싱, 자세값 변경, 텔레메트리 플러딩, 데이터 조작, 자원 경합 | 대조 지점 A(탑재 전), 임무 영향 평가 |
 
 - 전제를 확보하는 과정은 시나리오에 포함하지 않는다.
 - 각 영역에서 출발하는 연결 가운데 망 정책이 차단하는 것은 [보안 통제와 한계](Controls-and-Limits.md)에 있다.

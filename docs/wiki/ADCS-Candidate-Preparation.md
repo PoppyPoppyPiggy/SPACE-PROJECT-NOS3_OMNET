@@ -8,7 +8,7 @@
 
 ADCS 변경 후보를 정상 조건과 구분해 별도로 빌드한다. 0° 정상본과 5°·15°·30° 후보를 서로 다른 모듈로 빌드하고, 빌드한 파일과 실행 시 적재한 파일이 같은지 해시값으로 대조한다.
 
-외부에서 공격 도구를 구매하거나 인프라를 확보하지 않았다. SPARTA 자원 개발 전술(ST0002)에 해당한다. 기능 변경의 대응 기법과 빌드 행위의 구분은 [SPARTA·ATT&CK 대응](Technique-Mapping.md)에 있다.
+외부에서 공격 도구를 구매하거나 인프라를 확보하지 않았다. SPARTA 자원 개발 전술(ST0002)의 [RD-0003.01](https://sparta.aerospace.org/technique/RD-0003/01/)(Obtain Cyber Capabilities: Exploit/Payload)에 해당한다. 기능 변경의 대응 기법과 빌드 행위의 구분은 [SPARTA·ATT&CK 대응](Technique-Mapping.md)에 있다.
 
 ## 자원
 
@@ -23,7 +23,7 @@ ADCS 변경 후보를 정상 조건과 구분해 별도로 빌드한다. 0° 정
 
 ### 1단계. 편향 정의 적용
 
-`generic_adcs`의 자세 변환 함수에 Z축 편향 정의를 적용한다. 변경 코드와 후보의 동작은 [자세 스푸핑](Attitude-Spoofing.md)에 있다.
+`generic_adcs`의 자세 변환 함수에 Z축 편향 정의를 적용한다. 변경 코드와 후보의 동작은 [자세값 변경](Attitude-Spoofing.md)에 있다.
 
 ---
 
