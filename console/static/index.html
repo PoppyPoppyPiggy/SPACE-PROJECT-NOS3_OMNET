@@ -138,7 +138,7 @@
   <section class="card side">
     <nav class="tabs" id="tabs">
       <button data-tab="packets" class="active" title="단축키 1">패킷</button>
-      <button data-tab="judge" title="단축키 2. 대표 시나리오의 흐름(Attack Flow), 임무 영향 평가, 판정 시험">시나리오</button>
+      <button data-tab="judge" title="단축키 2. 시나리오별 공격 흐름(Attack Flow), 임무 영향 평가, 판정 시험">시나리오</button>
       <button data-tab="nodes" title="단축키 3">노드</button>
       <button data-tab="sat" id="tab-btn-sat" class="hidden" title="단축키 4">위성</button>
       <button data-tab="nos3" id="tab-btn-nos3" class="hidden" title="단축키 5">NOS3</button>
@@ -167,16 +167,29 @@
       <div class="detail" id="pkt-detail"><p class="muted">행을 선택하면 계층별 필드와 원본 바이트(16진수)를 표시한다.</p></div>
     </div>
 
-    <!-- 시나리오: 대표 시나리오의 Attack Flow(빌더 파일) → 임무 영향 평가(측정 기록) → 판정 시험(대조 지점 A·B, 영향 판정) → 망 정책 표 -->
+    <!-- 시나리오: 시나리오 묶음(시나리오 1 · 2를 단추로 나눈다: 고른 시나리오의 공격 흐름 → 임무 영향 평가) → 판정 시험(대조 지점 A·B, 영향 판정) → 망 정책 표 -->
     <div class="tab" id="tab-judge">
+      <!-- 시나리오 묶음: 맨 위의 시나리오 선택 줄은 이 묶음을 읽는 동안 위에 붙어 있다. 아래 두 칸은 고른 시나리오의 것만 표시한다 -->
+      <div id="scn" class="scn">
+      <div id="scn-bar" class="scn-bar" hidden></div>
       <section id="scn-flow" class="scn-flow" hidden aria-labelledby="scn-flow-h"></section>
       <!-- 임무 영향 평가(측정 기록): 비행 소프트웨어 시나리오에서 측정한 임무 성능의 변화(console/static/scenarios.js). 위키 탭의 해당 문서로 잇는다 -->
       <section id="attack-impact" class="attack-impact" hidden aria-labelledby="attack-impact-h">
         <h3 id="attack-impact-h">임무 영향 평가(측정 기록)</h3>
         <p class="muted small">비행 소프트웨어 시나리오에서 측정한 임무 성능의 변화다. 망 트윈과 분리한 NOS3 시험의 기록이며 이 실행의 관측이 아니다.</p>
+        <div class="ai-import" id="ai-import">
+          <label class="ai-file">
+            <input type="file" id="ai-file" accept=".xlsx,.xlsm" hidden>
+            <span class="ai-file-btn">결과 워크북 가져오기</span>
+          </label>
+          <button type="button" id="ai-revert" class="ai-revert" hidden>저장된 기록으로</button>
+          <span class="ai-src muted small" id="ai-src"></span>
+        </div>
         <ul id="attack-impact-list" class="ai-list"></ul>
+        <div id="ai-checks" class="ai-checks" hidden></div>
         <a id="attack-impact-index" class="ai-index" target="_blank" rel="noopener noreferrer" hidden>공격 시나리오 전체 보기</a>
       </section>
+      </div>
       <div id="judge-body" class="m-pad"></div>
       <!-- 망 정책 표: 단계마다 정상 운용 연결(줄)과 막아야 할 경로(카드: 차단 실패 시 영향 → 이유 → 경로 → 결과·근거). 흐름 번호는 툴팁에만 -->
       <details class="m-fold" id="policy-fold"><summary id="policy-sum">망 정책 표</summary>

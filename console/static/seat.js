@@ -8,7 +8,7 @@
 
 import { el, fmtCount, pad2, splitNote } from "./dom.js";
 import { commandToken, flowWhy, stages } from "./explain.js";
-import { impactBars } from "./impact.js";
+import { impactMeter } from "./impact.js";
 import { BADGE, CHECKPOINT, badge, dtTable, fmtSimTime, otTable, sentence } from "./judge.js";
 import { OPS_SCENARIOS, SCENARIOS } from "./scenarios.js";
 import { vmodel, POINT_BOX, STAGE_BOX, V_BOXES } from "./vmodel.js";
@@ -208,19 +208,37 @@ function scenarioRow(p, handlers) {
     wikiLink("영향성 평가", () => handlers.openImpact(p.name)));
 }
 
-const FSW_SEAT = "jn-nos3";   // NOS3 위성의 비행 소프트웨어를 망 트윈에 연결하는 자리: 대표 시나리오의 대상이다
-const ATTACKER = "atk-it";    // 공격자 자리: 위키의 공격 시나리오 색인을 전술별로 싣는다
+const FSW_SEAT = "jn-nos3";   // NOS3 위성의 비행 소프트웨어를 망 트윈에 연결하는 자리: 비행 소프트웨어 시나리오(시나리오 1 · 2)의 대상이다
+const ATTACKER = "atk-it";    // 공격자 자리: 시나리오 1 · 2(시나리오별 흐름 · 판정 · 측정 기록)와 위키의 공격 시나리오 색인을 싣는다
 
-// 대표 시나리오(시나리오 탭의 Attack Flow)의 임무 성능 측정 기록
-function representative(handlers) {
-  return [el("h5", {}, "대표 시나리오", el("span", { class: "seat-src" }, "측정 기록")),
+// 비행 소프트웨어 시나리오(시나리오 탭의 시나리오별 공격 흐름)의 영향성 지표 측정 기록
+function flightScenarios(handlers) {
+  return [el("h5", {}, "비행 소프트웨어 시나리오", el("span", { class: "seat-src" }, "측정 기록")),
     el("p", { class: "m-note" }, "대상은 이 자리가 연결하는 NOS3 비행 소프트웨어다. 망 트윈과 분리한 NOS3 시험의 기록이며 이 실행의 관측이 아니다."),
     ...SCENARIOS.map((x) => el("div", { class: "seat-chain" },
-      el("div", { class: "seat-chain-t" }, wikiLink(x.title, () => handlers.openWiki(x.page)), el("span", {}, x.dimension)), impactBars(x))),
+      el("div", { class: "seat-chain-t" }, wikiLink(x.title, () => handlers.openWiki(x.page)),
+        el("span", {}, x.scenario ? `${x.scenario} · ${x.dimension}` : x.dimension)), impactMeter(x))),
     el("div", {}, wikiLink("시나리오 탭에서 흐름 보기", () => handlers.openJudge()))];
 }
 
-// 위키의 공격 시나리오 색인: 전술마다 시나리오 문서. 대표 시나리오에 든 문서는 점으로, 대조 지점은 글자로 표시한다
+// 공격자 자리: 이 자리의 침해 가정(DT&E 침해)에서 출발하는 시나리오 1 · 2를 시나리오별로 싣는다.
+// 고른 시나리오의 공격 흐름 차트(시나리오 탭과 같은 차트: 전술 칸의 행위·조건, DT&E · OT&E 점검 상자와 판정), 영향성 지표의 측정 기록.
+// 시나리오 선택은 시나리오 탭의 선택과 같다. 글은 빌더 파일과 측정 기록의 것이다(이 화면이 새로 짓는 공격 설명은 없다)
+function attackerScenarios(handlers) {
+  const flows = handlers.flows ? handlers.flows() : [];
+  if (!flows.length) return [];
+  const id = handlers.pickedFlow(), flow = flows.find((f) => f.id === id) || flows[0];
+  const rec = handlers.scenarioRecord(flow.id);
+  return [el("h5", {}, "시나리오 1 · 2", el("span", { class: "seat-src" }, "공격 흐름 · 측정 기록")),
+    el("div", { class: "m-seg seat-scn-pick", role: "group", "aria-label": "시나리오 선택" }, ...flows.map((f) => el("button", { type: "button",
+      class: f.id === flow.id ? "on" : "", "aria-pressed": String(f.id === flow.id), onclick: () => handlers.pickScenario(f.id) }, f.name))),
+    handlers.flowChart(flow.id) || "",
+    rec && rec.conditions ? impactMeter(rec) : "",
+    el("p", { class: "m-note" }, "측정 기록은 망 트윈과 분리한 NOS3 시험의 기록이며 이 실행의 관측이 아니다."),
+    el("div", { class: "seat-links" }, wikiLink("시나리오 탭에서 보기", () => handlers.openJudge()))];
+}
+
+// 위키의 공격 시나리오 색인: 전술마다 시나리오 문서. 시나리오 1 · 2의 공격 흐름에 든 문서는 점으로, 대조 지점은 글자로 표시한다
 function tacticIndex(state, handlers) {
   const pages = state.pages || [], inFlow = state.flowPages || new Set();
   const rows = (state.tactics || []).map((t) => [t, pages.filter((p) => p.group === t)]).filter(([, list]) => list.length);
@@ -229,14 +247,14 @@ function tacticIndex(state, handlers) {
     el("dl", { class: "seat-tactics" }, ...rows.flatMap(([t, list]) => [el("dt", {}, t), el("dd", {}, ...list.map((p) => {
       const seat = (OPS_SCENARIOS[p.name] || {}).seat;
       return el("span", { class: "seat-page" },
-        inFlow.has(p.name) ? el("i", { class: "seat-inflow", title: "대표 시나리오의 행위" }) : "",
+        inFlow.has(p.name) ? el("i", { class: "seat-inflow", title: "시나리오 1 · 2의 공격 흐름에 있는 행위" }) : "",
         wikiLink(p.title, () => handlers.openWiki(p.name)),
         p.point ? el("span", { class: "seat-pt", title: `대조 지점 ${p.point}에서 식별한다` }, p.point) : "",
         seat && handlers.openSeat ? el("button", { class: "small quiet seat-go", type: "button", title: "이 시나리오의 수행 위치(셸 탭의 자리)를 연다",
           onclick: () => handlers.openSeat(seat) }, handlers.name ? handlers.name(seat) : "자리") : "");
     }))])),
     el("div", { class: "seat-links" }, wikiLink("시나리오 색인", () => handlers.openWiki("Attack-Scenarios")),
-      wikiLink("대표 시나리오의 흐름", () => handlers.openJudge()))];
+      wikiLink("시나리오별 공격 흐름", () => handlers.openJudge()))];
 }
 
 function scenarioBlock(view, state, handlers) {
@@ -244,8 +262,8 @@ function scenarioBlock(view, state, handlers) {
   const here = pages.filter((p) => (OPS_SCENARIOS[p.name] || {}).seat === view.node);
   const kids = [
     ...(here.length ? [el("h5", {}, "이 자리에서 수행하는 시나리오"), el("ul", { class: "seat-scens" }, ...here.map((p) => scenarioRow(p, handlers)))] : []),
-    ...(view.node === FSW_SEAT ? representative(handlers) : []),
-    ...(view.node === ATTACKER ? tacticIndex(state, handlers) : []),
+    ...(view.node === FSW_SEAT ? flightScenarios(handlers) : []),
+    ...(view.node === ATTACKER ? [...attackerScenarios(handlers), ...tacticIndex(state, handlers)] : []),
   ];
   return kids.length ? el("section", { class: "seat-sec seat-scen" }, ...kids) : null;
 }
@@ -256,7 +274,7 @@ function scenarioBlock(view, state, handlers) {
 function pageLink(p, state, handlers) {
   const seat = (OPS_SCENARIOS[p.name] || {}).seat;
   return el("span", { class: "seat-page" },
-    state.flowPages.has(p.name) ? el("i", { class: "seat-inflow", title: "대표 시나리오의 행위" }) : "",
+    state.flowPages.has(p.name) ? el("i", { class: "seat-inflow", title: "시나리오 1 · 2의 공격 흐름에 있는 행위" }) : "",
     wikiLink(p.title, () => handlers.openWiki(p.name)),
     seat ? el("button", { class: "small quiet seat-go", type: "button", title: "이 시나리오의 수행 위치(셸 탭의 자리)를 연다",
       onclick: () => handlers.openSeat(seat) }, handlers.name(seat)) : "");

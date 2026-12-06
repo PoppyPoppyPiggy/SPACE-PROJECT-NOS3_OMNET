@@ -61,6 +61,7 @@ import ivv_view  # noqa: E402  시나리오 탭 화면 데이터
 import wiki  # noqa: E402  위키 탭 문서
 import attackflow  # noqa: E402  시나리오 탭의 Attack Flow(빌더 파일)
 import acceptance  # noqa: E402  인수 점검(해시값 대조)
+import results_import  # noqa: E402  사용자가 올린 결과 워크북을 읽어 임무 영향 측정값·요구사항 점검으로
 from ivv import bundle, chain, equip, ledger, testdef  # noqa: E402
 from ivv.run import sim_time_limit  # noqa: E402  시뮬레이션 시간 한도는 실행기와 같은 읽기로 읽는다
 
@@ -703,6 +704,8 @@ class App:
         self.loop_task: asyncio.Task | None = None
         self.loop_state = {"running": False, "sent": 0, "ok": 0, "fail": 0}
         self.flow_results: dict[str, dict] = {}
+        self.impact_file = self.runtime / "impact_import.json"   # 사용자가 올린 결과의 측정값·점검(원본 워크북은 남기지 않는다)
+        self.impact_import = self._load_impact_import()
 
     # -------------------------------------------------------------- 보안
 
@@ -990,6 +993,42 @@ class App:
             return web.json_response({"error": "없는 파일"}, status=404)
         headers = {} if path.suffix == ".png" else {"Content-Disposition": f'attachment; filename="{name}"'}
         return web.FileResponse(path, headers=headers)
+
+    # -------------------------------------------------------------- 임무 영향: 사용자가 올린 결과 워크북
+    def _load_impact_import(self) -> dict | None:
+        try:
+            return json.loads(self.impact_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    async def impact_get(self, request: web.Request) -> web.StreamResponse:
+        """지금 표시 중인 가져온 결과(없으면 null). 화면을 다시 열어도 가져온 결과가 이어진다."""
+        return ivv_json({"import": self.impact_import})
+
+    async def impact_upload(self, request: web.Request) -> web.StreamResponse:
+        """사용자가 올린 결과 워크북(xlsx)을 읽어 측정값과 요구사항 점검으로 바꾼다. 읽기만 하고 실행하지 않는다."""
+        data = await request.read()
+        if not data:
+            return ivv_json({"ok": False, "error": "빈 파일이다"}, status=400)
+        if len(data) > 64 * 1024 * 1024:
+            return ivv_json({"ok": False, "error": "파일이 너무 크다(64MB 이하)"}, status=413)
+        name = request.query.get("name", "")
+        out = await asyncio.get_running_loop().run_in_executor(None, results_import.parse, data, name)
+        if not out.get("ok"):
+            return ivv_json(out, status=400)
+        self.impact_import = out
+        try:
+            self.impact_file.parent.mkdir(parents=True, exist_ok=True)
+            self.impact_file.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass                                 # 저장 못 해도 이번 화면에는 보여 준다(다음에 다시 올리면 된다)
+        return ivv_json(out)
+
+    async def impact_clear(self, request: web.Request) -> web.StreamResponse:
+        """가져온 결과를 치우고 저장된 기록(scenarios.js)으로 되돌린다."""
+        self.impact_import = None
+        self.impact_file.unlink(missing_ok=True)
+        return ivv_json({"import": None})
 
     async def node_seat(self, request: web.Request) -> web.StreamResponse:
         """셸 자리 카드: explain.yaml의 seats 내용에 실제 명령과 경로별 마지막 결과를 붙인다. 자리가 없으면 None."""
@@ -1519,7 +1558,8 @@ def main() -> int:
                     help="작업 미리보기: 화면 파일을 고치면 열린 화면이 스스로 다시 읽는다(console/preview.sh가 쓴다)")
     args = ap.parse_args()
     app_state = App(args)
-    app = web.Application(middlewares=[app_state.auth])
+    # 결과 워크북 업로드(시계열 시트가 커서 기본 1MB를 넘는다). 로컬 콘솔이라 올려 둔다.
+    app = web.Application(middlewares=[app_state.auth], client_max_size=64 * 1024 * 1024)
     app.add_routes([
         web.get("/", app_state.index),
         web.get("/api/model", app_state.model_json),
@@ -1547,6 +1587,9 @@ def main() -> int:
         web.get("/api/wiki/{name}", app_state.wiki_page),
         web.get("/api/attack-flow", app_state.attack_flows),
         web.get("/api/attack-flow/{name}", app_state.attack_flow_file),
+        web.get("/api/impact", app_state.impact_get),
+        web.post("/api/impact/import", app_state.impact_upload),
+        web.post("/api/impact/clear", app_state.impact_clear),
         web.post("/api/ivv/run/{test}", app_state.ivv_run),
         web.post("/api/ivv/read-settings", app_state.ivv_read_settings),
         web.get("/pcap/{site}.pcap", app_state.pcap_file),

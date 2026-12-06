@@ -62,7 +62,7 @@ CCSDS 원격명령·텔레메트리, cFS, COSMOS, CryptoLib의 공식 문서를 
 | [시스템 구조](System-Architecture.md) | 구성 요소, 명령·텔레메트리 경로와 관측점, DT&E 단계, 비행 소프트웨어 시험 환경 |
 | [학습 자료](Learning-Resources.md) | 프로토콜·소프트웨어·기법 체계의 공식 문서 |
 | [공격 시나리오](Attack-Scenarios.md) | 전술별 색인. 시나리오 문서 16개로 연결된다 |
-| [대표 시나리오의 Attack Flow](Attack-Flow.md) | 대표 시나리오의 행위·조건·자산과 대조 지점의 위치. Attack Flow Builder 파일을 함께 둔다 |
+| [시나리오별 Attack Flow](Attack-Flow.md) | 시나리오 1(자세 제어)과 시나리오 2(데이터 전달)의 행위·조건·자산, 대조 지점의 위치, 영향성 지표. Attack Flow Builder 파일을 함께 둔다 |
 | [영향성 평가](Impact-Assessment.md) | 평가 항목, 운용 경로 시나리오의 관측, 측정 기록 |
 | [시나리오별 영향](Impact-By-Scenario.md) | 시나리오 16개의 운용 관측, 대조 지점, 근거 |
 | [IV&V 관점](IVV-View.md) | 운용 관측과 근거의 출처, 대조 지점 A·B, 판정 |

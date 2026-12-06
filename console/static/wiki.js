@@ -2,7 +2,7 @@
 // 문서 글은 데이터로만 다룬다: innerHTML을 쓰지 않고 el()과 글자 노드로만 짓는다.
 import { el, api, withToken, copyButton, loadPref, savePref, fmtCount, $ } from "./dom.js";
 import { viewBadge } from "./explain.js";
-import { impactBars } from "./impact.js";
+import { impactMeter } from "./impact.js";
 
 const PREF = "wiki.page";
 const PREF_WIDE = "wiki.wide";   // 넓게 읽기(기본) 또는 그래프 옆 패널
@@ -460,7 +460,7 @@ function obsCard(name) {
     return el("section", { class: "wiki-obs", "aria-label": "측정 결과" },
       el("h3", {}, "측정 결과", el("small", {}, m.dimension || "")),
       el("p", { class: "wo-impact" }, m.impact),
-      m.conditions ? impactBars(m) : "",
+      m.conditions ? impactMeter(m) : "",
       el("p", { class: "wo-note" }, "이 시나리오는 망 트윈과 분리한 부분 통합 시험의 기록이다. 이 실행에는 관측 기록이 없다"));
   }
   return null;

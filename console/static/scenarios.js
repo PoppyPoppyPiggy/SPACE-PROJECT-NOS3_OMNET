@@ -8,11 +8,15 @@
 export const WIKI_BASE = "https://github.com/PoppyPoppyPiggy/SPACE-PROJECT-NOS3_OMNET/wiki";
 export const SCENARIO_INDEX = "Attack-Scenarios";
 
-// 한 항목 = 임무 성능 지표 하나. conditions는 조건별 측정값이고 막대로 그린다(console/static/impact.js).
+// 한 항목 = 시나리오 하나의 영향성 지표(임무 성능 지표 하나). conditions는 조건별 측정값이다(그림: console/static/impact.js).
+//   plot: 시나리오 탭의 원형 계기. target = 각도(가운데가 목표, 반지름이 값), ring = 비율(한 바퀴가 scale).
+//   scenario: 시나리오의 이름, flow: 그 시나리오의 Attack Flow 파일 이름(docs/wiki/attack-flow/<flow>.afb). 시나리오 탭이 흐름과 지표를 잇는다.
 //   limit: 운용 요구조건으로 쓴 허용 기준(없으면 정상 조건과 비교한다), scale: 막대의 오른쪽 끝 값.
 //   망 트윈과 분리한 NOS3 시험의 기록이다. 이 실행의 관측이 아니다.
 export const SCENARIOS = [
   {
+    scenario: "시나리오 1",
+    flow: "scenario-1-attitude-control",
     title: "자세 스푸핑",
     page: "Attitude-Spoofing",
     record: "Data-Manipulation",
@@ -20,6 +24,7 @@ export const SCENARIOS = [
     metric: "자세오차",
     stat: "마지막 60초 평균",
     unit: "°",
+    plot: "target",
     scale: 35,
     limit: 5,
     basis: "허용 기준 5° 이하",
@@ -34,6 +39,8 @@ export const SCENARIOS = [
     impact: "승인본과 다른 ADCS 모듈이 제어용 자세값에 30° 편향을 넣은 조건에서 자세오차가 허용 기준을 넘은 상태로 유지됐다. 감시 앱이 정상 모듈을 다시 적재한 조건에서는 5° 초과 시간이 34.2초와 29.7초였다.",
   },
   {
+    scenario: "시나리오 2",
+    flow: "scenario-2-data-delivery",
     title: "텔레메트리 플러딩",
     page: "Telemetry-Flooding",
     record: "Resource-Contention",
@@ -41,6 +48,7 @@ export const SCENARIOS = [
     metric: "파일 수신율",
     stat: "중복을 제외한 바이트 기준",
     unit: "%",
+    plot: "ring",
     scale: 100,
     limit: null,
     basis: "비교 기준: 정상 조건",
@@ -70,13 +78,16 @@ export const OPS_SCENARIOS = {
 //   site: 그 영역의 기관(그래프의 사이트 ID). zone: 구역 하나만 가리킬 때(우주 구간). 임무 운용은 우주 구간을 뺀다(skip).
 //   seat: 가정을 선택했을 때 여는 자리. pages: 그 가정에서 수행하는 위키 시나리오 문서(전제는 각 문서와 Technique-Mapping.md에 있다).
 //   points: 그 영역의 변경을 식별하는 대조 지점(dt = A, ot = B). impact: 임무 영향 평가(OT&E)가 영향을 측정하는 가정.
+//   flows: 그 가정에서 출발하는 시나리오의 Attack Flow 파일 이름(docs/wiki/attack-flow/<flow>.afb). 그 자리 화면이 시나리오별로 흐름 · 판정 · 측정 기록을 싣는다.
+//   DT&E 침해의 전제와 목표는 논문 3.6절의 공격자(개발·릴리스 권한, 승인 기준선과 대조되지 않은 변경 모듈)와 같다.
 //   망 정책이 차단하는 연결(막아야 할 경로)은 가정에 싣지 않고 수만 표시한다(목록은 시나리오 탭의 망 정책 표).
 export const COMPROMISES = [
   { key: "dte", name: "DT&E 침해", where: "DT&E 클러스터(개발기관)", site: "dj", seat: "atk-it",
-    premise: "개발·릴리스 작업 공간의 권한을 보유했다고 가정한다.",
-    goal: "승인본과 다른 배포본을 시험과 운용에 인계한다.",
+    premise: "공격자가 개발·릴리스 권한을 가진 상태라고 가정한다(시나리오 1 · 2의 출발점).",
+    goal: "변경 모듈이 승인 기준선과 대조되지 않은 채 배포본에 들어가 위성에 탑재되게 한다.",
     pages: ["Source-Design-Analysis", "Data-Bus-Analysis", "Commanding-Details", "ADCS-Candidate-Preparation", "Telemetry-Candidate-Preparation", "Software-Supply-Chain"],
-    points: ["dt"], impact: false },
+    flows: ["scenario-1-attitude-control", "scenario-2-data-delivery"],
+    points: ["dt"], impact: true },
   { key: "ote", name: "OT&E 침해", where: "OT&E 클러스터(제조·시험기관)", site: "gn", seat: "test-api",
     premise: "제조·시험기관의 업무 서버나 시험 DMZ 중계를 확보했다고 가정한다.",
     goal: "승인본과 다른 시험 입력으로 시험을 수행하거나 시험 장비에 접근한다.",

@@ -143,7 +143,7 @@ function settingsBlock(ot, approved, tone, label) {
       : el("p", { class: "vs-note" }, ot.note ? `${ot.note}.`.replace(/\.\.$/, ".") : "교신 전 설정을 읽은 기록이 없다."));
 }
 
-// 임무 목적(운용 요구) ↔ 임무 타당성 확인: 운용 요구조건과 대표 시나리오의 측정 기록
+// 임무 목적(운용 요구) ↔ 임무 타당성 확인: 운용 요구조건과 시나리오 1 · 2의 측정 기록
 function requirementBlock() {
   const fmt = (x, v) => `${v.toFixed(1)}${x.unit === "%" ? " %" : x.unit}`;
   const runs = (x, name) => ((x.conditions.find((c) => c.name === name) || {}).runs || []).map((v) => fmt(x, v)).join(" · ");

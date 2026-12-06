@@ -84,7 +84,7 @@ def file_path(folder: Path, name: str) -> Path | None:
 
 def list_flows(folder: Path) -> list[dict]:
     """폴더의 .afb마다 parse 결과에 id(파일 이름)와 곁 파일(files: afb, png, png_dark, stix)을 붙인다. 읽지 못한 파일은 error를 담는다.
-    그림(png = 밝은 바탕, png_dark = 어두운 바탕)은 빌더의 Save as Image로 내보낸 것이다."""
+    그림(png = 밝은 바탕, png_dark = 어두운 바탕)은 빌더의 Save as Image로 내보낸 것이다. 콘솔은 그림 대신 상자와 연결로 차트를 그린다."""
     out = []
     for path in sorted(folder.glob(f"*{SUFFIX}")) if folder.is_dir() else []:
         files = {"afb": path.name}

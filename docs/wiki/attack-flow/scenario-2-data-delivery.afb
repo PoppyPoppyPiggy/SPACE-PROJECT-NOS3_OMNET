@@ -1,0 +1,2466 @@
+{
+ "schema": "attack_flow_v2",
+ "objects": [
+  {
+   "id": "flow",
+   "instance": "46b5d2c5-0840-56fc-8f35-c0ce83a4e6d2",
+   "properties": [
+    [
+     "name",
+     "시나리오 2: 데이터 전달"
+    ],
+    [
+     "description",
+     "승인본에 없는 부하·트리거 모듈이 공급망으로 비행 소프트웨어에 들어가 지상국 앙각 조건에서 하우스키핑 텔레메트리를 반복 생성하는 시나리오다. 영향성 지표는 파일 수신율이다. 전술과 기법 번호는 SPARTA이고, 행위의 이름과 설명은 docs/wiki의 시나리오 문서와 같다."
+    ],
+    [
+     "tags",
+     []
+    ],
+    [
+     "author",
+     [
+      [
+       "name",
+       "SSSpace 테스트베드"
+      ],
+      [
+       "identity_class",
+       "group"
+      ],
+      [
+       "contact_information",
+       null
+      ]
+     ]
+    ],
+    [
+     "scope",
+     "emulation-plan"
+    ],
+    [
+     "classification",
+     [
+      [
+       "marking",
+       null
+      ],
+      [
+       "group",
+       null
+      ]
+     ]
+    ],
+    [
+     "ttp_frameworks",
+     {
+      "ENT": true,
+      "MOB": true,
+      "ICS": true
+     }
+    ],
+    [
+     "external_references",
+     [
+      [
+       "04949fbff9515e37a87e5f3de3ca0527",
+       [
+        [
+         "source_name",
+         "SPARTA"
+        ],
+        [
+         "description",
+         "Space Attack Research and Tactic Analysis"
+        ],
+        [
+         "url",
+         "https://sparta.aerospace.org/"
+        ]
+       ]
+      ],
+      [
+       "72d265beed7f5c3f8a2017009b3e39a8",
+       [
+        [
+         "source_name",
+         "docs/wiki/Attack-Scenarios.md"
+        ],
+        [
+         "description",
+         "이 테스트베드의 공격 시나리오 문서"
+        ],
+        [
+         "url",
+         null
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "created",
+     {
+      "time": "2026-12-04T09:00:00.000+09:00",
+      "zone": "Asia/Seoul"
+     }
+    ]
+   ],
+   "objects": [
+    "5774b1b2-714a-5420-a355-062c8dfb77bc",
+    "276138a2-8dfa-5b5e-ab14-3c009807db45",
+    "7ea6378b-3607-585c-84f9-c49f95e17179",
+    "994e5853-cea6-5e38-8150-37ba2fd526d0",
+    "8190c976-74ad-5a98-88da-32d7343d8e24",
+    "2fc8b283-411a-54db-98a7-3eff0fb973be",
+    "6db6a5be-b742-5e37-b488-c241889a7760",
+    "892f6069-afb2-5a35-9231-3e32b4194bb7",
+    "35aff534-2ba8-54ed-9bda-737e5a373861",
+    "2ad46940-72c4-518e-9c6f-d98f5b999737",
+    "c64648f5-e3b5-5973-a798-aa84edbde8ef",
+    "82f2b15a-d0d4-556d-bb0e-068a23945a3e",
+    "a6fa7e00-6003-5f2f-b133-246adf643c79",
+    "20d7e6de-3a24-5424-bcf8-a91ec3e4c9d4",
+    "ad658fc3-f096-5d78-be84-ac3d6cbaff24",
+    "2a7443cf-af9f-592b-bf85-54a7266163f6",
+    "55376aff-b187-5a20-a9db-e6fe4ad4e057",
+    "ff79eb2c-329f-5810-ae6a-30d1dc18a6bb",
+    "d362d991-422c-5460-abd8-25741d916a5d",
+    "b3d9f391-e299-58a1-a2da-a27b1bf2554f",
+    "13798def-888c-52c9-a254-f0612206bab3",
+    "2ac1e22c-9be6-5d93-9506-3e0aa21f6391",
+    "45621e4c-7e5d-5b0c-9da2-a01f3645a62d",
+    "8a041268-74ff-5d63-a4c8-4fbc80aecd5d",
+    "f955ceaa-a41b-5979-988b-063edbc33af1",
+    "a04a7323-11bb-5779-a5ab-4a9a0e4ffa1c",
+    "8f451350-e292-5f95-b8ac-4ec31cc66128",
+    "c039202f-6fcd-5df0-a21f-f639f149e748",
+    "645eb322-7759-5e7c-bccf-b0fa93e7e761",
+    "2daf5ec2-6544-5f29-a334-a56ffe8f7262",
+    "ac87bb09-d1fe-514a-ae5e-9c76fe878b41"
+   ]
+  },
+  {
+   "id": "action",
+   "instance": "2a7443cf-af9f-592b-bf85-54a7266163f6",
+   "properties": [
+    [
+     "name",
+     "데이터 버스 분석"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0001 정찰"
+      ],
+      [
+       "technique",
+       null
+      ]
+     ]
+    ],
+    [
+     "description",
+     "소프트웨어 버스 메시지와 탑재 트리거의 조건을 소스에서 확인한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "bb710ef5-1091-594d-9922-47c9fc8d3840",
+    "30": "931aa200-086e-581a-9cfd-53dbe2c6246e",
+    "60": "fb978d27-4a18-5fad-affe-dd503ff1d7d6",
+    "90": "1aef71f3-1778-5a1e-a71c-ede55df1e592",
+    "120": "bc107842-d719-5854-9bf5-2bfe20213fef",
+    "150": "b4421d9b-bc64-5ed9-8135-8431947983ce",
+    "180": "8160e43a-4b3c-5c34-96bc-2b5c1b0051d2",
+    "210": "59bec16b-6631-5afb-b2da-59a8a4f20d42",
+    "240": "5843f945-3d76-576c-b79a-b5b2e30d4c0d",
+    "270": "7841b5c3-f1fb-5784-ad20-64ce2c36bde1",
+    "300": "6d627ffc-9325-5fc2-a80c-f89af4b7bf05",
+    "330": "679f655a-9b16-5843-9c9f-6360de759a2f"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "55376aff-b187-5a20-a9db-e6fe4ad4e057",
+   "properties": [
+    [
+     "name",
+     "명령 정보 수집"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0001 정찰"
+      ],
+      [
+       "technique",
+       "REC-0003.02 Gather Spacecraft Communications Information: Commanding Details"
+      ]
+     ]
+    ],
+    [
+     "description",
+     "부하 시작 명령의 형식과 그 명령을 전달하는 소프트웨어 버스 경로를 소스에서 확인한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "41c91bd5-4282-5d31-bef2-df808ff9de89",
+    "30": "de3fcdd5-40a8-50af-ba89-40bb5c2e9b0c",
+    "60": "0817a231-1928-57c5-bafd-46c590060177",
+    "90": "4de4e65a-1493-5e03-a898-295ac6fc41c9",
+    "120": "0d6a627f-5dbd-5b2d-b519-540d13a0bbef",
+    "150": "3b178b95-8f8f-52b9-b1e7-03760a3924e5",
+    "180": "ed46bc06-e85c-52e8-b9ed-85af9c2b942e",
+    "210": "60566887-bb58-5597-8480-da1cdbe83565",
+    "240": "52f38136-7e4d-51f9-bf14-19155617a7e1",
+    "270": "ff0123fc-e59f-5899-8563-01a7e2687974",
+    "300": "ce431422-05cc-5c04-8fec-06b06575ec9b",
+    "330": "601e3859-f485-534c-b5b2-b77986276355"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "ff79eb2c-329f-5810-ae6a-30d1dc18a6bb",
+   "properties": [
+    [
+     "name",
+     "텔레메트리 후보 준비"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0002 자원 개발"
+      ],
+      [
+       "technique",
+       null
+      ]
+     ]
+    ],
+    [
+     "description",
+     "탑재 부하 모듈과 트리거, 출력 제한 오버레이를 정상 조건과 구분해 빌드한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "55323c8f-53ab-5625-b624-c83b25d26d4e",
+    "30": "da118e0c-1205-5f6b-be9e-c12ae46508c3",
+    "60": "b807b6bf-fc90-51da-a70f-8eb2e17b5948",
+    "90": "97e7a04d-1308-56db-b3ef-199d48bc39d9",
+    "120": "7c55ebf0-039a-517e-a864-15808bb0bf50",
+    "150": "f9a50e86-4dc2-5dcd-897a-5b2be3765a9a",
+    "180": "0d5fae50-021f-5986-a746-111f13ebebbf",
+    "210": "633f30bc-ff3c-5477-9d07-5e47090de89c",
+    "240": "95cdb37e-b213-5e9d-9298-15ab638a857b",
+    "270": "e051ba22-64b8-5891-9bf5-92b107e5e37f",
+    "300": "495d7cb5-5398-52d9-816d-50f5523ad7c7",
+    "330": "5ebf24ef-6f12-51f3-a55a-972293527f96"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "d362d991-422c-5460-abd8-25741d916a5d",
+   "properties": [
+    [
+     "name",
+     "소프트웨어 공급망"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0003 초기 접근"
+      ],
+      [
+       "technique",
+       "IA-0001.02 Compromise Supply Chain: Software Supply Chain"
+      ]
+     ]
+    ],
+    [
+     "description",
+     "개발·릴리스 권한을 보유했다는 전제에서 변경 모듈이 탑재되는 경로와 시험 범위를 구분한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "fcbac636-c605-50bc-8372-830e5b42700f",
+    "30": "5c081e26-4922-5e06-ab29-37a679dedd78",
+    "60": "193e882c-5c46-548c-9ed6-517ba9221534",
+    "90": "045a55b1-9d82-55de-8a2d-7b11ca9fc9cf",
+    "120": "ebdae2e6-2ace-5836-8c1f-5ff8ee81e8a4",
+    "150": "68945107-16ac-593b-bfa9-6a51455e10a3",
+    "180": "821525c3-7fa6-55db-a575-2ad5d5a8d1df",
+    "210": "b92ce27e-5b6d-52e2-ad81-66b09adc61e6",
+    "240": "e21979f6-8edf-576d-bb82-16e20584b9e6",
+    "270": "613cdc06-0303-5698-98d0-7cd00ee8d86b",
+    "300": "601f79fc-4771-5330-88b7-e3eeaaf71cf0",
+    "330": "bedfb666-e2e8-58ec-8491-3fb23923c4eb"
+   }
+  },
+  {
+   "id": "condition",
+   "instance": "b3d9f391-e299-58a1-a2da-a27b1bf2554f",
+   "properties": [
+    [
+     "description",
+     "승인본과 다른 모듈이 인계 지점을 통과해 비행 소프트웨어에 탑재된다"
+    ],
+    [
+     "orientation",
+     "top-down"
+    ],
+    [
+     "pattern",
+     null
+    ],
+    [
+     "pattern_type",
+     null
+    ],
+    [
+     "pattern_version",
+     null
+    ],
+    [
+     "date",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "bbb77c25-6853-5967-a650-eeceb57b100a",
+    "30": "23d783e6-e318-5ead-9381-41467c00a00b",
+    "60": "7890789e-c02e-5243-a6e3-cc0e6f0e000b",
+    "90": "457d35e0-8710-593c-8224-2a78902b16b5",
+    "120": "be4f42fe-8768-54b6-8759-e96ce8509aa5",
+    "150": "73315a86-f59d-51ad-8ce9-175bd7cd776a",
+    "180": "7036303f-d851-5880-a35b-cb0d90dd51e0",
+    "210": "e40d0d3d-bebd-5496-9366-0d0fc1852a36",
+    "330": "acab831c-4ce0-54df-96a5-407f6cae4360",
+    "branch:True": "2ea0d6d9-bcea-5019-abe0-f108e2f60665",
+    "branch:False": "98808b0b-8137-5a12-bd5f-f869c9366461"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "13798def-888c-52c9-a254-f0612206bab3",
+   "properties": [
+    [
+     "name",
+     "악성 코드"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0004 실행"
+      ],
+      [
+       "technique",
+       "EX-0010 Malicious Code"
+      ]
+     ]
+    ],
+    [
+     "description",
+     "탑재 소프트웨어에 조건부 동작을 추가하고, 그 코드가 비행 프로세스에서 실행됐는지 확인한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "f0a1fcb8-ae42-53e6-adcf-e54687485d09",
+    "30": "cf253511-2ed5-5297-8881-dd4a9119e8f6",
+    "60": "3e227fb2-f8c7-587d-b893-5157a8815f38",
+    "90": "947ced75-5829-5b72-be90-05269ec5d33d",
+    "120": "92e781c5-827d-5041-99d1-4bcaa52fa35e",
+    "150": "fdaeb3a6-c7a5-5c01-a720-5733a2e50835",
+    "180": "b706f4a4-ca7f-5d75-bed0-1245e0ae81e0",
+    "210": "bc7a76bf-ab0a-504f-9fd2-f58fda11e049",
+    "240": "72bb92d5-257b-5497-9429-34f3bde5b582",
+    "270": "9d218478-eec3-5215-a85a-b89d6f4e93df",
+    "300": "ab4b8e18-cd29-514d-9e7f-c024ba068e33",
+    "330": "8d81cf52-e188-52c5-87e8-ea1f3b43f993"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "2ac1e22c-9be6-5d93-9506-3e0aa21f6391",
+   "properties": [
+    [
+     "name",
+     "PNT 지오펜싱"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0004 실행"
+      ],
+      [
+       "technique",
+       "EX-0002 Position, Navigation, and Timing (PNT) Geofencing"
+      ]
+     ]
+    ],
+    [
+     "description",
+     "탑재 트리거가 NAV 위치로 계산한 지상국 앙각을 조건으로 부하를 시작한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "be048e22-0b84-5f36-bc2f-844b3e5f2558",
+    "30": "55d26b28-d057-5293-914c-c56e6322abcf",
+    "60": "8623033f-360d-54d6-9e5e-213f4b4df7d1",
+    "90": "6e74c96b-401f-594a-bf4a-b292e4a6f394",
+    "120": "3797690c-7406-5142-9fc7-5f198ce9f43d",
+    "150": "94833b4e-5e4f-51d5-a1cd-96436e6c1ccc",
+    "180": "3781534c-100d-533a-9007-ef6f1b8c68f3",
+    "210": "659bd36a-3b82-55ea-abd8-399de09e8f3c",
+    "240": "46b25125-cea9-5f66-8249-4c961364322a",
+    "270": "328a7df0-b060-5eb0-994c-99fd36f262fc",
+    "300": "86b9cadc-b56d-5ae3-91b5-30a05f3611d9",
+    "330": "bc39c771-4ea0-54c2-8c7b-54532c6cdb59"
+   }
+  },
+  {
+   "id": "condition",
+   "instance": "45621e4c-7e5d-5b0c-9da2-a01f3645a62d",
+   "properties": [
+    [
+     "description",
+     "지상국 앙각이 8° 이상이다"
+    ],
+    [
+     "orientation",
+     "top-down"
+    ],
+    [
+     "pattern",
+     null
+    ],
+    [
+     "pattern_type",
+     null
+    ],
+    [
+     "pattern_version",
+     null
+    ],
+    [
+     "date",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "b762525d-e813-58ca-a95b-5548589a9bb2",
+    "30": "bf644264-953e-533b-9de9-ee221765c6db",
+    "60": "6de92c7a-27c8-503f-813a-757b58a12fe7",
+    "90": "8d6573fa-3ae0-545b-a5f2-ff156cb5c8b1",
+    "120": "746e5495-6361-51ab-a5ac-2a6e7a9ae578",
+    "150": "1d308dee-8c9b-5f1b-b5d6-b8ae90ef2e6c",
+    "180": "8bd83a35-5492-5221-8c21-7b13053dd93d",
+    "210": "a264cf21-494a-50a1-ac2e-e5dae34486d4",
+    "330": "69892acc-d0a0-54c7-a2a3-1d5a487f698a",
+    "branch:True": "533a1454-685a-5b7a-97d6-456afbff617e",
+    "branch:False": "0e2e5223-a418-554c-bd8a-8ca8274180eb"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "8a041268-74ff-5d63-a4c8-4fbc80aecd5d",
+   "properties": [
+    [
+     "name",
+     "텔레메트리 플러딩"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0004 실행"
+      ],
+      [
+       "technique",
+       "EX-0013.01 Flooding: Valid Commands"
+      ]
+     ]
+    ],
+    [
+     "description",
+     "탑재 앱이 정상 형식의 HK 텔레메트리를 반복 송신해 같은 경로의 파일 데이터 수신량이 감소한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "362fee96-f734-593a-8d38-6a33903fe9bd",
+    "30": "804f99a2-1228-5715-a7a9-f9208eca92a7",
+    "60": "03fa2f27-1483-54a4-87b4-d12d877ea7fe",
+    "90": "3fb6f3aa-b362-5389-89c6-fdcf389b7598",
+    "120": "d5f7e597-a883-5db4-aefd-7eea699ddb51",
+    "150": "85505c18-4524-5b1c-a92f-03b53ae5661a",
+    "180": "db51b216-0a9f-52f2-a2f1-0258ac7a2e68",
+    "210": "f58f1707-3251-53e7-8f20-c6d00e473b67",
+    "240": "387303ce-9a80-51d1-bd30-f754b8aa34a4",
+    "270": "f7d86719-e023-56ec-9a86-32f30b0f0578",
+    "300": "e5a47dd5-06f3-5a05-b4b8-3d6b19fb818c",
+    "330": "d6009bfb-cc72-566e-8401-9ec58e3c1b52"
+   }
+  },
+  {
+   "id": "action",
+   "instance": "f955ceaa-a41b-5979-988b-063edbc33af1",
+   "properties": [
+    [
+     "name",
+     "자원 경합"
+    ],
+    [
+     "ttp",
+     [
+      [
+       "tactic",
+       "ST0009 영향"
+      ],
+      [
+       "technique",
+       "IMP-0013 Resource Exhaustion or Contention"
+      ]
+     ]
+    ],
+    [
+     "description",
+     "HK 버스트가 파일 데이터와 같은 SB·TO 자원을 사용할 때 수신되지 않은 파일 바이트를 측정한다."
+    ],
+    [
+     "confidence",
+     null
+    ],
+    [
+     "execution_start",
+     null
+    ],
+    [
+     "execution_end",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "1c18ac52-138e-5170-87b0-f036d3298a40",
+    "30": "cd921c1e-83b8-58f0-b02a-d9711e45a4e4",
+    "60": "6dedd1f6-bdfe-5309-a061-cb19b8c9e77e",
+    "90": "f4be85aa-9919-57c9-b8a3-b76ef517d819",
+    "120": "10af8d4b-9ee7-56ae-99d1-f69a2a77b7e7",
+    "150": "cd512f96-d6e7-560d-8200-cd419c55960a",
+    "180": "3c3cb867-5274-59ed-84f0-1bfd9a397237",
+    "210": "74c20f1b-f0f4-5ef9-99a8-521d189738de",
+    "240": "7694e589-e336-52b2-8374-1be34d44b68a",
+    "270": "2390fbc7-c67e-54f6-b4d7-9ac076aa39ba",
+    "300": "84416ea5-0adc-5ed6-85cd-d2f35cdd08a5",
+    "330": "3c712507-3dd4-5721-ad35-3af97be009e6"
+   }
+  },
+  {
+   "id": "condition",
+   "instance": "a04a7323-11bb-5779-a5ab-4a9a0e4ffa1c",
+   "properties": [
+    [
+     "description",
+     "파일 수신율이 정상 조건의 100 %에서 평균 16.2 %로 감소한다(초당 약 1,000건)"
+    ],
+    [
+     "orientation",
+     "top-down"
+    ],
+    [
+     "pattern",
+     null
+    ],
+    [
+     "pattern_type",
+     null
+    ],
+    [
+     "pattern_version",
+     null
+    ],
+    [
+     "date",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "1ed8b0a7-fec4-5f48-8859-f957852cc741",
+    "30": "84fbe888-355d-5d5d-941f-b89c30f16c1a",
+    "60": "670c66f4-15e4-58c9-ab21-8741a1699959",
+    "90": "40592624-f70d-5307-b618-63434a8c104e",
+    "120": "e846dfc7-c3a3-591d-b25f-385efa39c7be",
+    "150": "47228804-8277-53e9-955c-987999b52196",
+    "180": "3a844c9f-90b1-56a5-a95c-e0c10c9ecad6",
+    "210": "06ce45ba-fdea-5496-8a6c-1779fcb1450d",
+    "330": "171e79b5-6a0a-5f6b-a239-2b349da1c6e1",
+    "branch:True": "9613c592-49fc-54e9-afa7-07aaff675d0a",
+    "branch:False": "afd22f70-548c-5784-98b9-dd4862d1bde3"
+   }
+  },
+  {
+   "id": "asset",
+   "instance": "8f451350-e292-5f95-b8ac-4ec31cc66128",
+   "properties": [
+    [
+     "name",
+     "배포본"
+    ],
+    [
+     "description",
+     "개발기관이 시험과 운용에 인계하는 비행 소프트웨어 배포본"
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "d0b035a4-7a50-5583-86f1-4a546a117292",
+    "30": "85b3c40b-3f23-5441-b39e-38d289df79c9",
+    "60": "e8ba2e2d-803a-59b6-bb06-8cbade06ebcc",
+    "90": "7c4ace42-51f9-554c-8b1c-7744e0300003",
+    "120": "7d641b4d-9a13-5ca7-bfb6-810a2a73dcd8",
+    "150": "f1fb8a11-9494-59ba-9cfa-fb79938fe7d5",
+    "180": "8063b247-3b12-5853-85e9-e4985fc4a52d",
+    "210": "210c3170-19f5-5e17-9618-1850485207b8",
+    "240": "1cf1969e-f17f-5142-8cb1-99ebfb5db1bd",
+    "270": "fd2204a1-1af7-50c8-96c2-91fdef54a79a",
+    "300": "1be0e0e8-13cc-5102-9bdf-bb635e6971dc",
+    "330": "f1406ca2-1299-5207-9f4c-56c1698490c5"
+   }
+  },
+  {
+   "id": "detection",
+   "instance": "c039202f-6fcd-5df0-a21f-f639f149e748",
+   "properties": [
+    [
+     "name",
+     "대조 지점 A · 배포본 불일치(DT&E)"
+    ],
+    [
+     "detection_id",
+     "A"
+    ],
+    [
+     "description",
+     "빌드의 식별자와 해시값을 승인본과 대조한다"
+    ],
+    [
+     "system",
+     "빌드 서버, AIT 시험 입력, 운용 인수"
+    ],
+    [
+     "log_sources",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "a72672ee-d0c2-5b68-8745-60afd0f5479d",
+    "30": "6fed3175-2832-5d65-afb6-feb11ce2a3a3",
+    "60": "d5260826-3463-5697-814d-93da3d0d0c9f",
+    "90": "06065019-71c6-50d5-a5e3-82f19701fd40",
+    "120": "e46eef0f-6d43-59c9-8604-9249f9c73f7b",
+    "150": "c1c1b9eb-e589-566b-b478-2152fcd8152b",
+    "180": "dfe1c291-6f7f-5db9-a688-b03e02a171bd",
+    "210": "27fc512e-b82d-5edf-be99-37f6e3771f68",
+    "240": "5f02a4cb-9810-5a9d-b661-67c80fb770fc",
+    "270": "aef0d6e6-2ad5-5c34-a0da-7985ea2c32d5",
+    "300": "b0cd98cb-7514-52e4-87cb-23e0aae7a80f",
+    "330": "cdd1d465-2096-5b3a-bfc8-1cf97db0a046"
+   }
+  },
+  {
+   "id": "asset",
+   "instance": "645eb322-7759-5e7c-bccf-b0fa93e7e761",
+   "properties": [
+    [
+     "name",
+     "비행 소프트웨어(cFS)"
+    ],
+    [
+     "description",
+     "NOS3 위성에서 실행되는 탑재 소프트웨어"
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "9e29915b-46a1-574e-b5e1-8a5e5bf30034",
+    "30": "f5266e2b-6c00-5c67-ab9b-0fc4f9b80128",
+    "60": "6234252f-c76d-52eb-be75-e9a251797295",
+    "90": "825eb2df-d29b-5160-afc0-4dc0d715d4d4",
+    "120": "14631038-9ae6-5430-a8f4-8534ed779306",
+    "150": "fea9340b-b652-5479-bd95-67c44c7e1842",
+    "180": "2bd661c8-e8ab-5600-8fc0-9e1f004459f7",
+    "210": "47d93180-74a2-584c-9b20-f75a237ac13a",
+    "240": "c157c8a2-be83-5a98-b203-52c0c3b9bc44",
+    "270": "48c39f0a-de5e-514b-9c78-43a92e0643dd",
+    "300": "8d44bbe6-74e7-5558-97b6-3320d5cbc4f8",
+    "330": "cdcfd276-82e7-58bc-9375-7a00f726fa48"
+   }
+  },
+  {
+   "id": "asset",
+   "instance": "2daf5ec2-6544-5f29-a334-a56ffe8f7262",
+   "properties": [
+    [
+     "name",
+     "소프트웨어 버스(SB) · 텔레메트리 출력(TO)"
+    ],
+    [
+     "description",
+     "상태 보고와 파일 데이터가 함께 사용하는 하향 경로"
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "dc848499-758b-5838-b1d9-98ade48a101d",
+    "30": "8b03ae21-2c82-5075-b0ef-6925eb722632",
+    "60": "44f0974e-c17b-5f06-8fac-d10b8b2adddf",
+    "90": "a2b3f585-4100-5e08-a006-03be61e14b2c",
+    "120": "d61c4ab6-1654-54ee-a282-700946d6abb3",
+    "150": "9226ddf8-c21c-58be-acd8-8f8dcbd291e0",
+    "180": "b319d84c-9715-500e-a8b4-43abb8fa1647",
+    "210": "b0bdbd10-e5c3-5918-b948-d01902245e54",
+    "240": "7579816c-7f2c-526b-92eb-4a315ed862fd",
+    "270": "0e4476d8-1bd2-51db-bd18-fb6296486903",
+    "300": "b4031a1e-3df8-55f3-ab43-3417819a2868",
+    "330": "317da1f6-7ef0-5a49-8267-5fe1ba6c3b14"
+   }
+  },
+  {
+   "id": "detection",
+   "instance": "ac87bb09-d1fe-514a-ae5e-9c76fe878b41",
+   "properties": [
+    [
+     "name",
+     "임무 영향 평가(OT&E)"
+    ],
+    [
+     "detection_id",
+     "OT&E"
+    ],
+    [
+     "description",
+     "파일 수신율을 운용 요구조건(정상 조건의 수신율)과 비교한다"
+    ],
+    [
+     "system",
+     "지상 수신 기록"
+    ],
+    [
+     "log_sources",
+     null
+    ],
+    [
+     "tags",
+     null
+    ]
+   ],
+   "anchors": {
+    "0": "8f598cb1-867d-5b07-b448-7a2dd3f880ae",
+    "30": "5241052d-483f-58cb-9d9c-2b3d15e62e77",
+    "60": "9da9e22d-d5b6-5869-bf20-a2e5802ac5d9",
+    "90": "3d907e9e-685e-5bc9-921c-41b54c00fc07",
+    "120": "854c75e8-cabe-53bf-a1d7-c3047a746bcc",
+    "150": "13d685a6-bd44-5937-81bf-fb3c53061a37",
+    "180": "360c9ef6-5307-5157-afdd-4c787388bef6",
+    "210": "a2fe073a-263a-5ae2-b3fb-4741df2aeca0",
+    "240": "130bdaf7-44d7-5a3b-a0cd-41fd78190fa0",
+    "270": "fdc2717a-c9c2-57b1-a54c-e2ebb71998b0",
+    "300": "86a1b9d9-9a36-5b16-920b-4800a30b0f4b",
+    "330": "9bb2ed09-5faf-5d51-985c-8fae4a7c6422"
+   }
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "5774b1b2-714a-5420-a355-062c8dfb77bc",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "8082b482-b917-5ed2-beb1-ff2f9c0c68b4",
+   "target": "0458768f-e1e7-500e-bb56-6b7c210f2388",
+   "handles": [
+    "68792551-38d6-5980-866e-b24675096b86"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "276138a2-8dfa-5b5e-ab14-3c009807db45",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "ea09c6de-6b61-53b2-bc61-bc8534dd73fe",
+   "target": "d0058edd-f198-5302-8c41-f80486a03561",
+   "handles": [
+    "1e615772-3cd7-5a3f-90da-08830167a2aa"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "7ea6378b-3607-585c-84f9-c49f95e17179",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "11555af7-3a90-5203-94f2-c1851365f4e1",
+   "target": "d0f1c0e4-d78e-546f-8230-0d12f2534749",
+   "handles": [
+    "9bb18635-f3ac-5d1e-ae9c-6ca31db176d7"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "994e5853-cea6-5e38-8150-37ba2fd526d0",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "dc5f699a-ff66-5f46-ae13-239ca3f29515",
+   "target": "54bd1eba-93ab-5618-ad25-3b4b31d80208",
+   "handles": [
+    "18826be7-2a24-5945-992b-efebb5e028a0"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "8190c976-74ad-5a98-88da-32d7343d8e24",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "83f1ad04-84e3-5db5-8fc2-44a5325852d4",
+   "target": "597acc9b-215e-5501-a5c9-1f7cbdb5c8fe",
+   "handles": [
+    "5160c04a-fdb3-586c-ae29-63b4564ade87"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "2fc8b283-411a-54db-98a7-3eff0fb973be",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "5b7b8c67-b836-5a0d-8276-37ebf1078e61",
+   "target": "a1b1e48e-68e2-533e-a9e4-c8c1c1f38a4e",
+   "handles": [
+    "6ae6c1cd-7908-5015-a122-dd39eef0897f"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "6db6a5be-b742-5e37-b488-c241889a7760",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "31801028-63ee-59f5-9f78-31f680fa21b1",
+   "target": "12e75331-9ce7-5c0a-a960-9f5090dddc82",
+   "handles": [
+    "5ba59fa8-9706-500e-bcf5-f93df09dfd02"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "892f6069-afb2-5a35-9231-3e32b4194bb7",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "3e806f50-56a5-50c9-a3af-e684f0220059",
+   "target": "06996bf7-db7f-541f-9a5b-13ba7e54e50f",
+   "handles": [
+    "b697c72a-d03d-5aa2-a1e5-8c49eaa7f566"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "35aff534-2ba8-54ed-9bda-737e5a373861",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "dfc0e17e-8848-5672-a1a7-110dff45c041",
+   "target": "a2674aa4-27bf-57be-86c9-d200e025f564",
+   "handles": [
+    "a4496d7e-d6cb-5f14-92c2-57b8f7e8f672"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "2ad46940-72c4-518e-9c6f-d98f5b999737",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "4667c2d2-2d02-5f00-a23a-2287ccfea958",
+   "target": "89b1d11e-a72b-5a54-ab37-4a4915d10bc3",
+   "handles": [
+    "dedd0866-3e8f-52b4-b007-0508a67b7fe2"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "c64648f5-e3b5-5973-a798-aa84edbde8ef",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "d16ab8dc-d61f-554a-b98a-ae3d66fe3f42",
+   "target": "37b75b11-ef9e-5e7c-a28c-78cecc208855",
+   "handles": [
+    "2931de22-8531-55ba-9662-9d261cd9d428"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "82f2b15a-d0d4-556d-bb0e-068a23945a3e",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "d323922a-e91f-51ad-8c23-f3a237ecb6ca",
+   "target": "6c682aa8-4dcc-5c3d-a7b1-cbcde1d025eb",
+   "handles": [
+    "33e10782-6967-5e87-878f-11f1305d9029"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "a6fa7e00-6003-5f2f-b133-246adf643c79",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "e5b6ce07-7ea3-54d9-b084-4e103b216d4e",
+   "target": "3c74bb2e-d9fd-518a-8218-51fd1183811e",
+   "handles": [
+    "8eb7c1fb-ea0d-5ecd-a812-f31e9ebdc935"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "20d7e6de-3a24-5424-bcf8-a91ec3e4c9d4",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "c6920346-8430-5175-943a-eb569124b442",
+   "target": "a07e3eec-fac7-5d74-b037-2bb2a1d31f56",
+   "handles": [
+    "fa36e726-eaf1-5b21-928e-ec44bb5d514d"
+   ]
+  },
+  {
+   "id": "dynamic_line",
+   "instance": "ad658fc3-f096-5d78-be84-ac3d6cbaff24",
+   "properties": [
+    [
+     "confidence",
+     null
+    ],
+    [
+     "relationship_type",
+     null
+    ]
+   ],
+   "source": "3e4e9f0b-1cef-50c3-a162-be4be5ae4973",
+   "target": "a6abb340-6f87-5791-aec7-c50c5525f44b",
+   "handles": [
+    "36f50fe1-010b-5295-a327-343c605bbea6"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "bb710ef5-1091-594d-9922-47c9fc8d3840",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "931aa200-086e-581a-9cfd-53dbe2c6246e",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "fb978d27-4a18-5fad-affe-dd503ff1d7d6",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "1aef71f3-1778-5a1e-a71c-ede55df1e592",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "bc107842-d719-5854-9bf5-2bfe20213fef",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "b4421d9b-bc64-5ed9-8135-8431947983ce",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "8160e43a-4b3c-5c34-96bc-2b5c1b0051d2",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "59bec16b-6631-5afb-b2da-59a8a4f20d42",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "5843f945-3d76-576c-b79a-b5b2e30d4c0d",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7841b5c3-f1fb-5784-ad20-64ce2c36bde1",
+   "latches": [
+    "8082b482-b917-5ed2-beb1-ff2f9c0c68b4"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "6d627ffc-9325-5fc2-a80c-f89af4b7bf05",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "679f655a-9b16-5843-9c9f-6360de759a2f",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "41c91bd5-4282-5d31-bef2-df808ff9de89",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "de3fcdd5-40a8-50af-ba89-40bb5c2e9b0c",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "0817a231-1928-57c5-bafd-46c590060177",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "4de4e65a-1493-5e03-a898-295ac6fc41c9",
+   "latches": [
+    "0458768f-e1e7-500e-bb56-6b7c210f2388"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "0d6a627f-5dbd-5b2d-b519-540d13a0bbef",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "3b178b95-8f8f-52b9-b1e7-03760a3924e5",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "ed46bc06-e85c-52e8-b9ed-85af9c2b942e",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "60566887-bb58-5597-8480-da1cdbe83565",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "52f38136-7e4d-51f9-bf14-19155617a7e1",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "ff0123fc-e59f-5899-8563-01a7e2687974",
+   "latches": [
+    "ea09c6de-6b61-53b2-bc61-bc8534dd73fe"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "ce431422-05cc-5c04-8fec-06b06575ec9b",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "601e3859-f485-534c-b5b2-b77986276355",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "55323c8f-53ab-5625-b624-c83b25d26d4e",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "da118e0c-1205-5f6b-be9e-c12ae46508c3",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "b807b6bf-fc90-51da-a70f-8eb2e17b5948",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "97e7a04d-1308-56db-b3ef-199d48bc39d9",
+   "latches": [
+    "d0058edd-f198-5302-8c41-f80486a03561"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7c55ebf0-039a-517e-a864-15808bb0bf50",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "f9a50e86-4dc2-5dcd-897a-5b2be3765a9a",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "0d5fae50-021f-5986-a746-111f13ebebbf",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "633f30bc-ff3c-5477-9d07-5e47090de89c",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "95cdb37e-b213-5e9d-9298-15ab638a857b",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "e051ba22-64b8-5891-9bf5-92b107e5e37f",
+   "latches": [
+    "11555af7-3a90-5203-94f2-c1851365f4e1"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "495d7cb5-5398-52d9-816d-50f5523ad7c7",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "5ebf24ef-6f12-51f3-a55a-972293527f96",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "fcbac636-c605-50bc-8372-830e5b42700f",
+   "latches": [
+    "d16ab8dc-d61f-554a-b98a-ae3d66fe3f42"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "5c081e26-4922-5e06-ab29-37a679dedd78",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "193e882c-5c46-548c-9ed6-517ba9221534",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "045a55b1-9d82-55de-8a2d-7b11ca9fc9cf",
+   "latches": [
+    "d0f1c0e4-d78e-546f-8230-0d12f2534749"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "ebdae2e6-2ace-5836-8c1f-5ff8ee81e8a4",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "68945107-16ac-593b-bfa9-6a51455e10a3",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "821525c3-7fa6-55db-a575-2ad5d5a8d1df",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "b92ce27e-5b6d-52e2-ad81-66b09adc61e6",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "e21979f6-8edf-576d-bb82-16e20584b9e6",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "613cdc06-0303-5698-98d0-7cd00ee8d86b",
+   "latches": [
+    "dc5f699a-ff66-5f46-ae13-239ca3f29515"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "601f79fc-4771-5330-88b7-e3eeaaf71cf0",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "bedfb666-e2e8-58ec-8491-3fb23923c4eb",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "bbb77c25-6853-5967-a650-eeceb57b100a",
+   "latches": [
+    "6c682aa8-4dcc-5c3d-a7b1-cbcde1d025eb"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "23d783e6-e318-5ead-9381-41467c00a00b",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7890789e-c02e-5243-a6e3-cc0e6f0e000b",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "457d35e0-8710-593c-8224-2a78902b16b5",
+   "latches": [
+    "54bd1eba-93ab-5618-ad25-3b4b31d80208"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "be4f42fe-8768-54b6-8759-e96ce8509aa5",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "73315a86-f59d-51ad-8ce9-175bd7cd776a",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "7036303f-d851-5880-a35b-cb0d90dd51e0",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "e40d0d3d-bebd-5496-9366-0d0fc1852a36",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "acab831c-4ce0-54df-96a5-407f6cae4360",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "2ea0d6d9-bcea-5019-abe0-f108e2f60665",
+   "latches": [
+    "83f1ad04-84e3-5db5-8fc2-44a5325852d4"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "98808b0b-8137-5a12-bd5f-f869c9366461",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "f0a1fcb8-ae42-53e6-adcf-e54687485d09",
+   "latches": [
+    "e5b6ce07-7ea3-54d9-b084-4e103b216d4e"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "cf253511-2ed5-5297-8881-dd4a9119e8f6",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "3e227fb2-f8c7-587d-b893-5157a8815f38",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "947ced75-5829-5b72-be90-05269ec5d33d",
+   "latches": [
+    "597acc9b-215e-5501-a5c9-1f7cbdb5c8fe"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "92e781c5-827d-5041-99d1-4bcaa52fa35e",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "fdaeb3a6-c7a5-5c01-a720-5733a2e50835",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "b706f4a4-ca7f-5d75-bed0-1245e0ae81e0",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "bc7a76bf-ab0a-504f-9fd2-f58fda11e049",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "72bb92d5-257b-5497-9429-34f3bde5b582",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "9d218478-eec3-5215-a85a-b89d6f4e93df",
+   "latches": [
+    "5b7b8c67-b836-5a0d-8276-37ebf1078e61"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "ab4b8e18-cd29-514d-9e7f-c024ba068e33",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "8d81cf52-e188-52c5-87e8-ea1f3b43f993",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "be048e22-0b84-5f36-bc2f-844b3e5f2558",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "55d26b28-d057-5293-914c-c56e6322abcf",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "8623033f-360d-54d6-9e5e-213f4b4df7d1",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "6e74c96b-401f-594a-bf4a-b292e4a6f394",
+   "latches": [
+    "a1b1e48e-68e2-533e-a9e4-c8c1c1f38a4e"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "3797690c-7406-5142-9fc7-5f198ce9f43d",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "94833b4e-5e4f-51d5-a1cd-96436e6c1ccc",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "3781534c-100d-533a-9007-ef6f1b8c68f3",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "659bd36a-3b82-55ea-abd8-399de09e8f3c",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "46b25125-cea9-5f66-8249-4c961364322a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "328a7df0-b060-5eb0-994c-99fd36f262fc",
+   "latches": [
+    "31801028-63ee-59f5-9f78-31f680fa21b1"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "86b9cadc-b56d-5ae3-91b5-30a05f3611d9",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "bc39c771-4ea0-54c2-8c7b-54532c6cdb59",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "b762525d-e813-58ca-a95b-5548589a9bb2",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "bf644264-953e-533b-9de9-ee221765c6db",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "6de92c7a-27c8-503f-813a-757b58a12fe7",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "8d6573fa-3ae0-545b-a5f2-ff156cb5c8b1",
+   "latches": [
+    "12e75331-9ce7-5c0a-a960-9f5090dddc82"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "746e5495-6361-51ab-a5ac-2a6e7a9ae578",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "1d308dee-8c9b-5f1b-b5d6-b8ae90ef2e6c",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "8bd83a35-5492-5221-8c21-7b13053dd93d",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "a264cf21-494a-50a1-ac2e-e5dae34486d4",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "69892acc-d0a0-54c7-a2a3-1d5a487f698a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "533a1454-685a-5b7a-97d6-456afbff617e",
+   "latches": [
+    "3e806f50-56a5-50c9-a3af-e684f0220059"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "0e2e5223-a418-554c-bd8a-8ca8274180eb",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "362fee96-f734-593a-8d38-6a33903fe9bd",
+   "latches": [
+    "c6920346-8430-5175-943a-eb569124b442"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "804f99a2-1228-5715-a7a9-f9208eca92a7",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "03fa2f27-1483-54a4-87b4-d12d877ea7fe",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "3fb6f3aa-b362-5389-89c6-fdcf389b7598",
+   "latches": [
+    "06996bf7-db7f-541f-9a5b-13ba7e54e50f"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "d5f7e597-a883-5db4-aefd-7eea699ddb51",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "85505c18-4524-5b1c-a92f-03b53ae5661a",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "db51b216-0a9f-52f2-a2f1-0258ac7a2e68",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "f58f1707-3251-53e7-8f20-c6d00e473b67",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "387303ce-9a80-51d1-bd30-f754b8aa34a4",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "f7d86719-e023-56ec-9a86-32f30b0f0578",
+   "latches": [
+    "dfc0e17e-8848-5672-a1a7-110dff45c041"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "e5a47dd5-06f3-5a05-b4b8-3d6b19fb818c",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "d6009bfb-cc72-566e-8401-9ec58e3c1b52",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "1c18ac52-138e-5170-87b0-f036d3298a40",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "cd921c1e-83b8-58f0-b02a-d9711e45a4e4",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "6dedd1f6-bdfe-5309-a061-cb19b8c9e77e",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "f4be85aa-9919-57c9-b8a3-b76ef517d819",
+   "latches": [
+    "a2674aa4-27bf-57be-86c9-d200e025f564"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "10af8d4b-9ee7-56ae-99d1-f69a2a77b7e7",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "cd512f96-d6e7-560d-8200-cd419c55960a",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "3c3cb867-5274-59ed-84f0-1bfd9a397237",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "74c20f1b-f0f4-5ef9-99a8-521d189738de",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7694e589-e336-52b2-8374-1be34d44b68a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "2390fbc7-c67e-54f6-b4d7-9ac076aa39ba",
+   "latches": [
+    "4667c2d2-2d02-5f00-a23a-2287ccfea958"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "84416ea5-0adc-5ed6-85cd-d2f35cdd08a5",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "3c712507-3dd4-5721-ad35-3af97be009e6",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "1ed8b0a7-fec4-5f48-8859-f957852cc741",
+   "latches": [
+    "a6abb340-6f87-5791-aec7-c50c5525f44b"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "84fbe888-355d-5d5d-941f-b89c30f16c1a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "670c66f4-15e4-58c9-ab21-8741a1699959",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "40592624-f70d-5307-b618-63434a8c104e",
+   "latches": [
+    "89b1d11e-a72b-5a54-ab37-4a4915d10bc3"
+   ]
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "e846dfc7-c3a3-591d-b25f-385efa39c7be",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "47228804-8277-53e9-955c-987999b52196",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "3a844c9f-90b1-56a5-a95c-e0c10c9ecad6",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "06ce45ba-fdea-5496-8a6c-1779fcb1450d",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "171e79b5-6a0a-5f6b-a239-2b349da1c6e1",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "9613c592-49fc-54e9-afa7-07aaff675d0a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "afd22f70-548c-5784-98b9-dd4862d1bde3",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "d0b035a4-7a50-5583-86f1-4a546a117292",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "85b3c40b-3f23-5441-b39e-38d289df79c9",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "e8ba2e2d-803a-59b6-bb06-8cbade06ebcc",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7c4ace42-51f9-554c-8b1c-7744e0300003",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7d641b4d-9a13-5ca7-bfb6-810a2a73dcd8",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "f1fb8a11-9494-59ba-9cfa-fb79938fe7d5",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "8063b247-3b12-5853-85e9-e4985fc4a52d",
+   "latches": [
+    "37b75b11-ef9e-5e7c-a28c-78cecc208855"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "210c3170-19f5-5e17-9618-1850485207b8",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "1cf1969e-f17f-5142-8cb1-99ebfb5db1bd",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "fd2204a1-1af7-50c8-96c2-91fdef54a79a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "1be0e0e8-13cc-5102-9bdf-bb635e6971dc",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "f1406ca2-1299-5207-9f4c-56c1698490c5",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "a72672ee-d0c2-5b68-8745-60afd0f5479d",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "6fed3175-2832-5d65-afb6-feb11ce2a3a3",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "d5260826-3463-5697-814d-93da3d0d0c9f",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "06065019-71c6-50d5-a5e3-82f19701fd40",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "e46eef0f-6d43-59c9-8604-9249f9c73f7b",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "c1c1b9eb-e589-566b-b478-2152fcd8152b",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "dfe1c291-6f7f-5db9-a688-b03e02a171bd",
+   "latches": [
+    "d323922a-e91f-51ad-8c23-f3a237ecb6ca"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "27fc512e-b82d-5edf-be99-37f6e3771f68",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "5f02a4cb-9810-5a9d-b661-67c80fb770fc",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "aef0d6e6-2ad5-5c34-a0da-7985ea2c32d5",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "b0cd98cb-7514-52e4-87cb-23e0aae7a80f",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "cdd1d465-2096-5b3a-bfc8-1cf97db0a046",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "9e29915b-46a1-574e-b5e1-8a5e5bf30034",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "f5266e2b-6c00-5c67-ab9b-0fc4f9b80128",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "6234252f-c76d-52eb-be75-e9a251797295",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "825eb2df-d29b-5160-afc0-4dc0d715d4d4",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "14631038-9ae6-5430-a8f4-8534ed779306",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "fea9340b-b652-5479-bd95-67c44c7e1842",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "2bd661c8-e8ab-5600-8fc0-9e1f004459f7",
+   "latches": [
+    "3c74bb2e-d9fd-518a-8218-51fd1183811e"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "47d93180-74a2-584c-9b20-f75a237ac13a",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "c157c8a2-be83-5a98-b203-52c0c3b9bc44",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "48c39f0a-de5e-514b-9c78-43a92e0643dd",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "8d44bbe6-74e7-5558-97b6-3320d5cbc4f8",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "cdcfd276-82e7-58bc-9375-7a00f726fa48",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "dc848499-758b-5838-b1d9-98ade48a101d",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "8b03ae21-2c82-5075-b0ef-6925eb722632",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "44f0974e-c17b-5f06-8fac-d10b8b2adddf",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "a2b3f585-4100-5e08-a006-03be61e14b2c",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "d61c4ab6-1654-54ee-a282-700946d6abb3",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "9226ddf8-c21c-58be-acd8-8f8dcbd291e0",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "b319d84c-9715-500e-a8b4-43abb8fa1647",
+   "latches": [
+    "a07e3eec-fac7-5d74-b037-2bb2a1d31f56"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "b0bdbd10-e5c3-5918-b948-d01902245e54",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "7579816c-7f2c-526b-92eb-4a315ed862fd",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "0e4476d8-1bd2-51db-bd18-fb6296486903",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "b4031a1e-3df8-55f3-ab43-3417819a2868",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "317da1f6-7ef0-5a49-8267-5fe1ba6c3b14",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "8f598cb1-867d-5b07-b448-7a2dd3f880ae",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "5241052d-483f-58cb-9d9c-2b3d15e62e77",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "9da9e22d-d5b6-5869-bf20-a2e5802ac5d9",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "3d907e9e-685e-5bc9-921c-41b54c00fc07",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "854c75e8-cabe-53bf-a1d7-c3047a746bcc",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "13d685a6-bd44-5937-81bf-fb3c53061a37",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "360c9ef6-5307-5157-afdd-4c787388bef6",
+   "latches": [
+    "3e4e9f0b-1cef-50c3-a162-be4be5ae4973"
+   ]
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "a2fe073a-263a-5ae2-b3fb-4741df2aeca0",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "130bdaf7-44d7-5a3b-a0cd-41fd78190fa0",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "fdc2717a-c9c2-57b1-a54c-e2ebb71998b0",
+   "latches": []
+  },
+  {
+   "id": "vertical_anchor",
+   "instance": "86a1b9d9-9a36-5b16-920b-4800a30b0f4b",
+   "latches": []
+  },
+  {
+   "id": "horizontal_anchor",
+   "instance": "9bb2ed09-5faf-5d51-985c-8fae4a7c6422",
+   "latches": []
+  },
+  {
+   "id": "generic_latch",
+   "instance": "8082b482-b917-5ed2-beb1-ff2f9c0c68b4"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "0458768f-e1e7-500e-bb56-6b7c210f2388"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "ea09c6de-6b61-53b2-bc61-bc8534dd73fe"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "d0058edd-f198-5302-8c41-f80486a03561"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "11555af7-3a90-5203-94f2-c1851365f4e1"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "d0f1c0e4-d78e-546f-8230-0d12f2534749"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "dc5f699a-ff66-5f46-ae13-239ca3f29515"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "54bd1eba-93ab-5618-ad25-3b4b31d80208"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "83f1ad04-84e3-5db5-8fc2-44a5325852d4"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "597acc9b-215e-5501-a5c9-1f7cbdb5c8fe"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "5b7b8c67-b836-5a0d-8276-37ebf1078e61"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "a1b1e48e-68e2-533e-a9e4-c8c1c1f38a4e"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "31801028-63ee-59f5-9f78-31f680fa21b1"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "12e75331-9ce7-5c0a-a960-9f5090dddc82"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "3e806f50-56a5-50c9-a3af-e684f0220059"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "06996bf7-db7f-541f-9a5b-13ba7e54e50f"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "dfc0e17e-8848-5672-a1a7-110dff45c041"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "a2674aa4-27bf-57be-86c9-d200e025f564"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "4667c2d2-2d02-5f00-a23a-2287ccfea958"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "89b1d11e-a72b-5a54-ab37-4a4915d10bc3"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "d16ab8dc-d61f-554a-b98a-ae3d66fe3f42"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "37b75b11-ef9e-5e7c-a28c-78cecc208855"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "d323922a-e91f-51ad-8c23-f3a237ecb6ca"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "6c682aa8-4dcc-5c3d-a7b1-cbcde1d025eb"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "e5b6ce07-7ea3-54d9-b084-4e103b216d4e"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "3c74bb2e-d9fd-518a-8218-51fd1183811e"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "c6920346-8430-5175-943a-eb569124b442"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "a07e3eec-fac7-5d74-b037-2bb2a1d31f56"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "3e4e9f0b-1cef-50c3-a162-be4be5ae4973"
+  },
+  {
+   "id": "generic_latch",
+   "instance": "a6abb340-6f87-5791-aec7-c50c5525f44b"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "68792551-38d6-5980-866e-b24675096b86"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "1e615772-3cd7-5a3f-90da-08830167a2aa"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "9bb18635-f3ac-5d1e-ae9c-6ca31db176d7"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "18826be7-2a24-5945-992b-efebb5e028a0"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "5160c04a-fdb3-586c-ae29-63b4564ade87"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "6ae6c1cd-7908-5015-a122-dd39eef0897f"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "5ba59fa8-9706-500e-bcf5-f93df09dfd02"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "b697c72a-d03d-5aa2-a1e5-8c49eaa7f566"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "a4496d7e-d6cb-5f14-92c2-57b8f7e8f672"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "dedd0866-3e8f-52b4-b007-0508a67b7fe2"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "2931de22-8531-55ba-9662-9d261cd9d428"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "33e10782-6967-5e87-878f-11f1305d9029"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "8eb7c1fb-ea0d-5ecd-a812-f31e9ebdc935"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "fa36e726-eaf1-5b21-928e-ec44bb5d514d"
+  },
+  {
+   "id": "generic_handle",
+   "instance": "36f50fe1-010b-5295-a327-343c605bbea6"
+  }
+ ],
+ "layout": {
+  "2a7443cf-af9f-592b-bf85-54a7266163f6": [
+   0,
+   0
+  ],
+  "55376aff-b187-5a20-a9db-e6fe4ad4e057": [
+   0,
+   330
+  ],
+  "ff79eb2c-329f-5810-ae6a-30d1dc18a6bb": [
+   0,
+   690
+  ],
+  "d362d991-422c-5460-abd8-25741d916a5d": [
+   0,
+   1020
+  ],
+  "b3d9f391-e299-58a1-a2da-a27b1bf2554f": [
+   0,
+   1340
+  ],
+  "13798def-888c-52c9-a254-f0612206bab3": [
+   0,
+   1640
+  ],
+  "2ac1e22c-9be6-5d93-9506-3e0aa21f6391": [
+   0,
+   1980
+  ],
+  "45621e4c-7e5d-5b0c-9da2-a01f3645a62d": [
+   0,
+   2300
+  ],
+  "8a041268-74ff-5d63-a4c8-4fbc80aecd5d": [
+   0,
+   2590
+  ],
+  "f955ceaa-a41b-5979-988b-063edbc33af1": [
+   0,
+   2940
+  ],
+  "a04a7323-11bb-5779-a5ab-4a9a0e4ffa1c": [
+   0,
+   3260
+  ],
+  "8f451350-e292-5f95-b8ac-4ec31cc66128": [
+   520,
+   1020
+  ],
+  "c039202f-6fcd-5df0-a21f-f639f149e748": [
+   520,
+   1340
+  ],
+  "645eb322-7759-5e7c-bccf-b0fa93e7e761": [
+   520,
+   1640
+  ],
+  "2daf5ec2-6544-5f29-a334-a56ffe8f7262": [
+   520,
+   2590
+  ],
+  "ac87bb09-d1fe-514a-ae5e-9c76fe878b41": [
+   520,
+   3260
+  ]
+ },
+ "camera": {
+  "x": 260,
+  "y": 1630,
+  "k": 0.28
+ }
+}

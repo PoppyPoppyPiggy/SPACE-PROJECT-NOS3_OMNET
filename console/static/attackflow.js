@@ -1,82 +1,145 @@
-// 시나리오 탭의 Attack Flow: Attack Flow Builder 파일(.afb)로 만든 대표 시나리오의 흐름을 빌더가 내보낸 그림으로 표시한다.
-// 그림은 빌더의 File › Save as Image로 내보낸 것이다(밝은 바탕, 어두운 바탕). 화면의 테마에 맞는 그림을 싣는다.
-// 그림 아래에는 행위마다 위키 문서로 가는 링크를 전술 순서로 적는다(서버가 빌더 파일에서 읽은 행위: /api/attack-flow).
+// 시나리오 탭의 공격 흐름: Attack Flow Builder 파일(.afb)로 만든 시나리오별 흐름을 논문 그림의 형식으로 그린다.
+// 흐름은 시나리오마다 하나다(시나리오 1 자세 제어, 시나리오 2 데이터 전달). 여럿이면 시나리오 묶음 맨 위의 선택 줄(#scn-bar)에서 고른다.
+// 고른 시나리오는 이 칸(공격 흐름)과 아래 임무 영향 평가 칸(app.js, onPick)에 함께 적용한다.
+// 차트: 전술마다 가로 칸을 두고, 가운데 열에 행위와 조건을 흐름의 차례대로, 오른쪽 열에 그 조건을 점검하는 상자를 놓는다.
+//   DT&E의 대조 지점 A는 현재 불일치 판정을, OT&E의 임무 영향 평가는 측정 기록의 판정 표지를 붙인다. 흐름의 끝 조건이 결과 상태다.
+//   자산 상자는 싣지 않는다(논문 그림과 같다). 상자의 글은 모두 서버가 빌더 파일에서 읽은 것이다(/api/attack-flow).
 // 공격 절차는 파일에도 화면에도 없다.
-import { el, api, withToken } from "./dom.js";
+import { el, api, withToken, loadPref, savePref } from "./dom.js";
 
 const BUILDER = "https://center-for-threat-informed-defense.github.io/attack-flow/ui/";
 // 대조 지점 상자(번호 A·B)가 가리키는 불일치 판정: /api/ivv의 mismatch 열쇠
 const CHECK_KEY = { A: "dt", B: "ot" };
 const CHECK_TONE = { "일치": "ok", "불일치": "diff" };
-const ZOOM_STEP = 1.25, ZOOM_MIN = 0.2, ZOOM_MAX = 2;
+const MAIN = new Set(["action", "condition", "operator"]);   // 가운데 열에 놓는 상자
 
 let FLOWS = null;       // 받은 흐름 목록(한 번 받는다)
-let picked = "";        // 고른 흐름의 id
-let CTX = { openWiki: () => {}, openCheck: () => {}, mismatch: () => null };
+let picked = loadPref("dt_scn") || "";   // 고른 흐름(시나리오)의 id. 브라우저에 기억한다
+let CTX = { openWiki: () => {}, openCheck: () => {}, mismatch: () => null, onPick: () => {}, verdict: () => "" };
 
-// ctx: { openWiki(page), openCheck(key), mismatch() → /api/ivv의 mismatch | null }
+// ctx: { openWiki(page), openCheck(key), mismatch() → /api/ivv의 mismatch | null, onPick(흐름의 id): 표시한 흐름이 정해질 때,
+//        verdict(흐름의 id) → 임무 영향 평가 상자에 붙일 판정 표지(측정 기록의 것) | "" }
 export function setFlowCtx(ctx) {
   CTX = { ...CTX, ...ctx };
 }
 
 const fileUrl = (name) => withToken(`/api/attack-flow/${encodeURIComponent(name)}`);
-const isLight = () => document.documentElement.dataset.theme === "light";
-// 화면 테마에 맞는 빌더 그림. 어두운 바탕 그림이 없으면 밝은 바탕 그림을 쓴다
-const shot = (flow) => (isLight() ? flow.files.png : flow.files.png_dark || flow.files.png) || "";
+const byPos = (a, b) => a.y - b.y || a.x - b.x;
 
-// ------------------------------------------------------------------ 크게 보기
-// 그림을 창 가득 띄우고 확대·축소한다. 끌어서 옮기고, Ctrl+휠이나 단추로 확대한다. Esc로 닫는다
-function openZoom(flow) {
-  const img = el("img", { class: "af-zoom-img", src: fileUrl(shot(flow)), alt: flow.name, draggable: "false" });
-  const pane = el("div", { class: "af-zoom-pane" }, img);
-  let scale = 1;
-  const pct = el("span", { class: "af-zoom-pct" });
-  const apply = (next, cx, cy) => {
-    const s = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
-    if (!img.naturalWidth) return;
-    // 가리킨 점(없으면 가운데)이 제자리에 있게 스크롤을 옮긴다
-    const px = cx ?? pane.clientWidth / 2, py = cy ?? pane.clientHeight / 2;
-    const fx = (pane.scrollLeft + px) / (img.naturalWidth * scale), fy = (pane.scrollTop + py) / (img.naturalHeight * scale);
-    scale = s;
-    img.style.width = `${img.naturalWidth * s}px`;
-    pane.scrollLeft = fx * img.naturalWidth * s - px;
-    pane.scrollTop = fy * img.naturalHeight * s - py;
-    pct.textContent = `${Math.round(s * 100)} %`;
-  };
-  const fit = () => {
-    scale = 1;
-    apply(Math.min(1, (pane.clientWidth - 24) / img.naturalWidth));
-    pane.scrollTop = 0;
-  };
-  const close = () => { box.remove(); document.removeEventListener("keydown", onKey, true); };
-  const onKey = (e) => {
-    if (e.key === "Escape") { e.stopPropagation(); close(); }
-    else if (e.key === "+" || e.key === "=") apply(scale * ZOOM_STEP);
-    else if (e.key === "-") apply(scale / ZOOM_STEP);
-  };
-  const btn = (text, title, fn) => el("button", { class: "small", type: "button", title, onclick: fn }, text);
-  const shut = btn("닫기", "Esc", close);
-  const box = el("div", { class: "af-zoom", role: "dialog", "aria-modal": "true", "aria-label": `${flow.name} 크게 보기` },
-    el("header", {}, el("b", {}, flow.name),
-      el("span", { class: "af-zoom-tools" }, pct, btn("맞춤", "창 폭에 맞춘다", fit), btn("100 %", "빌더가 내보낸 크기", () => apply(1)),
-        btn("+", "확대", () => apply(scale * ZOOM_STEP)), btn("−", "축소", () => apply(scale / ZOOM_STEP)), shut)),
-    pane);
-  pane.addEventListener("wheel", (e) => {
-    if (!e.ctrlKey && !e.metaKey) return;   // 휠만 돌리면 스크롤한다
-    e.preventDefault();
-    const r = pane.getBoundingClientRect();
-    apply(scale * (e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP), e.clientX - r.left, e.clientY - r.top);
-  }, { passive: false });
-  let drag = null;
-  pane.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, l: pane.scrollLeft, t: pane.scrollTop }; pane.setPointerCapture(e.pointerId); pane.classList.add("grab"); });
-  pane.addEventListener("pointermove", (e) => { if (drag) { pane.scrollLeft = drag.l - (e.clientX - drag.x); pane.scrollTop = drag.t - (e.clientY - drag.y); } });
-  const drop = () => { drag = null; pane.classList.remove("grab"); };
-  pane.addEventListener("pointerup", drop);
-  pane.addEventListener("pointercancel", drop);
-  document.addEventListener("keydown", onKey, true);
-  document.body.append(box);
-  if (img.complete && img.naturalWidth) fit(); else img.addEventListener("load", fit, { once: true });
-  shut.focus();
+// ------------------------------------------------------------------ 흐름 차트
+// 가운데 열의 차례: 연결을 따라 첫 상자부터 끝까지 간다. 따라가지 못한 상자는 세로 좌표의 차례로 뒤에 붙인다
+function mainOrder(flow) {
+  const main = flow.nodes.filter((n) => MAIN.has(n.kind)), byId = new Map(main.map((n) => [n.id, n]));
+  const next = new Map(), entered = new Set();
+  for (const l of flow.links) {
+    if (!byId.has(l.src) || !byId.has(l.dst)) continue;
+    entered.add(l.dst);
+    if (!next.has(l.src)) next.set(l.src, l.dst);
+  }
+  const order = [], seen = new Set();
+  for (let n = main.filter((x) => !entered.has(x.id)).sort(byPos)[0]; n && !seen.has(n.id); n = byId.get(next.get(n.id))) {
+    order.push(n);
+    seen.add(n.id);
+  }
+  return order.concat(main.filter((n) => !seen.has(n.id)).sort(byPos));
+}
+
+// 전술 칸: 행위는 그 전술의 칸에, 조건은 앞 행위의 칸에 든다. 전술이 바뀔 때마다 새 칸이다
+function laneSplit(order) {
+  const lanes = [];
+  for (const n of order) {
+    let lane = lanes[lanes.length - 1];
+    if (n.kind === "action") {
+      const key = n.tactic_id || n.tactic || "";
+      if (lane && lane.key === null) Object.assign(lane, { key, id: n.tactic_id || "", name: n.tactic || "" });   // 조건으로 시작한 흐름의 첫 칸
+      else if (!lane || lane.key !== key) lanes.push(lane = { key, id: n.tactic_id || "", name: n.tactic || "", nodes: [] });
+    } else if (!lane) {
+      lanes.push(lane = { key: null, id: "", name: "", nodes: [] });
+    }
+    lane.nodes.push(n);
+  }
+  return lanes;
+}
+
+// 점검 상자(빌더의 detection)가 가리키는 가운데 열의 상자: 점검 → 조건으로 이은 선(거꾸로 이었어도 받는다)
+function checkTargets(flow, ids) {
+  const at = new Map();
+  for (const c of flow.nodes.filter((n) => n.kind === "detection")) {
+    const l = flow.links.find((x) => (x.src === c.id && ids.has(x.dst)) || (x.dst === c.id && ids.has(x.src)));
+    if (!l) continue;
+    const target = l.src === c.id ? l.dst : l.src;
+    if (!at.has(target)) at.set(target, []);
+    at.get(target).push(c);
+  }
+  return at;
+}
+
+// 끝 괄호를 둘째 줄로 내린다: "자세오차가 … 유지된다(30° 편향에서 …)" → ["자세오차가 … 유지된다", "30° 편향에서 …"]
+function splitTail(text) {
+  const m = String(text).match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  return m ? [m[1], m[2]] : [String(text), ""];
+}
+
+// 가운데 열의 상자. 행위는 이름과 SPARTA 기법 번호이고, 위키 문서가 있으면 누르면 그 문서를 연다
+function mainBox(n, end) {
+  if (n.kind === "action") {
+    const body = [el("b", {}, n.name), n.technique_id ? el("small", { ...(n.technique ? { title: n.technique } : {}) }, n.technique_id) : ""];
+    return n.page
+      ? el("button", { class: "fc-box act", type: "button", title: n.text ? `${n.text}\n(위키 문서로 이동)` : "위키 문서로 이동", onclick: () => CTX.openWiki(n.page) }, ...body)
+      : el("div", { class: "fc-box act", ...(n.text ? { title: n.text } : {}) }, ...body);
+  }
+  if (end) {
+    const [lead, tail] = splitTail(n.name);
+    return el("div", { class: "fc-box cond end" }, el("b", {}, lead), tail ? el("small", {}, tail) : "");
+  }
+  return el("div", { class: `fc-box ${n.kind === "operator" ? "op" : "cond"}` }, n.name);
+}
+
+// 오른쪽 열의 점검 상자: 시험평가 단계(이름 끝 괄호)와 이름, 설명. 번호가 A·B인 상자 = 대조 지점: 현재 불일치 판정을 표지와 낱말로 붙이고,
+// 누르면 대조 지점 카드로 간다. 그 밖의 상자 = OT&E의 임무 영향 평가: 측정 기록의 판정 표지를 붙인다
+function checkBox(n, flowId) {
+  const stage = (n.name.match(/\(([^()]+)\)\s*$/) || [])[1] || "";
+  const label = n.name.replace(/^대조 지점 [A-Z] · /, "").replace(/\s*\([^()]+\)\s*$/, "");
+  const name = el("span", {}, stage ? el("b", {}, stage) : "", stage ? " " : "", label);
+  const text = n.text ? el("small", {}, n.text) : "";
+  const key = CHECK_KEY[n.ident];
+  if (key) {
+    const word = ((CTX.mismatch() || {})[key] || {}).label || "확인 안 됨", tone = CHECK_TONE[word] || "off";
+    return el("button", { class: "fc-check", type: "button", title: "대조 지점 카드로 이동", onclick: () => CTX.openCheck(key) },
+      el("span", { class: `vm-pin still ${tone}`, "data-check": key, title: `대조 지점 ${n.ident}` }, el("i", {}, n.ident)),
+      el("span", { class: "fc-check-head" }, name, el("span", { class: `m-v ${tone}`, "data-check-word": key }, word)), text);
+  }
+  return el("div", { class: "fc-check" }, el("span", { class: "fc-check-head" }, name, CTX.verdict(flowId) || ""), text);
+}
+
+// 차트 한 장: 칸마다 띠(전술 칸 전체 폭) → 전술 이름 → 가운데 상자 → 점검 상자. 칸과 상자의 행 번호를 직접 적는다
+function chart(flow) {
+  const order = mainOrder(flow);
+  if (!order.length) return el("p", { class: "m-note" }, "빌더 파일에 행위와 조건이 없다.");
+  const at = checkTargets(flow, new Set(order.map((n) => n.id))), lanes = laneSplit(order);
+  const last = order[order.length - 1], endId = last.kind === "condition" ? last.id : "";
+  const bands = [], cells = [];
+  let row = 1, k = 0;
+  lanes.forEach((lane, li) => {
+    const span = lane.nodes.length, rows = `grid-row: ${row} / span ${span}`;
+    bands.push(el("div", { class: `fc-band${li % 2 ? " alt" : ""}`, style: rows }));
+    cells.push(el("div", { class: "fc-lane", style: rows }, el("b", {}, lane.name || lane.id), lane.id && lane.name ? el("small", {}, lane.id) : ""));
+    lane.nodes.forEach((n, i) => {
+      const edge = `${i === 0 ? " top" : ""}${i === span - 1 ? " bottom" : ""}`;
+      cells.push(el("div", { class: `fc-cell${edge}${k === 0 ? " first" : ""}${k === order.length - 1 ? " last" : ""}`, style: `grid-row: ${row + i}` },
+        mainBox(n, n.id === endId)));
+      const checks = at.get(n.id) || [];
+      if (checks.length) cells.push(el("div", { class: `fc-side${edge}`, style: `grid-row: ${row + i}` }, ...checks.map((c) => checkBox(c, flow.id))));
+      k += 1;
+    });
+    row += span;
+  });
+  return el("div", { class: "fc", role: "group", "aria-label": `${flow.name} 공격 흐름` }, ...bands, ...cells);
+}
+
+function legend() {
+  const item = (cls, text) => el("span", {}, el("i", { class: cls, "aria-hidden": "true" }), text);
+  return el("div", { class: "fc-legend" }, item("act", "행위"), item("cond", "조건"), item("end", "결과 상태"), item("check", "점검"), item("dash", "조건 점검"));
 }
 
 // ------------------------------------------------------------------ 탭 안의 칸
@@ -84,57 +147,49 @@ function fileLinks(flow) {
   const f = flow.files || {};
   const link = (name, text, tip) => el("a", { class: "af-file", href: fileUrl(name), title: tip, download: name }, text);
   return el("div", { class: "af-files" },
-    shot(flow) ? el("button", { class: "af-file", type: "button", onclick: () => openZoom(flow) }, "크게 보기") : "",
     f.afb ? link(f.afb, "빌더 파일(.afb)", "Attack Flow Builder의 File › Open File로 연다") : "",
     f.stix ? link(f.stix, "STIX 묶음(.json)", "빌더의 Export STIX File로 내보낸 Attack Flow STIX 2.1 묶음") : "",
     el("a", { class: "af-file ext", href: BUILDER, target: "_blank", rel: "noopener noreferrer", title: "MITRE CTID의 Attack Flow Builder(외부 사이트)" }, "Attack Flow Builder 열기"));
 }
 
-// 행위를 흐름의 순서(위에서 아래, 왼쪽에서 오른쪽)로 전술마다 묶어 위키 문서로 잇는다
-function actionLinks(flow) {
-  const acts = flow.nodes.filter((n) => n.kind === "action").sort((a, b) => a.y - b.y || a.x - b.x);
-  const groups = new Map();
-  for (const n of acts) {
-    const t = n.tactic || n.tactic_id || "";
-    if (!groups.has(t)) groups.set(t, []);
-    groups.get(t).push(n);
+// 시나리오 선택 줄(#scn-bar): 시나리오 묶음의 맨 위에 붙어 있다. 고르면 공격 흐름과 임무 영향 평가가 그 시나리오의 것으로 바뀐다.
+// 흐름이 하나뿐이거나 선택 줄이 없는 화면이면 false(칸의 머리가 옛 방식으로 단추나 이름을 싣는다)
+function bar(flow) {
+  const box = document.getElementById("scn-bar");
+  if (!box) return false;
+  if (FLOWS.length < 2) { box.hidden = true; box.replaceChildren(); return false; }
+  box.replaceChildren(el("div", { class: "m-seg", role: "group", "aria-label": "시나리오 선택" }, ...FLOWS.map((x) => el("button", { type: "button",
+    class: x.id === flow.id ? "on" : "", "aria-pressed": String(x.id === flow.id), onclick: () => pick(x.id) }, x.name))));
+  box.hidden = false;
+  return true;
+}
+
+// 시나리오를 바꾼다. 임무 영향 평가 칸을 읽던 중이면 그 칸의 머리가 제자리에 있게 스크롤을 맞춘다(차트의 높이가 시나리오마다 다르다)
+function pick(id) {
+  const tab = document.getElementById("tab-judge"), below = document.getElementById("attack-impact");
+  const before = tab && below && !below.hidden ? below.getBoundingClientRect().top : null;
+  const reading = before !== null && before < tab.getBoundingClientRect().bottom - 80;
+  picked = id;
+  savePref("dt_scn", id);
+  draw();
+  if (reading) tab.scrollTop += below.getBoundingClientRect().top - before;
+}
+
+// 선택 줄이 있으면 칸의 제목만 적는다. 없으면 흐름이 여럿일 때 제목 옆에 시나리오 단추를 두고, 하나면 그 흐름의 이름을 제목으로 쓴다
+function head(flow, hasBar) {
+  if (hasBar) return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "공격 흐름"));
+  if (FLOWS.length > 1) {
+    return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "시나리오별 공격 흐름"),
+      el("div", { class: "m-seg", role: "group", "aria-label": "시나리오 선택" }, ...FLOWS.map((x) => el("button", { type: "button",
+        class: x.id === flow.id ? "on" : "", "aria-pressed": String(x.id === flow.id), onclick: () => pick(x.id) }, x.name))));
   }
-  if (!groups.size) return "";
-  return el("dl", { class: "af-steps", "aria-label": "행위와 위키 문서" }, ...[...groups].flatMap(([t, list]) => [
-    el("dt", { ...(list[0].tactic_id ? { title: list[0].tactic_id } : {}) }, t),
-    el("dd", {}, ...list.map((n) => el("span", { class: "af-step" },
-      n.page ? el("button", { class: "link m-link", type: "button", ...(n.text ? { title: n.text } : {}), onclick: () => CTX.openWiki(n.page) }, n.name) : n.name,
-      n.technique_id ? el("code", { title: n.technique || "" }, n.technique_id) : ""))),
-  ]));
-}
-
-// 흐름에 놓인 대조 지점(빌더의 detection 상자 가운데 번호가 A·B인 것): 현재 불일치 판정과 카드로 가는 단추
-function checkLine(flow) {
-  const checks = flow.nodes.filter((n) => CHECK_KEY[n.ident]);
-  if (!checks.length) return "";
-  return el("div", { class: "af-checks" }, ...checks.map((n) => el("button", { class: "af-check", type: "button", onclick: () => CTX.openCheck(CHECK_KEY[n.ident]) },
-    el("span", { class: "vm-pin still off", "data-check": CHECK_KEY[n.ident] }, el("i", {}, n.ident)),
-    el("span", {}, n.name.replace(/^대조 지점 [AB] · /, "")), el("span", { class: "m-v off", "data-check-word": CHECK_KEY[n.ident] }, "확인 안 됨"))));
-}
-
-function build(flow) {
   const [lead, ...rest] = flow.name.split(": ");
-  const title = rest.length ? [lead, el("small", {}, rest.join(": "))] : [flow.name];
-  const many = FLOWS.length > 1
-    ? el("select", { class: "m-select", "aria-label": "시나리오 선택", onchange: (e) => { picked = e.target.value; draw(); } },
-      ...FLOWS.map((x) => el("option", { value: x.id, ...(x.id === flow.id ? { selected: "" } : {}) }, x.name))) : "";
-  if (flow.error) return [el("h3", { id: "scn-flow-h" }, flow.name), el("p", { class: "m-note" }, `빌더 파일을 읽지 못했다(${flow.error}).`)];
-  const png = shot(flow);
-  return [
-    el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, ...title), many),
-    flow.description ? el("p", { class: "af-desc" }, flow.description) : "",
-    fileLinks(flow),
-    png ? el("button", { class: "af-shot", type: "button", title: "크게 보기", onclick: () => openZoom(flow) },
-      el("img", { src: fileUrl(png), alt: `${flow.name}. Attack Flow Builder가 내보낸 그림`, loading: "lazy" }))
-      : el("p", { class: "m-note" }, "빌더가 내보낸 그림이 없다. 빌더에서 File › Save as Image로 내보내 같은 폴더에 둔다."),
-    checkLine(flow),
-    actionLinks(flow),
-  ];
+  return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, ...(rest.length ? [lead, el("small", {}, rest.join(": "))] : [flow.name])));
+}
+
+function build(flow, hasBar) {
+  if (flow.error) return [head(flow, hasBar), el("p", { class: "m-note" }, `빌더 파일을 읽지 못했다(${flow.error}).`)];
+  return [head(flow, hasBar), flow.description ? el("p", { class: "af-desc" }, flow.description) : "", chart(flow), legend(), fileLinks(flow)];
 }
 
 function draw() {
@@ -142,17 +197,15 @@ function draw() {
   if (!sec || !FLOWS) return;
   const flow = FLOWS.find((f) => f.id === picked) || FLOWS[0];
   if (!flow) { sec.hidden = true; return; }
-  sec.replaceChildren(...build(flow));
+  sec.replaceChildren(...build(flow, bar(flow)));
   sec.hidden = false;
-  sec.dataset.theme = isLight() ? "light" : "dark";
-  markFlowChecks();
+  CTX.onPick(flow.id);
 }
 
-// 대조 지점의 표지와 낱말을 현재 불일치 판정에 맞춘다. 테마가 바뀌었으면 그림을 바꿔 싣는다
+// 대조 지점의 표지와 낱말을 현재 불일치 판정에 맞춘다
 export function markFlowChecks() {
   const sec = document.getElementById("scn-flow");
   if (!sec || sec.hidden) return;
-  if (sec.dataset.theme && sec.dataset.theme !== (isLight() ? "light" : "dark")) { draw(); return; }
   const mm = CTX.mismatch();
   for (const pin of sec.querySelectorAll(".vm-pin[data-check]")) {
     const label = ((mm || {})[pin.dataset.check] || {}).label || "확인 안 됨";
@@ -187,10 +240,27 @@ export async function showAttackFlow() {
   else markFlowChecks();
 }
 
-// 첫 흐름(대표 시나리오)의 행위가 가리키는 위키 문서 이름들. 아직 받지 않았으면 빈 집합
+// ------------------------------------------------------------------ 다른 화면이 쓰는 것(셸 탭의 공격자 자리)
+// 받은 흐름(아직 받지 않았으면 빈 목록), 고른 흐름의 id(없으면 첫 흐름), 고르기(시나리오 탭의 선택과 같다), 차트와 범례
+export const flowList = () => FLOWS || [];
+export function pickedFlow() {
+  const list = flowList();
+  return (list.find((f) => f.id === picked) || list[0] || {}).id || "";
+}
+export function pickFlow(id) {
+  picked = id;
+  savePref("dt_scn", id);
+  if (document.querySelector("#scn-flow .af-head")) draw();   // 시나리오 탭이 그려져 있으면 같은 시나리오로 맞춘다
+  else CTX.onPick(id);
+}
+export function flowChart(flowId) {
+  const flow = flowList().find((f) => f.id === flowId);
+  return flow && !flow.error ? el("div", { class: "fc-wrap" }, chart(flow), legend()) : null;
+}
+
+// 흐름들의 행위가 가리키는 위키 문서 이름들(모든 시나리오의 합). 아직 받지 않았으면 빈 집합
 export function flowPagesNow() {
-  const flow = FLOWS && FLOWS[0];
-  return new Set(flow ? flow.nodes.map((n) => n.page).filter(Boolean) : []);
+  return new Set((FLOWS || []).flatMap((flow) => flow.nodes.map((n) => n.page).filter(Boolean)));
 }
 
 export async function flowPages() {

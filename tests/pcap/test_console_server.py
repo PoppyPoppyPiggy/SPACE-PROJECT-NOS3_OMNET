@@ -835,7 +835,7 @@ def test_read_settings_is_not_blocked_by_a_running_test(tmp_path, monkeypatch):
 def test_read_settings_route_is_registered_on_the_token_guarded_app():
     src = (REPO / "console" / "server.py").read_text(encoding="utf-8")
     assert 'web.post("/api/ivv/read-settings", app_state.ivv_read_settings)' in src
-    assert "web.Application(middlewares=[app_state.auth])" in src          # 모든 길이 같은 토큰 검사를 거친다
+    assert "web.Application(middlewares=[app_state.auth]" in src           # 모든 길이 같은 토큰 검사를 거친다(client_max_size 등 다른 인자는 와도 된다)
 
 
 def test_state_offers_read_settings_and_fills_ot_box_from_last_reading(tmp_path):

@@ -9,8 +9,8 @@ import { renderNos3Tab, rememberNos3 } from "./nos3tab.js";
 import { loadData, openDb, setDataNodes, setDataCtx } from "./datatab.js";
 import { renderJudge, sentence, setJudgeFocus } from "./judge.js";
 import { SCENARIOS, OPS_SCENARIOS, SCENARIO_INDEX, COMPROMISES, scenarioUrl } from "./scenarios.js";
-import { impactBars } from "./impact.js";
-import { showAttackFlow, markFlowChecks, setFlowCtx, flowPages, flowPagesNow } from "./attackflow.js";
+import { impactPlot, impactRead } from "./impact.js";
+import { showAttackFlow, markFlowChecks, setFlowCtx, flowPages, flowPagesNow, flowList, pickedFlow, pickFlow, flowChart } from "./attackflow.js";
 import { renderSeat, renderLast, renderMore, renderFeed, renderAssume, seatClass, seatStages } from "./seat.js";
 import { initWiki, openWiki, openImpact, setWikiCtx, refreshWikiObs, leaveWiki, wikiPages, wikiTactics } from "./wiki.js";
 
@@ -596,28 +596,141 @@ function renderFlows() {
 }
 
 // 시나리오 탭 '임무 영향 평가(측정 기록)' 칸: 비행 소프트웨어 시나리오에서 측정한 임무 성능의 변화(console/static/scenarios.js).
-// 한 항목 = 상태 말 + 한 문장 + 조건별 막대(허용 기준선 포함). 이 실행의 관측이 아니라 기록이다. 처음 한 번만 그린다.
+// 시나리오 묶음에서 고른 시나리오의 것만 표시한다(시나리오 1 · 2를 나눈다). 흐름을 받지 못했으면 전부 표시한다.
+// 한 항목 = 그 시나리오의 영향성 지표의 원형 계기(console/static/impact.js) + 상태 말 + 읽은 값 + 한 문장. 이 실행의 관측이 아니라 기록이다.
+let IMPACT_FLOW = "";   // 시나리오 묶음에서 고른 흐름(시나리오)의 id
+function markImpactFlow(id) {
+  if (!id || id === IMPACT_FLOW) return;
+  IMPACT_FLOW = id;
+  renderAttackImpact();
+}
+
+// 사용자가 올린 결과 워크북(/api/impact). 있으면 저장된 기록 대신 그 측정값과 세기별 값, 요구사항 점검을 표시한다.
+let IMPACT_IMPORT = null;
+// 가져온 결과가 있으면 그 측정값을 시나리오에 얹는다(지표·읽은 값·세기별 표). 없으면 저장된 기록(scenarios.js).
+function impactScenarios() {
+  if (!IMPACT_IMPORT || !IMPACT_IMPORT.by_page) return SCENARIOS;
+  return SCENARIOS.map((s) => {
+    const m = IMPACT_IMPORT.by_page[s.page];
+    return m ? { ...s, conditions: m.conditions, impact: m.impact || s.impact, rows: m.rows } : s;
+  });
+}
+
+// 세기별 측정값 표(가져온 결과에만 있다). 첫 행이 열 이름, 첫 칸이 조건이다.
+function impactRowsTable(rows) {
+  const [head, ...body] = rows;
+  return el("table", { class: "ai-rows" },
+    el("thead", {}, el("tr", {}, ...head.map((h, i) => el("th", { class: i ? "num" : "cond" }, h)))),
+    el("tbody", {}, ...body.map((r) => el("tr", {}, ...r.map((c, i) => el(i ? "td" : "th", { class: i ? "num" : "cond" }, c))))));
+}
+
 function renderAttackImpact() {
   const box = $("#attack-impact-list"), sec = $("#attack-impact");
   if (!box || !sec || !SCENARIOS.length) return;
-  box.replaceChildren(...SCENARIOS.map((s) => {
+  const all = impactScenarios(), mine = all.filter((s) => s.flow === IMPACT_FLOW);
+  const shown = mine.length ? mine : all;   // 고른 시나리오의 것만. 고른 것이 없으면(흐름을 받지 못했으면) 전부
+  // 시나리오를 나눠 표시할 때는 시나리오 이름이 선택 줄에, 판정 표지가 공격 흐름 차트의 OT&E 점검 상자에 있으므로 항목의 머리(이름과 표지)는 적지 않는다
+  const split = mine.length === 1;
+  box.replaceChildren(...shown.map((s) => {
     const url = scenarioUrl(s.page);
     const more = url
       ? el("a", { class: "ai-more", href: url, target: "_blank", rel: "noopener noreferrer", onclick: (e) => { e.preventDefault(); tab("wiki"); openImpact(s.page); } }, "위키 문서 보기")
       : el("span", { class: "ai-more muted", title: `docs/wiki/${s.page}.md` }, "위키 문서");
-    return el("li", { class: "ai-item", ...(s.sparta ? { title: `SPARTA ${s.sparta.join(", ")}` } : {}) },
-      el("div", { class: "ai-head" }, el("b", {}, s.title), s.dimension ? el("span", { class: "ai-dim" }, s.dimension) : "",
-        s.chip ? el("span", { class: "pf-chip FAIL" }, s.chip) : ""),
+    return el("li", { class: "ai-item", ...(s.flow ? { "data-flow": s.flow } : {}), ...(s.sparta ? { title: `SPARTA ${s.sparta.join(", ")}` } : {}) },
+      s.conditions ? impactPlot(s) : "",
+      el("div", { class: "ai-body" },
+        split ? "" : el("div", { class: "ai-head" }, el("b", {}, s.scenario ? `${s.scenario}: ${s.dimension}` : s.title),
+          s.chip ? el("span", { class: "pf-chip FAIL" }, s.chip) : ""),
+        s.conditions ? impactRead(s) : ""),
       el("p", { class: "ai-impact" }, s.impact),
-      s.conditions ? impactBars(s) : "",
+      s.rows ? impactRowsTable(s.rows) : "",
       more);
   }));
+  renderImpactSource();
+  renderImpactChecks(shown);
   const idx = $("#attack-impact-index"), idxUrl = scenarioUrl(SCENARIO_INDEX);
   if (idx) {
     if (idxUrl) { idx.href = idxUrl; idx.hidden = false; } else idx.hidden = true;
     idx.onclick = (e) => { e.preventDefault(); showWiki(SCENARIO_INDEX); };   // 콘솔 안 위키 탭에서 연다
   }
   sec.hidden = false;
+}
+
+// 가져온 결과의 출처(파일 이름·시각)와 '저장된 기록으로' 단추. 가져온 결과가 없으면 저장된 기록을 쓴다고 알린다.
+function renderImpactSource() {
+  const src = $("#ai-src"), revert = $("#ai-revert");
+  if (src) {
+    src.textContent = IMPACT_IMPORT
+      ? `가져온 결과: ${IMPACT_IMPORT.filename || "워크북"}${IMPACT_IMPORT.generated ? ` · ${IMPACT_IMPORT.generated.replace("T", " ")}` : ""}`
+      : "저장된 기록을 표시 중이다. 결과 워크북을 가져오면 그 측정값으로 바뀐다.";
+  }
+  if (revert) revert.hidden = !IMPACT_IMPORT;
+}
+
+// 요구사항 점검(가져온 결과에만): 표시 중인 시나리오의 항목마다 충족 여부와 한 문장. 저장된 기록을 볼 때는 숨긴다.
+function renderImpactChecks(shown) {
+  const box = $("#ai-checks");
+  if (!box) return;
+  const every = (IMPACT_IMPORT && IMPACT_IMPORT.checks) || [];
+  const pages = new Set(shown.map((s) => s.page));
+  // 항목에 시나리오 문서(page)가 적혀 있으면 표시 중인 시나리오의 것만 고른다(옛 형식의 결과는 전부 표시한다)
+  const checks = every.some((c) => c.page) ? every.filter((c) => pages.has(c.page)) : every;
+  if (!checks.length) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const det = el("details", { class: "ai-checks-fold" },
+    el("summary", {}, `요구사항 ${checks.length}개 중 ${checks.filter((c) => c.ok).length}개 충족`),
+    el("ul", { class: "ai-check-list" }, ...checks.map((c) =>
+      el("li", { class: c.ok ? "ok" : "ng" },
+        el("span", { class: "ai-check-mark", "aria-hidden": "true" }, c.ok ? "✓" : "✗"),
+        el("span", { class: "ai-check-title" }, c.title),
+        el("span", { class: "ai-check-detail" }, c.detail)))));
+  det.open = checks.some((c) => !c.ok);
+  box.replaceChildren(det);
+  box.hidden = false;
+}
+
+// 결과 워크북 가져오기(파일 고르기 → 서버가 읽어 측정값·점검으로). 실행이 아니라 읽기다.
+function setupImpactImport() {
+  const file = $("#ai-file"), revert = $("#ai-revert"), src = $("#ai-src");
+  if (file) {
+    file.onchange = async () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      if (src) src.textContent = `${f.name} 읽는 중…`;
+      try {
+        const buf = await f.arrayBuffer();
+        const r = await fetch(`/api/impact/import?name=${encodeURIComponent(f.name)}`,
+          { method: "POST", headers: { "X-DT-Token": TOKEN, "Content-Type": "application/octet-stream" }, body: buf });
+        const out = await r.json();
+        if (!out.ok) { if (src) src.textContent = `가져오지 못했다: ${out.error || r.status}`; return; }
+        IMPACT_IMPORT = out;
+        renderAttackImpact();
+      } catch (e) {
+        if (src) src.textContent = `가져오지 못했다: ${e.message}`;
+      } finally {
+        file.value = "";
+      }
+    };
+  }
+  if (revert) {
+    revert.onclick = async () => {
+      try { await fetch("/api/impact/clear", { method: "POST", headers: { "X-DT-Token": TOKEN } }); } catch { /* 저장된 기록으로 되돌린다 */ }
+      IMPACT_IMPORT = null;
+      renderAttackImpact();
+    };
+  }
+}
+
+// 화면을 열 때 서버에 가져온 결과가 남아 있으면 이어서 표시한다.
+async function loadImpactImport() {
+  try {
+    const r = await api("/api/impact");
+    IMPACT_IMPORT = (r && r.import) || null;
+  } catch { IMPACT_IMPORT = null; }
+  renderAttackImpact();
 }
 
 // ------------------------------------------------------------------ 시나리오 탭
@@ -1321,6 +1434,15 @@ function drawSeatFeed() {
   }, 500);
 }
 
+// 셸 아래 칸(대조 지점, DB, 시나리오)을 그린다. 공격자 자리에서 시나리오를 고르면 같은 내용으로 다시 그린다
+let seatMoreArgs = null;
+function drawSeatMore(view, state, handlers) {
+  seatMoreArgs = [view, state, handlers];
+  const more = $("#seat-more"), kids = renderMore(view, state, handlers);
+  more.classList.toggle("hidden", !kids.length);
+  more.replaceChildren(...kids);
+}
+
 async function updateSeat(node, conns) {
   if (node !== SEAT_NODE) return;
   const card = $("#seat-card"), last = $("#seat-last"), more = $("#seat-more");
@@ -1335,7 +1457,7 @@ async function updateSeat(node, conns) {
       const pages = await wikiPages();
       if (pages.length) WIKI_PAGES = pages;   // 받지 못했으면 다음 차례에 다시 받는다
     }
-    await flowPages();   // 대표 시나리오에 든 위키 문서(공격자 자리의 색인이 표시한다). 한 번만 받는다
+    await flowPages();   // 시나리오별 공격 흐름에 든 위키 문서(공격자 자리의 색인이 표시한다). 한 번만 받는다
   } catch (_) { /* 받지 못하면 있던 그대로 둔다 */ return; }
   if (node !== SEAT_NODE) return;
   // 관제 현황의 대조 지점 타일이 이 응답보다 묵었으면 타일도 새로 받는다(같은 화면에서 판정이 서로 다르게 보이지 않게)
@@ -1357,7 +1479,11 @@ async function updateSeat(node, conns) {
     tactics: wikiTactics(), flowPages: flowPagesNow(), db };
   const handlers = { type: (cmd) => typeIntoShell(node, cmd), readSettings: seatReadSettings, openWiki: showWiki,
     openImpact: (page) => { tab("wiki"); openImpact(page); }, openJudge: () => tab("judge"), openCheck, openSeat, name: L,
-    openDb: node.endsWith("-db") ? () => { openDb(node); tab("data"); } : null };
+    openDb: node.endsWith("-db") ? () => { openDb(node); tab("data"); } : null,
+    // 공격자 자리의 시나리오 1 · 2: 흐름 차트(attackflow.js)와 측정 기록(가져온 결과가 있으면 그 값). 시나리오 선택은 시나리오 탭과 같다
+    flows: flowList, pickedFlow, flowChart,
+    pickScenario: (id) => { pickFlow(id); if (seatMoreArgs) { moreKey = ""; drawSeatMore(...seatMoreArgs); } },
+    scenarioRecord: (id) => impactScenarios().find((x) => x.flow === id) || null };
   const k = JSON.stringify([seat, view.status, [...view.stages], open, state.step, state.canRead, state.reading, state.readNote,
     state.mismatch && [state.mismatch.dt.label, state.mismatch.ot.label], operator && ivv.chains, operator && ivv.verdicts && ivv.verdicts.commands]);
   if (k !== seatKey) {
@@ -1365,12 +1491,11 @@ async function updateSeat(node, conns) {
     card.className = seatClass(seat);
     card.replaceChildren(...renderSeat(view, state, handlers));
   }
-  const mk = JSON.stringify([node, state.mismatch, state.canRead, state.reading, state.readNote, state.pages.length, state.flowPages.size, db]);
+  const mk = JSON.stringify([node, state.mismatch, state.canRead, state.reading, state.readNote, state.pages.length, state.flowPages.size, db,
+    pickedFlow(), IMPACT_IMPORT && IMPACT_IMPORT.generated]);
   if (mk !== moreKey) {
     moreKey = mk;
-    const kids = renderMore(view, state, handlers);
-    more.classList.toggle("hidden", !kids.length);
-    more.replaceChildren(...kids);
+    drawSeatMore(view, state, handlers);
   }
   const kids = seat ? renderLast(seat, conns, state.ivv, { openJudge: openJudgeRow, showDrops, connCard, label: L(node) }) : null;
   const lk = JSON.stringify([conns.map((c) => [c.fields, c.first_t, c.last_t]), operator && ivv.chains, operator && ivv.verdicts && ivv.verdicts.commands]);
@@ -2442,6 +2567,9 @@ async function main() {
     openWiki: (page) => showWiki(page),
     openCheck: openCheck,
     mismatch: () => (JUDGE_LAST && JUDGE_LAST.mismatch) || null,
+    onPick: markImpactFlow,
+    // 공격 흐름 차트의 OT&E 점검 상자(임무 영향 평가)에 붙이는 판정 표지: 그 시나리오의 측정 기록의 것
+    verdict: (id) => { const s = impactScenarios().find((x) => x.flow === id); return s && s.chip ? el("span", { class: "pf-chip FAIL" }, s.chip) : ""; },
   });
   setWikiCtx({
     ops: (page) => OPS_SCENARIOS[page] || null,
@@ -2487,6 +2615,8 @@ async function main() {
   $("#policy-fold").open = loadPref("dt_policy") === "1";
   onPolicyToggle(false);
   renderAttackImpact();
+  setupImpactImport();
+  loadImpactImport();
   renderKinds();
   flowsChanged();
 
