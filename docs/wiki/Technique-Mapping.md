@@ -10,7 +10,7 @@
 - 이 문서의 대응은 의미상 대응이며 SPARTA가 발행한 공식 대응표가 아니다.
 - 대응은 수행한 행위에 대한 분석이다. 기법 번호만으로 계정 침해나 공격 전체의 성공을 입증하지 않는다.
 - 운용 경로 시나리오는 행위자가 수행 위치를 이미 확보했다는 전제에서 시작한다. 그 위치를 확보하는 과정의 기법은 대응시키지 않았다.
-- SPARTA와 ATT&CK for ICS 사이에 공식 교차표는 없다([테스트베드 계획](../design/04_testbed_plan.md) §4.5).
+- SPARTA와 ATT&CK for ICS 사이에 공식 교차표는 없다.
 
 ## 시나리오별 대응
 
@@ -126,7 +126,7 @@ T0855의 주소는 현재 T1692.001(Unauthorized Message: Command Message)로 �
 
 ## SPARTA를 사용한 다른 테스트베드
 
-[조사 07](../research/07_related_work_refs.md) §4에서 인용한다.
+관련 연구 조사에서 인용한다.
 
 - Kim·Ryou, IEEE Access 2026(DOI 10.1109/ACCESS.2026.3707097). cFS와 OpenC3 COSMOS로 구성한 3노드 에뮬레이션이다. IT 지상 영역(ATT&CK)에서 우주 영역(SPARTA)으로 이어지는 경계 TTP 4개를 정의했다. 기관 망, 구역, 방화벽, 궤도에 따라 연결되는 링크는 없다.
 - Collins 외, Merge/Space, SpaceSec 2024(DOI 10.14722/spacesec.2024.23074). 궤도 이벤트에 따라 링크를 연결·차단하는 망 에뮬레이션이다. DoS(SPARTA [IMP-0003](https://sparta.aerospace.org/technique/IMP-0003/)), 스캔, 유출을 시험했다. 실제 비행·지상 소프트웨어와 CCSDS는 없다.
