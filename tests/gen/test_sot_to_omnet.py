@@ -89,7 +89,7 @@ def test_ot_target_generates_firewall_acl_from_policy(tmp_path):
     rules = next(l for l in ini.splitlines() if l.startswith("*.gn_fw_idmz.acl.rules"))
     assert "gn-ops gn-dmz 10.20.30.10/32 10.20.35.10/32 tcp 443" in rules
     assert "gn-dmz gn-ops" not in rules
-    assert ini.count(".acl.dropLog") == 8   # 방화벽 7대 + 지상국 안테나·RF(우주 링크 관로)
+    assert ini.count(".acl.dropLog") == 10   # 방화벽 7대 + 지상국 안테나·RF(우주 링크 관로) + 비인가 송신국 둘(링크 부문 시작 지점)
 
 
 def test_space_radio_link_generates_wireless_not_cable(tmp_path):

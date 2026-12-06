@@ -33,6 +33,7 @@ OBJS = \
     $O/DtAntennaMount.o \
     $O/DtEarthObstacleLoss.o \
     $O/DtFirewallAcl.o \
+    $O/DtJamApp.o \
     $O/DtOrbitMobility.o \
     $O/DtRealTimeScheduler.o \
     $O/DtSpaceLinkMac.o \

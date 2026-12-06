@@ -19,12 +19,18 @@ runs = _load("dt_runs_e1", REPO / "tools" / "runs.py")
 e1 = _load("dt_e1", REPO / "experiments" / "e1_baseline.py")
 
 
+def _docker_nodes():
+    import yaml
+    topo = yaml.safe_load((REPO / "sot" / "ot_target" / "topology.yaml").read_text(encoding="utf-8"))
+    return [n for n in topo["nodes"] if n.get("realization") == "docker"]
+
+
 def make_run(tmp_path):
     """manifest.json(컨테이너 25개), Run-#0.sca, sim.log, pcap 두 개(100 B, 30 B), 차단 기록 두 줄."""
     manifest = {"started_utc": "2026-11-19T02:20:30+00:00", "config": "Run", "ui": "Qtenv",
                 "host": {"platform": "Linux-6.6-WSL2", "python": "3.12.3"},
                 "inet_emu": {"path": "/x", "libINET_sha256": "ced2aec59eabcb511c453be4", "features": []},
-                "containers": {f"node{i}": f"sha256:abc {1000 + i}" for i in range(25)}, "inputs": {}}
+                "containers": {n["id"]: f"sha256:abc {1000 + i}" for i, n in enumerate(_docker_nodes())}, "inputs": {}}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (tmp_path / "Run-#0.sca").write_text("version 3\nattr network LiveOt\nconfig sim-time-limit 7200s\n"
                                          "scalar LiveOt.dj_fw packetsDropped 3\n", encoding="utf-8")

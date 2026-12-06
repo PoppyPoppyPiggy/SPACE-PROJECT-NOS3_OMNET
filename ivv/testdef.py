@@ -10,6 +10,8 @@ from pathlib import Path
 
 import yaml
 
+from . import attacks
+
 
 class TestDefError(ValueError):
     """시험 정의가 틀렸다. 메시지는 한국어 까닭이다."""
@@ -301,12 +303,11 @@ def _build(raw) -> TestDef:
     if condition is not None:
         if not isinstance(condition, dict):
             raise _bad("condition")
-        if set(condition) != {"kind", "item", "value"}:
-            raise _bad("condition")
-        kind, item = condition["kind"], condition["item"]
-        if (kind, item) != ("ot", "pointing_bias_deg"):
-            raise TestDefError(f"바꾼 조건 '{kind}/{item}'은 아직 걸 수 없다(첫판은 ot/pointing_bias_deg)")
-        _num(condition.get("value"), "condition.value")
+        try:
+            condition = attacks.normalize(condition)    # 시작 지점(지상 세 기관·링크·우주)과 조건 종류
+        except attacks.ConditionError as e:
+            msg = str(e)
+            raise (_bad("condition") if "칸이 없거나" in msg and "condition.(전체)" in msg else TestDefError(msg)) from None
     elif baseline is not None:
         raise TestDefError("비교 시험인데 바꾼 조건이 없다(기준 시험이면 baseline을 비운다)")
     if condition is not None and baseline is None:

@@ -28,7 +28,8 @@ subnets:
   - {id: jn-sup, prefix: 10.30.20.0/24}
   - {id: jn-ctl, prefix: 10.30.10.0/24}
   - {id: jn-space-bus, prefix: 10.30.1.0/24, note: 위성 탑재망}
-  - {id: jn-space-rf, prefix: 10.30.2.0/30, note: 지상국↔위성 S밴드 무선 구간}
+  - {id: jn-space-rf, prefix: 10.30.2.0/29, note: 지상국↔위성 S밴드 무선 구간(비인가 송신국 둘 포함)}
+  - {id: jn-rogue, prefix: 10.30.95.0/24, note: 링크 부문 시작 지점(공격자 단말·비인가 송신국)}
 
 interfaces:
   # WAN
@@ -92,8 +93,13 @@ interfaces:
   - {if: jn-fep.eth0, addr: 10.30.10.10/24}
   - {if: jn-acu.eth0, addr: 10.30.10.11/24}
   - {if: jn-gs-rf.eth0, addr: 10.30.10.5/24}
-  - {if: jn-gs-rf.wlan0, addr: 10.30.2.1/30}
-  - {if: jn-sat-rf.wlan0, addr: 10.30.2.2/30}
+  - {if: jn-gs-rf.wlan0, addr: 10.30.2.1/29}
+  - {if: jn-sat-rf.wlan0, addr: 10.30.2.2/29}
+  - {if: rogue-rf.wlan0, addr: 10.30.2.3/29}
+  - {if: rogue-jam.wlan0, addr: 10.30.2.4/29}
+  - {if: rogue-rf.eth0, addr: 10.30.95.1/24}
+  - {if: rogue-jam.eth0, addr: 10.30.95.2/24}
+  - {if: atk-link.eth0, addr: 10.30.95.10/24}
   - {if: jn-sat-rf.eth0, addr: 10.30.1.1/24}
   - {if: jn-sat.eth0, addr: 10.30.1.10/24}
   - {if: jn-gsw.eth0, addr: 10.30.20.12/24}
@@ -129,3 +135,4 @@ endpoints:
   - {node: jn-crypto, gateway: 10.30.10.1, routes: [{prefix: 10.30.1.0/24, via: 10.30.10.5}]}   # 위성은 지상국 안테나·RF를 거친다
   # NOS3 radio-sim은 기본 경로를 NOS3 위성 내부망에 둔다(attach: extra). 지상국으로 가는 경로만 INET으로 보낸다
   - {node: jn-nos3, gateway: 10.30.1.1, routes: [{prefix: 10.30.10.0/24, via: 10.30.1.1}]}
+  - {node: atk-link, gateway: 10.30.95.1}   # 링크 부문 공격자: 비인가 송신국(TC)으로 위성에 닿는다. 간섭 송신국은 같은 구간

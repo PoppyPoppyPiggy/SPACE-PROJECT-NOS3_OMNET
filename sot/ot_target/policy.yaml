@@ -83,6 +83,18 @@ conduits:
       - {in: jn-space, out: jn-ctl, src: jn-sat, dst: jn-fep, proto: udp, port: 8011, note: 원격측정(TM)·비컨 하향}
       - {in: jn-ctl, out: jn-space, src: jn-crypto, dst: jn-nos3, proto: udp, port: 8010, note: NOS3 TC 프레임(SDLS) 상향}
       - {in: jn-space, out: jn-ctl, src: jn-nos3, dst: jn-crypto, proto: udp, port: 8011, note: NOS3 TM 프레임 하향}
+  # 링크 부문 시작 지점(보안 시험용). 비인가 송신국은 공격자의 장비이므로 공격자 단말이 보내는 TC 프레임을 그대로 올린다
+  - id: jn-c-rogue-space
+    device: rogue-rf
+    zones: [jn-rogue, jn-space]
+    note: 비인가 송신국(TC). 위성 쪽에는 송신원을 가리는 장치가 없다
+    rules:
+      - {in: jn-rogue, out: jn-space, src: atk-link, dst: jn-nos3, proto: udp, port: 8010, note: 엿들은 NOS3 TC 프레임 재전송}
+  - id: jn-c-rogue-jam
+    device: rogue-jam
+    zones: [jn-rogue, jn-space]
+    note: 하향 간섭 송신국. 전달하는 흐름은 없다(공격자 단말의 명령은 송신국 자신의 주소로 온다)
+    rules: []
 
 flows:
   # ---- 02 업무 흐름을 OT 구조에 맞게 고친 것 (allow)
@@ -116,6 +128,8 @@ flows:
   - {id: C2, src: jn-crypto, dst: jn-gsw, proto: udp, port: 6011, expect: allow, scope: nos3, desc: CryptoLib → COSMOS 텔레메트리}
   - {id: S3, src: jn-crypto, dst: jn-nos3, proto: udp, port: 8010, expect: allow, scope: nos3, desc: NOS3 TC 프레임 상향(우주 링크)}
   - {id: S4, src: jn-nos3, dst: jn-crypto, proto: udp, port: 8011, expect: allow, scope: nos3, desc: NOS3 TM 프레임 하향(우주 링크)}
+  # 링크 부문 시작 지점(보안 시험용, scope link-entry: 리허설에서는 건너뛴다). 무선 구간에 닿는 것을 막을 방화벽이 없어 허용 흐름이다
+  - {id: L1, src: atk-link, dst: jn-nos3, proto: udp, port: 8010, expect: allow, scope: link-entry, desc: 비인가 송신국이 엿들은 TC 프레임을 위성에 재전송한다. 받아들일지는 위성(SDLS)이 정한다}
   # ---- 막혀야 하는 흐름 (deny). 앞의 넷은 02 설계의 원래 호출 방향이다
   - {id: N1, src: dev-api, dst: test-api, proto: tcp, port: 443, expect: deny, ref: 02 F1 원안, desc: 외부 L4 → L3 직접}
   - {id: N2, src: test-api, dst: dev-objects, proto: tcp, port: 443, expect: deny, ref: 02 F2 원안, desc: L3 → 외부 L4 직접}

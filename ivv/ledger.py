@@ -91,3 +91,7 @@ def profile(query: Query, profile_id: str | None) -> dict | None:
         if math.isfinite(value):
             out[row[0]] = value
     return out or None
+
+def request_of(query: Query, approved: dict) -> str | None:
+    """그 시험의 승인 번호로 시험 요청 번호를 읽는다(시험 DB 기록의 행). 못 읽으면 None."""
+    return _one(query, "dev-db", REQUEST_SQL.format(approval=_lit(approved.get("approval"))))

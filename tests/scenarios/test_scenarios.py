@@ -215,3 +215,29 @@ def test_a_repeated_flow_step_does_not_borrow_the_earlier_steps_drop(tmp_path, m
     rep = run.run_scenario(sc, sot, IP, tmp_path, "docker", {}, fx)
     assert rep["steps"][0]["logged"] is True
     assert rep["steps"][1]["logged"] is False and rep["steps"][1]["status"] == "FAIL"
+
+
+def test_bundled_scenarios_start_in_dte():
+    sot = runs.load_sot()
+    for path in (SC1, SC2):
+        sc = run.load_scenario(path) if hasattr(run, "load_scenario") else __import__("yaml").safe_load(path.read_text(encoding="utf-8"))
+        assert run.entry_of(sc, sot) == "dte"
+
+
+@pytest.mark.parametrize("entry,word", [("orbit", "가운데 하나"), ("link", "있지 않다"), ("ops", "있지 않다")])
+def test_check_rejects_wrong_entry(entry, word):
+    import yaml
+    sot = runs.load_sot()
+    sc = yaml.safe_load(SC1.read_text(encoding="utf-8"))
+    sc["entry"] = entry
+    assert any(word in e for e in run.check_scenario(sc, sot))
+
+
+def test_entry_is_taken_from_the_attacker_when_missing():
+    import yaml
+    sot = runs.load_sot()
+    sc = yaml.safe_load(SC1.read_text(encoding="utf-8"))
+    sc.pop("entry")
+    assert run.entry_of(sc, sot) == "dte"
+    sc["attacker"] = "atk-link"
+    assert run.entry_of(sc, sot) == "link"

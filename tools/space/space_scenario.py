@@ -39,6 +39,8 @@ def ini(sc: dict) -> str:
         "*.radioMedium.mediumLimitCache.maxTransmissionDuration = 100ms",
         '*.radioMedium.obstacleLoss.typename = "dtwin.space.DtEarthObstacleLoss"',
         f"*.radioMedium.obstacleLoss.horizonMask = {sc['horizon_mask_deg']}deg",
+        "# 지상국 근처의 지상 송신원(링크 부문 시작 지점)은 지구에 가리지 않는다. 지상국·위성 사이에는 영향이 없다",
+        f"*.radioMedium.obstacleLoss.localRange = {sc.get('local_range_km', 20)}km",
     ]
     return "\n".join(lines) + "\n"
 

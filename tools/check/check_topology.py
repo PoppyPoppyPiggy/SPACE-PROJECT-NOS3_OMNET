@@ -306,7 +306,8 @@ def check_ids_and_refs(m: Model, sot: dict, rep: Report) -> bool:
             node = end.split(".")[0]
             if node not in m.nodes:
                 bad(f"link {link['id']}: 없는 node {node}")
-            used_ifs[end] += 1
+            if link["channel"] not in RADIO_CHANNELS:   # 무선 인터페이스는 매체를 함께 쓴다(지상국·위성은 비인가 송신국과도 닿는다)
+                used_ifs[end] += 1
         a, b = link_nodes(link)
         if a == b:
             bad(f"link {link['id']}: 자기 자신 연결")
@@ -440,6 +441,7 @@ def check_adjacency_and_reach(m: Model, rep: Report) -> None:
     rep.add("G11", "info", f"금지 도달 검사: 상위 단말 {len(hi)} × 하위 단말 {len(lo)} × 양방향, 서비스 {len(services)}종")
 
 
+RADIO_CHANNELS = {"SpaceS"}
 CHANNEL_BPS = {"SpaceS": 1e6, "Eth10M": 1e7, "Eth100M": 1e8, "Eth1G": 1e9, "Eth10G": 1e10, "Eth40G": 4e10, "Eth100G": 1e11}
 
 
@@ -453,6 +455,8 @@ def routing_graph(m: Model) -> nx.Graph:
     g = nx.Graph()
     for link in m.links:
         a, b = link_nodes(link)
+        if "DtLinkJammer" in (m.nodes[a].get("type"), m.nodes[b].get("type")):
+            continue                                   # 간섭 송신국은 수신 주파수가 달라 무선 쪽으로 전달하지 못한다
         # 모르는 채널은 G7이 오류로 보고한다. 여기서는 1 Gb/s로 보고 검사를 계속한다.
         w = 1e9 / CHANNEL_BPS.get(link["channel"], 1e9)
         if not g.has_edge(a, b) or g[a][b]["w"] > w:

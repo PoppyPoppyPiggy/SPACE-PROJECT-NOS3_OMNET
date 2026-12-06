@@ -11,9 +11,9 @@ simple DtAntennaMount extends StationaryMobility
         updateDisplayString = false;
         initFromDisplayString = false;
         updateFromDisplayString = false;
-        initialX = 0m;
-        initialY = 0m;
-        initialZ = 0m;
+        initialX = default(0m);   // 지상국은 원점. 링크 부문 시작 지점(비인가 송신국)만 옮긴다
+        initialY = default(0m);
+        initialZ = default(0m);
         double initialAzimuth @unit(deg) = default(0deg);
         double initialElevationAngle @unit(deg) = default(90deg);   // 천정(STOW)
         bool autoTrack = default(false);                  // 시험용: 목표 위성을 스스로 추적

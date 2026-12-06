@@ -198,3 +198,28 @@ def file_record(tm_log, sent: float | None, size: int, min_pct: float, w1: float
     rec = {**mission.file_coverage([(off, n) for _t, off, n in timed], size), "w1": w1, "min_pct": min_pct,
            "sent": sent, "pdus": seg["pdus"] if seg else 0, **got, "series": mission.coverage_series(timed, size)}
     return rec, timed
+
+TC_SITE_PCAP = "jn_gs_rf.pcap"     # 지상국 안테나·RF 관측점: 상향 TC 프레임(S3)이 무선으로 나가는 곳. 엿듣는 공격자가 보는 프레임과 같다
+
+
+def tc_frames(e6, run_dir: Path, ip: dict, flows: dict, t_from: float, limit: int = 4) -> list[tuple[float, str]]:
+    """t_from(시뮬레이션 초) 이후 지상국 RF에서 관측한 상향 TC 프레임 (시각, 16진). 링크 부문 시작 지점의 재전송에 쓴다."""
+    f = flows["S3"]
+    key = (bytes(map(int, ip[f["src"]].split("."))), bytes(map(int, ip[f["dst"]].split("."))), 17)
+    asm = e6.Reassembler({key})
+    out = []
+    path = Path(run_dir) / TC_SITE_PCAP
+    if not path.exists():
+        return out
+    for t, raw in e6.iter_records(path):
+        if t < t_from:
+            continue
+        d = asm.push(t, raw)
+        if d is None:
+            continue
+        t0, _src, _dst, _proto, _sport, dport, data = d
+        if dport == int(f["port"]):
+            out.append((t0, bytes(data).hex()))
+            if len(out) >= limit:
+                break
+    return out

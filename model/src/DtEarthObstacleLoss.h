@@ -22,6 +22,7 @@ class DtEarthObstacleLoss : public omnetpp::cModule, public inet::physicallayer:
     double radius = 6378137.0;   // m
     double groundBand = 50e3;    // m
     double horizonMask = 0;      // deg
+    double localRange = 0;       // m. 지표 근처 두 점이 이보다 가까우면 가시선으로 본다(지상 간섭원). 0이면 끈다
     mutable long numBlocked = 0;
     mutable long numClear = 0;
 

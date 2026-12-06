@@ -34,6 +34,8 @@ zones:
   - {id: jn-sup, site: jn, level: 2, transit: false, sl_t: 3, note: 임무 관제(MCS)와 비행역학(FDS)}
   - {id: jn-ctl, site: jn, level: 1, transit: false, sl_t: 3, note: FEP/기저대역 장비·안테나 제어기(ACU)}
   - {id: jn-space, name: 우주 구간(위성), site: jn, level: 0, transit: false, sl_t: 3, note: 위성 통신 탑재체와 위성 본체. 지상국과는 S밴드 무선으로만 잇는다}
+  # 링크 부문 시작 지점: 지상국 근처의 비인가 송신국. 운용 기관 망과 연결되지 않고 무선 구간에만 닿는다(보안 시험용)
+  - {id: jn-rogue, name: 비인가 송신 지점, site: jn, level: 0, transit: false, sl_t: null, note: 링크 부문 시작 지점. 공격자 단말과 비인가 송신국 둘(TC 재전송·하향 간섭). 지상 기관 망과는 연결되지 않는다}
 
 nodes:
   # ---- WAN
@@ -118,6 +120,11 @@ nodes:
   - {id: jn-sat, label: 위성 본체(OBC), role: host, zone: jn-space, realization: docker, type: RealEndpoint, function: 탑재 컴퓨터 모의기(TC 수신·TM 응답·비컨)}
   # NOS3 위성 무선 모의기: 탑재 버스(INET) 쪽 NIC와 NOS3 위성 내부망(cFS·NOS Engine·장비 모의기) NIC를 함께 가진다
   - {id: jn-nos3, label: NOS3 위성 무선(radio-sim), role: host, zone: jn-space, realization: docker, type: RealEndpoint, attach: extra, function: NOS3 generic radio 모의기. 우주 링크(8010/8011)와 cFS(5010/5011) 사이를 잇는다}
+  # 링크 부문 시작 지점(보안 시험용): 공격자 단말 → 비인가 송신국 둘
+  - {id: rogue-sw, label: 비인가 송신 지점 스위치, role: switch, zone: jn-rogue, type: DtSwitch}
+  - {id: atk-link, label: 공격자(링크 부문 시작 지점), role: host, zone: jn-rogue, realization: docker, type: RealEndpoint, function: 적대적 공격자 — 엿들은 TC 프레임 재전송·하향 간섭 명령}
+  - {id: rogue-rf, label: 비인가 송신국(TC), role: firewall, type: DtGroundStation, function: 위성을 자동 추적하는 비인가 S밴드 송신국. 공격자 단말의 TC 프레임을 상향으로 보낸다}
+  - {id: rogue-jam, label: 비인가 송신국(간섭), role: firewall, type: DtLinkJammer, function: 지상국 근처 지표의 하향 간섭 송신국(위성 하향과 같은 대역·무지향)}
 
 links:
   # ---- WAN: 사이트 경계 방화벽은 두 core에 각각 접속한다
@@ -191,3 +198,9 @@ links:
   - {id: J24, a: jn-sup-sw.p3, b: jn-gsw.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: J25, a: jn-ctl-sw2.p3, b: jn-crypto.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: J26, a: jn-sat-bus.p2, b: jn-nos3.eth0, channel: Eth100M, length_m: 1, length_source: assumed}
+  # ---- 링크 부문 시작 지점(보안 시험용)
+  - {id: J40, a: rogue-sw.p0, b: atk-link.eth0, channel: Eth1G, length_m: 5, length_source: assumed}
+  - {id: J41, a: rogue-sw.p1, b: rogue-rf.eth0, channel: Eth1G, length_m: 5, length_source: assumed}
+  - {id: J42, a: rogue-sw.p2, b: rogue-jam.eth0, channel: Eth1G, length_m: 5, length_source: assumed}
+  - {id: J43, a: rogue-rf.wlan0, b: jn-sat-rf.wlan0, channel: SpaceS, length_m: 605000, length_source: assumed, note: "비인가 상향. 실제 거리·가림은 궤도로 정해진다"}
+  - {id: J44, a: rogue-jam.wlan0, b: jn-sat-rf.wlan0, channel: SpaceS, length_m: 2000, length_source: assumed, note: "하향 간섭. 위성 하향과 같은 대역으로 송신해 지상국 수신을 방해한다. 지상국에서 약 2 km(live_ot/simulations/omnetpp.ini의 rogue_jam.mount 위치)"}

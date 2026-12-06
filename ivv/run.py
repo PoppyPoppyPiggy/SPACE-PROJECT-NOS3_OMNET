@@ -29,7 +29,7 @@ if str(REPO) not in sys.path:
 if str(REPO / "console") not in sys.path:
     sys.path.insert(0, str(REPO / "console"))
 
-from ivv import bundle, chain, collect, equip, judge, ledger, mission, orbit, testdef  # noqa: E402
+from ivv import attacks, bundle, chain, collect, equip, judge, ledger, mission, orbit, testdef  # noqa: E402
 
 import ivv_view  # noqa: E402
 
@@ -102,6 +102,10 @@ class Env:
     sim_limit: float | None = None     # 시뮬레이션 시간 한도(초). None이면 한도를 모른다
     capture_age: Callable | None = None   # () -> 관측점 수집 파일에 마지막 기록이 쓰인 뒤 지난 시간(초). 모르면 None
     nos3_clock: Callable | None = None    # () -> 지금 잰 NOS3 시각 − 벽시계에서 기동 때 잰 값을 뺀 것(초). 잴 수 없으면 None
+    read_spec: Callable | None = None     # (승인 번호들) -> spec을 읽는 함수(ledger.reader). DB 기록 변조의 되돌릴 값을 읽는다
+    request_of: Callable | None = None    # (승인 번호들) -> 시험 요청 번호 또는 None(시험 DB 기록 변조의 행)
+    ip: dict | None = None                # 노드 -> 주소(링크 부문 시작 지점의 공격 명령)
+    tc_frames: Callable | None = None     # (시뮬레이션 시각부터) -> [(시각, TC 프레임 16진)] 지상국 RF에서 관측한 상향 프레임
 
 
 def _sleep_until(env: Env, t: float, watch: Callable | None = None) -> None:
@@ -390,13 +394,19 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
                 raise RunError(why)
             env.sleep(SYNC_POLL_S)
 
-        if td.condition is not None:
-            value = float(td.condition["value"])
-            cond = {"kind": td.condition["kind"], "item": td.condition["item"], "value": value,
-                    "applied_unix": None, "cleared_unix": None}
-            if not equip.set_bias(env.run, value):
-                raise RunError("지향 방위 오차를 적용하지 못했다")
-            cond["applied_unix"] = env.now()
+        applied = None
+        if td.condition is not None and attacks.timing(td.condition) == "before":
+            read = env.read_spec(td.approved) if env.read_spec is not None else (lambda spec: None)
+            request = env.request_of(td.approved) if env.request_of is not None else None
+            cond = attacks.Applied(td.condition)             # 거는 도중에 멈춰도 finally가 되돌리게 먼저 둔다
+            try:
+                applied = attacks.apply_before(env.run, td.condition, td.approved, read, request, env.now)
+            except attacks.ConditionError as e:
+                raise RunError(str(e)) from None
+            cond = applied
+            print(f"조건 적용: {attacks.describe(td.condition)}")
+        elif td.condition is not None:
+            cond = attacks.Applied(td.condition)            # 교신 중에 건다(아래 명령 순서에 끼운다)
 
         read_unix = env.now()
         bias = equip.read_bias(env.run)
@@ -412,11 +422,29 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
         watching = watch if env.nos3_clock is not None else None
 
         failed = {}                                      # 명령 번호 -> 중계나 경로가 응답한 줄(송신 요청이 실패한 것만)
-        for p in td.schedule:
-            _sleep_until(env, epoch + testdef.planned_time(p.at, geom["aos_tt"], geom["los_tt"]), watching)
-            ok, why = equip.send_command(env.run, env.gsw_ip, p.command)   # 실패해도 다음 명령으로 간다
-            if not ok:
-                failed[p.index] = why or "응답이 없다"   # 판정에는 쓰지 않는다: 송신 여부는 관측 기록으로 정한다
+        plan = [(testdef.planned_time(p.at, geom["aos_tt"], geom["los_tt"]), 0, "cmd", p) for p in td.schedule]
+        if cond is not None and attacks.timing(cond.cond) == "timed":
+            for at, action in attacks.events(cond.cond):
+                plan.append((testdef.planned_time(at, geom["aos_tt"], geom["los_tt"]), 1, action, None))
+        sent_sim = {}                                    # 계획 명령 번호 -> 송신한 시뮬레이션 시각(재전송할 프레임을 찾는다)
+        for tt, _, action, p in sorted(plan, key=lambda x: (x[0], x[1])):
+            _sleep_until(env, epoch + tt, watching)
+            if p is not None:
+                sent_sim[p.index] = orbit.to_sim(tt, epoch, clock0)
+                ok, why = equip.send_command(env.run, env.gsw_ip, p.command)   # 실패해도 다음 명령으로 간다
+                if not ok:
+                    failed[p.index] = why or "응답이 없다"   # 판정에는 쓰지 않는다: 송신 여부는 관측 기록으로 정한다
+                continue
+
+            def frames(n: int, _sent=sent_sim):
+                t = _sent.get(n)
+                if t is None or env.tc_frames is None:
+                    return None
+                got = env.tc_frames(t)
+                return got[0][1] if got else None
+            attacks.fire(env.run, cond, action, gsw_ip=env.gsw_ip, ip=env.ip or {}, frames=frames,
+                         seconds=max(1.0, geom["los_tt"] - tt), now=env.now)
+            print(f"조건 {action}: {attacks.describe(cond.cond)} → {cond.outcome[-1] if cond.outcome else ''}")
         _sleep_until(env, epoch + geom["los_tt"] + SETTLE_S + td.criteria.deadline_s, watching)
 
         if watching:
@@ -479,13 +507,21 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
         uncleared = cond is not None                     # 되돌린 것을 확인하기 전까지는 걸려 있다고 본다
         try:
             if cond is not None:
-                if _clear_bias(env):
-                    uncleared = False
-                    cond["cleared_unix"] = env.now()
-                    print(f"지향 방위 오차 {cond['value']:g}°: 적용 시각 {cond['applied_unix']}, 해제 시각 {cond['cleared_unix']}")
+                request = env.request_of(td.approved) if (env.request_of is not None and cond.cond["entry"] == "ote") else None
+                if cond.cond["kind"] == "pointing_bias_deg":
+                    done = _clear_bias(env)
+                    if done:
+                        cond.cleared_unix = env.now()
                 else:
-                    print(CLEAR_FAILED_TEXT, file=sys.stderr)
-                    print(CLEAR_FAILED_TEXT)
+                    done = attacks.clear(env.run, cond, td.approved, request, env.now, CLEAR_TRIES, env.sleep, env.ip)
+                if done:
+                    uncleared = False
+                    print(f"{attacks.describe(cond.cond)}: 적용 시각 {cond.applied_unix}, 해제 시각 {cond.cleared_unix}")
+                else:
+                    text = CLEAR_FAILED_TEXT if cond.cond["kind"] == "pointing_bias_deg" else \
+                        f"조건을 되돌리지 못했다: {attacks.describe(cond.cond)}. 해당 노드에서 직접 되돌린다"
+                    print(text, file=sys.stderr)
+                    print(text)
         finally:
             if uncleared:
                 _state["clear_failed"] = True
@@ -498,7 +534,7 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
                 # 판정에 쓴 기준 묶음을 가리킨다: 같은 실행 폴더에서 기준 시험을 다시 실행하면 그 폴더의 묶음이 바뀐다
                 "baseline_finished_unix": base["manifest"].get("finished_unix") if base else None,
                 "started_unix": started,
-                "finished_unix": env.now(), "condition": cond, "clock0_unix": clock0,
+                "finished_unix": env.now(), "condition": cond.record() if cond is not None else None, "clock0_unix": clock0,
                 "pass": {"aos_sim": aos, "los_sim": los, "tm_on_sim": tm_on, "max_el": geom["max_el"],
                            "length_s": geom["length_s"]},
                 "pcaps": _pcaps(aos - PAD_S, los + PAD_S), "mismatch": mismatch, "notes": notes}
@@ -618,7 +654,11 @@ def build_env(live: Path = DEFAULT_LIVE) -> Env:
         attitude=lambda target_q, epoch, clock0: _real_attitude(runtime, target_q, epoch, clock0),
         sim_limit=sim_time_limit(live / "simulations" / "omnetpp.ini"),
         capture_age=lambda: capture_age(run_dir, time.time()),
-        nos3_clock=lambda: nos3_clock_moved(run, runtime, sync))
+        nos3_clock=lambda: nos3_clock_moved(run, runtime, sync),
+        read_spec=lambda approved: ledger.reader(db, approved or {}),
+        request_of=lambda approved: ledger.request_of(db, approved or {}),
+        ip=ip,
+        tc_frames=lambda t_from: collect.tc_frames(e6, run_dir, ip, flows, t_from))
 
 
 def _on_signal(signum, _frame):

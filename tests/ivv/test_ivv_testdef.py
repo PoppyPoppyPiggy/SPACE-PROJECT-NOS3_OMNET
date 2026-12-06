@@ -17,7 +17,7 @@ def test_example_tests_load_and_pair():
     tds = testdef.load_all(REPO / "ivv" / "tests")
     b, c = tds["T-0116"], tds["T-0117"]
     assert b.baseline is None and c.baseline == "T-0116"
-    assert c.condition == {"kind": "ot", "item": "pointing_bias_deg", "value": 3.0}
+    assert c.condition == {"entry": "ops", "kind": "pointing_bias_deg", "value": 3.0}   # 예전 꼴을 시작 지점 꼴로 읽는다
     assert testdef.schedule_key(b) == testdef.schedule_key(c)
     assert [p.confirm.period_s for p in b.schedule] == [1, 4, 5]
     assert [p.tail for p in b.schedule] == ["CF_NOOP", "CFE_ES_NOOP", "GENERIC_EPS_NOOP_CC"]
@@ -54,7 +54,7 @@ def test_the_nos3_clock_tolerance_is_a_criterion_with_a_default(tmp_path):
 def test_unknown_condition_is_refused(tmp_path):
     y = (REPO / "ivv/tests/T-0117.yaml").read_text(encoding="utf-8").replace("kind: ot", "kind: dt")
     (tmp_path / "T-9.yaml").write_text(y, encoding="utf-8")
-    with pytest.raises(testdef.TestDefError, match="아직 걸 수 없다"):
+    with pytest.raises(testdef.TestDefError, match="걸 수 없다"):
         testdef.load(tmp_path / "T-9.yaml")
 
 

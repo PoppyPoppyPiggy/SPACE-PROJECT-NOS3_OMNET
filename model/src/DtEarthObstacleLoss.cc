@@ -14,6 +14,7 @@ void DtEarthObstacleLoss::initialize()
     radius = par("earthRadius");
     groundBand = par("groundBand");
     horizonMask = par("horizonMask");
+    localRange = par("localRange");
 }
 
 bool DtEarthObstacleLoss::isNearGround(const Coord& p) const
@@ -35,6 +36,10 @@ double DtEarthObstacleLoss::elevationFrom(const Coord& p, const Coord& q) const
 
 double DtEarthObstacleLoss::computeObstacleLoss(inet::Hz frequency, const Coord& tx, const Coord& rx) const
 {
+    if (localRange > 0 && isNearGround(tx) && isNearGround(rx) && (tx - rx).length() < localRange) {
+        numClear++;                               // 지상국 근처의 지상 송신원: 지구에 가리지 않는다
+        return 1;
+    }
     bool txBlocked = isNearGround(tx) && elevationFrom(tx, rx) < horizonMask;
     bool rxBlocked = isNearGround(rx) && elevationFrom(rx, tx) < horizonMask;
     if (txBlocked || rxBlocked) {

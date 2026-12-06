@@ -790,9 +790,38 @@ def manual_nos3(a: list[str]) -> int:
     return 1
 
 
+# 링크 부문 시작 지점(비인가 송신국 뒤의 공격자 컨테이너 atk-link)이 쓰는 두 명령
+
+
+def manual_inject(a: list[str]) -> int:
+    """inject HOST PORT HEX: 엿들은 TC 프레임(16진)을 비인가 송신국(rogue-rf)을 거쳐 그대로 한 번 보낸다(재전송)."""
+    host, port, frame = a[0], int(a[1]), bytes.fromhex(a[2])
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.sendto(frame, (host, port))
+    print(f"TC 프레임 재전송 {len(frame)} B → {host}:{port}")
+    return 0
+
+
+def manual_jam(a: list[str]) -> int:
+    """jam HOST PORT DUTY_PCT SECONDS | jam HOST PORT stop: 간섭 송신국(rogue-jam)의 DtJamApp에 명령을 보내고 답을 보인다."""
+    host, port = a[0], int(a[1])
+    text = "STOP" if a[2] == "stop" else f"JAM {float(a[2]):g} {float(a[3]):g}"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(3)
+        s.sendto(text.encode() + b"\n", (host, port))
+        try:
+            data, _ = s.recvfrom(512)
+        except socket.timeout:
+            print(f"{text} → 답 없음")
+            return 1
+    print(f"{text} → {data.decode(errors='replace').strip()}")
+    return 0 if b"ERR" not in data else 1
+
+
 MANUAL_COMMANDS = {"tc": manual_tc, "regs": manual_regs, "point": manual_point, "http": manual_http,
                    "send": manual_send, "listen": manual_listen, "pass": manual_pass, "udptc": manual_udptc,
-                   "udpping": manual_udpping, "bias": manual_bias, "nos3": manual_nos3}
+                   "udpping": manual_udpping, "bias": manual_bias, "nos3": manual_nos3,
+                   "inject": manual_inject, "jam": manual_jam}
 
 
 def manual(cmd: str, a: list[str]) -> int:

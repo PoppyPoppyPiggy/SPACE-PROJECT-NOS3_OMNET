@@ -38,7 +38,7 @@ roles:
 role_types:
   router: [DtRouter, DtSatelliteRf]
   switch: [DtSwitch]
-  firewall: [DtFirewall, DtGroundStation]
+  firewall: [DtFirewall, DtGroundStation, DtLinkJammer]   # DtLinkJammer: 링크 부문 시작 지점의 하향 간섭 송신국(보안 시험용)
   server: [RealEndpoint, DtHost]
   host: [RealEndpoint, DtHost]
 

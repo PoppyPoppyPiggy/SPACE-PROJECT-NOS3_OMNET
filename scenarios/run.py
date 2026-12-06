@@ -38,6 +38,36 @@ def load_scenario(path: Path) -> dict:
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
+# 공격 시작 지점(entry) → 공격자 노드가 있어야 할 곳. 지상 부문 세 기관은 사이트로, 링크·우주 부문은 구역으로 가린다
+ENTRY_SITES = {"dte": {"site": "dj"}, "ote": {"site": "gn"}, "ops": {"site": "jn", "not_zones": {"jn-space", "jn-rogue"}},
+               "link": {"zone": "jn-rogue"}, "space": {"zone": "jn-space"}}
+
+
+def entry_of(sc: dict, sot: dict) -> str | None:
+    """시나리오의 시작 지점. entry가 없으면 공격자 노드의 위치로 정한다(예전 시나리오)."""
+    if sc.get("entry"):
+        return sc["entry"]
+    node = _node(sot, sc.get("attacker"))
+    if node is None:
+        return None
+    for e, where in ENTRY_SITES.items():
+        if _fits(node, sot, where):
+            return e
+    return None
+
+
+def _node(sot: dict, nid):
+    return next((n for n in sot.get("topology", {}).get("nodes", []) if n["id"] == nid), None)
+
+
+def _fits(node: dict, sot: dict, where: dict) -> bool:
+    zone = node.get("zone")
+    if "zone" in where:
+        return zone == where["zone"]
+    site = next((z.get("site") for z in sot.get("topology", {}).get("zones", []) if z["id"] == zone), None)
+    return site == where["site"] and zone not in where.get("not_zones", set())
+
+
 def check_scenario(sc: dict, sot: dict) -> list[str]:
     """시나리오가 SoT·explain.yaml과 맞는지. 오류 문장 목록(비면 정상)."""
     errors = []
@@ -45,6 +75,13 @@ def check_scenario(sc: dict, sot: dict) -> list[str]:
     for key in ("id", "title", "target", "attacker"):
         if not sc.get(key):
             errors.append(f"{sid}: {key} 없음")
+    entry = sc.get("entry")
+    if entry is not None:
+        node = _node(sot, sc.get("attacker"))
+        if entry not in ENTRY_SITES:
+            errors.append(f"{sid}: 시작 지점(entry)은 {', '.join(ENTRY_SITES)} 가운데 하나여야 한다: {entry}")
+        elif node is not None and sot.get("topology") and not _fits(node, sot, ENTRY_SITES[entry]):
+            errors.append(f"{sid}: 공격자 {sc.get('attacker')}는 시작 지점 {entry}에 있지 않다")
     level = sc.get("level")
     if not isinstance(level, int) or not 1 <= level <= 5:
         errors.append(f"{sid}: 단계(level)는 1~5여야 한다: {level}")
@@ -147,7 +184,7 @@ def run_scenario(sc: dict, sot: dict, ip: dict[str, str], run_dir: Path, mode: s
                "attacker_progress": sum(1 for s in steps if s["reached"]),
                "passed": all(s["status"] == "PASS" for s in steps)}
     return {"scenario": sc["id"], "title": sc["title"], "level": sc["level"], "target": sc["target"],
-            "attacker": attacker, "run_dir": str(run_dir), "checked_utc": datetime.now(timezone.utc).isoformat(),
+            "attacker": attacker, "entry": entry_of(sc, sot), "run_dir": str(run_dir), "checked_utc": datetime.now(timezone.utc).isoformat(),
             "refs": list(sc.get("refs", [])), "steps": steps, "summary": summary}
 
 

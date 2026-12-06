@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO / "tools" / "gen"))
 import check_topology as ct  # noqa: E402
 
 # model/ned/dtwin/node에 NED 구현이 있는 노드 타입. SoT에 type이 없으면 역할로 정한다
-NED_TYPES = {"DtRouter", "DtSwitch", "DtHost", "RealEndpoint", "DtFirewall", "DtGroundStation", "DtSatelliteRf"}
+NED_TYPES = {"DtRouter", "DtSwitch", "DtHost", "RealEndpoint", "DtFirewall", "DtGroundStation", "DtSatelliteRf", "DtLinkJammer"}
 ROLE_DEFAULT_TYPE = {"router": "DtRouter", "switch": "DtSwitch", "host": "DtHost", "server": "DtHost"}
 # 무선 채널: 케이블이 아니므로 NED 연결을 만들지 않는다. 양 끝은 wlanN 인터페이스이고, 신호는 radioMedium으로 오간다
 RADIO_CHANNELS = {"SpaceS"}
@@ -148,6 +148,8 @@ def node_icon(n: dict) -> str:
         return "device/receiverdish"
     if n.get("type") == "DtSatelliteRf":
         return "device/satellite"
+    if n.get("type") == "DtLinkJammer":
+        return "device/antennatower"
     if n["role"] in ROLE_ICONS:
         return ROLE_ICONS[n["role"]]
     for suffix, icon in SUFFIX_ICONS:

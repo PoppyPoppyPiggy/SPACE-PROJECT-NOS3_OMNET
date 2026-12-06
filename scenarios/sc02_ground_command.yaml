@@ -3,6 +3,7 @@ id: SC2
 title: 지상 명령 우회
 target: ot_target
 attacker: atk-it
+entry: dte          # 시작 지점: 지상 부문 DT&E 기관(개발기관 업무망)
 level: 2
 assumption: 개발기관 업무망 PC가 침해됐다고 가정한다(원칙 5)
 refs:
