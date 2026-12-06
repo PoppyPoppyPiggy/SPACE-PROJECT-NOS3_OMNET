@@ -19,7 +19,7 @@ _PDU_AT = 16                       # cFS 텔레메트리 머리(1차 6 B + 시�
 _EOF, _METADATA = 0x04, 0x07       # 파일 지시 PDU의 지시 코드
 REPLAY_TM_LOG = 50_000
 REPLAY_COMMAND_LOG = 2000          # 교신 하나(앞뒤 1분 포함)의 명령은 이보다 훨씬 적다
-NOTE_PROC_UNTRUSTED = "탑재 처리 시각을 사용할 수 없다: 출력 시각이 위성 수신 시각과 맞지 않는다"
+NOTE_PROC_UNTRUSTED = "On-board processing times cannot be used: the output times do not match the satellite reception times"
 
 # <RFC3339 나노초 Z> (EVS Port1 )+<sc>/<cpu>/<app> <eid>: <text>   (NOS3 출력은 EVS Port1이 두 번 붙는다)
 _LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)Z\s+(?:EVS Port1\s+)+\d+/\d+/(\w+)\s+(\d+):\s?(.*)$")

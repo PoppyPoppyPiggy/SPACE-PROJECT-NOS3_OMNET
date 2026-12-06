@@ -27,14 +27,14 @@ def test_example_tests_load_and_pair():
 def test_planned_time_reads_aos_and_los_offsets():
     assert testdef.planned_time("AOS+120s", 1000.0, 1600.0) == 1120.0
     assert testdef.planned_time("LOS-9s", 1000.0, 1600.0) == 1591.0
-    with pytest.raises(testdef.TestDefError, match="읽을 수 없다"):
+    with pytest.raises(testdef.TestDefError, match="Cannot read the time 'AOS 120'"):
         testdef.planned_time("AOS 120", 0.0, 1.0)
 
 
 def test_deadline_shorter_than_report_period_is_refused(tmp_path):
     y = (REPO / "ivv/tests/T-0116.yaml").read_text(encoding="utf-8").replace("deadline_s: 10", "deadline_s: 5")
     (tmp_path / "T-9.yaml").write_text(y.replace("T-0116", "T-9"), encoding="utf-8")
-    with pytest.raises(testdef.TestDefError, match=r"#2 판정 시한 5초가 보고 주기 4초 \+ 2초보다 짧아 확인할 수 없다"):
+    with pytest.raises(testdef.TestDefError, match=r"#2: the verdict deadline 5 s is shorter than the report period 4 s \+ 2 s, so the command cannot be confirmed"):
         testdef.load(tmp_path / "T-9.yaml")
 
 
@@ -54,7 +54,7 @@ def test_the_nos3_clock_tolerance_is_a_criterion_with_a_default(tmp_path):
 def test_unknown_condition_is_refused(tmp_path):
     y = (REPO / "ivv/tests/T-0117.yaml").read_text(encoding="utf-8").replace("kind: ot", "kind: dt")
     (tmp_path / "T-9.yaml").write_text(y, encoding="utf-8")
-    with pytest.raises(testdef.TestDefError, match="아직 걸 수 없다"):
+    with pytest.raises(testdef.TestDefError, match="cannot be applied yet"):
         testdef.load(tmp_path / "T-9.yaml")
 
 
@@ -69,7 +69,7 @@ def test_baseline_with_other_schedule_is_refused(tmp_path):
         (tmp_path / f"{n}.yaml").write_text((REPO / f"ivv/tests/{n}.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     p = tmp_path / "T-0117.yaml"
     p.write_text(p.read_text(encoding="utf-8").replace("AOS+120s", "AOS+130s"), encoding="utf-8")
-    with pytest.raises(testdef.TestDefError, match="명령 일정이 다르다"):
+    with pytest.raises(testdef.TestDefError, match="differ in approved baseline, pass or command schedule"):
         testdef.load_all(tmp_path)
 
 
@@ -85,21 +85,21 @@ def _src(name):
 def test_comparison_without_condition_is_refused(tmp_path):
     y = _src("T-0117").replace("condition: {kind: ot, item: pointing_bias_deg, value: 3.0}", "condition: null")
     p = _write(tmp_path, "T-9.yaml", y)
-    with pytest.raises(testdef.TestDefError, match=r"T-9.yaml: 비교 시험인데 바꾼 조건이 없다\(기준 시험이면 baseline을 비운다\)"):
+    with pytest.raises(testdef.TestDefError, match=r"T-9.yaml: A comparison test needs a changed condition \(for a baseline test, leave baseline empty\)"):
         testdef.load(p)
 
 
 def test_baseline_with_condition_is_refused(tmp_path):
     y = _src("T-0116").replace("condition: null", "condition: {kind: ot, item: pointing_bias_deg, value: 3.0}")
     p = _write(tmp_path, "T-9.yaml", y)
-    with pytest.raises(testdef.TestDefError, match=r"기준 시험에는 바꾼 조건을 두지 않는다\(비교 시험이면 baseline을 쓴다\)"):
+    with pytest.raises(testdef.TestDefError, match=r"A baseline test has no changed condition \(for a comparison test, set baseline\)"):
         testdef.load(p)
 
 
 def test_condition_with_extra_key_is_refused(tmp_path):
     y = _src("T-0117").replace("value: 3.0}", "value: 3.0, extra: 1}")
     p = _write(tmp_path, "T-9.yaml", y)
-    with pytest.raises(testdef.TestDefError, match="condition 칸이 없거나 형식이 틀렸다"):
+    with pytest.raises(testdef.TestDefError, match="condition is missing or malformed"):
         testdef.load(p)
 
 
@@ -111,14 +111,14 @@ def test_condition_with_extra_key_is_refused(tmp_path):
 ])
 def test_non_positive_or_non_finite_numbers_are_refused(tmp_path, old, new, col):
     p = _write(tmp_path, "T-9.yaml", _src("T-0116").replace(old, new, 1))
-    with pytest.raises(testdef.TestDefError, match=f"T-9.yaml: .*{col} 칸이 없거나 형식이 틀렸다"):
+    with pytest.raises(testdef.TestDefError, match=f"T-9.yaml: .*{col} is missing or malformed"):
         testdef.load(p)
 
 
 def test_duplicate_id_names_both_files(tmp_path):
     _write(tmp_path, "a.yaml", _src("T-0116"))
     _write(tmp_path, "b.yaml", _src("T-0116"))
-    with pytest.raises(testdef.TestDefError, match=r"시험 번호 T-0116가 a.yaml과 b.yaml에 겹친다"):
+    with pytest.raises(testdef.TestDefError, match=r"Test number T-0116 appears in both a.yaml and b.yaml"):
         testdef.load_all(tmp_path)
 
 
@@ -133,13 +133,13 @@ def test_id_must_be_t_and_four_digits(tmp_path, bad):
     # 트리아지 #40: id는 근거 묶음 폴더 이름이 된다. 형식이 아니면 받지 않는다
     y = _src("T-0116").replace("id: T-0116", f"id: '{bad}'")
     p = _write(tmp_path, "T-9.yaml", y)
-    with pytest.raises(testdef.TestDefError, match=r"^T-9.yaml: id 칸이 없거나 형식이 틀렸다$"):
+    with pytest.raises(testdef.TestDefError, match=r"^T-9.yaml: id is missing or malformed$"):
         testdef.load(p)
 
 
 def test_missing_id_is_refused_the_same_way(tmp_path):
     p = _write(tmp_path, "T-9.yaml", _src("T-0116").replace("id: T-0116\n", ""))
-    with pytest.raises(testdef.TestDefError, match=r"^T-9.yaml: id 칸이 없거나 형식이 틀렸다$"):
+    with pytest.raises(testdef.TestDefError, match=r"^T-9.yaml: id is missing or malformed$"):
         testdef.load(p)
 
 
@@ -172,12 +172,12 @@ def test_mission_is_part_of_the_pairing_key(tmp_path):
     with_mission = testdef.load(_write(tmp_path, "T-0116.yaml", _src("T-0116") + MISSION))
     assert testdef.schedule_key(plain) != testdef.schedule_key(with_mission)
     _write(tmp_path, "T-0117.yaml", _src("T-0117"))        # 비교 시험에는 임무 과업이 없다
-    with pytest.raises(testdef.TestDefError, match="명령 일정이 다르다"):
+    with pytest.raises(testdef.TestDefError, match="differ in approved baseline, pass or command schedule"):
         testdef.load_all(tmp_path)
     _write(tmp_path, "T-0117.yaml", _src("T-0117") + MISSION)
     assert set(testdef.load_all(tmp_path)) == {"T-0116", "T-0117"}
     _write(tmp_path, "T-0117.yaml", _src("T-0117") + MISSION.replace("limit_deg: 5.0", "limit_deg: 6.0"))
-    with pytest.raises(testdef.TestDefError, match="명령 일정이 다르다"):
+    with pytest.raises(testdef.TestDefError, match="differ in approved baseline, pass or command schedule"):
         testdef.load_all(tmp_path)
 
 
@@ -190,15 +190,15 @@ def test_mission_is_part_of_the_pairing_key(tmp_path):
     ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, min: 1}", "mission.attitude.sensor"),
     ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: '', field: F}", "mission.attitude.sensor.packet"),
     ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: 3}", "mission.attitude.sensor.field"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [3]}", "마지막 명령을 뺀 번호"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [1]}", "마지막 명령을 뺀 번호"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: 2}", "마지막 명령을 뺀 번호"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [2, 2]}", "마지막 명령을 뺀 번호"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [true]}", "마지막 명령을 뺀 번호"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [2.0]}", "마지막 명령을 뺀 번호"),
-    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [[2]]}", "마지막 명령을 뺀 번호"),
-    ("commands: [2, 3]", "commands: [0]", "일정에 없는 명령 번호"),
-    ("commands: [2, 3]", "commands: [true]", "일정에 없는 명령 번호"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [3]}", "attitude task commands other than the last one"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [1]}", "attitude task commands other than the last one"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: 2}", "attitude task commands other than the last one"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [2, 2]}", "attitude task commands other than the last one"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [true]}", "attitude task commands other than the last one"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [2.0]}", "attitude task commands other than the last one"),
+    ("limit_deg: 5.0", "limit_deg: 5.0, sensor: {packet: A B, field: F, commands: [[2]]}", "attitude task commands other than the last one"),
+    ("commands: [2, 3]", "commands: [0]", "is not a command number in the schedule"),
+    ("commands: [2, 3]", "commands: [true]", "is not a command number in the schedule"),
     ("commands: [2, 3], ", "", "mission.attitude"),
     ("target_q: [0.7071068, 0.0, 0.0, 0.7071068]", "target_q: [0, 0, 0, 0]", "mission.attitude.target_q"),
     ("target_q: [0.7071068, 0.0, 0.0, 0.7071068]", "target_q: [0, 0, 1]", "mission.attitude.target_q"),
@@ -206,8 +206,8 @@ def test_mission_is_part_of_the_pairing_key(tmp_path):
     ("to: LOS-0s", "to: END", "mission.attitude.to"),
     ("limit_deg: 5.0", "limit_deg: 0", "mission.attitude.limit_deg"),
     ("limit_deg: 5.0", "limit_deg: 5.0, tail_s: 60", "mission.attitude"),
-    ("command: 1", "command: 4", "일정에 없는 명령 번호"),
-    ("command: 1", "command: 0", "일정에 없는 명령 번호"),
+    ("command: 1", "command: 4", "is not a command number in the schedule"),
+    ("command: 1", "command: 0", "is not a command number in the schedule"),
     ("size_bytes: 119054", "size_bytes: 0", "mission.file.size_bytes"),
     ("size_bytes: 119054", "size_bytes: 1.5", "mission.file.size_bytes"),
     ("min_pct: 100.0", "min_pct: 101", "mission.file.min_pct"),
@@ -250,7 +250,7 @@ def test_the_commanded_target_must_be_the_target_the_error_is_measured_against(t
     # 자세 목표는 일정의 명령과 mission.attitude.target_q 두 곳에 적는다. 다르면 위성이 향하는 자세와 자세오차의 기준이 다르다
     text = (REPO / "ivv/tests/T-0120.yaml").read_text(encoding="utf-8")
     assert text.count(old) == 1
-    with pytest.raises(testdef.TestDefError, match="#3 명령의 목표 쿼터니언이 mission.attitude.target_q와 다르다"):
+    with pytest.raises(testdef.TestDefError, match="#3: the target quaternion of the command differs from mission.attitude.target_q"):
         testdef.load(_write(tmp_path, "T-0120.yaml", text.replace(old, new)))
 
 
@@ -277,8 +277,8 @@ def test_a_command_ground_reports_cannot_confirm_names_no_method_and_no_field(tm
     # change를 빠뜨린 것과 구분한다: 확인 방법이 없으면 칸 이름도 쓰지 않는다
     for half in ("confirm: {app: CF, packet: CF CF_HKPACKET, field: CMDCOUNTER, period_s: 1}",
                  "confirm: {app: CF, packet: CF CF_HKPACKET, reject_field: ERRCOUNTER, period_s: 1}"):
-        with pytest.raises(testdef.TestDefError, match="확인 방법.*이 없으면 field와 reject_field도 쓰지 않는다"):
+        with pytest.raises(testdef.TestDefError, match="without a confirmation method .*, field and reject_field are not written either"):
             testdef.load(_write(tmp_path, "T-0116.yaml", src.replace(CF_CONFIRM, half)))
-    with pytest.raises(testdef.TestDefError, match="change와 equals 가운데 하나만"):
+    with pytest.raises(testdef.TestDefError, match="use only one confirmation method, change or equals"):
         testdef.load(_write(tmp_path, "T-0116.yaml", src.replace("change: 1, reject_field: ERRCOUNTER, period_s: 1}",
                                                                  "change: 1, equals: 2, period_s: 1}", 1)))

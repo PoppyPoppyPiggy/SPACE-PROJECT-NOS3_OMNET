@@ -100,7 +100,7 @@ def test_marker_status_empty_or_non_object_file_is_stale(tmp_path):
     for text in ("", "[1, 2]", "{half"):
         _marker(tmp_path, text)
         assert bundle.marker_status(tmp_path) == ("stale", {})
-    assert bundle.stale_text({}) == bundle.STALE_TEXT.format(test="알 수 없음")
+    assert bundle.stale_text({}) == bundle.STALE_TEXT.format(test="unknown")
     assert "T-0116" in bundle.stale_text({"test": "T-0116"})
 
 
@@ -149,7 +149,7 @@ def test_the_running_process_itself_stays_alive():
 @pytest.mark.parametrize("name", ["../x.csv", "sub/x.csv", "manifest.json", "record.json", "", "..", ".hidden"])
 def test_write_refuses_extra_files_outside_the_folder_or_over_its_own(tmp_path, name):
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
-    with pytest.raises(ValueError, match="근거 묶음에 쓸 수 없는 파일 이름"):
+    with pytest.raises(ValueError, match="File name not allowed in an evidence bundle"):
         bundle.write(tmp_path / "run", td, "id: T-0116\n", {"chains": []}, {}, {"finished_unix": 1.0}, {name: "x"})
     assert not (tmp_path / "run" / "evidence" / "T-0116" / "manifest.json").exists(), "완성된 묶음으로 남지 않는다"
 

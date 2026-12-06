@@ -146,7 +146,7 @@ def test_dictionary_stops_at_erb_loop(dictionary):
 def test_unknown_ids_without_dictionary():
     d = nos3.Dictionary()
     assert d.tlm_name(0x0871) == "MID 0x0871"
-    assert d.cmd_name(0x1880, 2) == "MID 0x1880 기능 2"
+    assert d.cmd_name(0x1880, 2) == "MID 0x1880 function 2"
 
 
 # ---------------------------------------------------------------- 웹 콘솔 해석기(dissect)와 함께
@@ -183,7 +183,7 @@ def test_dissect_later_ip_fragment_is_not_parsed_as_udp():
     second = first[:14] + bytes(ip) + b"\x00" * 40
     d = dissect.dissect(second)
     assert d["proto"] == "other" and d["frag_offset"] == 1480
-    assert d["layers"][-1]["name"] == "IPv4 단편"
+    assert d["layers"][-1]["name"] == "IPv4 fragment"
 
 
 def test_dissect_ot_sim_space_link_stays_ccsds():

@@ -88,10 +88,10 @@ def test_relay_refuses_is_none_when_the_running_copy_cannot_be_read():
 def test_ot_box_words():
     prof = {"pointing_bias_deg": 0.0, "tm_enable_el_deg": 8.0}
     box = equip.ot_box(prof, 3.0, 5.0)
-    assert box["label"] == "불일치" and box["rows"][0]["seen_text"] == "방위 +3.0°"
+    assert box["label"] == "불일치" and box["rows"][0]["seen_text"] == "Azimuth +3.0°"
     assert equip.ot_box(prof, 0.0, 5.0)["label"] == "일치"
     assert equip.ot_box(prof, None, 5.0)["label"] == "확인 안 됨"
-    assert equip.ot_box(None, 0.0, 5.0)["note"] == "승인 임무 프로파일이 DB에 없다"
+    assert equip.ot_box(None, 0.0, 5.0)["note"] == "No approved mission profile in the DB"
 
 
 def test_ot_box_row_contract():
@@ -99,22 +99,22 @@ def test_ot_box_row_contract():
     box = equip.ot_box(prof, 3.0, 5.0)
     assert box["note"] is None
     assert box["rows"] == [{
-        "item": "pointing_bias_deg", "name": "지향 방위 오차", "ref": 0.0, "seen": 3.0,
-        "tol": 0.1, "unit": "°", "ref_text": "궤도 예측대로", "seen_text": "방위 +3.0°",
-        "read_at": 5.0, "source": "비행역학(jn-fds) 설정"}]
+        "item": "pointing_bias_deg", "name": "Pointing azimuth error", "ref": 0.0, "seen": 3.0,
+        "tol": 0.1, "unit": "°", "ref_text": "As predicted by the orbit", "seen_text": "Azimuth +3.0°",
+        "read_at": 5.0, "source": "Flight dynamics (jn-fds) setting"}]
     ok = equip.ot_box(prof, 0.05, 5.0)["rows"][0]
-    assert ok["seen_text"] == "궤도 예측대로"
+    assert ok["seen_text"] == "As predicted by the orbit"
     assert equip.ot_box(prof, None, None)["rows"][0]["seen_text"] is None
 
 
 def test_ot_box_without_profile_still_shows_the_reading():
     # F-I1: 승인 프로파일이 장부에 없어도 읽은 값은 보인다. 기준이 없으니 확인 안 됨이다
     box = equip.ot_box(None, 3.0, 5.0)
-    assert box["label"] == "확인 안 됨" and box["note"] == "승인 임무 프로파일이 DB에 없다"
+    assert box["label"] == "확인 안 됨" and box["note"] == "No approved mission profile in the DB"
     assert box["rows"] == [{
-        "item": "pointing_bias_deg", "name": "지향 방위 오차", "ref": None, "seen": 3.0,
-        "tol": 0.1, "unit": "°", "ref_text": None, "seen_text": "방위 +3.0°",
-        "read_at": 5.0, "source": "비행역학(jn-fds) 설정"}]
+        "item": "pointing_bias_deg", "name": "Pointing azimuth error", "ref": None, "seen": 3.0,
+        "tol": 0.1, "unit": "°", "ref_text": None, "seen_text": "Azimuth +3.0°",
+        "read_at": 5.0, "source": "Flight dynamics (jn-fds) setting"}]
     assert equip.ot_box(None, None, 5.0)["rows"][0]["seen"] is None
 
 

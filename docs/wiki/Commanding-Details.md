@@ -1,4 +1,5 @@
-# 명령 정보 수집
+# Commanding details
+*This page is available in Korean only.*
 
 *부하 시작 명령의 형식과 그 명령을 전달하는 소프트웨어 버스 경로를 소스에서 확인한다.*
 
@@ -12,7 +13,7 @@ SPARTA [REC-0003.02](https://sparta.aerospace.org/technique/REC-0003/02/)(Gather
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경
 - 분석 대상: `attack_msg.h`, `attack_msgids.h`, `onboard_trigger_app.c`
 - 도구: ripgrep
 - SPARTA 기법: [REC-0003.02](https://sparta.aerospace.org/technique/REC-0003/02/) Gather Spacecraft Communications Information: Commanding Details
@@ -41,4 +42,4 @@ rg -n 'ATTACK_SET_LOAD_CC|CFE_SB_TransmitMsg' live_ot/scenarios/onboard_activati
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#명령-정보-수집)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#commanding-details)에 있다.

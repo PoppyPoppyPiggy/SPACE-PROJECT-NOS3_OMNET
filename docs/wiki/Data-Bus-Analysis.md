@@ -1,4 +1,5 @@
-# 데이터 버스 분석
+# Software bus analysis
+*This page is available in Korean only.*
 
 *소프트웨어 버스 메시지와 탑재 트리거의 조건을 소스에서 확인한다.*
 
@@ -12,7 +13,7 @@ ATTACK 앱의 부하 명령과 TRIGGER 앱의 발동 조건을 소스에서 확�
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경
 - 분석 대상: ATTACK, TRIGGER, CF/TO
 - 도구: Bash, ripgrep
 
@@ -31,4 +32,4 @@ rg -n 'ground_elevation_deg|minimum|CFE_SB_TransmitMsg' live_ot/scenarios/onboar
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#데이터-버스-분석)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#software-bus-analysis)에 있다.

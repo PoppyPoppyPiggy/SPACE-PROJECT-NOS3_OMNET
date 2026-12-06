@@ -28,10 +28,10 @@ def outcome(result: str) -> str:
 
 # '확인 안 됨' 상태를 사람 말로. 차단 기록이 아니라 "왜 아직 모르는지"를 적는다.
 _INCONCLUSIVE_WORDS = {
-    "no-reply": "응답 없음",
-    "waiting": "응답 대기",
-    "unreachable": "도달 불가",
-    "hops": "경유 장비가 응답함",
+    "no-reply": "No response",
+    "waiting": "Awaiting response",
+    "unreachable": "Unreachable",
+    "hops": "A transit device replied",
 }
 
 
@@ -90,13 +90,13 @@ def result_fields(row, flow, labels) -> dict:
 
     # 근거: 결과만큼만 세게. 차단 기록이 있을 때만 '차단 기록'.
     if oc == "차단":
-        evidence = f'차단 기록: {row.get("reason")}'
+        evidence = f'Drop record: {row.get("reason")}'
     elif oc == "통과":
         site_names = labels.get("site", {})
         sites = [site_names.get(s, s) for s in row.get("sites") or []]
-        evidence = f'관측점 {", ".join(sites)}에서 관측' if sites else "응답 수신"
+        evidence = f'Observed at {", ".join(sites)}' if sites else "Reply received"
     else:
-        evidence = _INCONCLUSIVE_WORDS.get(r, "확인 안 됨")
+        evidence = _INCONCLUSIVE_WORDS.get(r, "Not checked")
 
     # 의미: 흐름이 미리 담아 온 한 줄(서버가 explain으로 푼다). 흐름이 없으면 없음.
     meaning = flow.get("meaning") if flow else None

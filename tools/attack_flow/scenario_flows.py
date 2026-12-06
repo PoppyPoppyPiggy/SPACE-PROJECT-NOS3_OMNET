@@ -100,9 +100,9 @@ EN = {
     "check": {
         "a": ("Check point A: release mismatch (DT&E)", "A", "Compare the build identifier and hash with the approved baseline",
               "Integration test: build server, AIT test input, release acceptance"),
-        "b1": ("Check point B: mission validation (OT&E)", "B", "Compare the attitude error with the operational requirement (5 degrees or less)",
+        "b1": ("Mission impact assessment (OT&E)", "OT&E", "Compare the attitude error with the operational requirement (5 degrees or less)",
                "Actual body attitude recorded by the simulator"),
-        "b2": ("Check point B: mission validation (OT&E)", "B", "Compare the file reception with the operational requirement (reception under the normal condition)",
+        "b2": ("Mission impact assessment (OT&E)", "OT&E", "Compare the file reception with the operational requirement (reception under the normal condition)",
                "Data received on the ground"),
     },
     "author": "SOS testbed",

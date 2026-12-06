@@ -1,4 +1,5 @@
-# 소프트웨어 공급망
+# Software supply chain
+*This page is available in Korean only.*
 
 *개발·릴리스 권한을 보유했다는 전제에서 변경 모듈이 탑재되는 경로와 시험 범위를 구분한다.*
 
@@ -12,7 +13,7 @@ SPARTA 초기 접근 전술(ST0003)에 해당하며, 변경 후보의 배포 모
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경
 - 전제: ADCS 시험은 개발·릴리스 권한을 이미 보유한 상태에서, 텔레메트리 시험은 ATTACK·TRIGGER가 사전 탑재된 상태에서 시작한다. 연구자가 부여한 환경 조건이다
 - 관련 도구: `run_adcs_cfdp_update.sh`, `run_adcs_mission_demo.py`
 - 증거: 송신·수신 파일의 해시값, CFDP 보고서, 프로세스 maps
@@ -46,4 +47,4 @@ ADCS와 텔레메트리 시험기는 모듈을 격리된 실행 디렉터리에 
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#소프트웨어-공급망)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#software-supply-chain)에 있다.

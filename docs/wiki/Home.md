@@ -1,114 +1,114 @@
-# 시작하기
+# Home
 
-위성 지상국과 궤도 위성을 함께 재현한 테스트베드에서 공격 시나리오를 수행하고, 그 영향을 운용 중에 관측하는 방법을 안내한다. 대상 독자는 이 테스트베드를 재사용하거나 인용하려는 연구자와 교육자다. 문서 구성과 읽는 순서는 [Damn Vulnerable Drone 위키](https://github.com/nicholasaleks/Damn-Vulnerable-Drone/wiki)를 따랐다.
+This wiki explains how to carry out attack scenarios on a testbed that reproduces a satellite ground station together with a satellite in orbit, and how to observe their impact during operations. It is written for researchers and educators who want to reuse or cite this testbed. The page structure and reading order follow the [Damn Vulnerable Drone wiki](https://github.com/nicholasaleks/Damn-Vulnerable-Drone/wiki).
 
-## 테스트베드
+## Testbed
 
-- 위성이 개발 → 제조·시험 → 운용을 거쳐 궤도에서 운용되는 과정과 그 망을 재현한다.
-- 지상 망은 OMNeT++/INET로 구현한 망 트윈이다. 업무 서버, DB, OT 장비 모의기, COSMOS, CryptoLib은 실제 컨테이너이며, 컨테이너의 실제 패킷이 망 트윈을 경유한다.
-- 위성은 NASA NOS3다. cFS 비행 소프트웨어가 명령을 처리하고 42가 궤도와 자세를 계산한다.
-- 운용자가 송신한 명령은 망 트윈과 우주 링크를 경유해 위성에 도달한다. 위성의 텔레메트리는 같은 구간을 반대 방향으로 경유해 지상에 도달한다. 우주 링크는 교신 구간에만 연결된다.
+- It reproduces how a satellite goes through development → manufacturing and test → operations and is operated in orbit, together with the networks involved.
+- The ground network is a network twin built with OMNeT++/INET. The business servers, DBs, OT device simulators, COSMOS and CryptoLib are real containers, and the containers' real packets pass through the network twin.
+- The satellite is NASA NOS3. The cFS flight software processes commands and 42 computes the orbit and attitude.
+- Commands sent by the operator reach the satellite through the network twin and the space link. The satellite's telemetry passes through the same sections in the opposite direction to reach the ground. The space link is up only during a pass.
 
-## 목적
+## Purpose
 
-- 시험평가 단계의 검증 실패가 운용에서 어떻게 관측되는지 확인한다. 대상은 두 경우다. 승인본과 다른 배포본이 탑재된 경우와, 교신 전에 적용된 설정이 승인된 임무 프로파일과 다른 경우다.
-- 시나리오는 공격이 성립한 상태에서 수행하고, 운용자가 교신 중에 확인할 수 있는 값과 사후에만 확인되는 값을 구분해 기록한다.
-- 중심은 운용(OT&E) 흐름이다. 교신 전 확인, 교신 중 명령과 위성 보고, 교신 후 판정이 시나리오의 수행 위치이자 관측 위치다. 개발시험평가(DT&E) 단계는 수행하지 않고 설명으로 다룬다.
+- The aim is to check how a verification failure in the test and evaluation stages is observed in operations. Two cases are covered: a release that differs from the approved baseline is loaded on board, and a configuration applied before a pass differs from the approved mission profile.
+- Scenarios are carried out with the attack already established, and the values the operator can check during a pass are recorded separately from the values that can only be checked afterwards.
+- The focus is the operations (OT&E) flow. The pre-pass check, the commands and satellite reports during a pass, and the post-pass verdict are where scenarios are carried out and where they are observed. The developmental test and evaluation (DT&E) stage is not carried out; it is covered as explanation only.
 
-## 사용 순서
+## Order of use
 
-설치와 실행 방법, 콘솔 화면, 용어는 [사용설명서](User-Guide.md)에 있다. 테스트베드를 처음 실행한다면 먼저 읽는다.
+Installation and running, the console screens and the terms are in the [User guide](User-Guide.md). Read it first if you are running the testbed for the first time.
 
-### 1단계. 기본 운용을 읽는다
+### Step 1. Read Basic operations
 
-[기본 운용](Basic-Operations.md)은 교신 한 번의 진행 순서와 콘솔의 관측 위치를 정리한다. 교신 단계는 운용자가 진행한다. 시나리오의 행위자는 단계를 진행하지 않고, 진행 중인 운용에 개입한다.
+[Basic operations](Basic-Operations.md) sets out the steps of one pass and where to observe them in the console. The operator moves the pass through its steps. The actor in a scenario does not move the steps forward; it intervenes in the ongoing operation.
 
-### 2단계. 시스템 구조를 확인한다
+### Step 2. Check the System architecture
 
-[시스템 구조](System-Architecture.md)는 구성 요소, 명령과 텔레메트리의 경로, 관측점을 정리한다. 망 트윈 실행기, 컨테이너 런타임, 콘솔 서버는 시나리오의 대상이 아니다.
+[System architecture](System-Architecture.md) sets out the components, the command and telemetry paths, and the observation points. The network twin runner, the container runtime and the console server are not scenario targets.
 
-### 3단계. 프로토콜과 소프트웨어 문서를 확인한다
+### Step 3. Check the protocol and software documents
 
-CCSDS 원격명령·텔레메트리, cFS, COSMOS, CryptoLib의 공식 문서를 [학습 자료](Learning-Resources.md)에 모았다.
+The official documents for CCSDS telecommand and telemetry, cFS, COSMOS and CryptoLib are collected in [Learning resources](Learning-Resources.md).
 
-### 4단계. 공격 시나리오를 수행한다
+### Step 4. Carry out the attack scenarios
 
-[공격 시나리오](Attack-Scenarios.md)는 전술별 색인이다. 정찰부터 시작해 열 순서대로 진행한다. 운용 경로 시나리오 4개는 이 저장소의 실행 환경에서 수행한다. 비행 소프트웨어 시나리오 12개는 `research` 브랜치에서 수행한 측정 기록이다.
+[Attack scenarios](Attack-Scenarios.md) is an index by tactic. Start with Reconnaissance and proceed in column order. The 4 operations path scenarios are carried out in the run environment of this repository. The 12 flight software scenarios are measured records from runs on the `research` branch.
 
-### 5단계. 영향을 평가한다
+### Step 5. Assess the impact
 
-[영향성 평가](Impact-Assessment.md)는 수행한 시나리오가 운용에서 어떻게 관측되는지와 임무 성능을 운용 요구조건과 대조하는 방법을 정리한다. 시나리오별 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md)에 있다.
+[Impact assessment](Impact-Assessment.md) sets out how a scenario that was carried out is observed in operations, and how mission performance is compared with the operational requirements. The operational observations, check points and evidence for each scenario are in [Impact by scenario](Impact-By-Scenario.md).
 
-## 요령
+## Tips
 
-1. **교신 구간 안에서 수행한다.** 교신 구간 밖에서 송신한 명령은 위성에 도달하지 않는다. 다음 교신까지 2분 넘게 남았으면 교신 띠의 [다음 교신으로]로 궤도 시각을 옮긴다.
-2. **수행 후 설정을 복구한다.** 지향 방위 오차는 0으로 되돌리고, 중지한 텔레메트리 송신은 재개한다. 복구 명령은 각 시나리오의 마지막 단계에 있다.
-3. **풀이를 읽기 전에 직접 수행해 본다.** 시나리오 문서의 설명과 자원만으로 수행한 뒤 풀이와 대조한다.
-4. **값의 출처를 구분한다.** 콘솔은 값마다 `지상국`, `위성 보고`, `시뮬레이터` 배지를 표시한다. 운용자가 교신 중에 알 수 있는 값은 앞의 둘이다.
+1. **Work within a pass.** Commands sent outside a pass do not reach the satellite. If the next pass is more than 2 minutes away, move the orbit time with [To next pass] on the pass strip.
+2. **Restore the settings afterwards.** Set the pointing azimuth error back to 0 and resume any telemetry output that was stopped. The restore commands are in the last step of each scenario.
+3. **Try it yourself before reading the walkthrough.** Carry it out using only the description and resources in the scenario page, then compare with the walkthrough.
+4. **Tell the value sources apart.** The console shows a `Ground station`, `Satellite report` or `Simulator` badge on each value. The values the operator can know during a pass are the first two.
 
-## 범위와 안전
+## Scope and safety
 
-- 모든 시나리오는 이 테스트베드의 망 트윈과 시뮬레이션 위성(NOS3·cFS·42)만 대상으로 한다. 시나리오의 명령과 변경 코드를 실제 위성·지상국·기관 망에 사용하지 않는다.
-- 이 위키는 연구·교육용 기록이다. 테스트베드가 의도적으로 재현하는 공격을 명령·코드·절차 수준으로 기록한다.
-- 콘솔의 운용 화면(시나리오 탭, 셸 안내문, 빠른 명령, 자리 카드)에는 공격 절차·명령·페이로드를 넣지 않는다. 이 위키와 이 위키를 표시하는 콘솔 위키 탭은 그 예외다(2026-12-01 결정).
-- 시나리오는 보안 통제의 차단 여부를 다루지 않는다. 망 트윈의 방화벽 정책과 시나리오의 연결은 이후 작업이다. 현재 정책은 문서 목록의 '보안 통제와 한계'에 참고 자료로 둔다.
+- All scenarios target only this testbed's network twin and simulated satellite (NOS3 · cFS · 42). Do not use the scenarios' commands or modified code on real satellites, ground stations or organisation networks.
+- This wiki is a record for research and education. It records the attacks that the testbed reproduces on purpose at the level of commands, code and procedures.
+- The console's operation screens (Scenarios tab, shell notes, quick commands, seat cards) contain no attack procedures, commands or payloads. This wiki, and the console's Wiki tab that displays it, are the exception (decision of 2026-12-01).
+- Scenarios do not deal with whether security controls block them. Linking the network twin's firewall policy to the scenarios is future work. The current policy is kept as reference material under 'Controls and limits' in the page list.
 
-## 문서 목록
+## Page list
 
-| 문서 | 내용 |
+| Page | Contents |
 | --- | --- |
-| [사용설명서](User-Guide.md) | 테스트베드 개요, 용어, 설치와 실행, 웹 콘솔, 사용 방법, 문제 해결 |
-| [기본 운용](Basic-Operations.md) | 운용 단계, 실행 준비, 운용자 자리, 판정 시험, 문제 해결 |
-| [시스템 구조](System-Architecture.md) | 구성 요소, 명령·텔레메트리 경로와 관측점, DT&E 단계, 비행 소프트웨어 시험 환경 |
-| [학습 자료](Learning-Resources.md) | 프로토콜·소프트웨어·기법 체계의 공식 문서 |
-| [공격 시나리오](Attack-Scenarios.md) | 전술별 색인. 시나리오 문서 16개로 연결된다 |
-| [시나리오별 Attack Flow](Attack-Flow.md) | 시나리오 1(자세 제어)과 시나리오 2(데이터 전달)의 행위·조건·자산, 대조 지점의 위치, 영향성 지표. Attack Flow Builder 파일을 함께 둔다 |
-| [영향성 평가](Impact-Assessment.md) | 평가 항목, 운용 경로 시나리오의 관측, 측정 기록 |
-| [시나리오별 영향](Impact-By-Scenario.md) | 시나리오 16개의 운용 관측, 대조 지점, 근거 |
-| [IV&V 관점](IVV-View.md) | 운용 관측과 근거의 출처, 대조 지점 A·B, 판정 |
-| [SPARTA·ATT&CK 대응](Technique-Mapping.md) | 시나리오의 기법 대응, 기법별 색인, 확인 기록 |
-| [보안 통제와 한계](Controls-and-Limits.md) | 방화벽 정책과 막아야 할 경로 19개(참고 자료), 다루지 않는 범위 |
-| [코드 변경·검증](Code-Changes.md) | 비행 소프트웨어 시나리오의 변경 범위와 검증 구조 |
+| [User guide](User-Guide.md) | Testbed overview, terms, installation and running, web console, how to use, troubleshooting |
+| [Basic operations](Basic-Operations.md) | Operations steps, preparing a run, operator seat, judgment tests, troubleshooting |
+| [System architecture](System-Architecture.md) | Components, command and telemetry paths and observation points, DT&E stage, flight software test environment |
+| [Learning resources](Learning-Resources.md) | Official documents for protocols, software and technique frameworks |
+| [Attack scenarios](Attack-Scenarios.md) | Index by tactic. Links to the 16 scenario pages |
+| [Attack flow by scenario](Attack-Flow.md) | Actions, conditions and assets of scenario 1 (attitude control) and scenario 2 (data delivery), position of the check points, impact indicators. The Attack Flow Builder files are kept with it |
+| [Impact assessment](Impact-Assessment.md) | Assessment items, observations of the operations path scenarios, measured records |
+| [Impact by scenario](Impact-By-Scenario.md) | Operational observations, check points and evidence for the 16 scenarios |
+| [IV&V view](IVV-View.md) | Sources of operational observations and evidence, check points A and B, verdicts |
+| [SPARTA and ATT&CK mapping](Technique-Mapping.md) | Technique mapping of the scenarios, index by technique, check record |
+| [Controls and limits](Controls-and-Limits.md) | Firewall policy and the 19 paths to block (reference material), what is out of scope |
+| [Code changes](Code-Changes.md) | Scope of changes and verification structure of the flight software scenarios |
 
-시나리오 문서는 한 줄 요약, 경로, 설명, 자원, 풀이 순서로 구성한다. 풀이의 마지막 단계는 운용에서 관측되는 값이다. 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md)에 따로 있다.
+Each scenario page consists of a one-line summary, path, description, resources and walkthrough, in that order. The last step of the walkthrough is a value observed in operations. Operational observations, check points and evidence are kept separately in [Impact by scenario](Impact-By-Scenario.md).
 
-## 용어
+## Terms
 
-기준은 [`GLOSSARY.md`](../../GLOSSARY.md)다. 이 위키를 읽는 데 필요한 용어만 옮긴다.
+The reference is [`GLOSSARY.md`](../../GLOSSARY.md). Only the terms needed to read this wiki are copied here.
 
-| 용어 | 정의 |
+| Term | Definition |
 | --- | --- |
-| 교신 구간 | 위성이 지상국의 차폐각 위에 있어 우주 링크가 연결되는 시간. 시작이 AOS, 종료가 LOS다 |
-| 원격명령(TC) · 텔레메트리(TM) | 지상에서 위성으로 송신하는 명령과 위성이 지상으로 송신하는 상태 보고 |
-| HK | 탑재 앱이 주기적으로 보고하는 상태 텔레메트리. 명령 카운터가 들어 있다 |
-| 대역 내 명령 경로 | 위성 임무관제(MCS)에서 망 트윈의 관제망을 경유해 COSMOS로 가는 명령 경로. 방화벽 규칙과 관측점을 통과한다 |
-| 대역 외 관리 경로 | 망 트윈을 경유하지 않고 컨테이너에 직접 접근하는 경로. 방화벽 규칙과 관측점의 적용을 받지 않는다 |
-| 관측점 | 망 트윈에서 패킷을 기록하는 지점 |
-| 지상 관측 · 위성 보고 · 모의기 내부 기록 | 근거의 출처 세 가지. 구분은 [IV&V 관점](IVV-View.md)에 있다 |
-| 승인 임무 프로파일 | 교신 전에 적용할 설정의 승인값. 운용 DB에 기록한다 |
-| 대조 지점 A · B | A는 배포본 불일치(DT&E), B는 운용 설정 불일치(OT&E)를 식별하는 지점 |
-| 구역 · Purdue 수준 | 보안 요구가 같은 장비의 묶음과 그 수준(L4 업무망, L3.5 DMZ, L3 운영 관리망, L2 감시·제어망, L1 기본 제어망, L0 우주 구간) |
-| 정책 흐름 | 출발·도착·프로토콜·포트로 정한 연결 하나와 그 기대값(허용 또는 차단) |
+| Pass | The time during which the satellite is above the ground station's mask angle and the space link is up. It starts at AOS and ends at LOS |
+| Telecommand (TC) · telemetry (TM) | Commands sent from the ground to the satellite, and status reports sent from the satellite to the ground |
+| HK | Status telemetry that on-board apps report periodically. It contains the command counters |
+| In-band command path | The command path from satellite mission control (MCS) through the network twin's mission control network to COSMOS. It passes the firewall rules and observation points |
+| Out-of-band management path | A path that accesses a container directly without going through the network twin. Firewall rules and observation points do not apply to it |
+| Observation point | A point in the network twin where packets are recorded |
+| Ground observation · satellite report · simulator internal record | The three sources of evidence. The distinction is in [IV&V view](IVV-View.md) |
+| Approved mission profile | The approved values of the configuration to be applied before a pass. Recorded in the operations DB |
+| Check points A · B | A identifies a release mismatch (DT&E), B an operational configuration mismatch (OT&E) |
+| Zone · Purdue level | A group of devices with the same security requirements, and its level (L4 business network, L3.5 DMZ, L3 operations management network, L2 supervisory control network, L1 basic control network, L0 space segment) |
+| Policy flow | One connection defined by source, destination, protocol and port, with its expected outcome (allow or block) |
 
-## 원천 파일
+## Source files
 
-이 위키의 내용은 아래 파일을 근거로 한다. 파일이 변경되면 위키도 수정한다.
+The content of this wiki is based on the files below. When a file changes, update the wiki too.
 
-| 파일 | 인용한 내용 |
+| File | Content cited |
 | --- | --- |
-| [`live_ot/README.md`](../../live_ot/README.md) | 실행 절차, 대역 내 명령 경로, 장비의 동작 |
-| [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md) | 손 실습의 명령과 확인 항목(지향 오차 주입, NOS3 명령, 텔레메트리) |
-| [`console/README.md`](../../console/README.md) | 콘솔 탭의 표시 항목과 값의 출처 |
-| [`live_ot/services/ot_sim.py`](../../live_ot/services/ot_sim.py), [`live_ot/nos3/gsw_relay.rb`](../../live_ot/nos3/gsw_relay.rb) | 장비 모의기의 수동 명령, COSMOS 명령 중계가 수락하는 명령 |
-| [`ivv/tests/T-0116.yaml`](../../ivv/tests/T-0116.yaml), [`ivv/tests/T-0117.yaml`](../../ivv/tests/T-0117.yaml), [`ivv/tests/T-0120.yaml`](../../ivv/tests/T-0120.yaml), [`ivv/tests/T-0121.yaml`](../../ivv/tests/T-0121.yaml) | 판정 시험의 명령 일정, 판정 기준, 임무 성능의 운용 요구조건 |
-| [`live_ot/space.yaml`](../../live_ot/space.yaml) | 궤도, 지상국 위치, 차폐각 |
-| [`sot/ot_target/explain.yaml`](../../sot/ot_target/explain.yaml), [`sot/ot_target/policy.yaml`](../../sot/ot_target/policy.yaml), [`sot/ot_target/topology.yaml`](../../sot/ot_target/topology.yaml) | 장비 이름, 구역, 정책 흐름, SPARTA 기법 |
-| [`GLOSSARY.md`](../../GLOSSARY.md) | 용어 |
+| [`live_ot/README.md`](../../live_ot/README.md) | Run procedure, in-band command path, device behaviour |
+| [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md) | Commands and check items of the hands-on exercises (pointing error injection, NOS3 commands, telemetry) |
+| [`console/README.md`](../../console/README.md) | Items shown in the console tabs and the sources of values |
+| [`live_ot/services/ot_sim.py`](../../live_ot/services/ot_sim.py), [`live_ot/nos3/gsw_relay.rb`](../../live_ot/nos3/gsw_relay.rb) | Manual commands of the device simulator, commands accepted by the COSMOS command relay |
+| [`ivv/tests/T-0116.yaml`](../../ivv/tests/T-0116.yaml), [`ivv/tests/T-0117.yaml`](../../ivv/tests/T-0117.yaml), [`ivv/tests/T-0120.yaml`](../../ivv/tests/T-0120.yaml), [`ivv/tests/T-0121.yaml`](../../ivv/tests/T-0121.yaml) | Command schedules and verdict criteria of the judgment tests, operational requirements for mission performance |
+| [`live_ot/space.yaml`](../../live_ot/space.yaml) | Orbit, ground station location, mask angle |
+| [`sot/ot_target/explain.yaml`](../../sot/ot_target/explain.yaml), [`sot/ot_target/policy.yaml`](../../sot/ot_target/policy.yaml), [`sot/ot_target/topology.yaml`](../../sot/ot_target/topology.yaml) | Device names, zones, policy flows, SPARTA techniques |
+| [`GLOSSARY.md`](../../GLOSSARY.md) | Terms |
 
-비행 소프트웨어 시나리오의 코드, 로그, 측정값은 `research` 브랜치의 결과 디렉터리가 원천이다.
+The source for the code, logs and measured values of the flight software scenarios is the results directory on the `research` branch.
 
-## GitHub 위키 이전 시 유의 사항
+## Notes for moving to the GitHub wiki
 
-- 파일 이름이 문서 이름이 된다. [`_Sidebar.md`](_Sidebar.md)는 GitHub 위키의 사이드바다.
-- 문서 간 링크는 같은 폴더 기준 상대 경로다(예: `Attack-Scenarios.md`). 위키에서 링크가 열리지 않으면 끝의 `.md`를 삭제한다.
-- 저장소 파일을 가리키는 링크(`../../sot/...`)는 위키에서 열리지 않는다. 위키로 이전할 때 저장소 주소로 변경한다.
+- The file name becomes the page name. [`_Sidebar.md`](_Sidebar.md) is the GitHub wiki sidebar.
+- Links between pages are relative paths within the same folder (for example `Attack-Scenarios.md`). If a link does not open in the wiki, delete the trailing `.md`.
+- Links to repository files (`../../sot/...`) do not open in the wiki. Change them to repository URLs when moving to the wiki.

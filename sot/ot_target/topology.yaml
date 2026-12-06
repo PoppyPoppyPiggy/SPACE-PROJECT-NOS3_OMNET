@@ -13,116 +13,116 @@ meta:
 
 # 위치 가정: dj = 대전, gn = 경남, jn = 전남. 지역 이름은 이 줄에만 둔다. 화면·문서·코드에서는 아래 name을 쓴다
 sites:
-  - {id: dj, name: DT&E 클러스터, role: development}
-  - {id: gn, name: OT&E 클러스터, role: manufacturing-test}
-  - {id: jn, name: 임무 운용, role: operations}
+  - {id: dj, name: DT&E cluster, role: development}
+  - {id: gn, name: OT&E cluster, role: manufacturing-test}
+  - {id: jn, name: Mission operations, role: operations}
 
 zones:
-  - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: 사이트 간 사업자 WAN. 이 프로젝트가 소유하지 않는 망으로 본다}
+  - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: Carrier WAN between sites. Treated as a network this project does not own}
   # DT&E 클러스터: 개발기관. IT 업무망만 있다.
-  - {id: dj-ent, site: dj, level: 4, transit: false, sl_t: 2, note: 개발 업무(사용자·API·객체·DB)}
+  - {id: dj-ent, site: dj, level: 4, transit: false, sl_t: 2, note: "Development business (users, API, objects, DB)"}
   # OT&E 클러스터: 제조·시험(AIT)기관.
-  - {id: gn-ent, site: gn, level: 4, transit: true, sl_t: 2, note: 기업망 백본. 이번 범위에서는 경계 방화벽 사이 중계만 한다}
-  - {id: gn-dmz, site: gn, level: 3.5, transit: false, sl_t: 2, note: 외부 업무 수신·중계(test-gw). 흐름은 여기서 끝난다}
-  - {id: gn-ops, site: gn, level: 3, transit: false, sl_t: 2, note: 시험 운영관리(test-api·test-objects·test-db)}
-  - {id: gn-sup, site: gn, level: 2, transit: false, sl_t: 3, note: 감시·제어(CCS 시험 콘솔·시설 SCADA HMI)}
-  - {id: gn-ctl, site: gn, level: 1, transit: false, sl_t: 3, note: 기본 제어(EGSE/SCOE·열진공 챔버 PLC)}
+  - {id: gn-ent, site: gn, level: 4, transit: true, sl_t: 2, note: Enterprise network backbone. In this scope it only relays between the boundary firewalls}
+  - {id: gn-dmz, site: gn, level: 3.5, transit: false, sl_t: 2, note: Receives and relays external business traffic (test-gw). Flows end here}
+  - {id: gn-ops, site: gn, level: 3, transit: false, sl_t: 2, note: "Test operations management (test-api, test-objects, test-db)"}
+  - {id: gn-sup, site: gn, level: 2, transit: false, sl_t: 3, note: "Supervisory control (CCS test console, facility SCADA HMI)"}
+  - {id: gn-ctl, site: gn, level: 1, transit: false, sl_t: 3, note: "Basic control (EGSE/SCOE, thermal vacuum chamber PLC)"}
   # 임무 운용: 운용기관(지상국).
-  - {id: jn-ent, site: jn, level: 4, transit: true, sl_t: 2, note: 기업망 백본. 이번 범위에서는 경계 방화벽 사이 중계만 한다}
-  - {id: jn-dmz, site: jn, level: 3.5, transit: false, sl_t: 2, note: 승인 릴리스 수신·중계(rel-gw)}
-  - {id: jn-ops, site: jn, level: 3, transit: false, sl_t: 2, note: 운용 형상관리(ops-api·ops-objects·ops-db)}
-  - {id: jn-sup, site: jn, level: 2, transit: false, sl_t: 3, note: 임무 관제(MCS)와 비행역학(FDS)}
-  - {id: jn-ctl, site: jn, level: 1, transit: false, sl_t: 3, note: FEP/기저대역 장비·안테나 제어기(ACU)}
-  - {id: jn-space, name: 우주 구간(위성), site: jn, level: 0, transit: false, sl_t: 3, note: 위성 통신 탑재체와 위성 본체. 지상국과는 S밴드 무선으로만 잇는다}
+  - {id: jn-ent, site: jn, level: 4, transit: true, sl_t: 2, note: Enterprise network backbone. In this scope it only relays between the boundary firewalls}
+  - {id: jn-dmz, site: jn, level: 3.5, transit: false, sl_t: 2, note: Receives and relays approved releases (rel-gw)}
+  - {id: jn-ops, site: jn, level: 3, transit: false, sl_t: 2, note: "Operational configuration management (ops-api, ops-objects, ops-db)"}
+  - {id: jn-sup, site: jn, level: 2, transit: false, sl_t: 3, note: Mission control (MCS) and flight dynamics (FDS)}
+  - {id: jn-ctl, site: jn, level: 1, transit: false, sl_t: 3, note: "FEP/baseband equipment, antenna controller (ACU)"}
+  - {id: jn-space, name: Space segment (satellite), site: jn, level: 0, transit: false, sl_t: 3, note: Satellite comms payload and satellite bus. Connected to the ground station only by S-band radio}
 
 nodes:
   # ---- WAN
-  - {id: wan-core1, label: 사업자 WAN 코어1, role: router, zone: wan, type: DtRouter}
-  - {id: wan-core2, label: 사업자 WAN 코어2, role: router, zone: wan, type: DtRouter}
+  - {id: wan-core1, label: Carrier WAN core 1, role: router, zone: wan, type: DtRouter}
+  - {id: wan-core2, label: Carrier WAN core 2, role: router, zone: wan, type: DtRouter}
 
   # ---- DT&E 클러스터
-  - {id: dj-fw, label: DT&E 클러스터 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(dj-ent↔wan),
+  - {id: dj-fw, label: DT&E boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (dj-ent↔wan),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
-  - {id: dj-user-sw, label: DT&E 클러스터 사용자망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
-  - {id: dj-app-sw, label: DT&E 클러스터 업무망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
-  - {id: dj-data-sw, label: DT&E 클러스터 데이터망 스위치, role: switch, zone: dj-ent, type: DtSwitch}
-  - {id: workload-driver, label: 업무 요청 단말, role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: 실험용 사용자 요청·승인 명령}
+  - {id: dj-user-sw, label: DT&E user switch, role: switch, zone: dj-ent, type: DtSwitch}
+  - {id: dj-app-sw, label: DT&E business switch, role: switch, zone: dj-ent, type: DtSwitch}
+  - {id: dj-data-sw, label: DT&E data switch, role: switch, zone: dj-ent, type: DtSwitch}
+  - {id: workload-driver, label: Work request terminal, role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: User requests and approval commands for experiments}
   # ---- 적대적 공격자(보안 시험용). DT&E 클러스터 IT 사용자망에 심은 무단 호스트 = IT→OT 침투 발판. 지우려면 이 노드·링크(Datk)·ipam 항목만 지운다
-  - {id: atk-it, label: 공격자(IT망 침해 호스트), role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: 적대적 공격자 — 초기 침투 발판(스푸핑·주입·CCSDS 위조 시험)}
-  - {id: dev-api, label: 개발 업무 서버, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: 개발 업무·결과 등록·승인·릴리스}
-  - {id: dev-objects, label: 개발 파일 저장소, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: 입력·보고서 복제본·릴리스 객체}
-  - {id: dev-db, label: 개발 DB, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: 개발 업무 PostgreSQL}
+  - {id: atk-it, label: Attacker (IT host), role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: "Hostile attacker — initial foothold (spoofing, injection and CCSDS forgery tests)"}
+  - {id: dev-api, label: Dev business server, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: "Development business, result registration, approval and release"}
+  - {id: dev-objects, label: Dev file store, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: "Inputs, report copies and release objects"}
+  - {id: dev-db, label: Dev DB, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: Development business PostgreSQL}
 
   # ---- OT&E 클러스터 (제조·시험)
-  - {id: gn-fw-edge, label: OT&E 클러스터 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(wan↔gn-ent),
+  - {id: gn-fw-edge, label: OT&E boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (wan↔gn-ent),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
-  - {id: gn-ent-sw, label: OT&E 클러스터 기업망 스위치, role: switch, zone: gn-ent, type: DtSwitch,
+  - {id: gn-ent-sw, label: OT&E enterprise switch, role: switch, zone: gn-ent, type: DtSwitch,
      spof_accepted: "v0의 기업망 백본은 단일 스위치다. 기업망 내부 이중화는 범위 밖"}
-  - {id: gn-fw-idmz, label: OT&E 클러스터 DMZ 방화벽, role: firewall, type: DtFirewall, function: IDMZ 방화벽(gn-ent↔gn-dmz↔gn-ops·3다리),
+  - {id: gn-fw-idmz, label: OT&E DMZ firewall, role: firewall, type: DtFirewall, function: "IDMZ firewall (gn-ent↔gn-dmz↔gn-ops, three legs)",
      spof_accepted: "v0는 IDMZ 방화벽 HA 쌍을 생략한다"}
-  - {id: gn-dmz-sw, label: OT&E 클러스터 DMZ 스위치, role: switch, zone: gn-dmz, type: DtSwitch}
-  - {id: gn-ops-app-sw, label: OT&E 클러스터 운영 업무망 스위치, role: switch, zone: gn-ops, type: DtSwitch,
+  - {id: gn-dmz-sw, label: OT&E DMZ switch, role: switch, zone: gn-dmz, type: DtSwitch}
+  - {id: gn-ops-app-sw, label: OT&E business switch, role: switch, zone: gn-ops, type: DtSwitch,
      spof_accepted: "제어 방화벽이 L3 앱 세그먼트에 단일 접속한다. L3 이중화는 v1에서 검토"}
-  - {id: gn-ops-data-sw, label: OT&E 클러스터 운영 데이터망 스위치, role: switch, zone: gn-ops, type: DtSwitch}
-  - {id: gn-fw-ctl, label: OT&E 클러스터 제어망 방화벽, role: firewall, type: DtFirewall, function: 제어 방화벽(gn-ops↔gn-sup↔gn-ctl·3다리),
+  - {id: gn-ops-data-sw, label: OT&E data switch, role: switch, zone: gn-ops, type: DtSwitch}
+  - {id: gn-fw-ctl, label: OT&E control firewall, role: firewall, type: DtFirewall, function: "Control firewall (gn-ops↔gn-sup↔gn-ctl, three legs)",
      spof_accepted: "v0는 제어 방화벽 HA 쌍을 생략한다. L1 내부 통신은 링으로 보호한다"}
-  - {id: gn-sup-sw, label: OT&E 클러스터 감시제어망 스위치, role: switch, zone: gn-sup, type: DtSwitch}
-  - {id: gn-ctl-sw1, label: OT&E 클러스터 제어 링 스위치1, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp,
+  - {id: gn-sup-sw, label: OT&E supervisory switch, role: switch, zone: gn-sup, type: DtSwitch}
+  - {id: gn-ctl-sw1, label: OT&E ring switch 1, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp,
      spof_accepted: "L1 링의 북향 접속점이다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
-  - {id: gn-ctl-sw2, label: OT&E 클러스터 제어 링 스위치2, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
-  - {id: gn-ctl-sw3, label: OT&E 클러스터 제어 링 스위치3, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
-  - {id: test-gw, label: 시험 DMZ 중계, role: server, zone: gn-dmz, realization: docker, type: RealEndpoint, function: 시험 요청 수신·입력 중계·결과 게시(02 test-api의 외부 면)}
-  - {id: test-api, label: 시험 업무 서버, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: 입력 검증·시험 worker·결과 저장(02 test-api의 내부 면)}
-  - {id: test-objects, label: 시험 파일 저장소, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: 수락 입력·시험 증거·보고서}
-  - {id: test-db, label: 시험 DB, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: 시험 업무 PostgreSQL}
-  - {id: gn-ccs, label: 위성 시험 관제(CCS), role: host, zone: gn-sup, realization: docker, type: RealEndpoint, function: 중앙 점검 시스템(CCS)·시험 콘솔}
-  - {id: gn-scada, label: 시설 SCADA, role: host, zone: gn-sup, realization: docker, type: RealEndpoint, function: 시설 SCADA HMI(챔버·클린룸)}
-  - {id: gn-egse, label: 위성 시험장비 EGSE, role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: EGSE/SCOE 전단(위성 시험 장비)}
-  - {id: gn-tvac-plc, label: 열진공 챔버 PLC, role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: 열진공 챔버 PLC}
+  - {id: gn-ctl-sw2, label: OT&E ring switch 2, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
+  - {id: gn-ctl-sw3, label: OT&E ring switch 3, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
+  - {id: test-gw, label: Test DMZ relay, role: server, zone: gn-dmz, realization: docker, type: RealEndpoint, function: "Receives test requests, relays inputs and posts results (outer face of test-api in 02)"}
+  - {id: test-api, label: Test business server, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: "Input verification, test worker and result storage (inner face of test-api in 02)"}
+  - {id: test-objects, label: Test file store, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: "Accepted inputs, test evidence and reports"}
+  - {id: test-db, label: Test DB, role: server, zone: gn-ops, realization: docker, type: RealEndpoint, function: Test business PostgreSQL}
+  - {id: gn-ccs, label: Test control (CCS), role: host, zone: gn-sup, realization: docker, type: RealEndpoint, function: Central checkout system (CCS) and test console}
+  - {id: gn-scada, label: Facility SCADA, role: host, zone: gn-sup, realization: docker, type: RealEndpoint, function: Facility SCADA HMI (chamber and clean room)}
+  - {id: gn-egse, label: Test equipment (EGSE), role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: EGSE/SCOE front end (satellite test equipment)}
+  - {id: gn-tvac-plc, label: Thermal vacuum PLC, role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: Thermal vacuum chamber PLC}
 
   # ---- 임무 운용 (운용·지상국)
-  - {id: jn-fw-edge, label: 임무 운용 경계 방화벽, role: firewall, type: DtFirewall, function: 사이트 경계(wan↔jn-ent),
+  - {id: jn-fw-edge, label: Ops boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (wan↔jn-ent),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
-  - {id: jn-ent-sw, label: 임무 운용 기업망 스위치, role: switch, zone: jn-ent, type: DtSwitch,
+  - {id: jn-ent-sw, label: Ops enterprise switch, role: switch, zone: jn-ent, type: DtSwitch,
      spof_accepted: "v0의 기업망 백본은 단일 스위치다. 기업망 내부 이중화는 범위 밖"}
-  - {id: jn-fw-idmz, label: 임무 운용 DMZ 방화벽, role: firewall, type: DtFirewall, function: IDMZ 방화벽(jn-ent↔jn-dmz↔jn-ops·3다리),
+  - {id: jn-fw-idmz, label: Ops DMZ firewall, role: firewall, type: DtFirewall, function: "IDMZ firewall (jn-ent↔jn-dmz↔jn-ops, three legs)",
      spof_accepted: "v0는 IDMZ 방화벽 HA 쌍을 생략한다"}
-  - {id: jn-dmz-sw, label: 임무 운용 DMZ 스위치, role: switch, zone: jn-dmz, type: DtSwitch}
-  - {id: jn-ops-app-sw, label: 임무 운용 운영 업무망 스위치, role: switch, zone: jn-ops, type: DtSwitch,
+  - {id: jn-dmz-sw, label: Ops DMZ switch, role: switch, zone: jn-dmz, type: DtSwitch}
+  - {id: jn-ops-app-sw, label: Ops business switch, role: switch, zone: jn-ops, type: DtSwitch,
      spof_accepted: "제어 방화벽이 L3 앱 세그먼트에 단일 접속한다. L3 이중화는 v1에서 검토"}
-  - {id: jn-ops-data-sw, label: 임무 운용 운영 데이터망 스위치, role: switch, zone: jn-ops, type: DtSwitch}
-  - {id: jn-fw-ctl, label: 임무 운용 제어망 방화벽, role: firewall, type: DtFirewall, function: 제어 방화벽(jn-ops↔jn-sup↔jn-ctl·3다리),
+  - {id: jn-ops-data-sw, label: Ops data switch, role: switch, zone: jn-ops, type: DtSwitch}
+  - {id: jn-fw-ctl, label: Ops control firewall, role: firewall, type: DtFirewall, function: "Control firewall (jn-ops↔jn-sup↔jn-ctl, three legs)",
      spof_accepted: "v0는 제어 방화벽 HA 쌍을 생략한다. L1 내부 통신은 링으로 보호한다"}
-  - {id: jn-sup-sw, label: 임무 운용 관제망 스위치, role: switch, zone: jn-sup, type: DtSwitch}
-  - {id: jn-ctl-sw1, label: 임무 운용 지상국 링 스위치1, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
+  - {id: jn-sup-sw, label: Ops control-room switch, role: switch, zone: jn-sup, type: DtSwitch}
+  - {id: jn-ctl-sw1, label: Ops ring switch 1, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
      spof_accepted: "L1 링의 북향 접속점이다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
-  - {id: jn-ctl-sw2, label: 임무 운용 지상국 링 스위치2, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp}
-  - {id: jn-ctl-sw3, label: 임무 운용 지상국 링 스위치3, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
+  - {id: jn-ctl-sw2, label: Ops ring switch 2, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp}
+  - {id: jn-ctl-sw3, label: Ops ring switch 3, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
      spof_accepted: "지상국 안테나·RF가 이 링 스위치 하나에 접속한다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
-  - {id: rel-gw, label: 릴리스 DMZ 중계, role: server, zone: jn-dmz, realization: docker, type: RealEndpoint, function: 승인 릴리스 제안 수신·패키지 중계·인수 receipt 전달}
-  - {id: ops-api, label: 운용 업무 서버, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: 승인 릴리스 인수·형상 등록}
-  - {id: ops-objects, label: 운용 파일 저장소, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: 인수한 릴리스·보고서}
-  - {id: ops-db, label: 운용 DB, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: 운용 인수 PostgreSQL}
-  - {id: jn-mcs, label: 위성 임무관제(MCS), role: host, zone: jn-sup, realization: docker, type: RealEndpoint, function: 임무 관제 시스템(MCS)}
-  - {id: jn-fds, label: 비행역학(FDS), role: host, zone: jn-sup, realization: docker, type: RealEndpoint, function: 비행역학 시스템(FDS)}
-  - {id: jn-gsw, label: NOS3 지상 SW(COSMOS), role: host, zone: jn-sup, realization: docker, type: RealEndpoint, function: NASA NOS3 지상 소프트웨어 COSMOS 4.5(명령 전송·텔레메트리 표시)}
-  - {id: jn-fep, label: 지상국 전단처리기(FEP), role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: 전단 처리기(FEP)·기저대역 장비}
-  - {id: jn-acu, label: 안테나 제어기(ACU), role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: 안테나 제어기(ACU)}
-  - {id: jn-crypto, label: CCSDS 프레임·보안(CryptoLib), role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: NOS3 CryptoLib standalone. COSMOS 명령을 CCSDS TC 프레임(SDLS)으로 만들어 위성에 보내고 TM 프레임을 푼다}
+  - {id: rel-gw, label: Release DMZ relay, role: server, zone: jn-dmz, realization: docker, type: RealEndpoint, function: "Receives approved release proposals, relays packages and forwards acceptance receipts"}
+  - {id: ops-api, label: Ops business server, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: Accepts approved releases and registers the operational configuration}
+  - {id: ops-objects, label: Ops file store, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: Accepted releases and reports}
+  - {id: ops-db, label: Ops DB, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: Operations acceptance PostgreSQL}
+  - {id: jn-mcs, label: Mission control (MCS), role: host, zone: jn-sup, realization: docker, type: RealEndpoint, function: Mission control system (MCS)}
+  - {id: jn-fds, label: Flight dynamics (FDS), role: host, zone: jn-sup, realization: docker, type: RealEndpoint, function: Flight dynamics system (FDS)}
+  - {id: jn-gsw, label: NOS3 ground SW (COSMOS), role: host, zone: jn-sup, realization: docker, type: RealEndpoint, function: NASA NOS3 ground software COSMOS 4.5 (sends commands and displays telemetry)}
+  - {id: jn-fep, label: Ground station FEP, role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: Front-end processor (FEP) and baseband equipment}
+  - {id: jn-acu, label: Antenna controller (ACU), role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: Antenna controller (ACU)}
+  - {id: jn-crypto, label: CryptoLib frame security, role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: "NOS3 CryptoLib standalone. Builds CCSDS TC frames (SDLS) from COSMOS commands, sends them to the satellite and unpacks TM frames"}
   # 우주 구간(L0): 지상국 안테나·RF는 지상국 링과 무선 구간 사이 관로 장비다(우주 링크 포트만 전달)
-  - {id: jn-gs-rf, label: 지상국 안테나·RF, role: firewall, type: DtGroundStation, function: S밴드 지상국 RF 단말(지상국 링↔우주 구간). 안테나 방향은 ACU가 정한다,
+  - {id: jn-gs-rf, label: Ground station RF, role: firewall, type: DtGroundStation, function: S-band ground station RF terminal (ground station ring↔space segment). The ACU sets the antenna direction,
      spof_accepted: "지상국 안테나는 한 기다. 다중 안테나·지상국 이중화는 범위 밖"}
-  - {id: jn-sat-rf, label: 위성 통신 탑재체, role: router, zone: jn-space, type: DtSatelliteRf, function: S밴드 트랜스폰더·탑재 라우터(궤도를 따라 이동),
+  - {id: jn-sat-rf, label: Satellite comms payload, role: router, zone: jn-space, type: DtSatelliteRf, function: S-band transponder and on-board router (moves along the orbit),
      spof_accepted: "위성 통신 탑재체는 한 대다. 탑재체 이중화는 범위 밖"}
-  - {id: jn-sat-bus, label: 위성 탑재 버스, role: switch, zone: jn-space, type: DtSwitch}
-  - {id: jn-sat, label: 위성 본체(OBC), role: host, zone: jn-space, realization: docker, type: RealEndpoint, function: 탑재 컴퓨터 모의기(TC 수신·TM 응답·비컨)}
+  - {id: jn-sat-bus, label: On-board data bus, role: switch, zone: jn-space, type: DtSwitch}
+  - {id: jn-sat, label: Satellite bus (OBC), role: host, zone: jn-space, realization: docker, type: RealEndpoint, function: "On-board computer emulator (TC reception, TM replies, beacon)"}
   # NOS3 위성 무선 모의기: 탑재 버스(INET) 쪽 NIC와 NOS3 위성 내부망(cFS·NOS Engine·장비 모의기) NIC를 함께 가진다
-  - {id: jn-nos3, label: NOS3 위성 무선(radio-sim), role: host, zone: jn-space, realization: docker, type: RealEndpoint, attach: extra, function: NOS3 generic radio 모의기. 우주 링크(8010/8011)와 cFS(5010/5011) 사이를 잇는다}
+  - {id: jn-nos3, label: NOS3 satellite radio, role: host, zone: jn-space, realization: docker, type: RealEndpoint, attach: extra, function: NOS3 generic radio emulator. Connects the space link (8010/8011) and cFS (5010/5011)}
 
 links:
   # ---- WAN: 사이트 경계 방화벽은 두 core에 각각 접속한다
   - {id: W0, a: wan-core1.eth0, b: wan-core2.eth0, channel: Eth1G, length_m: 50000, length_source: assumed}
-  - {id: W0b, a: wan-core1.eth4, b: wan-core2.eth4, channel: Eth1G, length_m: 50000, length_source: assumed, note: core 사이 두 번째 경로. 하나만 두면 G2 단절 링크}
+  - {id: W0b, a: wan-core1.eth4, b: wan-core2.eth4, channel: Eth1G, length_m: 50000, length_source: assumed, note: "Second path between the cores. With only one, the link would be a cut link (G2)"}
   - {id: W1, a: dj-fw.eth0, b: wan-core1.eth1, channel: Eth1G, length_m: 100000, length_source: assumed}
   - {id: W2, a: dj-fw.eth1, b: wan-core2.eth1, channel: Eth1G, length_m: 100000, length_source: assumed}
   - {id: W3, a: gn-fw-edge.eth0, b: wan-core1.eth2, channel: Eth1G, length_m: 200000, length_source: assumed}
@@ -135,7 +135,7 @@ links:
   - {id: D2, a: dj-fw.eth3, b: dj-app-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: D3, a: dj-fw.eth4, b: dj-data-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: D4, a: dj-user-sw.p1, b: workload-driver.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
-  - {id: Datk, a: dj-user-sw.p2, b: atk-it.eth0, channel: Eth1G, length_m: 30, length_source: assumed, note: 공격자 노드(보안 시험용)}
+  - {id: Datk, a: dj-user-sw.p2, b: atk-it.eth0, channel: Eth1G, length_m: 30, length_source: assumed, note: Attacker node (for security tests)}
   - {id: D5, a: dj-app-sw.p1, b: dev-api.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: D6, a: dj-data-sw.p1, b: dev-objects.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: D7, a: dj-data-sw.p2, b: dev-db.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
@@ -184,7 +184,7 @@ links:
 
   # ---- 우주 구간
   - {id: J20, a: jn-ctl-sw3.p3, b: jn-gs-rf.eth0, channel: Eth1G, length_m: 50, length_source: assumed}
-  - {id: J21, a: jn-gs-rf.wlan0, b: jn-sat-rf.wlan0, channel: SpaceS, length_m: 605000, length_source: assumed, note: "S밴드 무선. 실제 거리·가림은 궤도로 정해진다(최저 605 km, 지평선 2,270 km)"}
+  - {id: J21, a: jn-gs-rf.wlan0, b: jn-sat-rf.wlan0, channel: SpaceS, length_m: 605000, length_source: assumed, note: "S-band radio. The actual distance and occlusion follow from the orbit (minimum 605 km, 2,270 km at the horizon)"}
   - {id: J22, a: jn-sat-rf.eth0, b: jn-sat-bus.p0, channel: Eth100M, length_m: 1, length_source: assumed}
   - {id: J23, a: jn-sat-bus.p1, b: jn-sat.eth0, channel: Eth100M, length_m: 1, length_source: assumed}
   # ---- NOS3 연계(2단계)

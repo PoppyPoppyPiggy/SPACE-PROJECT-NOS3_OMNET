@@ -35,14 +35,14 @@ def test_title_falls_back_to_stem_and_groups(tmp_path):
     pages = wiki.list_pages(tmp_path)
     assert [p["name"] for p in pages] == ["Home", "Zeta", "Guide", "Attack-Scenarios", "B", "A", "Stray", "X", "Notes"]
     by = {p["name"]: p for p in pages}
-    assert by["Notes"]["title"] == "Notes" and by["Notes"]["group"] == "기타"
-    assert by["B"]["title"] == "Real Title" and by["B"]["group"] == "정찰"
-    assert by["X"]["group"] == "실행" and by["Guide"]["group"] == "안내" and by["Attack-Scenarios"]["group"] == "안내"
+    assert by["Notes"]["title"] == "Notes" and by["Notes"]["group"] == "Other"
+    assert by["B"]["title"] == "Real Title" and by["B"]["group"] == "Reconnaissance"
+    assert by["X"]["group"] == "Execution" and by["Guide"]["group"] == "Guide" and by["Attack-Scenarios"]["group"] == "Guide"
 
 
 def test_scenario_without_an_index_still_lists(tmp_path):
     (tmp_path / "A.md").write_text("# A\n\n[위키](Home.md) > [공격 시나리오](Attack-Scenarios.md) > 정찰 > A\n", encoding="utf-8")
-    assert wiki.list_pages(tmp_path) == [{"name": "A", "title": "A", "group": "정찰", "point": None}]
+    assert wiki.list_pages(tmp_path) == [{"name": "A", "title": "A", "group": "Reconnaissance", "point": None}]
 
 
 def test_check_points_come_from_the_impact_page(tmp_path):
@@ -73,7 +73,7 @@ def test_operational_scenarios_end_in_an_observation_and_are_not_blocked_routes(
     nodes = {f["src"] for f in policy["flows"]} | {f["dst"] for f in policy["flows"]}
     by = {p["name"]: p for p in wiki.list_pages(WIKI)}
     for name in ops:
-        assert name in by and by[name]["group"] != "안내", name
+        assert name in by and by[name]["group"] != "Guide", name
         text = (WIKI / f"{name}.md").read_text(encoding="utf-8")
         assert "수행 환경: 이 저장소의 실행 환경" in text, name
         steps = [ln for ln in text.splitlines() if ln.startswith("### ")]
@@ -129,16 +129,17 @@ def test_mission_requirements_on_the_page_match_the_test_definition():
     raw = yaml.safe_load((REPO / "ivv" / "tests" / "T-0120.yaml").read_text(encoding="utf-8"))
     att, file = raw["mission"]["attitude"], raw["mission"]["file"]
     page = (WIKI / "Basic-Operations.md").read_text(encoding="utf-8")
-    section = page.split("### 임무 성능과 운용 요구조건", 1)[1].split("\n## ", 1)[0]
-    assert att["to"] == "LOS-0s" and f"{att['from'][:-1]}초부터 LOS까지" in section
-    assert f"{att['limit_deg']:.1f}° 이내" in section
+    section = page.split("### Mission performance and operational requirements", 1)[1].split("\n## ", 1)[0]
+    assert att["to"] == "LOS-0s" and f"{att['from'][:-1]} s to LOS" in section
+    assert f"Within {att['limit_deg']:.1f}°" in section
     mode = raw["schedule"][att["commands"][-1] - 1]["at"]            # 자세 과업을 시작하는 명령(지향 모드)
     wait = int(att["from"][4:-1]) - int(mode[4:-1])
-    assert f"({mode[:-1]}초)의 {wait}초 뒤에 시작한다" in section and f"{wait}초와 허용 기준" in section
+    assert f"starts {wait} s after the inertial pointing mode command ({mode[:-1]} s)" in section
+    assert f"The {wait} s and the requirement of {att['limit_deg']:.1f}°" in section
     assert "[" + ", ".join(f"{q:g}" for q in att["target_q"]) + "]" in section
-    assert f"{file['size_bytes']:,}바이트" in section and f"{file['min_pct']:g} %" in section
+    assert f"{file['size_bytes']:,} bytes" in section and f"{file['min_pct']:g} %" in section
     row = next(line for line in page.splitlines() if line.startswith("| T-0120 "))
-    assert all(f"+{item['at'][4:-1]}초" in row for item in raw["schedule"]), "명령 일정의 시각"
+    assert all(f"+{item['at'][4:-1]} s" in row for item in raw["schedule"]), "명령 일정의 시각"
     other = yaml.safe_load((REPO / "ivv" / "tests" / "T-0121.yaml").read_text(encoding="utf-8"))
     assert (other["schedule"], other["mission"]) == (raw["schedule"], raw["mission"]), "비교 시험은 조건만 다르다"
 
@@ -171,4 +172,4 @@ def test_wiki_handlers(monkeypatch):
     body = json.loads(ok.text)
     assert ok.status == 200 and body["name"] == "Home" and body["title"] and body["markdown"]
     missing = asyncio.run(app.wiki_page(SimpleNamespace(match_info={"name": "../README"})))
-    assert missing.status == 404 and json.loads(missing.text) == {"error": "없는 문서"}
+    assert missing.status == 404 and json.loads(missing.text) == {"error": "Unknown page"}

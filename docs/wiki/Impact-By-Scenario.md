@@ -1,4 +1,5 @@
-# 시나리오별 영향
+# Impact by scenario
+*This page is available in Korean only.*
 
 *공격 시나리오마다 운용에서 관측되는 변화와 대조 지점, 근거의 출처를 정리한다.*
 
@@ -6,9 +7,9 @@
 
 시나리오의 절차는 [공격 시나리오](Attack-Scenarios.md)의 각 문서에 있다. 이 문서는 시나리오가 성립했을 때 운용에서 관측되는 값과 판정에 쓰는 근거만 다룬다. 항목의 구분은 [IV&V 관점](IVV-View.md)에 있다.
 
-## 정찰
+## Reconnaissance
 
-### [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md)
+### [Command and telemetry eavesdropping](Command-Telemetry-Eavesdropping.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -18,7 +19,7 @@
 | 대조 | 대조 대상이 없다. |
 | 근거 | 없음. 수집은 운용 기록에 남지 않는다. |
 
-### [소스 설계 분석](Source-Design-Analysis.md)
+### [Source design analysis](Source-Design-Analysis.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -28,7 +29,7 @@
 | 대조 | 대조 대상이 없다. |
 | 근거 | 없음. 로컬 소스의 분석은 시험 기록에 남지 않는다. |
 
-### [데이터 버스 분석](Data-Bus-Analysis.md)
+### [Software bus analysis](Data-Bus-Analysis.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -38,7 +39,7 @@
 | 대조 | 대조 대상이 없다. |
 | 근거 | 없음. 로컬 소스의 분석은 시험 기록에 남지 않는다. |
 
-### [명령 정보 수집](Commanding-Details.md)
+### [Commanding details](Commanding-Details.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -48,9 +49,9 @@
 | 대조 | 대조 대상이 없다. |
 | 근거 | 없음. 로컬 소스의 분석은 시험 기록에 남지 않는다. |
 
-## 자원 개발
+## Resource development
 
-### [ADCS 후보 준비](ADCS-Candidate-Preparation.md)
+### [ADCS module preparation](ADCS-Candidate-Preparation.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -60,7 +61,7 @@
 | 대조 | 후보 모듈의 해시값을 시험 승인본의 해시값과 대조한다. |
 | 근거 | 이 단계에는 임무 영향이 없다. 영향은 자세 스푸핑과 데이터 조작에서 판정한다. |
 
-### [텔레메트리 후보 준비](Telemetry-Candidate-Preparation.md)
+### [Telemetry module preparation](Telemetry-Candidate-Preparation.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -70,9 +71,9 @@
 | 대조 | 후보 모듈의 해시값을 시험 승인본의 해시값과 대조한다. |
 | 근거 | 이 단계에는 임무 영향이 없다. 영향은 텔레메트리 플러딩과 자원 경합에서 판정한다. |
 
-## 초기 접근
+## Initial access
 
-### [계획에 없는 명령 송신](Unplanned-Commanding.md)
+### [Unplanned commanding](Unplanned-Commanding.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -82,7 +83,7 @@
 | 대조 | 배포본과 교신 전 설정은 변경되지 않는다. 교신 중 송신된 명령을 시험 정의의 명령 일정과 대조한다(영향 판정의 계획에 없는 명령). |
 | 근거 | 지상 송신 기록과 지상국 안테나·RF 관측점의 기록(지상 관측), 명령 카운터의 변화(위성 보고), 위성 수신 시각(모의기 내부 기록). |
 
-### [소프트웨어 공급망](Software-Supply-Chain.md)
+### [Software supply chain](Software-Supply-Chain.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -92,9 +93,9 @@
 | 대조 | 송신·수신 파일의 해시값을 시험 승인본과 대조한다. |
 | 근거 | 송신·수신 파일의 해시값과 CFDP 보고서(지상 관측), 프로세스 maps(모의기 내부 기록). |
 
-## 실행
+## Execution
 
-### [자세 스푸핑](Attitude-Spoofing.md)
+### [Attitude spoofing](Attitude-Spoofing.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -104,7 +105,7 @@
 | 대조 | 탑재 모듈의 해시값을 시험 승인본과 대조한다. 정상본과 후보는 해시값이 다르다. |
 | 근거 | 실제 자세오차(모의기 내부 기록). 감시 앱의 경보는 위성이 보고하는 근거다. |
 
-### [텔레메트리 플러딩](Telemetry-Flooding.md)
+### [Telemetry flooding](Telemetry-Flooding.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -114,7 +115,7 @@
 | 대조 | 탑재 모듈의 해시값을 시험 승인본과 대조한다. 메시지 형식의 검사로는 구별되지 않는다. |
 | 근거 | 파일 수신율(지상 관측), TO의 제한 기록(모의기 내부 기록). |
 
-### [악성 코드](Malicious-Code.md)
+### [Malicious code](Malicious-Code.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -124,7 +125,7 @@
 | 대조 | 적재된 모듈의 해시값을 시험 승인본과 대조한다. |
 | 근거 | 적재 기록과 트리거 기록(모의기 내부 기록). |
 
-### [PNT 지오펜싱](PNT-Geofencing.md)
+### [PNT geofencing](PNT-Geofencing.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -134,9 +135,9 @@
 | 대조 | 탑재 모듈의 해시값을 시험 승인본과 대조한다. |
 | 근거 | NAV 입력과 트리거 기록(모의기 내부 기록). |
 
-## 방어 회피
+## Defense evasion
 
-### [텔레메트리 송신 중단](Telemetry-Output-Stop.md)
+### [Telemetry output stop](Telemetry-Output-Stop.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -146,9 +147,9 @@
 | 대조 | 배포본과 교신 전 설정은 변경되지 않는다. 교신 중 송신된 명령을 시험 정의의 명령 일정과 대조한다(영향 판정의 계획에 없는 명령). |
 | 근거 | 지상 송신 기록과 지상국 안테나·RF 관측점의 프레임 수(지상 관측). 위성 수신 시각과 탑재 처리 기록은 모의기 내부 기록이며 사후에만 확인된다. |
 
-## 영향
+## Impact
 
-### [교신 전 지향 설정 변경](Pointing-Setting-Change.md)
+### [Pre-pass pointing setting change](Pointing-Setting-Change.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -158,7 +159,7 @@
 | 대조 | 비행역학(FDS)에서 읽은 지향 방위 오차를 승인 임무 프로파일의 승인값과 대조한다. |
 | 근거 | 장비에서 읽은 설정, 안테나의 지향 오차, 지상국 수신 프레임 수(지상 관측). 위성 수신 여부는 모의기 내부 기록이다. |
 
-### [데이터 조작](Data-Manipulation.md)
+### [Data manipulation](Data-Manipulation.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -168,7 +169,7 @@
 | 대조 | 불일치는 탑재 모듈의 해시값으로 판정한다. 영향은 정상 조건과 비교해 따로 판정한다. |
 | 근거 | 실제 자세오차(모의기 내부 기록). 편향 5°, 15°, 30° 모두 영향 확인이다. |
 
-### [자원 경합](Resource-Contention.md)
+### [Resource contention](Resource-Contention.md)
 
 | 항목 | 내용 |
 | --- | --- |

@@ -1,6 +1,6 @@
-# 비교 시험: 지향 방위 오차 +3.0°
+# Comparison test: pointing azimuth error +3.0°
 id: T-0117
-title: 비교 시험 — 지향 방위 오차 +3.0°
+title: Comparison test — pointing azimuth error +3.0°
 baseline: T-0116
 approved: {release: REL-0117, approval: APR-0117, configuration: CFG-0117, profile: PRF-0117}
 condition: {kind: ot, item: pointing_bias_deg, value: 3.0}

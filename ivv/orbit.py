@@ -25,7 +25,7 @@ def pass_geometry(azel, sc: dict, aos_tt: float, tm_enable_el: float) -> dict:
     found = [p for p in space.passes(azel, sc, aos_tt - _WINDOW_BEFORE_S, aos_tt + _WINDOW_AFTER_S, mask)
              if abs(p["aos"] - aos_tt) <= _AOS_TOL_S]
     if not found:
-        raise ValueError(f"궤도 시각 {aos_tt:g}초 근처에 교신이 없다")
+        raise ValueError(f"No pass near orbit time {aos_tt:g} s")
     p = min(found, key=lambda q: abs(q["aos"] - aos_tt))
     aos, los = p["aos"], p["los"]
     tm_on = None
@@ -36,8 +36,8 @@ def pass_geometry(azel, sc: dict, aos_tt: float, tm_enable_el: float) -> dict:
             break
         t += 1.0
     if tm_on is None:
-        raise ValueError(f"궤도 시각 {aos_tt:g}초의 교신은 최고 앙각 {p['max_el']:.1f}°라 "
-                         f"텔레메트리를 켜는 앙각 {tm_enable_el:g}°에 미치지 못한다")
+        raise ValueError(f"The pass at orbit time {aos_tt:g} s has a maximum elevation of {p['max_el']:.1f}°, "
+                         f"below the elevation {tm_enable_el:g}° at which telemetry is turned on")
     return {"aos_tt": aos, "los_tt": los, "tm_on_tt": tm_on, "max_el": p["max_el"], "length_s": los - aos}
 
 
@@ -56,7 +56,7 @@ def apply_epoch(path: Path, epoch: float, now: float, test_id: str) -> dict:
     path = Path(path)
     sc = json.loads(path.read_text(encoding="utf-8"))
     if "clock0_unix" not in sc:
-        raise RuntimeError("현재 모델은 실행 중 궤도 시각 변경을 지원하지 않는다")
+        raise RuntimeError("The current model does not support changing the orbit time during a run")
     epoch = float(epoch)
     rec = {"at_unix": now, "epoch_before": float(sc["epoch"]), "epoch_after": epoch, "by": "ivv", "test": test_id}
     sc["epoch"] = epoch

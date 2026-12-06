@@ -24,13 +24,13 @@ def test_mockup_command_3_holds_for_operator_and_is_impact_for_analyst():
     op = judge.judge_command(cmp, base, "operator", 2000.0, CRIT, 5.0, True)
     an = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
     assert (op["label"], op["rule"]) == (judge.HOLD, 4)
-    assert (an["label"], an["rule"], an["text"]) == (judge.IMPACT, 5, "명령이 위성에 도달하지 않았다")
+    assert (an["label"], an["rule"], an["text"]) == (judge.IMPACT, 5, "The command did not reach the satellite")
 
 
 def test_round_trip_within_one_report_period_is_no_difference():
     ok = lambda t: chain.Report("ok", t, "CMDCOUNTER +1")
     v = judge.judge_command(ch(report=ok(1572.9)), ch(report=ok(1570.2)), "operator", 2000.0, CRIT, 4.0, True)
-    assert v["label"] == judge.SAME and "보고 주기 4초 단위" in v["text"]
+    assert v["label"] == judge.SAME and "steps of the 4 s report period" in v["text"]
     v = judge.judge_command(ch(report=ok(1575.0)), ch(report=ok(1570.2)), "operator", 2000.0, CRIT, 1.0, True)
     assert v["label"] == judge.IMPACT and v["metric"]["kind"] == "rtt"
 
@@ -98,15 +98,15 @@ OKR = lambda t, k="ok": chain.Report(k, t, "")
 
 def test_state_without_baseline_holds_first_and_null_interval_is_skipped():
     b = {"expected": 100, "received": 90, "missing_total": 10, "interval_p95": None, "period_s": 1.0}
-    assert judge.judge_state(b, None, CRIT)["text"] == "기준 시험이 없다"
-    assert judge.judge_state(b, b, CRIT)["text"] == "누락이 기준 대비 허용 범위 안이다. 보고 간격은 비교하지 못했다"
+    assert judge.judge_state(b, None, CRIT)["text"] == "No baseline test"
+    assert judge.judge_state(b, b, CRIT)["text"] == "Missing reports are within tolerance of the baseline. The report interval could not be compared"
 
 
 def test_state_interval_only_impact_text():
     b = {"expected": 100, "received": 90, "missing_total": 10, "interval_p95": 1.05, "period_s": 1.0}
     c = dict(b, interval_p95=1.5)
     v = judge.judge_state(c, b, CRIT)
-    assert v["label"] == judge.IMPACT and v["text"] == "보고 간격이 기준보다 0.45초 벌어졌다"
+    assert v["label"] == judge.IMPACT and v["text"] == "The report interval is 0.45 s wider than the baseline"
 
 
 def test_mismatch_none_ref_is_unread_and_equal_numbers_match():
@@ -117,15 +117,15 @@ def test_mismatch_none_ref_is_unread_and_equal_numbers_match():
 
 def test_rule3_reject():
     v = judge.judge_command(ch(report=OKR(1570, "reject")), ch(report=OKR(1570)), "operator", 2000.0, CRIT, 5.0, True)
-    assert (v["label"], v["rule"], v["text"]) == (judge.IMPACT, 3, "위성이 명령을 거부했다")
+    assert (v["label"], v["rule"], v["text"]) == (judge.IMPACT, 3, "The satellite rejected the command")
     v = judge.judge_command(ch(report=OKR(1570, "reject")), ch(report=OKR(1570, "reject")), "operator", 2000.0, CRIT, 5.0, True)
-    assert (v["label"], v["rule"], v["text"]) == (judge.HOLD, 3, "기준 시험에서도 거부됐다")
+    assert (v["label"], v["rule"], v["text"]) == (judge.HOLD, 3, "Also rejected in the baseline test")
 
 
 def test_rule2_sentences():
-    assert judge.judge_command(ch(), None, "operator", 2000.0, CRIT, 5.0, True)["text"] == "기준 시험이 없다"
-    assert judge.judge_command(ch(sent=None), ch(), "operator", 2000.0, CRIT, 5.0, True)["text"] == "이 명령을 송신하지 않았다"
-    assert judge.judge_command(ch(), ch(), "operator", 2000.0, CRIT, 5.0, False)["text"] == "두 시험의 교신 구간이 다르다"
+    assert judge.judge_command(ch(), None, "operator", 2000.0, CRIT, 5.0, True)["text"] == "No baseline test"
+    assert judge.judge_command(ch(sent=None), ch(), "operator", 2000.0, CRIT, 5.0, True)["text"] == "This command was not sent"
+    assert judge.judge_command(ch(), ch(), "operator", 2000.0, CRIT, 5.0, False)["text"] == "The two tests had different passes"
 
 
 def test_operator_ignores_simulator_steps_on_both_records():
@@ -142,25 +142,25 @@ def test_operator_ignores_simulator_steps_on_both_records():
 def test_rule5_steps_2_and_4():
     base = ch(report=OKR(1571.0), sat_rx=1569.3, proc=1569.4, has_event=True)
     v = judge.judge_command(ch(rf=None, sent=1569.0, has_event=True), base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert (v["rule"], v["text"]) == (5, "명령이 지상국 RF에 도달하지 못했다")
+    assert (v["rule"], v["text"]) == (5, "The command did not reach the ground station RF")
     v = judge.judge_command(ch(sat_rx=1569.3, has_event=True), base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert (v["rule"], v["text"]) == (5, "위성이 수신했지만 처리 기록이 없다")
+    assert (v["rule"], v["text"]) == (5, "The satellite received it, but there is no processing record")
 
 
 def test_rule6_latency_and_analyst_suffix():
     base = ch(sat_rx=1569.2, proc=1569.5, has_event=True)
     cmp = ch(sat_rx=1569.2, proc=1569.9, has_event=True)
     v = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert v["label"] == judge.IMPACT and v["text"].startswith("명령 처리 지연이 기준보다 400 ms 길다")
-    assert v["text"].endswith(". 판정 시한 안의 위성 보고로는 확인되지 않았다.") and v["metric"]["kind"] == "latency"
+    assert v["label"] == judge.IMPACT and v["text"].startswith("Command processing delay is 400 ms longer than the baseline")
+    assert v["text"].endswith(". Not confirmed by satellite reports within the verdict deadline.") and v["metric"]["kind"] == "latency"
     v = judge.judge_command(ch(sat_rx=1569.2, proc=1569.505, has_event=True), base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert v["label"] == judge.SAME and v["text"].startswith("명령 처리 지연 505 ms(기준 500 ms)")
+    assert v["label"] == judge.SAME and v["text"].startswith("Command processing delay 505 ms (baseline 500 ms)")
 
 
 def test_rule6_no_metric_text():
     base = ch(sat_rx=1569.2)
     v = judge.judge_command(ch(sat_rx=1569.2, report=OKR(1571.0)), base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert v["label"] == judge.SAME and v["metric"] is None and v["text"] == "위성 수신까지 기준과 같았다"
+    assert v["label"] == judge.SAME and v["metric"] is None and v["text"] == "Same as the baseline up to satellite reception"
 
 
 def test_reached_and_depth():
@@ -185,7 +185,7 @@ def test_check_a_latency_is_compared_when_both_processed_even_if_depth_differs()
     cmp = ch(sat_rx=1569.2, proc=1572.2, has_event=True, report=OKR(1573.0))
     v = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
     assert (v["label"], v["rule"], v["metric"]["kind"]) == (judge.IMPACT, 6, "latency")
-    assert v["text"] == "명령 처리 지연이 기준보다 2700 ms 길다"
+    assert v["text"] == "Command processing delay is 2700 ms longer than the baseline"
 
 
 def test_check_b_latency_wins_over_round_trip_when_both_have_processing():
@@ -242,26 +242,26 @@ def test_suffix_is_a_separate_sentence_for_analyst_only():
     base = ch(sat_rx=1569.2)
     cmp = ch(sat_rx=1569.2)
     an = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert an["text"] == "위성 수신까지 기준과 같았다. 판정 시한 안의 위성 보고로는 확인되지 않았다."
+    assert an["text"] == "Same as the baseline up to satellite reception. Not confirmed by satellite reports within the verdict deadline."
     base_ok = ch(report=OKR(1571.0))
     op = judge.judge_command(ch(), base_ok, "operator", 2000.0, CRIT, 5.0, True)
     assert op["rule"] == 7
     ok = judge.judge_command(ch(sat_rx=1569.2, report=OKR(1571.0)), base, "analyst", 2000.0, CRIT, 5.0, True)
-    assert not ok["text"].endswith("않았다.")
+    assert not ok["text"].endswith("Not confirmed by satellite reports within the verdict deadline.")
 
 
 def test_state_same_texts():
-    assert judge.judge_state(B_TM, B_TM, CRIT)["text"] == "누락과 보고 간격이 기준 대비 허용 범위 안이다"
+    assert judge.judge_state(B_TM, B_TM, CRIT)["text"] == "Missing reports and the report interval are within tolerance of the baseline"
     skipped = dict(B_TM, interval_p95=None)
-    assert judge.judge_state(skipped, B_TM, CRIT)["text"] == "누락이 기준 대비 허용 범위 안이다. 보고 간격은 비교하지 못했다"
-    assert judge.judge_state(B_TM, skipped, CRIT)["text"] == "누락이 기준 대비 허용 범위 안이다. 보고 간격은 비교하지 못했다"
+    assert judge.judge_state(skipped, B_TM, CRIT)["text"] == "Missing reports are within tolerance of the baseline. The report interval could not be compared"
+    assert judge.judge_state(B_TM, skipped, CRIT)["text"] == "Missing reports are within tolerance of the baseline. The report interval could not be compared"
 
 
 def test_state_texts_and_tolerances_pinned():
     c = dict(B_TM, received=470, missing_total=50)
     v = judge.judge_state(c, B_TM, CRIT)
-    assert v["text"] == "상태를 확인할 기회를 30번 더 잃었다" and v["metric"]["kind"] == "missing"
-    assert judge.judge_state(dict(B_TM, received=0), B_TM, CRIT)["text"] == "기준 시험 또는 비교 시험에서 보고를 하나도 수신하지 못했다"
+    assert v["text"] == "Lost 30 more chances to check the state" and v["metric"]["kind"] == "missing"
+    assert judge.judge_state(dict(B_TM, received=0), B_TM, CRIT)["text"] == "No report was received in the baseline test or the comparison test"
     assert judge.judge_state(B_TM, dict(B_TM, received=0), CRIT)["label"] == judge.HOLD
     # 5% 항: 누락 20건 늘어도 max(10, 26) 안이다
     assert judge.judge_state(dict(B_TM, missing_total=40), B_TM, CRIT)["label"] == judge.SAME
@@ -278,16 +278,18 @@ def test_state_interval_needs_both_conditions():
 
 def test_rule_texts_pinned():
     base_ok = ch(report=OKR(1571.0))
-    assert judge.judge_command(ch(), base_ok, "operator", 2000.0, CRIT, 5.0, True)["text"] == \
-        "판정 시한 안에 대응 보고가 없다. 미도달·거부·보고 전 교신 종료를 구분할 수 없다"
-    assert judge.judge_command(ch(), ch(), "operator", 2000.0, CRIT, 5.0, True)["text"] == \
-        "기준 시험에서도 확인되지 않았다. 이 관점의 기록으로는 미도달·거부·보고 전 교신 종료를 구분할 수 없다"
+    assert judge.judge_command(ch(), base_ok, "operator", 2000.0, CRIT, 5.0, True)["text"] == (
+        "No matching report within the verdict deadline. "
+        "Non-arrival, rejection and end of pass before a report cannot be told apart")
+    assert judge.judge_command(ch(), ch(), "operator", 2000.0, CRIT, 5.0, True)["text"] == (
+        "Not confirmed in the baseline test either. With the records of this view, "
+        "non-arrival, rejection and end of pass before a report cannot be told apart")
     v = judge.judge_command(ch(report=OKR(1575.0, "nochange")), base_ok, "operator", 2000.0, CRIT, 5.0, True)
-    assert v["text"] == "판정 시한 안에 수신한 해당 응용의 보고에 처리 기록이 없다"
+    assert v["text"] == "The reports of that application received within the verdict deadline show no processing"
     v = judge.judge_command(ch(report=OKR(1575.0)), ch(report=OKR(1570.2)), "operator", 2000.0, CRIT, 1.0, True)
-    assert v["text"] == "지상 관측 왕복시간이 기준보다 4.8초 길다"
+    assert v["text"] == "Ground-observed round-trip time is 4.8 s longer than the baseline"
     v = judge.judge_command(ch(report=OKR(1572.9)), ch(report=OKR(1570.2)), "operator", 2000.0, CRIT, 4.0, True)
-    assert v["text"] == "지상 관측 왕복시간 3.9초(기준 1.2초, 보고 주기 4초 단위로만 측정할 수 있다)"
+    assert v["text"] == "Ground-observed round-trip time 3.9 s (baseline 1.2 s, measurable only in steps of the 4 s report period)"
 
 
 def test_latency_floor_and_rtt_relative_term():
@@ -322,9 +324,9 @@ def test_judge_all_state_and_changed_from():
     assert "changed_from" not in out["commands"][0]
     out = judge.judge_all({"chains": [ch(index=1)], "tm": c}, {"chains": [ch(index=1)], "tm": None},
                           "operator", 2000.0, td, True)
-    assert out["state"]["text"] == "기준 시험의 상태 확인 기록이 없다" and out["state"]["label"] == judge.HOLD
+    assert out["state"]["text"] == "The baseline test has no status check record" and out["state"]["label"] == judge.HOLD
     out = judge.judge_all({"chains": [ch(index=1)], "tm": c}, None, "operator", 2000.0, td, True)
-    assert out["state"]["text"] == "기준 시험이 없다"
+    assert out["state"]["text"] == "No baseline test"
 
 
 def test_state_waits_until_its_window_has_ended():
@@ -351,7 +353,7 @@ def test_analyst_suffix_also_when_the_report_shows_no_change():
     cmp = ch(sat_rx=1569.2, report=OKR(1576.0, "nochange"))
     v = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
     assert (v["label"], v["rule"]) == (judge.SAME, 6)
-    assert v["text"] == "위성 수신까지 기준과 같았다. 판정 시한 안의 위성 보고로는 확인되지 않았다."
+    assert v["text"] == "Same as the baseline up to satellite reception. Not confirmed by satellite reports within the verdict deadline."
 
 
 def test_judge_all_raises_and_missing_base_chain():
@@ -362,7 +364,7 @@ def test_judge_all_raises_and_missing_base_chain():
         judge.judge_all({"chains": [ch(index=99)], "tm": None}, None, "operator", 2000.0, td, True)
     out = judge.judge_all({"chains": [ch(index=2)], "tm": None}, {"chains": [ch(index=1)], "tm": None},
                           "operator", 2000.0, td, True)
-    assert (out["commands"][0]["rule"], out["commands"][0]["text"]) == (2, "기준 시험에 이 명령의 기록이 없다")
+    assert (out["commands"][0]["rule"], out["commands"][0]["text"]) == (2, "The baseline test has no record of this command")
 
 
 def test_a_command_cosmos_never_sent_holds_instead_of_reading_as_a_break_before_the_ground_station():
@@ -372,13 +374,13 @@ def test_a_command_cosmos_never_sent_holds_instead_of_reading_as_a_break_before_
         assert judge.judge_command(ch(rf=None), base, view, 2000.0, CRIT, 5.0, True)["label"] == judge.IMPACT
         # 운용자 명령만 관측됐으면 보내지 않은 명령이다(규칙 2). 두 관점 모두 지상 관측으로 안다
         v = judge.judge_command(ch(rf=None, emitted=False), base, view, 2000.0, CRIT, 5.0, True)
-        assert (v["label"], v["rule"], v["text"]) == (judge.HOLD, 2, "운용자 명령은 관측됐지만 COSMOS가 이 명령을 송신한 기록이 없다")
+        assert (v["label"], v["rule"], v["text"]) == (judge.HOLD, 2, "The operator command was observed, but there is no record of COSMOS sending this command")
     assert judge.judge_command(ch(rf=None, emitted=False), base, "operator", 1570.0, CRIT, 5.0, True)["label"] == judge.WAIT
 
 
 def test_a_record_the_runner_marked_unusable_holds_every_verdict_with_its_reason():
     td = testdef.load(REPO / "ivv/tests/T-0117.yaml")
-    why = "NOS3 시각이 벽시계보다 40.0초 뒤처졌다"
+    why = "The NOS3 clock is 40.0 s behind the wall clock"
     good = {"chains": [ch(index=1), ch(index=2), ch(sat_rx=1569.3)], "tm": dict(B_TM)}
     bad = {**good, "invalid": why}
     for view in ("operator", "analyst"):
@@ -386,6 +388,6 @@ def test_a_record_the_runner_marked_unusable_holds_every_verdict_with_its_reason
         assert [(v["label"], v["text"]) for v in got["commands"]] == [(judge.HOLD, why)] * 3
         assert (got["state"]["label"], got["state"]["text"]) == (judge.HOLD, why)
         other = judge.judge_all(good, bad, view, 2000.0, td, True)          # 기준 시험의 기록이 그런 경우
-        assert {v["text"] for v in other["commands"]} == {f"기준 시험에서 {why}"} and other["state"]["text"] == f"기준 시험에서 {why}"
+        assert {v["text"] for v in other["commands"]} == {f"Baseline test: {why}"} and other["state"]["text"] == f"Baseline test: {why}"
     assert judge.judge_all(bad, good, "developer", 2000.0, td, True) == {"commands": [], "state": None}
     assert judge.unusable(good, good) is None and judge.unusable(good, None) is None

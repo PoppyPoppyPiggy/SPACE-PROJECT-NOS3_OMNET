@@ -3,6 +3,7 @@
 //   target: 각도 지표(자세오차). 가운데가 목표 자세, 반지름이 오차다. 노란 점선 원이 허용 기준이고 그 바깥은 기준을 넘는 영역이다.
 //   ring:   비율 지표(파일 수신율). 한 바퀴가 100 %다. 12시에서 시계 방향으로 수신율만큼 호를 그린다.
 import { el, svg, svgText } from "./dom.js";
+import { tr } from "./i18n.js";
 
 const shown = (v, s) => `${v.toFixed(1)}${s.unit === "%" ? " %" : s.unit}`;
 const runsText = (c, s) => c.runs.map((v) => shown(v, s)).join(" · ");
@@ -13,7 +14,7 @@ const lead = (s) => s.conditions.find((c) => c.tone === "bad") || s.conditions[s
 // ------------------------------------------------------------------ 원형 계기
 const S = 168, C = S / 2, R = 66;   // 그림 좌표계(화면의 픽셀과 같다), 가운데, 눈금 끝의 반지름
 
-const plotLabel = (s) => `${s.metric} 조건별 측정값: ${s.conditions.map((c) => `${c.name} ${runsText(c, s)}`).join(", ")}${s.basis ? `, ${s.basis}` : ""}`;
+const plotLabel = (s) => `${s.metric} by condition: ${s.conditions.map((c) => `${tr(c.name)} ${runsText(c, s)}`).join(", ")}${s.basis ? `, ${s.basis}` : ""}`;
 // 그림의 틀: 읽는 법은 툴팁에, 조건별 값은 화면 낭독기용 이름에 둔다
 function frame(s, how) {
   const g = svg("svg", { class: "ai-plot", viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": plotLabel(s) });
@@ -26,7 +27,7 @@ const circle = (cls, r, more = {}) => svg("circle", { class: cls, cx: C, cy: C, 
 
 function targetPlot(s) {
   const rad = (v) => Math.max(0, Math.min(R, (v / s.scale) * R));
-  const g = frame(s, "가운데가 목표값이고 원의 반지름이 측정값이다. 원 하나가 한 회차다.");
+  const g = frame(s, "The centre is the target value and the radius of a circle is the measured value. Each circle is one run.");
   if (limited(s)) g.append(circle("ai-over", R), circle("ai-within", rad(s.limit)));
   g.append(svg("line", { class: "tr-grid", x1: C - R, x2: C + R, y1: C, y2: C }), svg("line", { class: "tr-grid", x1: C, x2: C, y1: C - R, y2: C + R }));
   const step = s.scale <= 12 ? 2 : s.scale <= 25 ? 5 : s.scale <= 60 ? 10 : 25;
@@ -47,7 +48,7 @@ function targetPlot(s) {
 }
 
 function ringPlot(s) {
-  const g = frame(s, "한 바퀴가 100 %다. 호 하나가 한 회차의 측정값이다.");
+  const g = frame(s, "A full turn is 100 %. Each arc is the measured value of one run.");
   // 바깥에서 안으로: 크게 적는 조건, 그다음 나머지 조건. 조건마다 회차 둘
   const first = lead(s), order = [first, ...s.conditions.filter((c) => c !== first).reverse()];
   let r = R;
@@ -79,11 +80,11 @@ export function impactRead(s) {
   const first = lead(s);
   const sw = (c) => el("i", { class: `ai-sw ${c.tone}`, "aria-hidden": "true" });
   return el("div", { class: "ai-read" },
-    el("span", { class: "ai-metric" }, `영향성 지표 · ${s.metric} · ${s.stat}`),
+    el("span", { class: "ai-metric" }, `Impact indicator · ${s.metric} · ${s.stat}`),
     el("b", { class: "ai-hero" }, runsText(first, s)),
-    el("span", { class: "ai-lead" }, sw(first), `${first.name} · 1회차와 2회차`),
+    el("span", { class: "ai-lead" }, sw(first), `${tr(first.name)} · run 1 and run 2`),
     el("dl", { class: "ai-key" }, ...s.conditions.filter((c) => c !== first).flatMap((c) => [
-      el("dt", {}, sw(c), c.name), el("dd", {}, runsText(c, s))])),
+      el("dt", {}, sw(c), tr(c.name)), el("dd", {}, runsText(c, s))])),
     el("span", { class: `ai-basis${limited(s) ? " limited" : ""}`, ...(s.basisNote ? { title: s.basisNote } : {}) }, s.basis));
 }
 

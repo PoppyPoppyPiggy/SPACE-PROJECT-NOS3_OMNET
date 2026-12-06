@@ -2,7 +2,7 @@
 DT&E 클러스터 · OT&E 클러스터 · 임무 운용으로 부른다(GLOSSARY.md "지역 이름").
 
 지역 이름을 둘 수 있는 곳은 sot/ot_target/topology.yaml의 '위치 가정' 주석 한 줄뿐이다.
-지역 이름 목록을 가진 이 파일은 훑지 않는다. 글자를 그대로 찾는다(로마자는 42 지도의 지상국 이름 Goheung만 찾는다).
+지역 이름 목록을 가진 이 파일은 훑지 않는다. 글자를 그대로 찾는다. 영문 글의 로마자 표기도 목록에 있다. 그 밖의 표기는 잡지 못한다.
 """
 import re
 import subprocess
@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-REGIONS = re.compile("대전|경남|전남|고흥|Goheung")
+REGIONS = re.compile("대전|경남|전남|고흥|Daejeon|Gyeongnam|Jeonnam|Goheung")   # 로마자는 영문 글과 42 지도의 지상국 이름
 ALLOW = "위치 가정"                        # 이 표시가 있는 주석 줄에서만 지역 이름을 허용한다
 SOT_NOTE = "sot/ot_target/topology.yaml"   # 그 주석이 있는 파일
 FILES = [SOT_NOTE, "sot/ot_target/explain.yaml", "sot/ot_target/policy.yaml", "sot/ot_target/ipam.yaml", "sot/ot_target/view.yaml",

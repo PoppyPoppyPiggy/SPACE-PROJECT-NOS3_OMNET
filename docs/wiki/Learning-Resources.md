@@ -1,51 +1,51 @@
-# 학습 자료
+# Learning resources
 
-[위키](Home.md) > 학습 자료
+[Wiki](Home.md) > Learning resources
 
-시나리오를 수행하기 전에 확인할 프로토콜, 소프트웨어, 기법 체계의 공식 문서다. 링크는 2026-12-02에 접속을 확인했다.
+This page lists the official documents on the protocols, software and technique frameworks to check before carrying out the scenarios. The links were confirmed reachable on 2026-12-02.
 
-## 프로토콜
+## Protocols
 
-| 문서 | 이 테스트베드에서 해당하는 부분 |
+| Document | Relevant part in this testbed |
 | --- | --- |
-| [CCSDS 232.0-B-4 TC Space Data Link Protocol](https://ccsds.org/Pubs/232x0b4e1c1.pdf) | 상향 TC 전송 프레임(우주선 ID, 가상 채널, 프레임 순서) |
-| [CCSDS 132.0-B-3 TM Space Data Link Protocol](https://ccsds.org/Pubs/132x0b3.pdf) | 하향 TM 전송 프레임(마스터·가상 채널 프레임 카운트, 유휴 프레임) |
-| [CCSDS 133.0-B-2 Space Packet Protocol](https://ccsds.org/Pubs/133x0b2e2.pdf) | cFS 명령·텔레메트리 우주 패킷(APID, 순서 번호) |
-| [CCSDS 355.0-B-2 Space Data Link Security Protocol](https://ccsds.org/Pubs/355x0b2.pdf) | CryptoLib이 프레임에 붙이는 SDLS 보안 헤더(SPI, IV) |
-| [CCSDS 727.0-B-5 CCSDS File Delivery Protocol (CFDP)](https://ccsds.org/Pubs/727x0b5e1.pdf) | 비행 소프트웨어 시나리오의 파일 전송 |
-| [CCSDS 350.0-G-3 The Application of Security to CCSDS Protocols](https://ccsds.org/Pubs/350x0g3.pdf) | 링크 보안 적용의 배경 |
+| [CCSDS 232.0-B-4 TC Space Data Link Protocol](https://ccsds.org/Pubs/232x0b4e1c1.pdf) | Uplink TC transfer frames (spacecraft ID, virtual channel, frame sequence) |
+| [CCSDS 132.0-B-3 TM Space Data Link Protocol](https://ccsds.org/Pubs/132x0b3.pdf) | Downlink TM transfer frames (master and virtual channel frame counts, idle frames) |
+| [CCSDS 133.0-B-2 Space Packet Protocol](https://ccsds.org/Pubs/133x0b2e2.pdf) | cFS command and telemetry space packets (APID, sequence count) |
+| [CCSDS 355.0-B-2 Space Data Link Security Protocol](https://ccsds.org/Pubs/355x0b2.pdf) | The SDLS security header that CryptoLib adds to frames (SPI, IV) |
+| [CCSDS 727.0-B-5 CCSDS File Delivery Protocol (CFDP)](https://ccsds.org/Pubs/727x0b5e1.pdf) | File transfer in the flight software scenarios |
+| [CCSDS 350.0-G-3 The Application of Security to CCSDS Protocols](https://ccsds.org/Pubs/350x0g3.pdf) | Background on applying link security |
 
-CCSDS 표준 문서의 전체 목록은 [CCSDS Blue Books](https://ccsds.org/publications/bluebooks/)에 있다.
+The full list of CCSDS standards is in [CCSDS Blue Books](https://ccsds.org/publications/bluebooks/).
 
-## 소프트웨어
+## Software
 
-| 소프트웨어 | 문서 | 이 테스트베드에서의 역할 |
+| Software | Documentation | Role in this testbed |
 | --- | --- | --- |
-| NASA cFS | <https://github.com/nasa/cFS> | 비행 소프트웨어. 명령 처리와 텔레메트리 송신 |
-| NASA NOS3 | <https://github.com/nasa/nos3>, <https://nos3.readthedocs.io/> | 위성 시뮬레이터. cFS, 부품 모의기, 42를 함께 실행한다 |
-| COSMOS 4.5 | <https://github.com/BallAerospace/COSMOS> | 지상 소프트웨어. 명령 생성과 텔레메트리 수신 |
-| CryptoLib | <https://github.com/nasa/CryptoLib> | 링크 보안 처리. TC·TM 전송 프레임의 SDLS |
-| 42 | <https://github.com/ericstoneking/42> | 궤도와 자세의 동역학 계산 |
-| cFS CF | <https://github.com/nasa/CF> | CFDP 파일 전송 앱 |
-| OMNeT++ | <https://omnetpp.org/documentation/> | 망 트윈의 시뮬레이션 엔진 |
-| INET | <https://inet.omnetpp.org/docs/> | 망 트윈의 프로토콜·무선 모델 |
-| Wireshark | <https://www.wireshark.org/docs/> | 관측점의 패킷 기록 열람 |
+| NASA cFS | <https://github.com/nasa/cFS> | Flight software. Processes commands and sends telemetry |
+| NASA NOS3 | <https://github.com/nasa/nos3>, <https://nos3.readthedocs.io/> | Satellite simulator. Runs cFS, component simulators and 42 together |
+| COSMOS 4.5 | <https://github.com/BallAerospace/COSMOS> | Ground software. Builds commands and receives telemetry |
+| CryptoLib | <https://github.com/nasa/CryptoLib> | Link security processing. SDLS on TC and TM transfer frames |
+| 42 | <https://github.com/ericstoneking/42> | Orbit and attitude dynamics |
+| cFS CF | <https://github.com/nasa/CF> | CFDP file transfer app |
+| OMNeT++ | <https://omnetpp.org/documentation/> | Simulation engine of the network twin |
+| INET | <https://inet.omnetpp.org/docs/> | Protocol and radio models of the network twin |
+| Wireshark | <https://www.wireshark.org/docs/> | Viewing the packet records of the observation points |
 
-## 기법 체계
+## Technique frameworks
 
-| 체계 | 문서 | 이 위키에서의 사용 |
+| Framework | Documentation | Use in this wiki |
 | --- | --- | --- |
-| SPARTA | <https://sparta.aerospace.org/> | 시나리오의 전술과 기법 번호 |
-| MITRE ATT&CK for ICS | <https://attack.mitre.org/matrices/ics/> | 지상 장비에 대한 기법 번호 |
-| Damn Vulnerable Drone 위키 | <https://github.com/nicholasaleks/Damn-Vulnerable-Drone/wiki> | 이 위키의 문서 구성과 읽는 순서 |
+| SPARTA | <https://sparta.aerospace.org/> | Tactics and technique IDs of the scenarios |
+| MITRE ATT&CK for ICS | <https://attack.mitre.org/matrices/ics/> | Technique IDs for ground equipment |
+| Damn Vulnerable Drone wiki | <https://github.com/nicholasaleks/Damn-Vulnerable-Drone/wiki> | Page structure and reading order of this wiki |
 
-- sparta.aerospace.org는 중간 인증서를 송신하지 않아 일부 도구에서 TLS 검증에 실패한다. 확인 방법은 [SPARTA·ATT&CK 대응](Technique-Mapping.md#확인-기록)에 있다.
+- sparta.aerospace.org does not send its intermediate certificate, so TLS verification fails in some tools. How it was checked is in [SPARTA and ATT&CK mapping](Technique-Mapping.md#record-of-checks).
 
-## 이 저장소의 문서
+## Documents in this repository
 
-| 문서 | 내용 |
+| Document | Contents |
 | --- | --- |
-| [`GLOSSARY.md`](../../GLOSSARY.md) | 용어 |
-| [`live_ot/README.md`](../../live_ot/README.md) | 실행 절차와 장비의 동작 |
-| [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md) | 손 실습 12개(DB, 시험 장비, 지향 오차, 우주 링크, NOS3 명령과 텔레메트리) |
-| [`console/README.md`](../../console/README.md) | 콘솔 탭의 표시 항목, Wireshark 연동 |
+| [`GLOSSARY.md`](../../GLOSSARY.md) | Terms |
+| [`live_ot/README.md`](../../live_ot/README.md) | Run procedure and device behaviour |
+| [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md) | 12 hands-on exercises (DB, test equipment, pointing error, space link, NOS3 commands and telemetry) |
+| [`console/README.md`](../../console/README.md) | Items shown in the console tabs, Wireshark integration |

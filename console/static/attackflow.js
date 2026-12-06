@@ -6,6 +6,7 @@
 //   자산 상자는 싣지 않는다(논문 그림과 같다). 상자의 글은 모두 서버가 빌더 파일에서 읽은 것이다(/api/attack-flow).
 // 공격 절차는 파일에도 화면에도 없다.
 import { el, api, withToken, loadPref, savePref } from "./dom.js";
+import { tr } from "./i18n.js";
 
 const BUILDER = "https://center-for-threat-informed-defense.github.io/attack-flow/ui/";
 // 대조 지점 상자(번호 A·B)가 가리키는 불일치 판정: /api/ivv의 mismatch 열쇠
@@ -85,7 +86,7 @@ function mainBox(n, end) {
   if (n.kind === "action") {
     const body = [el("b", {}, n.name), n.technique_id ? el("small", { ...(n.technique ? { title: n.technique } : {}) }, n.technique_id) : ""];
     return n.page
-      ? el("button", { class: "fc-box act", type: "button", title: n.text ? `${n.text}\n(위키 문서로 이동)` : "위키 문서로 이동", onclick: () => CTX.openWiki(n.page) }, ...body)
+      ? el("button", { class: "fc-box act", type: "button", title: n.text ? `${n.text}\n(Go to wiki page)` : "Go to wiki page", onclick: () => CTX.openWiki(n.page) }, ...body)
       : el("div", { class: "fc-box act", ...(n.text ? { title: n.text } : {}) }, ...body);
   }
   if (end) {
@@ -99,15 +100,17 @@ function mainBox(n, end) {
 // 누르면 대조 지점 카드로 간다. 그 밖의 상자 = OT&E의 임무 영향 평가: 측정 기록의 판정 표지를 붙인다
 function checkBox(n, flowId) {
   const stage = (n.name.match(/\(([^()]+)\)\s*$/) || [])[1] || "";
-  const label = n.name.replace(/^대조 지점 [A-Z] · /, "").replace(/\s*\([^()]+\)\s*$/, "");
+  const bare = n.name.replace(/^(?:대조 지점 [A-Z] · |Check point [A-Z]: )/, "").replace(/\s*\([^()]+\)\s*$/, "");
+  // 앞의 시험평가 단계와 한 줄로 읽는다: "DT&E release mismatch", "OT&E mission impact assessment"(약어로 시작하면 그대로 둔다)
+  const label = stage && /^[A-Z][a-z]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare;
   const name = el("span", {}, stage ? el("b", {}, stage) : "", stage ? " " : "", label);
   const text = n.text ? el("small", {}, n.text) : "";
   const key = CHECK_KEY[n.ident];
   if (key) {
     const word = ((CTX.mismatch() || {})[key] || {}).label || "확인 안 됨", tone = CHECK_TONE[word] || "off";
-    return el("button", { class: "fc-check", type: "button", title: "대조 지점 카드로 이동", onclick: () => CTX.openCheck(key) },
-      el("span", { class: `vm-pin still ${tone}`, "data-check": key, title: `대조 지점 ${n.ident}` }, el("i", {}, n.ident)),
-      el("span", { class: "fc-check-head" }, name, el("span", { class: `m-v ${tone}`, "data-check-word": key }, word)), text);
+    return el("button", { class: "fc-check", type: "button", title: "Go to check point card", onclick: () => CTX.openCheck(key) },
+      el("span", { class: `vm-pin still ${tone}`, "data-check": key, title: `Check point ${n.ident}` }, el("i", {}, n.ident)),
+      el("span", { class: "fc-check-head" }, name, el("span", { class: `m-v ${tone}`, "data-check-word": key }, tr(word))), text);
   }
   return el("div", { class: "fc-check" }, el("span", { class: "fc-check-head" }, name, CTX.verdict(flowId) || ""), text);
 }
@@ -115,7 +118,7 @@ function checkBox(n, flowId) {
 // 차트 한 장: 칸마다 띠(전술 칸 전체 폭) → 전술 이름 → 가운데 상자 → 점검 상자. 칸과 상자의 행 번호를 직접 적는다
 function chart(flow) {
   const order = mainOrder(flow);
-  if (!order.length) return el("p", { class: "m-note" }, "빌더 파일에 행위와 조건이 없다.");
+  if (!order.length) return el("p", { class: "m-note" }, "The builder file has no actions or conditions.");
   const at = checkTargets(flow, new Set(order.map((n) => n.id))), lanes = laneSplit(order);
   const last = order[order.length - 1], endId = last.kind === "condition" ? last.id : "";
   const bands = [], cells = [];
@@ -123,7 +126,7 @@ function chart(flow) {
   lanes.forEach((lane, li) => {
     const span = lane.nodes.length, rows = `grid-row: ${row} / span ${span}`;
     bands.push(el("div", { class: `fc-band${li % 2 ? " alt" : ""}`, style: rows }));
-    cells.push(el("div", { class: "fc-lane", style: rows }, el("b", {}, lane.name || lane.id), lane.id && lane.name ? el("small", {}, lane.id) : ""));
+    cells.push(el("div", { class: "fc-lane", style: rows }, el("b", {}, tr(lane.name) || lane.id), lane.id && lane.name ? el("small", {}, lane.id) : ""));
     lane.nodes.forEach((n, i) => {
       const edge = `${i === 0 ? " top" : ""}${i === span - 1 ? " bottom" : ""}`;
       cells.push(el("div", { class: `fc-cell${edge}${k === 0 ? " first" : ""}${k === order.length - 1 ? " last" : ""}`, style: `grid-row: ${row + i}` },
@@ -134,12 +137,12 @@ function chart(flow) {
     });
     row += span;
   });
-  return el("div", { class: "fc", role: "group", "aria-label": `${flow.name} 공격 흐름` }, ...bands, ...cells);
+  return el("div", { class: "fc", role: "group", "aria-label": `${flow.name} attack flow` }, ...bands, ...cells);
 }
 
 function legend() {
   const item = (cls, text) => el("span", {}, el("i", { class: cls, "aria-hidden": "true" }), text);
-  return el("div", { class: "fc-legend" }, item("act", "행위"), item("cond", "조건"), item("end", "결과 상태"), item("check", "점검"), item("dash", "조건 점검"));
+  return el("div", { class: "fc-legend" }, item("act", "Action"), item("cond", "Condition"), item("end", "Resulting state"), item("check", "Check"), item("dash", "Check of a condition"));
 }
 
 // ------------------------------------------------------------------ 탭 안의 칸
@@ -147,9 +150,9 @@ function fileLinks(flow) {
   const f = flow.files || {};
   const link = (name, text, tip) => el("a", { class: "af-file", href: fileUrl(name), title: tip, download: name }, text);
   return el("div", { class: "af-files" },
-    f.afb ? link(f.afb, "빌더 파일(.afb)", "Attack Flow Builder의 File › Open File로 연다") : "",
-    f.stix ? link(f.stix, "STIX 묶음(.json)", "빌더의 Export STIX File로 내보낸 Attack Flow STIX 2.1 묶음") : "",
-    el("a", { class: "af-file ext", href: BUILDER, target: "_blank", rel: "noopener noreferrer", title: "MITRE CTID의 Attack Flow Builder(외부 사이트)" }, "Attack Flow Builder 열기"));
+    f.afb ? link(f.afb, "Builder file (.afb)", "Open with File › Open File in Attack Flow Builder") : "",
+    f.stix ? link(f.stix, "STIX bundle (.json)", "Attack Flow STIX 2.1 bundle exported with Export STIX File in the builder") : "",
+    el("a", { class: "af-file ext", href: BUILDER, target: "_blank", rel: "noopener noreferrer", title: "Attack Flow Builder by MITRE CTID (external site)" }, "Open Attack Flow Builder"));
 }
 
 // 시나리오 선택 줄(#scn-bar): 시나리오 묶음의 맨 위에 붙어 있다. 고르면 공격 흐름과 임무 영향 평가가 그 시나리오의 것으로 바뀐다.
@@ -158,7 +161,7 @@ function bar(flow) {
   const box = document.getElementById("scn-bar");
   if (!box) return false;
   if (FLOWS.length < 2) { box.hidden = true; box.replaceChildren(); return false; }
-  box.replaceChildren(el("div", { class: "m-seg", role: "group", "aria-label": "시나리오 선택" }, ...FLOWS.map((x) => el("button", { type: "button",
+  box.replaceChildren(el("div", { class: "m-seg", role: "group", "aria-label": "Select scenario" }, ...FLOWS.map((x) => el("button", { type: "button",
     class: x.id === flow.id ? "on" : "", "aria-pressed": String(x.id === flow.id), onclick: () => pick(x.id) }, x.name))));
   box.hidden = false;
   return true;
@@ -177,10 +180,10 @@ function pick(id) {
 
 // 선택 줄이 있으면 칸의 제목만 적는다. 없으면 흐름이 여럿일 때 제목 옆에 시나리오 단추를 두고, 하나면 그 흐름의 이름을 제목으로 쓴다
 function head(flow, hasBar) {
-  if (hasBar) return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "공격 흐름"));
+  if (hasBar) return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "Attack flow"));
   if (FLOWS.length > 1) {
-    return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "시나리오별 공격 흐름"),
-      el("div", { class: "m-seg", role: "group", "aria-label": "시나리오 선택" }, ...FLOWS.map((x) => el("button", { type: "button",
+    return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "Attack flow by scenario"),
+      el("div", { class: "m-seg", role: "group", "aria-label": "Select scenario" }, ...FLOWS.map((x) => el("button", { type: "button",
         class: x.id === flow.id ? "on" : "", "aria-pressed": String(x.id === flow.id), onclick: () => pick(x.id) }, x.name))));
   }
   const [lead, ...rest] = flow.name.split(": ");
@@ -188,7 +191,7 @@ function head(flow, hasBar) {
 }
 
 function build(flow, hasBar) {
-  if (flow.error) return [head(flow, hasBar), el("p", { class: "m-note" }, `빌더 파일을 읽지 못했다(${flow.error}).`)];
+  if (flow.error) return [head(flow, hasBar), el("p", { class: "m-note" }, `Could not read the builder file (${flow.error}).`)];
   return [head(flow, hasBar), flow.description ? el("p", { class: "af-desc" }, flow.description) : "", chart(flow), legend(), fileLinks(flow)];
 }
 
@@ -214,7 +217,7 @@ export function markFlowChecks() {
   for (const word of sec.querySelectorAll("[data-check-word]")) {
     const label = ((mm || {})[word.dataset.checkWord] || {}).label || "확인 안 됨";
     word.className = `m-v ${CHECK_TONE[label] || "off"}`;
-    word.textContent = label;
+    word.textContent = tr(label);
   }
 }
 

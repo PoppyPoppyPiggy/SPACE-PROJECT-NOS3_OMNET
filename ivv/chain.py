@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from .testdef import Confirm, TestDef, planned_time
 
-STEPS = {1: "지상 송신", 2: "지상국 RF 송신", 3: "위성 수신", 4: "탑재 처리", 5: "위성 보고"}
+STEPS = {1: "ground send", 2: "ground station RF send", 3: "satellite reception", 4: "on-board processing", 5: "satellite report"}
 AUTO_TAILS = frozenset({"TO_ENABLE_OUTPUT", "TO_RESUME_OUTPUT"})
 MATCH_BEFORE_S = 2.0
 MATCH_AFTER_S = 30.0
@@ -142,7 +142,7 @@ def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list
             if v != v0:
                 return None
             if nochange is None and late:
-                nochange = Report("nochange", r["t"], "변화 없음")
+                nochange = Report("nochange", r["t"], "no change")
             continue
         de = 0
         if confirm.reject_field:
@@ -157,7 +157,7 @@ def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list
             return Report("reject", r["t"], f"{confirm.reject_field} +1")
         if d == k and de == 0:                       # 변화 없음 후보: 다른 명령이 없을 때만
             if k == 0 and nochange is None and late:
-                nochange = Report("nochange", r["t"], "변화 없음")
+                nochange = Report("nochange", r["t"], "no change")
             continue
         return None
     return nochange

@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location("ot_sim", REPO / "live_ot" / "serv
 ot_sim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ot_sim)
 
-SC = {"epoch": 1_000_000.0, "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
+SC = {"epoch": 1_000_000.0, "site": {"name": "Ground station", "latitude_deg": 34.43, "longitude_deg": 127.53},
       "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12},
       "horizon_mask_deg": 5}
 
@@ -26,7 +26,7 @@ def test_pass_geometry_finds_the_pass_and_when_telemetry_turns_on():
     g = orbit.pass_geometry(ot_sim.orbit_azel, SC, round(first["aos"]), 8.0)
     assert abs(g["aos_tt"] - first["aos"]) < 1 and g["los_tt"] > g["tm_on_tt"] > g["aos_tt"]
     assert ot_sim.orbit_azel(SC, g["tm_on_tt"])[1] >= 8.0 and g["length_s"] == pytest.approx(g["los_tt"] - g["aos_tt"])
-    with pytest.raises(ValueError, match="근처에 교신이 없다"):
+    with pytest.raises(ValueError, match="No pass near orbit time"):
         orbit.pass_geometry(ot_sim.orbit_azel, SC, first["aos"] + 1500, 8.0)
 
 
@@ -47,7 +47,7 @@ def test_apply_epoch_records_the_jump(tmp_path):
 def test_apply_epoch_refuses_models_without_clock0(tmp_path):
     p = tmp_path / "scenario.json"
     p.write_text(json.dumps(SC))
-    with pytest.raises(RuntimeError, match="실행 중 궤도 시각 변경을 지원하지 않는다"):
+    with pytest.raises(RuntimeError, match="does not support changing the orbit time during a run"):
         orbit.apply_epoch(p, 5.0, 1.0, "T-0117")
     assert json.loads(p.read_text()) == SC
 
@@ -59,9 +59,9 @@ def test_nos3_synced():
 
 def test_pass_geometry_says_when_the_pass_is_too_low_for_telemetry():
     first = space.passes(ot_sim.orbit_azel, SC, 0.0, 3 * 3600, 5)[0]
-    with pytest.raises(ValueError, match=r"최고 앙각 .*°라 텔레메트리를 켜는 앙각 89°에 미치지 못한다") as e:
+    with pytest.raises(ValueError, match=r"has a maximum elevation of .*°, below the elevation 89° at which telemetry is turned on") as e:
         orbit.pass_geometry(ot_sim.orbit_azel, SC, round(first["aos"]), 89.0)
-    assert "근처에 교신이 없다" not in str(e.value)
+    assert "No pass near" not in str(e.value)
 
 
 def test_apply_epoch_appends_to_existing_jumps_and_keeps_other_keys(tmp_path):

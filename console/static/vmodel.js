@@ -6,15 +6,15 @@ import { el, svg } from "./dom.js";
 
 // side: l 정의·설계, b 바닥, r 통합·평가. row: 위에서부터 0. point: 그 상자에 놓인 대조 지점(/api/ivv의 mismatch 열쇠)
 export const V_BOXES = [
-  { key: "mission", side: "l", row: 0, name: "임무 목적", sub: "운용 요구" },
-  { key: "secreq", side: "l", row: 1, name: "보안 요구사항", sub: "체계 · 소프트웨어" },
-  { key: "iface", side: "l", row: 2, name: "인터페이스 설계", sub: "아키텍처" },
-  { key: "comp", side: "l", row: 3, name: "구성요소 설계", sub: "상세 설계" },
-  { key: "build", side: "b", row: 4, name: "빌드 · 구성", sub: "배포 기준" },
-  { key: "ctest", side: "r", row: 3, name: "구성요소 시험", sub: "기능 · 보안" },
-  { key: "itest", side: "r", row: 2, name: "통합시험", sub: "인터페이스 · 보안", point: "dt" },
-  { key: "sysv", side: "r", row: 1, name: "체계 검증", sub: "요구사항 충족" },
-  { key: "mval", side: "r", row: 0, name: "임무 타당성 확인", sub: "운용 적합성", point: "ot" },
+  { key: "mission", side: "l", row: 0, name: "Mission objectives", sub: "Operational needs" },
+  { key: "secreq", side: "l", row: 1, name: "Security requirements", sub: "System and software" },
+  { key: "iface", side: "l", row: 2, name: "Interface design", sub: "Architecture" },
+  { key: "comp", side: "l", row: 3, name: "Component design", sub: "Detailed design" },
+  { key: "build", side: "b", row: 4, name: "Build and configuration", sub: "Release baseline" },
+  { key: "ctest", side: "r", row: 3, name: "Component test", sub: "Function and security" },
+  { key: "itest", side: "r", row: 2, name: "Integration test", sub: "Interfaces and security", point: "dt" },
+  { key: "sysv", side: "r", row: 1, name: "System verification", sub: "Requirements compliance" },
+  { key: "mval", side: "r", row: 0, name: "Mission validation", sub: "Operational suitability", point: "ot" },
 ];
 // 테스트베드의 단계(explain.yaml stages) → V모델의 상자. DT&E는 빌드 서버 → 통합시험 → 체계 시험 → 배포, OT&E는 운용이다(논문 그림 1)
 export const STAGE_BOX = { dev: "build", intake: "itest", ground_test: "sysv", release: "sysv", operations: "mval", space_link: "mval" };
@@ -24,7 +24,7 @@ export const boxName = (key) => (V_BOXES.find((b) => b.key === key) || {}).name 
 const ORDER = ["mission", "secreq", "iface", "comp", "build", "ctest", "itest", "sysv", "mval"];   // 화살표가 잇는 차례
 const LETTER = { dt: "A", ot: "B" };
 const COLS = 17, SPAN = 5;
-const LINK = ["확인", "검증", "검증", ""];   // 행마다 가로 점선의 이름(맨 아래 행은 자리가 좁아 점선만 둔다)
+const LINK = ["Validate", "Verify", "Verify", ""];   // 행마다 가로 점선의 이름(맨 아래 행은 자리가 좁아 점선만 둔다)
 
 function place(b) {
   if (b.side === "l") return [1 + b.row, b.row];
@@ -78,7 +78,7 @@ export function vmodel(opts = {}) {
     const note = !opts.compact && opts.notes && opts.notes[b.key];
     const body = [el("b", {}, b.name), opts.compact ? "" : el("small", {}, b.sub), note ? el("small", { class: "vm-note" }, note) : "", pin];
     const at = { class: cls, "data-vm": b.key, style: `grid-column:${col} / span ${SPAN};grid-row:${row + 1}`,
-      ...(held && !held.has(b.key) ? { title: "이 테스트베드에는 이 단계의 기록이 없다" } : {}) };
+      ...(held && !held.has(b.key) ? { title: "This testbed has no record for this stage" } : {}) };
     kids.push(opts.onPick && (!held || held.has(b.key))
       ? el("div", { ...at, role: "button", tabindex: "0", "aria-pressed": String(opts.picked === b.key),
         onclick: () => opts.onPick(b.key), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opts.onPick(b.key); } } }, ...body)
@@ -88,9 +88,9 @@ export function vmodel(opts = {}) {
     kids.push(el("div", { class: "vm-gap", style: `grid-column:${SPAN + 1 + row} / ${COLS - SPAN + 1 - row};grid-row:${row + 1}`, "aria-hidden": "true" },
       LINK[row] ? el("span", {}, LINK[row]) : ""));
   }
-  const grid = el("div", { class: `vm${opts.compact ? " compact" : ""}`, role: "group", "aria-label": opts.label || "V모델" }, ...kids, layer);
+  const grid = el("div", { class: `vm${opts.compact ? " compact" : ""}`, role: "group", "aria-label": opts.label || "V-model" }, ...kids, layer);
   new ResizeObserver(() => arrows(grid, layer)).observe(grid);
   if (opts.compact) return grid;
   return el("div", { class: "vm-wrap" },
-    el("div", { class: "vm-heads", "aria-hidden": "true" }, el("span", {}, "정의 · 설계"), el("span", {}, "통합 · 평가")), grid);
+    el("div", { class: "vm-heads", "aria-hidden": "true" }, el("span", {}, "Definition and design"), el("span", {}, "Integration and evaluation")), grid);
 }

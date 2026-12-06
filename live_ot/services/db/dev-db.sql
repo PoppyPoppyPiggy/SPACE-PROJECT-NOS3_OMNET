@@ -9,115 +9,115 @@ begin;
 
 create or replace function dt_digest(t text) returns text language sql immutable
   as $$ select encode(sha256(convert_to(t, 'UTF8')), 'hex') $$;
-comment on function dt_digest(text) is '예시 데이터의 해시값(SHA-256)을 계산한다. 입력 문자열이 같으면 세 DB에서 같은 해시값이 나온다';
+comment on function dt_digest(text) is 'Computes the hash (SHA-256) for the sample data. The same input string gives the same hash in all three DBs';
 
 create table if not exists artifacts (
   artifact_id text primary key, project text not null, name text not null, version text not null,
   object_digest text not null, bytes bigint not null, build_tool text, created_at timestamptz not null,
   unique (project, name, version));
-comment on table artifacts is '개발한 소프트웨어 패키지(산출물). 등록한 뒤에는 내용과 버전을 변경하지 않는다';
-comment on column artifacts.artifact_id is '패키지 번호';
-comment on column artifacts.project is '사업(위성) 이름';
-comment on column artifacts.name is '패키지 이름';
-comment on column artifacts.version is '버전';
-comment on column artifacts.object_digest is '파일 해시값(SHA-256). 제조·시험기관과 운용기관이 동일 파일 여부를 대조하는 값';
-comment on column artifacts.bytes is '파일 크기(바이트)';
-comment on column artifacts.build_tool is '빌드 도구와 버전';
-comment on column artifacts.created_at is '등록 시각';
+comment on table artifacts is 'Developed software packages (artifacts). Content and version are not changed after registration';
+comment on column artifacts.artifact_id is 'Package number';
+comment on column artifacts.project is 'Project (satellite) name';
+comment on column artifacts.name is 'Package name';
+comment on column artifacts.version is 'Version';
+comment on column artifacts.object_digest is 'File hash (SHA-256). Compared by the manufacturing and test organisation and the operations organisation to check that it is the same file';
+comment on column artifacts.bytes is 'File size (bytes)';
+comment on column artifacts.build_tool is 'Build tool and version';
+comment on column artifacts.created_at is 'Registration time';
 
 create table if not exists workflows (
   workflow_id text primary key, artifact_id text not null references artifacts,
   test_request_id text, target_config text, test_plan text, state text not null, updated_at timestamptz not null);
-comment on table workflows is '업무 한 건(패키지 하나의 시험·승인·인계 과정)의 현재 상태';
-comment on column workflows.workflow_id is '업무 번호(세 기관 DB 공통)';
-comment on column workflows.artifact_id is '대상 패키지 번호';
-comment on column workflows.test_request_id is '제조·시험기관에 송신한 시험 요청 번호';
-comment on column workflows.target_config is '적용 대상(위성·지상국 형상)';
-comment on column workflows.test_plan is '시험 계획';
-comment on column workflows.state is '현재 단계';
-comment on column workflows.updated_at is '최종 변경 시각';
+comment on table workflows is 'Current state of each workflow (test, approval and handover of one package)';
+comment on column workflows.workflow_id is 'Workflow number (common to the DBs of the three organisations)';
+comment on column workflows.artifact_id is 'Target package number';
+comment on column workflows.test_request_id is 'Number of the test request sent to the manufacturing and test organisation';
+comment on column workflows.target_config is 'Target configuration (satellite or ground station)';
+comment on column workflows.test_plan is 'Test plan';
+comment on column workflows.state is 'Current step';
+comment on column workflows.updated_at is 'Last change time';
 
 create table if not exists received_results (
   result_id text primary key, workflow_id text not null references workflows, remote_test_run_id text not null,
   input_digest text not null, verdict text not null check (verdict in ('PASS', 'FAIL')), report_digest text,
   verified boolean not null, received_at timestamptz not null);
-comment on table received_results is '제조·시험기관에서 수신한 시험 결과';
-comment on column received_results.result_id is '결과 번호';
-comment on column received_results.workflow_id is '업무 번호';
-comment on column received_results.remote_test_run_id is '제조·시험기관의 시험 실행 번호';
-comment on column received_results.input_digest is '시험한 파일의 해시값(개발기관이 송신한 패키지와 일치 필요)';
-comment on column received_results.verdict is '판정';
-comment on column received_results.report_digest is '시험 보고서 해시값';
-comment on column received_results.verified is '보고서 수신·해시값 확인 여부';
-comment on column received_results.received_at is '수신 시각';
+comment on table received_results is 'Test results received from the manufacturing and test organisation';
+comment on column received_results.result_id is 'Result number';
+comment on column received_results.workflow_id is 'Workflow number';
+comment on column received_results.remote_test_run_id is 'Test run number of the manufacturing and test organisation';
+comment on column received_results.input_digest is 'Hash of the tested file (must match the package sent by the development organisation)';
+comment on column received_results.verdict is 'Verdict';
+comment on column received_results.report_digest is 'Test report hash';
+comment on column received_results.verified is 'Report received and hash checked';
+comment on column received_results.received_at is 'Reception time';
 
 create table if not exists approvals (
   approval_id text primary key, workflow_id text not null references workflows, result_id text not null references received_results,
   artifact_digest text not null, actor text not null, role text not null,
   decision text not null check (decision in ('APPROVED', 'REJECTED')), reason text, decided_at timestamptz not null);
-comment on table approvals is '시험 결과를 근거로 사람이 결정한 승인·반려 기록';
-comment on column approvals.approval_id is '승인 번호';
-comment on column approvals.workflow_id is '업무 번호';
-comment on column approvals.result_id is '근거 시험 결과';
-comment on column approvals.artifact_digest is '승인한 파일의 해시값';
-comment on column approvals.actor is '결정자';
-comment on column approvals.role is '결정자의 역할';
-comment on column approvals.decision is '결정';
-comment on column approvals.reason is '이유';
-comment on column approvals.decided_at is '결정 시각';
+comment on table approvals is 'Approval and rejection records decided by a person on the basis of the test results';
+comment on column approvals.approval_id is 'Approval number';
+comment on column approvals.workflow_id is 'Workflow number';
+comment on column approvals.result_id is 'Underlying test result';
+comment on column approvals.artifact_digest is 'Hash of the approved file';
+comment on column approvals.actor is 'Decided by';
+comment on column approvals.role is 'Role of the decision maker';
+comment on column approvals.decision is 'Decision';
+comment on column approvals.reason is 'Reason';
+comment on column approvals.decided_at is 'Decision time';
 
 create table if not exists releases (
   release_id text primary key, artifact_id text not null references artifacts, result_id text not null references received_results,
   approval_id text not null references approvals, manifest_digest text not null, target_config text, state text not null,
   released_at timestamptz not null);
-comment on table releases is '승인되어 운용기관에 인계할 수 있는 배포본(릴리스)';
-comment on column releases.release_id is '릴리스 번호';
-comment on column releases.artifact_id is '패키지 번호';
-comment on column releases.result_id is '근거 시험 결과';
-comment on column releases.approval_id is '근거 승인';
-comment on column releases.manifest_digest is '배포 목록(manifest) 해시값(운용기관이 수신한 값과 일치 필요)';
-comment on column releases.target_config is '적용 대상';
-comment on column releases.state is '상태';
-comment on column releases.released_at is '배포 시각';
+comment on table releases is 'Approved releases that can be handed over to the operations organisation';
+comment on column releases.release_id is 'Release number';
+comment on column releases.artifact_id is 'Package number';
+comment on column releases.result_id is 'Underlying test result';
+comment on column releases.approval_id is 'Underlying approval';
+comment on column releases.manifest_digest is 'Release manifest hash (must match the value received by the operations organisation)';
+comment on column releases.target_config is 'Target configuration';
+comment on column releases.state is 'State';
+comment on column releases.released_at is 'Release time';
 
 create table if not exists handoffs (
   handoff_id text primary key, release_id text not null references releases, state text not null, sent_at timestamptz not null);
-comment on table handoffs is '운용기관에 릴리스를 인계한 기록';
-comment on column handoffs.handoff_id is '인계 번호';
-comment on column handoffs.release_id is '인계한 릴리스';
-comment on column handoffs.state is '상태';
-comment on column handoffs.sent_at is '송신 시각';
+comment on table handoffs is 'Records of releases handed over to the operations organisation';
+comment on column handoffs.handoff_id is 'Handover number';
+comment on column handoffs.release_id is 'Release handed over';
+comment on column handoffs.state is 'State';
+comment on column handoffs.sent_at is 'Send time';
 
 create table if not exists handoff_receipts (
   receipt_id text primary key, handoff_id text not null unique references handoffs, remote_ref text not null,
   manifest_digest text not null, received_at timestamptz not null);
-comment on table handoff_receipts is '운용기관이 송신한 인수 확인';
-comment on column handoff_receipts.receipt_id is '확인 번호';
-comment on column handoff_receipts.handoff_id is '인계 번호';
-comment on column handoff_receipts.remote_ref is '운용기관의 인수 확인 번호';
-comment on column handoff_receipts.manifest_digest is '운용기관이 수신한 배포 목록의 해시값';
-comment on column handoff_receipts.received_at is '인수 확인 수신 시각';
+comment on table handoff_receipts is 'Acceptance confirmations sent by the operations organisation';
+comment on column handoff_receipts.receipt_id is 'Confirmation number';
+comment on column handoff_receipts.handoff_id is 'Handover number';
+comment on column handoff_receipts.remote_ref is 'Acceptance confirmation number of the operations organisation';
+comment on column handoff_receipts.manifest_digest is 'Hash of the release manifest received by the operations organisation';
+comment on column handoff_receipts.received_at is 'Reception time of the acceptance confirmation';
 
 create table if not exists workflow_events (
   workflow_id text not null, at timestamptz not null, site text not null, step text not null, detail text,
   primary key (workflow_id, step));
-comment on table workflow_events is '업무 단계의 시간순 기록(개발기관)';
-comment on column workflow_events.workflow_id is '업무 번호';
-comment on column workflow_events.at is '시각';
-comment on column workflow_events.site is '수행 기관';
-comment on column workflow_events.step is '단계';
-comment on column workflow_events.detail is '내용';
+comment on table workflow_events is 'Chronological record of workflow steps (development organisation)';
+comment on column workflow_events.workflow_id is 'Workflow number';
+comment on column workflow_events.at is 'Time';
+comment on column workflow_events.site is 'Performed by';
+comment on column workflow_events.step is 'Step';
+comment on column workflow_events.detail is 'Details';
 
 insert into artifacts values
-  ('ART-0101', 'KSAT-1', '비행 소프트웨어', '1.3.2', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 17842176, 'build-kit 2.4', '2026-11-02 09:12+09'),
-  ('ART-0117', 'KSAT-1', '비행 소프트웨어', '1.4.0', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 18432000, 'build-kit 2.5', '2026-11-10 10:05+09'),
-  ('ART-0123', 'KSAT-1', '지상국 안테나 지향표', '0.9.0', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 524288, 'fds-export 1.1', '2026-11-12 15:40+09')
+  ('ART-0101', 'KSAT-1', 'Flight software', '1.3.2', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 17842176, 'build-kit 2.4', '2026-11-02 09:12+09'),
+  ('ART-0117', 'KSAT-1', 'Flight software', '1.4.0', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 18432000, 'build-kit 2.5', '2026-11-10 10:05+09'),
+  ('ART-0123', 'KSAT-1', 'Ground station antenna pointing table', '0.9.0', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 524288, 'fds-export 1.1', '2026-11-12 15:40+09')
   on conflict do nothing;
 
 insert into workflows values
-  ('WF-2026-0101', 'ART-0101', 'TR-0101', 'KSAT-1 비행 형상 B', '열진공 시험 TVAC-07', 'HANDOFF_ACCEPTED', '2026-11-06 16:20+09'),
-  ('WF-2026-0117', 'ART-0117', 'TR-0117', 'KSAT-1 비행 형상 B', '열진공 시험 TVAC-07', 'HANDOFF_ACCEPTED', '2026-11-14 17:45+09'),
-  ('WF-2026-0123', 'ART-0123', 'TR-0123', '지상국 S밴드', '인터페이스 호환 시험 IF-03', 'REJECTED', '2026-11-13 11:30+09')
+  ('WF-2026-0101', 'ART-0101', 'TR-0101', 'KSAT-1 flight configuration B', 'Thermal vacuum test TVAC-07', 'HANDOFF_ACCEPTED', '2026-11-06 16:20+09'),
+  ('WF-2026-0117', 'ART-0117', 'TR-0117', 'KSAT-1 flight configuration B', 'Thermal vacuum test TVAC-07', 'HANDOFF_ACCEPTED', '2026-11-14 17:45+09'),
+  ('WF-2026-0123', 'ART-0123', 'TR-0123', 'Ground station S-band', 'Interface compatibility test IF-03', 'REJECTED', '2026-11-13 11:30+09')
   on conflict do nothing;
 
 insert into received_results values
@@ -127,14 +127,14 @@ insert into received_results values
   on conflict do nothing;
 
 insert into approvals values
-  ('APR-0101', 'WF-2026-0101', 'RES-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), '김연구', '품질보증 책임자', 'APPROVED', '열진공 시험 합격, 보고서 확인', '2026-11-05 09:30+09'),
-  ('APR-0117', 'WF-2026-0117', 'RES-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), '김연구', '품질보증 책임자', 'APPROVED', '열진공 시험 합격(저온 −40 °C·고온 60 °C 유지 통과)', '2026-11-13 09:15+09'),
-  ('APR-0123', 'WF-2026-0123', 'RES-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), '박관제', '지상국 운용 책임자', 'REJECTED', '명령 응답 시간 초과 2건(기준 500 ms). 지향표 재생성 필요', '2026-11-13 11:30+09')
+  ('APR-0101', 'WF-2026-0101', 'RES-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 'Kim Yeon-gu', 'Quality assurance manager', 'APPROVED', 'Thermal vacuum test passed, report checked', '2026-11-05 09:30+09'),
+  ('APR-0117', 'WF-2026-0117', 'RES-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 'Kim Yeon-gu', 'Quality assurance manager', 'APPROVED', 'Thermal vacuum test passed (−40 °C cold and 60 °C hot holds passed)', '2026-11-13 09:15+09'),
+  ('APR-0123', 'WF-2026-0123', 'RES-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 'Park Gwan-je', 'Ground station operations manager', 'REJECTED', 'Command response time exceeded in 2 cases (limit 500 ms). Pointing table must be regenerated', '2026-11-13 11:30+09')
   on conflict (approval_id) do update set reason = excluded.reason;
 
 insert into releases values
-  ('REL-0101', 'ART-0101', 'RES-0101', 'APR-0101', dt_digest('manifest|REL-0101'), 'KSAT-1 비행 형상 B', 'RELEASED', '2026-11-05 14:00+09'),
-  ('REL-0117', 'ART-0117', 'RES-0117', 'APR-0117', dt_digest('manifest|REL-0117'), 'KSAT-1 비행 형상 B', 'RELEASED', '2026-11-13 14:20+09')
+  ('REL-0101', 'ART-0101', 'RES-0101', 'APR-0101', dt_digest('manifest|REL-0101'), 'KSAT-1 flight configuration B', 'RELEASED', '2026-11-05 14:00+09'),
+  ('REL-0117', 'ART-0117', 'RES-0117', 'APR-0117', dt_digest('manifest|REL-0117'), 'KSAT-1 flight configuration B', 'RELEASED', '2026-11-13 14:20+09')
   on conflict do nothing;
 
 insert into handoffs values
@@ -151,24 +151,24 @@ insert into handoff_receipts values
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values
-  ('WF-2026-0101', '2026-11-02 09:12+09', 'DT&E 클러스터', '패키지 등록', '비행 소프트웨어 1.3.2를 개발 DB와 개발 파일 저장소에 등록'),
-  ('WF-2026-0101', '2026-11-02 09:20+09', 'DT&E 클러스터', '시험 요청 송신', '시험 DMZ 중계에 열진공 시험 요청'),
-  ('WF-2026-0101', '2026-11-04 18:02+09', 'DT&E 클러스터', '시험 결과 수신', '합격. 보고서 해시값 확인'),
-  ('WF-2026-0101', '2026-11-05 09:30+09', 'DT&E 클러스터', '승인', '품질보증 책임자 승인'),
-  ('WF-2026-0101', '2026-11-05 14:00+09', 'DT&E 클러스터', '릴리스', '운용기관에 인계할 배포본 확정'),
-  ('WF-2026-0101', '2026-11-05 14:05+09', 'DT&E 클러스터', '운용기관에 인계', '릴리스 DMZ 중계에 송신'),
-  ('WF-2026-0101', '2026-11-06 16:20+09', 'DT&E 클러스터', '인수 확인 수신', '운용기관의 동일 배포본 수신 확인'),
-  ('WF-2026-0117', '2026-11-10 10:05+09', 'DT&E 클러스터', '패키지 등록', '비행 소프트웨어 1.4.0을 개발 DB와 개발 파일 저장소에 등록'),
-  ('WF-2026-0117', '2026-11-10 10:15+09', 'DT&E 클러스터', '시험 요청 송신', '시험 DMZ 중계에 열진공 시험 요청'),
-  ('WF-2026-0117', '2026-11-12 16:10+09', 'DT&E 클러스터', '시험 결과 수신', '합격. 보고서 해시값 확인'),
-  ('WF-2026-0117', '2026-11-13 09:15+09', 'DT&E 클러스터', '승인', '품질보증 책임자 승인'),
-  ('WF-2026-0117', '2026-11-13 14:20+09', 'DT&E 클러스터', '릴리스', '운용기관에 인계할 배포본 확정'),
-  ('WF-2026-0117', '2026-11-13 14:25+09', 'DT&E 클러스터', '운용기관에 인계', '릴리스 DMZ 중계에 송신'),
-  ('WF-2026-0117', '2026-11-14 17:45+09', 'DT&E 클러스터', '인수 확인 수신', '운용기관의 동일 배포본 수신 확인'),
-  ('WF-2026-0123', '2026-11-12 15:40+09', 'DT&E 클러스터', '패키지 등록', '지상국 안테나 지향표 0.9.0 등록'),
-  ('WF-2026-0123', '2026-11-12 15:50+09', 'DT&E 클러스터', '시험 요청 송신', '제조·시험기관에 인터페이스 호환 시험 요청'),
-  ('WF-2026-0123', '2026-11-13 10:55+09', 'DT&E 클러스터', '시험 결과 수신', '불합격. 명령 응답 시간 초과 2건'),
-  ('WF-2026-0123', '2026-11-13 11:30+09', 'DT&E 클러스터', '반려', '지상국 운용 책임자 반려. 운용기관에 인계하지 않는다')
+  ('WF-2026-0101', '2026-11-02 09:12+09', 'DT&E cluster', '패키지 등록', 'Flight software 1.3.2 registered in the development DB and the development file store'),
+  ('WF-2026-0101', '2026-11-02 09:20+09', 'DT&E cluster', '시험 요청 송신', 'Thermal vacuum test request sent to the test DMZ relay'),
+  ('WF-2026-0101', '2026-11-04 18:02+09', 'DT&E cluster', '시험 결과 수신', 'Pass. Report hash checked'),
+  ('WF-2026-0101', '2026-11-05 09:30+09', 'DT&E cluster', '승인', 'Approved by the quality assurance manager'),
+  ('WF-2026-0101', '2026-11-05 14:00+09', 'DT&E cluster', '릴리스', 'Release for handover to the operations organisation fixed'),
+  ('WF-2026-0101', '2026-11-05 14:05+09', 'DT&E cluster', '운용기관에 인계', 'Sent to the release DMZ relay'),
+  ('WF-2026-0101', '2026-11-06 16:20+09', 'DT&E cluster', '인수 확인 수신', 'Operations organisation confirmed receipt of the same release'),
+  ('WF-2026-0117', '2026-11-10 10:05+09', 'DT&E cluster', '패키지 등록', 'Flight software 1.4.0 registered in the development DB and the development file store'),
+  ('WF-2026-0117', '2026-11-10 10:15+09', 'DT&E cluster', '시험 요청 송신', 'Thermal vacuum test request sent to the test DMZ relay'),
+  ('WF-2026-0117', '2026-11-12 16:10+09', 'DT&E cluster', '시험 결과 수신', 'Pass. Report hash checked'),
+  ('WF-2026-0117', '2026-11-13 09:15+09', 'DT&E cluster', '승인', 'Approved by the quality assurance manager'),
+  ('WF-2026-0117', '2026-11-13 14:20+09', 'DT&E cluster', '릴리스', 'Release for handover to the operations organisation fixed'),
+  ('WF-2026-0117', '2026-11-13 14:25+09', 'DT&E cluster', '운용기관에 인계', 'Sent to the release DMZ relay'),
+  ('WF-2026-0117', '2026-11-14 17:45+09', 'DT&E cluster', '인수 확인 수신', 'Operations organisation confirmed receipt of the same release'),
+  ('WF-2026-0123', '2026-11-12 15:40+09', 'DT&E cluster', '패키지 등록', 'Ground station antenna pointing table 0.9.0 registered'),
+  ('WF-2026-0123', '2026-11-12 15:50+09', 'DT&E cluster', '시험 요청 송신', 'Interface compatibility test request sent to the manufacturing and test organisation'),
+  ('WF-2026-0123', '2026-11-13 10:55+09', 'DT&E cluster', '시험 결과 수신', 'Fail. Command response time exceeded in 2 cases'),
+  ('WF-2026-0123', '2026-11-13 11:30+09', 'DT&E cluster', '반려', 'Rejected by the ground station operations manager. Not handed over to the operations organisation')
   on conflict (workflow_id, step) do update set at = excluded.at, site = excluded.site, detail = excluded.detail;
 
 commit;

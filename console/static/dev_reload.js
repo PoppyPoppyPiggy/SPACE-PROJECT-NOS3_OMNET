@@ -55,7 +55,7 @@ function badge() {   // 운용 중인 콘솔과 헷갈리지 않게, 그리고 �
   const b = document.createElement("div");
   b.id = "dev-badge";
   const d = new Date(), two = (n) => String(n).padStart(2, "0");
-  b.textContent = `작업 미리보기 · 반영 ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  b.textContent = `Work preview · updated ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
   b.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9999;padding:4px 10px;border-radius:999px;"
     + "background:#1d4ed8;color:#fff;font:600 12px/1.4 system-ui,sans-serif;pointer-events:none;opacity:.92";
   document.body.append(b);

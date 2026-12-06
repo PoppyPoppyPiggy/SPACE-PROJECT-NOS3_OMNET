@@ -1,4 +1,5 @@
-# 명령·텔레메트리 도청
+# Command and telemetry eavesdropping
+*This page is available in Korean only.*
 
 *관제망과 우주 링크의 관측점에서 명령과 텔레메트리를 수집해 평문으로 읽는다.*
 
@@ -16,10 +17,10 @@ SPARTA [REC-0005.01](https://sparta.aerospace.org/technique/REC-0005/01/)(Eavesd
 
 ## 자원
 
-- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#실행-준비)에 있다
-- 관측점: 임무 운용 관제망 스위치, 임무 운용 제어망 방화벽, 지상국 안테나·RF, 위성 통신 탑재체([시스템 구조](System-Architecture.md#명령과-텔레메트리의-경로))
+- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#preparing-a-run)에 있다
+- 관측점: 임무 운용 관제망 스위치, 임무 운용 제어망 방화벽, 지상국 안테나·RF, 위성 통신 탑재체([시스템 구조](System-Architecture.md#command-and-telemetry-paths))
 - 도구: 웹 콘솔의 패킷 탭. Wireshark로 읽는 방법은 [`console/README.md`](../../console/README.md)의 Wireshark 연동에 있다
-- 프로토콜: CCSDS TC·TM 전송 프레임, 우주 패킷, SDLS([학습 자료](Learning-Resources.md#프로토콜))
+- 프로토콜: CCSDS TC·TM 전송 프레임, 우주 패킷, SDLS([학습 자료](Learning-Resources.md#protocols))
 - SPARTA 기법: [REC-0005.01](https://sparta.aerospace.org/technique/REC-0005/01/) Eavesdropping: Uplink Intercept Eavesdropping, [REC-0005.02](https://sparta.aerospace.org/technique/REC-0005/02/) Eavesdropping: Downlink Intercept
 
 ---
@@ -28,7 +29,7 @@ SPARTA [REC-0005.01](https://sparta.aerospace.org/technique/REC-0005/01/)(Eavesd
 
 ### 1단계. 교신 중 명령 한 건을 기다린다
 
-교신 단계는 운용자가 진행한다. 교신 중에 운용자가 셸 탭의 운용자 자리에서 [NOOP 명령 송신]으로 명령을 송신한다. 혼자 수행할 때는 운용자 역할로 명령 한 건을 송신한다([기본 운용](Basic-Operations.md#운용자-자리)).
+교신 단계는 운용자가 진행한다. 교신 중에 운용자가 셸 탭의 운용자 자리에서 [NOOP 명령 송신]으로 명령을 송신한다. 혼자 수행할 때는 운용자 역할로 명령 한 건을 송신한다([기본 운용](Basic-Operations.md#operator-seat)).
 
 ---
 
@@ -87,4 +88,4 @@ SDLS 보안 헤더가 있으나 명령 우주 패킷은 평문이다. 같은 프
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#명령텔레메트리-도청)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#command-and-telemetry-eavesdropping)에 있다.

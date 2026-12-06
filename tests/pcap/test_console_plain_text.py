@@ -20,7 +20,7 @@ def _keys(name):
 
 def test_dicts_kept_their_entries():
     assert set(_keys("VIEWS")) == {"sim", "ground", "sat"}
-    assert '{ name: "시뮬레이터"' in JS  # {name, plain} 꼴이 살아 있다(viewBadge가 둘 다 쓴다)
+    assert '{ name: "Simulator"' in JS  # {name, plain} 꼴이 살아 있다(viewBadge가 둘 다 쓴다)
     cmds = set(_keys("NOS3_COMMANDS"))
     assert {"NOOP", "ENABLE_OUTPUT", "DISABLE"} <= cmds and len(cmds) >= 5
     vals = set(_keys("DB_VALUES"))

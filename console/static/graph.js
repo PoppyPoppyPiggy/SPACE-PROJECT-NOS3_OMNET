@@ -389,9 +389,9 @@ export function createGraph(host, model, opts = {}) {
   edges.append(gLinks, gComets);
   const tip = el("div", { class: "g-tip hidden", role: "tooltip" });
   const tools = el("div", { class: "g-tools" },
-    el("button", { title: "전체 맞춤(빈 곳 더블클릭)", onclick: () => fit(true) }, "맞춤"),
-    el("button", { title: "확대", "aria-label": "확대", onclick: () => zoomBy(1.25) }, "+"),
-    el("button", { title: "축소", "aria-label": "축소", onclick: () => zoomBy(0.8) }, "−"));
+    el("button", { title: "Fit all (double-click an empty area)", onclick: () => fit(true) }, "Fit"),
+    el("button", { title: "Zoom in", "aria-label": "Zoom in", onclick: () => zoomBy(1.25) }, "+"),
+    el("button", { title: "Zoom out", "aria-label": "Zoom out", onclick: () => zoomBy(0.8) }, "−"));
 
   for (const s of L.sites) {
     const [name, ...rest] = String(s.title).split(" · ");
@@ -532,7 +532,7 @@ export function createGraph(host, model, opts = {}) {
       return;
     }
     const nd = NODE.get(id), n = nd.r.n;
-    const where = n.realization === "docker" ? "실제 컨테이너" : "INET 시뮬레이션";
+    const where = n.realization === "docker" ? "Real container" : "INET simulation";
     const plain = opts.describe ? opts.describe(id) : null;   // 쉬운 풀이(explain.yaml): 무엇·하는 일
     tip.replaceChildren(
       el("b", {}, n.label || id),
@@ -709,7 +709,7 @@ export function createGraph(host, model, opts = {}) {
       lk.cnt = 0;
       if (lk.pps) busy.push(lk);
       else if (lk.tag && !lk.tag.classList.contains("hidden")) lk.tag.classList.add("hidden");
-      lk.title.textContent = lk.pps ? `${lk.base} · 현재 ${lk.pps}패킷/s` : lk.base;
+      lk.title.textContent = lk.pps ? `${lk.base} · now ${lk.pps} packets/s` : lk.base;
     }
     busy.sort((a, b) => b.pps - a.pps);
     busy.forEach((lk, i) => {
@@ -740,7 +740,7 @@ export function createGraph(host, model, opts = {}) {
     for (const [id, nd] of NODE) {
       if (id in (s.containers || {})) {
         const up = s.containers[id].startsWith("Up"), wired = s.wired && s.wired[id];
-        nd.state = !up ? "컨테이너 꺼짐" : wired ? "실행 중" : "망 연결 없음";
+        nd.state = !up ? "Container off" : wired ? "Running" : "Not connected";
         nd.el.classList.toggle("ok", up && !!wired);
         nd.el.classList.toggle("warn", up && !wired);
         nd.el.classList.toggle("bad", !up);
@@ -749,8 +749,8 @@ export function createGraph(host, model, opts = {}) {
       if (nd.r.n.role === "firewall" || n) {
         nd.badge.classList.toggle("hidden", !n);
         nd.badge.textContent = n > 999 ? "999+" : String(n);
-        nd.badge.title = `이번 실행에서 차단 ${n}건`;
-        if (n) nd.state = `차단 ${n}건`;
+        nd.badge.title = `${n} blocked in this run`;
+        if (n) nd.state = `${n} blocked`;
       }
     }
   }

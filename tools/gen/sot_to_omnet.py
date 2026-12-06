@@ -113,7 +113,7 @@ def canvas_layout(sot_dir: Path) -> dict:
             site = page.sites.get(z["site"], {}).get("name", "WAN")
             label = f"{site} · L{level:g} {z.get('name') or sd.LEVEL_NAMES.get(level, '')}"
         else:
-            label = "사업자 WAN"
+            label = "Carrier WAN"
         plates.append({"zone": zid, "points": page.plate_corners(rect), "fill": fill, "stroke": stroke, "label": label,
                        "label_at": page.xy(*page.XY(u1, v0))})
     sites = []

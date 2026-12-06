@@ -6,7 +6,7 @@ import { el, svg, svgText, pad2 } from "./dom.js";
 
 const H = 132;                                 // 그래프 높이(px)
 const PAD = { l: 46, t: 10, b: 22 };           // 오른쪽 여백은 줄 끝 이름 길이로 정한다(chartSvg)
-const MIN_SPAN = { V: 1, "°C": 4, 건: 4 };      // 값이 거의 평평해도 작은 흔들림을 크게 그리지 않는 최소 세로 폭
+const MIN_SPAN = { V: 1, "°C": 4, 건: 4, msg: 4 };      // 값이 거의 평평해도 작은 흔들림을 크게 그리지 않는 최소 세로 폭
 const BREAK_S = 30;                            // 점 사이가 이보다 멀면 선을 끊는다(못 받은 구간)
 const LABEL_GAP_PX = 13;                       // 줄 끝 이름이 이보다 가까우면 위아래로 벌린다
 const X_STEPS = [30, 60, 120, 300, 600, 1200, 1800, 3600];
@@ -22,7 +22,10 @@ export function simClock(t) {   // 시뮬레이션 초 → "1:02:05"(머리 줄 
   return `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
 }
 
-const fmtValue = (v, unit) => (unit === "건" ? `${v}건` : `${v.toFixed(unit === "V" ? 2 : 1)} ${unit}`);
+// 명령 수의 단위: 서버(console/satstatus.py CHARTS)가 보내는 "건"을 비교에 그대로 쓰고, 영문 서버의 "msg"도 받는다. 화면에는 "msg"
+const isCount = (unit) => unit === "건" || unit === "msg";
+const unitText = (unit) => (isCount(unit) ? "msg" : unit);
+const fmtValue = (v, unit) => (isCount(unit) ? `${v} msg` : `${v.toFixed(unit === "V" ? 2 : 1)} ${unit}`);
 
 function niceStep(span, n) {
   const raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
@@ -95,18 +98,18 @@ function chartSvg(c, seg, lines, W) {
   const X = (t) => PAD.l + ((t - t0) / (t1 - t0)) * iw;
   const Y = (v) => PAD.t + ih - ((v - lo) / (hi - lo || 1)) * ih;
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "tr-svg", role: "img",
-    "aria-label": `${c.title}: ${lines.map((l) => `${l.label} ${l.pts.length ? fmtValue(l.pts[l.pts.length - 1][1], c.unit) : "값 없음"}`).join(", ")}` });
+    "aria-label": `${c.title}: ${lines.map((l) => `${l.label} ${l.pts.length ? fmtValue(l.pts[l.pts.length - 1][1], c.unit) : "no value"}`).join(", ")}` });
   for (let v = lo; v <= hi + ys / 2; v += ys) {   // 가로 눈금선과 값(옅게)
     const y = Y(v).toFixed(1);
     s.append(svg("line", { x1: PAD.l, x2: PAD.l + iw, y1: y, y2: y, class: v === lo ? "tr-base" : "tr-grid" }),
       svgText({ x: PAD.l - 6, y: Number(y) + 3.5, class: "tr-tick", "text-anchor": "end" },
-        c.unit === "건" ? String(Math.round(v)) : `${+v.toFixed(2)}`));
+        isCount(c.unit) ? String(Math.round(v)) : `${+v.toFixed(2)}`));
   }
   const xs = X_STEPS.find((st) => (t1 - t0) / st <= 5) || 7200;
   for (let t = Math.ceil(t0 / xs) * xs; t <= t1; t += xs) {
     s.append(svgText({ x: X(t), y: H - 6, class: "tr-tick", "text-anchor": "middle" }, simClock(t)));
   }
-  s.append(svgText({ x: 4, y: PAD.t + 4, class: "tr-unit" }, c.unit));
+  s.append(svgText({ x: 4, y: PAD.t + 4, class: "tr-unit" }, unitText(c.unit)));
   const labels = [];
   for (const l of lines) {
     if (!l.pts.length) continue;
@@ -144,7 +147,7 @@ function attachHover(wrap, c, lines, g) {
         dots[i].setAttribute("cy", g.Y(v));
       }
       return el("div", {}, el("i", { class: "tr-swatch", style: `background:${l.color}` }), `${l.label} `,
-        el("b", {}, v === null ? "수신 없음" : fmtValue(v, c.unit)));
+        el("b", {}, v === null ? "not received" : fmtValue(v, c.unit)));
     });
     tip.replaceChildren(el("div", { class: "tr-tip-t" }, simClock(t)), ...rows);
     tip.classList.remove("hidden");
@@ -168,7 +171,7 @@ function chartBlock(c, seg, width) {
   if (OPEN[c.key]) box.open = true;
   box.addEventListener("toggle", () => (OPEN[c.key] = box.open));
   if (!lines.some((l) => l.pts.length)) {
-    box.append(el("p", { class: "muted small" }, "이 교신 구간에는 값이 없다."));
+    box.append(el("p", { class: "muted small" }, "No values in this pass."));
     return box;
   }
   const g = chartSvg(c, seg, lines, width);
@@ -180,7 +183,7 @@ function chartBlock(c, seg, width) {
 
 function segLabel(s, i) {
   const hm = (t) => simClock(t).slice(0, -3);
-  return `교신 ${i + 1} (${hm(s.t0)}–${hm(s.t1)})`;
+  return `Pass ${i + 1} (${hm(s.t0)}–${hm(s.t1)})`;
 }
 
 // trends: /api/nos3/trends. 자료와 폭이 그대로면 다시 그리지 않는다
@@ -192,18 +195,18 @@ export function renderTrends(box, trends) {
   if (sig === SIG) return;
   SIG = sig;
   if (!segs.length) {
-    box.replaceChildren(el("p", { class: "sat-empty" }, "교신 중 수신한 텔레메트리가 없다."));
+    box.replaceChildren(el("p", { class: "sat-empty" }, "No telemetry received during a pass."));
     return;
   }
   const pick = SEG !== null && SEG < segs.length ? SEG : segs.length - 1;
   const seg = segs[pick];
   const kids = [];
   if (segs.length > 1) {
-    kids.push(el("div", { class: "tr-segs", role: "group", "aria-label": "교신 구간 선택" },
+    kids.push(el("div", { class: "tr-segs", role: "group", "aria-label": "Select pass" },
       ...segs.map((s, i) => el("button", { class: `small${i === pick ? " on" : ""}`, "aria-pressed": String(i === pick),
         onclick: () => { SEG = i === segs.length - 1 ? null : i; renderTrends(box, trends); } }, segLabel(s, i)))));
   } else {
-    kids.push(el("p", { class: "tr-one muted small" }, `${segLabel(seg, 0)} 수신 값`));
+    kids.push(el("p", { class: "tr-one muted small" }, `${segLabel(seg, 0)}: received values`));
   }
   kids.push(...trends.charts.map((c) => chartBlock(c, seg, width - CHART_INSET_PX)));
   box.replaceChildren(...kids);

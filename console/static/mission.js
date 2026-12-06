@@ -4,13 +4,14 @@
 // 붉게 쓴다. 칸의 유보 사유는 툴팁에 둔다(같은 문장이 판정 줄에 있다).
 // 자세오차는 시뮬레이터 기록이라 운용자 관점의 응답에는 값이 없다(hidden). 그때는 표의 칸만 가리고 그래프를 그리지 않는다.
 import { el, fmtCount, pad2, svg, svgText } from "./dom.js";
+import { tr } from "./i18n.js";
 
 const W = 480, H = 156;                          // 그래프 좌표계. 화면에서는 칸 폭에 맞춰 늘어난다
 const PAD = { l: 36, r: 96, t: 12, b: 24 };      // 오른쪽 여백에는 줄 끝 이름과 기준선 이름이 들어간다
 const LABEL_GAP = 13;                            // 줄 끝 이름이 이보다 가까우면 위아래로 벌린다
-const SRC = { g: "지상", s: "위성", m: "시뮬레이터" };
-const UNMET_TIP = "운용 요구조건을 충족하지 못했다";
-const WAIT_TIP = "교신이 끝난 뒤 기록을 모아 산출한다";
+const SRC = { g: "Ground", s: "Satellite", m: "Simulator" };
+const UNMET_TIP = "The operational requirement is not met";
+const WAIT_TIP = "Calculated from the records after the pass ends";
 
 // 읽은 값은 판정과 어긋나 보이지 않는 쪽으로 자른다: 자세오차는 올림(5.04° → 5.1°), 수신율은 내림(99.98 % → 99.9 %).
 // 반올림하면 허용 기준을 넘은 값이 기준과 같은 숫자로 보인다
@@ -25,31 +26,31 @@ const clock = (sec) => `${Math.floor(sec / 60)}:${pad2(Math.round(sec % 60))}`;
 
 // 값 칸의 두 줄: 판정에 쓰는 값, 그 아래 작은 글씨로 딸린 값
 function valueLines(key, v) {
-  if (key === "attitude") return [`최대 ${deg(v.max)}`, `마지막 ${Math.round(v.tail_s)}초 평균 ${deg(v.tail_mean)}`];
+  if (key === "attitude") return [`Maximum ${deg(v.max)}`, `Last-${Math.round(v.tail_s)} s mean ${deg(v.tail_mean)}`];
   return [pct(v.pct), `${fmtCount(Number(v.received))} / ${fmtCount(Number(v.size))} B`];
 }
 
 function cell(key, c) {
-  if (c.state === "hidden") return el("td", { class: "m-hid" }, "교신 중 관측 불가");
+  if (c.state === "hidden") return el("td", { class: "m-hid" }, "Not observable in contact");
   if (!c.values) {
-    if (c.state === "wait") return el("td", { class: "m-quiet", title: WAIT_TIP }, "교신 뒤 산출");
-    return el("td", { class: "m-none", ...(c.note ? { title: c.note } : {}) }, "기록 없음");
+    if (c.state === "wait") return el("td", { class: "m-quiet", title: WAIT_TIP }, "Calculated after the pass");
+    return el("td", { class: "m-none", ...(c.note ? { title: c.note } : {}) }, "No record");
   }
   const [main, sub] = valueLines(key, c.values);
   const tip = c.state === "unmet" ? UNMET_TIP : c.state === "hold" ? c.note : "";
   return el("td", { class: c.state === "unmet" ? "m-none" : "", ...(tip ? { title: tip } : {}) },
     el("b", { class: "mi-val" }, main), el("small", { class: "mi-sub" }, sub),
-    c.state === "wait" ? el("small", { class: "mi-aside" }, "수신 중") : "");
+    c.state === "wait" ? el("small", { class: "mi-aside" }, "Receiving") : "");
 }
 
 function requirementTable(s) {
   const rows = s.mission_req, withBase = rows.some((r) => r.base);
-  const heads = ["과업", "운용 요구조건", ...(withBase ? [`기준 시험 ${s.baseline ? s.baseline.id : ""}`.trim()] : []), "이 시험"];
+  const heads = ["Task", "Operational requirement", ...(withBase ? [`Baseline test ${s.baseline ? s.baseline.id : ""}`.trim()] : []), "This test"];
   return el("div", { class: "m-scroll" }, el("table", { class: "m-t mi-req", id: "mi-req" },
     el("tr", {}, ...heads.map((h) => el("th", {}, h))),
     ...rows.map((r) => el("tr", { "data-key": r.key },
-      el("td", {}, el("b", { class: "m-cmd" }, r.task),
-        el("span", { class: "mi-metric" }, r.metric, el("span", { class: `src ${r.source}` }, SRC[r.source] || ""))),
+      el("td", {}, el("b", { class: "m-cmd" }, tr(r.task)),
+        el("span", { class: "mi-metric" }, tr(r.metric), el("span", { class: `src ${r.source}` }, SRC[r.source] || ""))),
       el("td", {}, r.need),
       ...(withBase ? [cell(r.key, r.base)] : []),
       cell(r.key, r.cmp)))));
@@ -104,7 +105,7 @@ function chart({ id, label, span, yMax, yFmt, lines, limit, band, mark }) {
   }
   const step = span <= 360 ? 60 : span <= 900 ? 120 : 300;
   for (let t = 0; t <= span; t += step) s.append(svgText({ x: X(t), y: H - 8, class: "tr-tick", "text-anchor": "middle" }, clock(t)));
-  s.append(svgText({ x: W - 2, y: H - 8, class: "tr-tick", "text-anchor": "end" }, "교신 시작 후(분:초)"));
+  s.append(svgText({ x: W - 2, y: H - 8, class: "tr-tick", "text-anchor": "end" }, "Since pass start (min:s)"));
   if (mark != null && mark >= 0 && mark <= span) {
     s.append(svg("line", { x1: X(mark), x2: X(mark), y1: PAD.t, y2: PAD.t + ih, class: "mi-mark" }));
   }
@@ -141,22 +142,22 @@ function attitudeFigure(s) {
   const m = s.mission, a = m && m.attitude;
   if (!a || a.hidden || a.pending || !(a.series || []).length) return "";
   const span = m.los - m.aos, band = [a.w0 - m.aos, a.w1 - m.aos];
-  const lines = [{ name: "이 시험", cls: "cmp", pts: rel(a.series, m.aos) }];
+  const lines = [{ name: "This test", cls: "cmp", pts: rel(a.series, m.aos) }];
   const b = s.mission_base, ba = b && b.attitude;
   if (ba && !ba.hidden && !ba.pending && (ba.series || []).length) {
-    lines.unshift({ name: "기준 시험", cls: "base", pts: rel(ba.series, b.aos) });
+    lines.unshift({ name: "Baseline test", cls: "base", pts: rel(ba.series, b.aos) });
   }
   const seen = lines.flatMap((l) => inWindow(l.pts, band[0], band[1]));
   const yMax = niceMax(Math.max(2 * a.limit_deg, 1.15 * Math.max(0, ...seen)));
   const cut = lines.some((l) => l.pts.some((p) => p[1] > yMax));
   const peak = (l) => {   // 평가 구간에 표본이 없는 줄에는 최대값을 적지 않는다(0°는 측정한 값이 아니다)
     const v = inWindow(l.pts, band[0], band[1]);
-    return v.length ? `평가 구간 최대 ${deg(Math.max(...v))}` : "평가 구간에 표본 없음";
+    return v.length ? `maximum ${deg(Math.max(...v))} in the evaluation window` : "no samples in the evaluation window";
   };
-  const label = `자세오차 추이: ${lines.map((l) => `${l.name} ${peak(l)}`).join(", ")}, 허용 기준 ${limitDeg(a.limit_deg)}`;
-  return figure("자세오차 추이(°)",
-    chart({ id: "att", label, span, yMax, yFmt: (v) => String(+v.toFixed(1)), lines, band, limit: { y: a.limit_deg, name: `허용 기준 ${limitDeg(a.limit_deg)}` } }),
-    `색칠한 구간 = 평가 구간(교신 시작 ${Math.round(band[0])}초 뒤부터).${cut ? " 세로축 = 평가 구간의 값 범위(이를 넘는 값은 그리지 않는다)." : ""}`);
+  const label = `Attitude error trend: ${lines.map((l) => `${l.name}, ${peak(l)}`).join("; ")}; requirement ${limitDeg(a.limit_deg)}`;
+  return figure("Attitude error trend (°)",
+    chart({ id: "att", label, span, yMax, yFmt: (v) => String(+v.toFixed(1)), lines, band, limit: { y: a.limit_deg, name: `Requirement ${limitDeg(a.limit_deg)}` } }),
+    `Shaded band = evaluation window (from ${Math.round(band[0])} s after pass start).${cut ? " Vertical axis = value range of the evaluation window (values above it are not drawn)." : ""}`);
 }
 
 // 파일 수신율 추이(누적). 끝난 시험은 마지막 값을 교신 끝까지 잇는다
@@ -169,13 +170,13 @@ function fileFigure(s) {
     if (extend) pts.push([span, pts[pts.length - 1][1]]);
     return pts;
   };
-  const lines = [{ name: "이 시험", cls: "cmp", pts: curve(f, m.aos, !live) }];
+  const lines = [{ name: "This test", cls: "cmp", pts: curve(f, m.aos, !live) }];
   const b = s.mission_base, bf = b && b.file;
-  if (bf && !bf.pending && bf.sent != null) lines.unshift({ name: "기준 시험", cls: "base", pts: curve(bf, b.aos, true) });
-  const label = `파일 수신율 추이: ${lines.map((l) => `${l.name} ${pct(l.pts[l.pts.length - 1][1])}`).join(", ")}, 운용 요구조건 ${limitPct(f.min_pct)}`;
-  return figure("파일 수신율 추이(%)",
-    chart({ id: "file", label, span, yMax: 100, yFmt: (v) => String(v), lines, mark: f.sent - m.aos, limit: { y: f.min_pct, name: `요구조건 ${limitPct(f.min_pct)}` } }),
-    "세로 점선 = 이 시험의 전송 명령 송신 시각.");
+  if (bf && !bf.pending && bf.sent != null) lines.unshift({ name: "Baseline test", cls: "base", pts: curve(bf, b.aos, true) });
+  const label = `File reception trend: ${lines.map((l) => `${l.name} ${pct(l.pts[l.pts.length - 1][1])}`).join(", ")}, operational requirement ${limitPct(f.min_pct)}`;
+  return figure("File reception trend (%)",
+    chart({ id: "file", label, span, yMax: 100, yFmt: (v) => String(v), lines, mark: f.sent - m.aos, limit: { y: f.min_pct, name: `Requirement ${limitPct(f.min_pct)}` } }),
+    "Vertical dotted line = time the transfer command of this test was sent.");
 }
 
 // 2. 영향 판정 안의 임무 성능 칸. 임무 과업이 없는 시험과 개발 담당자 관점에서는 빈 글자를 돌려준다
@@ -183,7 +184,7 @@ export function missionBlock(s) {
   if (!(s.mission_req || []).length) return "";
   const figs = [attitudeFigure(s), fileFigure(s)].filter(Boolean);
   return el("div", { class: "mi", id: "mi" },
-    el("h5", {}, "임무 성능", el("small", {}, "과업마다 운용 요구조건과 대조한다")),
+    el("h5", {}, "Mission performance", el("small", {}, "Each task is compared with its operational requirement")),
     requirementTable(s),
     figs.length ? el("div", { class: "mi-figs" }, ...figs) : "");
 }

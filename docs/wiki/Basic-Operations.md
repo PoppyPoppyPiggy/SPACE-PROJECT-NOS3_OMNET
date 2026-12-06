@@ -1,127 +1,127 @@
-# 기본 운용
+# Basic operations
 
-[위키](Home.md) > 기본 운용
+[Wiki](Home.md) > Basic operations
 
-교신 한 번의 진행 순서와 각 단계의 값을 콘솔에서 확인하는 위치를 정리한다. [공격 시나리오](Attack-Scenarios.md)는 이 순서로 진행 중인 운용에 개입하며, 영향도 같은 위치에서 관측된다.
+This page sets out the steps of one pass and where in the console to check the values of each step. The [attack scenarios](Attack-Scenarios.md) intervene in an operation running through these steps, and their impact is observed in the same places.
 
-## 운용 단계
+## Operations steps
 
-교신 단계는 운용자가 진행한다. 시나리오의 행위자는 단계를 진행하지 않는다.
+The operator moves the pass through its steps. The actor in a scenario does not move the steps forward.
 
-| 단계 | 내용 | 콘솔의 관측 위치 |
+| Step | Content | Where to observe in the console |
 | --- | --- | --- |
-| 1. 교신 전 확인 | 다음 교신의 시각과 최고 앙각을 확인한다. 승인 임무 프로파일을 장비에서 읽은 설정과 대조한다 | 위성 탭의 현재 위치, 교신 띠, 시나리오 탭의 B · 운용 설정 불일치(OT&E) |
-| 2. 신호 획득(AOS) | 위성이 차폐각 5° 위로 올라오면 우주 링크가 연결된다. 앙각 8° 이상에서 텔레메트리 송신이 켜진다 | 위성 탭의 지상국 하늘 지도, NOS3 탭의 하향 경로 |
-| 3. 명령 송신 | 계획한 명령을 대역 내 명령 경로로 송신한다 | 셸 탭의 운용자 자리, NOS3 탭의 명령별 진행 |
-| 4. 위성 보고 확인 | 텔레메트리로 명령의 처리 여부와 위성 상태를 확인한다 | 위성 탭의 텔레메트리 최신값과 교신 구간별 추이 |
-| 5. 신호 소실(LOS) | 교신 구간이 종료된다. 다음 교신까지 명령과 텔레메트리가 전달되지 않는다 | 교신 띠 |
-| 6. 운용 평가 | 불일치와 영향을 따로 판정한다 | 시나리오 탭의 1. 불일치 판정, 2. 영향 판정 |
+| 1. Pre-pass check | Check the time and maximum elevation of the next pass. Compare the approved mission profile with the configuration read from the equipment | Current position on the Satellite tab, pass strip, B · operational configuration mismatch (OT&E) on the Scenarios tab |
+| 2. Acquisition of signal (AOS) | When the satellite rises above the 5° mask angle, the space link comes up. Telemetry output is turned on at elevations of 8° or more | Ground station sky map on the Satellite tab, downlink path on the NOS3 tab |
+| 3. Command sending | Send the planned commands over the in-band command path | Operator seat on the Shell tab, progress by command on the NOS3 tab |
+| 4. Satellite report check | Check from telemetry whether the commands were processed and what state the satellite is in | Latest telemetry and trend by pass on the Satellite tab |
+| 5. Loss of signal (LOS) | The pass ends. No commands or telemetry are delivered until the next pass | Pass strip |
+| 6. Operations evaluation | Give separate verdicts on mismatch and impact | 1. Mismatch verdict and 2. Impact verdict on the Scenarios tab |
 
-## 실행 준비
+## Preparing a run
 
-1. 망과 컨테이너를 기동하고 Qtenv에서 ▶▶로 시뮬레이션을 실행한다. 절차는 [`live_ot/README.md`](../../live_ot/README.md)에 있다.
-2. 웹 콘솔을 실행한다.
+1. Bring up the network and the containers, and run the simulation with ▶▶ in Qtenv. The procedure is in [`live_ot/README.md`](../../live_ot/README.md).
+2. Start the web console.
 
 ```bash
 ./console/run.sh
 ```
 
-- 시뮬레이션이 멈춰 있으면 패킷이 전달되지 않는다. 궤도 시각은 실제 시각을 따라 계속 진행한다.
-- 새 실행에서 처음 ▶▶를 누르면 약 90초 뒤 교신이 시작된다. 이 교신은 약 10분간 이어지고 최고 앙각은 64°다.
-- 최고 앙각이 8°를 넘지 않는 교신에서는 텔레메트리 송신이 켜지지 않는다.
+- While the simulation is halted, no packets are delivered. The orbit time keeps advancing with real time.
+- When you first press ▶▶ in a new run, a pass starts after about 90 s. This pass lasts about 10 minutes, with a maximum elevation of 64°.
+- In a pass whose maximum elevation does not exceed 8°, telemetry output is not turned on.
 
-## 대역 내 명령 경로
+## In-band command path
 
-운용자의 명령은 다음 순서로 전달된다. 텔레메트리는 위성에서 COSMOS까지 반대 방향으로 전달된다.
+Operator commands are delivered in the following order. Telemetry is delivered in the opposite direction, from the satellite to COSMOS.
 
 ```text
-위성 임무관제(MCS) → COSMOS 명령 중계 → COSMOS → CryptoLib → 지상국 안테나·RF
-  ⟿ 우주 링크 ⟿ 위성 통신 탑재체 → NOS3 위성 무선(radio-sim) → cFS
+Satellite mission control (MCS) → COSMOS command relay → COSMOS → CryptoLib → Ground station antenna and RF
+  ⟿ Space link ⟿ Satellite communication payload → NOS3 satellite radio (radio-sim) → cFS
 ```
 
-- COSMOS 명령 중계는 허용 목록의 명령만 수락한다. 허용 목록은 NOOP, 텔레메트리 송신 켜기·재개·일시 중지, 임무 운용 시나리오의 명령(별 추적기 전원·사용, 자세 목표·지향 모드, 파일 하향 전송)이다. 다른 명령에는 `거절됨`을 응답한다.
-- 비행역학(FDS)은 1초마다 위성 방향을 계산해 안테나 제어기(ACU)에 지향각을 송신한다. 지향 오차가 커질수록 지상국 안테나의 이득이 감소한다. 콘솔은 오차가 빔 반폭 3.2°를 넘으면 빔 밖으로 표시하며, 이득이 수신 감도에 미치지 못하면 우주 링크가 단절된다.
-- cFS의 텔레메트리 송신은 cFS를 시작할 때마다 꺼진 상태다. 따라가기(`nos3.sh follow`)가 교신 중 앙각 8° 이상에서 켠다.
+- The COSMOS command relay accepts only commands on its allow list. The allow list is NOOP, telemetry output on, resume and pause, and the commands of the mission operations scenario (star tracker power and use, attitude target and pointing mode, file downlink). Any other command gets the reply `rejected`.
+- Flight dynamics (FDS) computes the satellite direction every second and sends the pointing angles to the antenna control unit (ACU). The larger the pointing error, the lower the gain of the ground station antenna. The console shows the pointing as outside the beam when the error exceeds the beam half-width of 3.2°, and the space link drops when the gain falls below the receiver sensitivity.
+- Telemetry output of cFS is off each time cFS starts. Follow mode (`nos3.sh follow`) turns it on during a pass at elevations of 8° or more.
 
-## 운용자 자리
+## Operator seat
 
-셸 탭을 열면 `위성 임무관제(MCS)`가 선택돼 있고 셸 위에 운용자 자리 카드가 표시된다. 다른 자리를 선택하면 그 시스템의 단계, 대조 지점, 시나리오, 송수신 기록이 표시된다.
+When you open the Shell tab, `Satellite mission control (MCS)` is selected and the operator seat card is shown above the shell. Selecting another seat shows that system's stage, check points, scenarios and send/receive records.
 
-| 단계 | 조작 | 결과가 표시되는 위치 |
+| Step | Action | Where the result is shown |
 | --- | --- | --- |
-| 교신 전 | [설정 읽기]. 콘솔이 비행역학(FDS)의 지향 방위 오차를 읽는다 | 시나리오 탭의 B · 운용 설정 불일치(OT&E) |
-| 교신 중 | [NOOP 명령 송신], [텔레메트리 송신 켜기]. 명령 한 줄이 셸에 입력되고 Enter로 송신한다 | NOS3 탭의 명령별 진행. 송신 시각이 시나리오 탭의 '지상 송신'이 된다 |
-| 교신 중 | 위성 보고로 명령의 처리 여부를 확인한다 | 위성 탭의 교신 구간별 추이, 시나리오 탭의 2. 영향 판정 |
+| Before the pass | [Read settings]. The console reads the pointing azimuth error of flight dynamics (FDS) | B · operational configuration mismatch (OT&E) on the Scenarios tab |
+| During the pass | [Send NOOP command], [Turn on telemetry output]. One command line is typed into the shell; press Enter to send it | Progress by command on the NOS3 tab. The send time becomes 'Ground send' on the Scenarios tab |
+| During the pass | Check from satellite reports whether the command was processed | Trend by pass on the Satellite tab, 2. Impact verdict on the Scenarios tab |
 
-## 판정 시험
+## Judgment tests
 
-판정 시험은 교신 한 번에 정해진 명령 일정을 수행하고 기준 시험과 비교한다. 정의는 [`ivv/tests/`](../../ivv/tests/T-0116.yaml)에 있다.
+A judgment test runs a fixed command schedule in one pass and compares the result with the baseline test. The definitions are in [`ivv/tests/`](../../ivv/tests/T-0116.yaml).
 
-| 시험 | 조건 | 명령 일정 | 판정 기준 |
+| Test | Condition | Command schedule | Verdict criteria |
 | --- | --- | --- | --- |
-| T-0116 기준 시험 | 승인 기준 그대로 | AOS+120초 `CFS_RADIO CF_NOOP`, AOS+180초 `CFS_RADIO CFE_ES_NOOP`, LOS−9초 `GENERIC_EPS_RADIO GENERIC_EPS_NOOP_CC` | 명령마다 판정 시한 10초 안에 HK의 명령 카운터가 1 증가 |
-| T-0117 비교 시험 | 지향 방위 오차 +3.0° | 기준 시험과 같다 | 기준 시험과 같다 |
-| T-0120 기준 시험(임무 운용 시나리오) | 승인 기준 그대로 | AOS+120초 별 추적기 전원 켜기, +135초 별 추적기 사용, +150초 자세 목표, +165초 관성 지향 모드, +180초 파일 하향 전송 | 명령 판정은 T-0116과 같다. 임무 성능은 아래 운용 요구조건과 대조한다 |
-| T-0121 비교 시험(임무 운용 시나리오) | 지향 방위 오차 +3.0° | T-0120과 같다 | T-0120과 같다 |
+| T-0116 baseline test | Approved baseline as is | AOS+120 s `CFS_RADIO CF_NOOP`, AOS+180 s `CFS_RADIO CFE_ES_NOOP`, LOS−9 s `GENERIC_EPS_RADIO GENERIC_EPS_NOOP_CC` | For each command, the HK command counter increases by 1 within the verdict deadline of 10 s |
+| T-0117 comparison test | Pointing azimuth error +3.0° | Same as the baseline test | Same as the baseline test |
+| T-0120 baseline test (mission operations scenario) | Approved baseline as is | AOS+120 s star tracker power on, +135 s star tracker use, +150 s attitude target, +165 s inertial pointing mode, +180 s file downlink | Command verdicts as in T-0116. Mission performance is compared with the operational requirements below |
+| T-0121 comparison test (mission operations scenario) | Pointing azimuth error +3.0° | Same as T-0120 | Same as T-0120 |
 
-- 네 시험은 같은 교신 구간(궤도 시각 82초에 시작, 최고 앙각 64.3°, 약 9분 38초)을 사용한다.
-- 판정 시험은 시나리오 탭에서 시작한다. 실행기는 운용자 자리와 같은 대역 내 명령 경로로 명령을 송신한다.
-- 실행기는 궤도 시각을 옮기기 전에 세 가지를 확인하고, 어느 하나라도 충족하지 못하면 시험을 시작하지 않는다. COSMOS 컨테이너에서 명령 중계가 실행 중이고 그 사본이 일정의 명령을 모두 수락하는지, 시뮬레이션 시간 한도(7200초) 안에 시험이 끝나는지, 관측점 수집 파일에 최근 10초 안의 기록이 있는지다. 마지막 항목은 시뮬레이션 시각이 진행 중인지를 확인한다. 시험 하나에 약 13분이 필요하다.
-- NOS3가 새 궤도 시각으로 다시 기동하면 실행기는 NOS3 시각과 벽시계의 차를 다시 재고(`nos3.sh sync`와 같은 방법), 기동할 때 잰 값과의 차가 허용 기준 안에 들 때까지 기다린다. 교신 시작 30초 전까지 들지 않으면 조건을 적용하지 않고 중단한다.
-- 교신이 시작되면 기록을 모을 때까지 10초마다, 그리고 명령을 송신한 직후에 시각 차를 다시 잰다. 예정된 명령의 5초 전부터는 재지 않으므로 명령의 송신 시각은 달라지지 않는다. 잰 값은 근거 묶음의 `nos3_clock.csv`에 저장하고, 가장 큰 차와 허용 기준을 `notes`에 한 문장으로 기록한다.
-- 시각 차의 허용 기준은 시험 전에 정해 시험 정의의 `criteria.nos3_clock_tol_s`에 적는다. 기본값은 2초다. 2초는 임시값이다. 첫 기준 시험의 `nos3_clock.csv`로 조정한다.
-- 관측점 수집이 교신 중에 끊기면(시뮬레이션 정지) 실행기는 판정하지 않고 중단하며 근거 묶음을 기록하지 않는다.
-- 2026-12-03 기준으로 네 시험의 완료된 실행 기록은 없다.
+- The four tests use the same pass (starting at orbit time 82 s, maximum elevation 64.3°, about 9 min 38 s).
+- Judgment tests are started from the Scenarios tab. The runner sends commands over the same in-band command path as the operator seat.
+- Before moving the orbit time, the runner checks three things and does not start the test if any of them is not met: that the command relay is running in the COSMOS container and its copy accepts all commands in the schedule, that the test will finish within the simulation time limit (7200 s), and that the observation point capture file has a record from the last 10 s. The last item checks that simulation time is advancing. One test needs about 13 minutes.
+- When NOS3 restarts at the new orbit time, the runner measures the offset between NOS3 time and the wall clock again (the same method as `nos3.sh sync`) and waits until its difference from the value measured at start-up is within the tolerance. If it is not within the tolerance by 30 s before the pass starts, the runner stops without applying the condition.
+- Once the pass starts, the runner measures the offset again every 10 s until it collects the records, and right after sending each command. It does not measure from 5 s before a scheduled command, so command send times do not shift. The measured values are stored in `nos3_clock.csv` in the evidence bundle, and the largest offset and the tolerance are written to `notes` in one sentence.
+- The tolerance for the time offset is set before the test in `criteria.nos3_clock_tol_s` of the test definition. The default is 2 s. 2 s is a provisional value, to be adjusted using `nos3_clock.csv` from the first baseline test.
+- If observation point capture stops during the pass (simulation halted), the runner stops without a verdict and does not record an evidence bundle.
+- As of 2026-12-03 there is no completed run record for the four tests.
 
-### 임무 성능과 운용 요구조건
+### Mission performance and operational requirements
 
-T-0120과 T-0121은 임무 운용 시나리오를 수행한다. 명령 판정에 더해, 교신이 끝난 뒤 임무 성능 지표 두 개를 운용 요구조건과 대조한다.
+T-0120 and T-0121 run the mission operations scenario. In addition to the command verdicts, two mission performance indicators are compared with the operational requirements after the pass ends.
 
-| 과업 | 지표 | 산출 | 근거의 출처 | 운용 요구조건 |
+| Task | Indicator | Computation | Evidence source | Operational requirement |
 | --- | --- | --- | --- | --- |
-| 자세 제어 | 자세오차 | 42가 기록한 몸체 쿼터니언과 목표 쿼터니언 `[0, 0, 0, 1]` 사이의 회전각 | 시뮬레이터 | 평가 구간(AOS+405초부터 LOS까지)에서 5.0° 이내 |
-| 데이터 전달 | 파일 수신율 | COSMOS에 도달한 CFDP 파일 데이터의 고유 바이트 수 ÷ 파일 크기(`/data/dummy.txt`, 1,048,576바이트) | 지상국 | 교신 구간 안에 100 % |
+| Attitude control | Attitude error | Rotation angle between the body quaternion recorded by 42 and the target quaternion `[0, 0, 0, 1]` | Simulator | Within 5.0° over the evaluation window (AOS+405 s to LOS) |
+| Data delivery | File reception | Unique bytes of CFDP file data delivered to COSMOS ÷ file size (`/data/dummy.txt`, 1,048,576 bytes) | Ground station | 100 % within the pass |
 
-- 기준 시험에는 `요구조건 충족` 또는 `요구조건 미충족`을 표시한다. 비교 시험은 기준 시험이 요구조건을 충족한 경우에만 판정하며, 비교 시험이 요구조건을 충족하지 못하면 `영향 확인`이다.
-- 자세오차는 시뮬레이터 기록으로 산출하므로 운용자 관점에서는 `판정 유보`이고, 사후 분석자 관점에서 판정한다.
-- 평가 구간은 관성 지향 모드 명령(AOS+165초)의 240초 뒤에 시작한다. 자세 기동이 끝난 뒤의 자세를 요구조건과 대조하기 위해서다. 240초와 허용 기준 5.0°는 임시값이다. 첫 기준 시험의 기록으로 조정한다.
-- 파일 수신율은 교신 구간 안에 도달한 바이트 수로 산출한다. 교신이 끝난 뒤에 도달한 데이터는 세지 않는다. 수신한 내용이 원본과 같은지는 대조하지 않는다.
-- 자세 목표는 일정의 쿼터니언 명령과 `mission.attitude.target_q`에 같은 값으로 적는다. 두 값이 다르면 실행기는 시험 정의를 읽지 않는다.
-- 자세 목표(#3)와 지향 모드 전환(#4)의 처리는 지상 보고로 확인할 수 없다. 자세 결정·제어(ADCS) 앱이 내려보내는 보고는 하우스키핑뿐이고, 그 명령 수는 탑재 스케줄러의 요청으로도 보고마다 증가한다. 운용자 관점에서 두 명령은 `판정 유보`이고, 사후 분석자 관점에서는 위성 수신 기록으로 판정한다.
-- 실행기는 자세 기록(`attitude.csv`)과 수신한 파일 데이터 조각(`file_pdus.csv`)을 근거 묶음에 함께 저장한다. 같은 실행 폴더에서 시험을 다시 수행하면 근거 묶음은 새 기록으로 바뀌고 앞 수행의 파일은 남지 않는다.
+- The baseline test shows `Requirement met` or `Requirement not met`. The comparison test is judged only if the baseline test met the requirement; if the comparison test does not meet the requirement, the verdict is `Impact confirmed`.
+- Attitude error is computed from simulator records, so in the operator view it is `Verdict withheld`; it is judged in the post-hoc analyst view.
+- The evaluation window starts 240 s after the inertial pointing mode command (AOS+165 s), so that the attitude after the slew is what is compared with the requirement. The 240 s and the requirement of 5.0° are provisional values, to be adjusted with the records of the first baseline test.
+- File reception is computed from the bytes delivered within the pass. Data delivered after the pass ends is not counted. Whether the received content matches the original is not compared.
+- The attitude target is written with the same value in the schedule's quaternion command and in `mission.attitude.target_q`. If the two values differ, the runner does not load the test definition.
+- Whether the attitude target (#3) and the pointing mode change (#4) were processed cannot be confirmed from reports received on the ground. The only report the attitude determination and control (ADCS) app sends down is housekeeping, and its command count also increases with every report because of requests from the on-board scheduler. In the operator view the two commands are `Verdict withheld`; in the post-hoc analyst view they are judged from the satellite's receive records.
+- The runner also stores the attitude record (`attitude.csv`) and the received file data pieces (`file_pdus.csv`) in the evidence bundle. If a test is run again in the same run folder, the evidence bundle is replaced with the new record and the files of the earlier run are not kept.
 
-다음 경우에는 해당 과업의 지표를 판정하지 않고 `판정 유보`로 둔다. 실행기는 그 사실을 근거 묶음의 `manifest.json`(`notes`)에도 기록한다.
+In the following cases the indicator of the task concerned is not judged and is left as `Verdict withheld`. The runner also records this in the evidence bundle's `manifest.json` (`notes`).
 
-| 경우 | 판정하지 않는 근거 |
+| Case | Reason for not judging |
 | --- | --- |
-| 과업의 명령에 운용자 명령의 관측 기록만 있고, COSMOS가 그 명령을 송신한 기록과 지상국 RF부터의 기록이 없다(COSMOS 명령 중계의 거부, COSMOS 오류) | 명령이 위성으로 송신되지 않아 과업이 시작되지 않았다. 그 명령의 명령 판정도 `판정 유보`다. 송신 여부는 지상 관측으로 정한다. 실행기가 받은 응답은 `notes`에만 기록한다 |
-| 자세오차가 허용 기준을 넘었는데, 관성 지향 모드 명령을 송신한 직후의 별 추적기 보고가 유효하지 않거나 송신 시각의 앞뒤 10초 안에 보고가 없다 | 별 추적기의 자세가 유효하지 않으면 자세 제어가 시작되지 않는다. 이때 넘은 자세오차는 별 추적기의 시야 가림에 따른 것과 구분할 수 없다 |
-| 자세 기록이 평가 구간의 일부에만 있다 | 기록이 없는 구간의 자세오차를 알 수 없다 |
-| 교신 시작부터 기록을 모을 때까지 잰 NOS3 시각 차 가운데 하나라도 허용 기준을 넘었거나, 기록을 모으기 직전의 값을 잴 수 없다 | 42와 비행 소프트웨어의 기록은 기동할 때 잰 시각 차로 시뮬레이션 시각에 놓는다. 그 차가 달라지면 위성 쪽 기록을 지상 관측과 시각으로 대응시킬 수 없다. 교신 중에 벗어났다가 끝에 돌아온 경우도 같다. 이 경우에는 임무 과업뿐 아니라 명령과 상태도 모두 `판정 유보`다 |
+| For a task command there is only the observation record of the operator command, with no record of COSMOS sending it and no record from the ground station RF onward (refusal by the COSMOS command relay, COSMOS error) | The command was not sent to the satellite, so the task did not start. The command verdict of that command is also `Verdict withheld`. Whether it was sent is decided from ground observations. The reply the runner received is recorded only in `notes` |
+| The attitude error is above the requirement, but the star tracker report right after the inertial pointing mode command was sent is not valid, or there is no report within 10 s either side of the send time | If the star tracker attitude is not valid, attitude control does not start. An attitude error above the requirement in that case cannot be told apart from one caused by occlusion of the star tracker's field of view |
+| The attitude record covers only part of the evaluation window | The attitude error in the part without records is unknown |
+| Any of the NOS3 time offsets measured from the start of the pass until the records are collected exceeds the tolerance, or the value just before collecting the records cannot be measured | The records of 42 and the flight software are placed on simulation time using the offset measured at start-up. If that offset changes, the satellite-side records cannot be matched in time with the ground observations. The same applies if it went out during the pass and came back at the end. In this case not only the mission tasks but also all commands and states are `Verdict withheld` |
 
-과업을 시작하는 명령이 위성에 도달하지 않은 경우에는 넘은 자세오차를 유보하지 않고 판정한다. 관성 지향 모드 명령이 도달하지 않은 경우와, 별 추적기를 켜는 명령(전원·사용)이 도달하지 않아 과업 구간에 별 추적기의 보고가 없는 경우다. 과업이 수행되지 않은 원인이 명령 판정에 기록되기 때문이다. 과업을 시작한 뒤에 별 추적기가 유효하지 않다고 보고한 경우에도 판정을 유보하지 않으며, 실행기가 그 보고 수를 `notes`에 기록한다.
+If a command that starts the task did not reach the satellite, an attitude error above the requirement is judged, not withheld. This covers the case where the inertial pointing mode command did not arrive, and the case where the commands that turn on the star tracker (power, use) did not arrive so that there is no star tracker report during the task. The reason the task was not carried out is recorded in the command verdict. If the star tracker reports invalid after the task has started, the verdict is not withheld either; the runner records the number of such reports in `notes`.
 
-별 추적기의 유효 여부는 시험을 수행한 시각에 따라 달라진다. 실행기가 궤도 시각을 옮기면 NOS3가 다시 기동하고, 42의 날짜는 그 기동 시각(벽시계)이다. 같은 교신 구간이라도 기동 시각에 따라 지구·태양·달의 방향이 달라 별 추적기의 시야가 가려질 수 있다. 기준 시험과 비교 시험은 같은 시간대에 이어서 수행한다.
+Whether the star tracker is valid depends on when the test is run. When the runner moves the orbit time, NOS3 restarts, and 42's date is that start-up time (wall clock). Even for the same pass, the directions of the Earth, Sun and Moon differ with the start-up time, and the star tracker's field of view can be occluded. Run the baseline test and the comparison test back to back in the same time window.
 
-## 값의 출처
+## Source of values
 
-콘솔은 값마다 그 값을 알 수 있는 주체를 배지로 표시한다. `지상국`은 지상에서 관측하거나 계산한 값, `위성 보고`는 위성이 텔레메트리로 보고한 값, `시뮬레이터`는 시뮬레이터만 아는 실제값이다. 운용자가 교신 중에 사용할 수 있는 값은 앞의 둘이다. 근거로서의 구분은 [IV&V 관점](IVV-View.md)에 있다.
+For each value the console shows, as a badge, who can know that value. `Ground station` is a value observed or computed on the ground, `Satellite report` a value the satellite reported in telemetry, and `Simulator` a true value only the simulator knows. The values the operator can use during a pass are the first two. The distinction as evidence is in [IV&V view](IVV-View.md).
 
-## 문제 해결
+## Troubleshooting
 
-| 증상 | 확인할 항목 |
+| Symptom | What to check |
 | --- | --- |
-| 명령이 '미도달'로 표시된다 | 교신 구간 밖이거나 시뮬레이션이 멈춰 있다. 위성 탭의 현재 위치와 상단의 시뮬레이션 상태를 확인한다 |
-| 수신한 텔레메트리가 없다 | 텔레메트리 송신이 꺼져 있다. 교신 중에 NOS3 탭의 [텔레메트리 송신 켜기]로 켠다 |
-| 하늘 지도의 지향 표시가 빨간 점선이다 | 지향 오차가 3.2°를 넘었다. 비행역학(FDS)의 지향 방위 오차를 확인하고 `python3 /sim/ot_sim.py bias 0`으로 해제한다 |
-| 위성·NOS3 탭이 없다 | 우주 구간 시나리오나 NOS3가 실행 중이 아니다 |
-| 판정 시험이 'COSMOS 명령 중계가 이 시험의 명령 N개를 수락하지 않는다'로 시작하지 않는다 | COSMOS 컨테이너의 명령 중계가 이전 사본이다. 중계는 COSMOS 컨테이너를 기동할 때와 `live_ot/nos3/nos3.sh relay`를 실행할 때만 저장소의 파일로 교체된다. 시뮬레이션을 다시 시작해도 교체되지 않는다 |
-| 판정 시험이 '명령 중계 프로세스를 찾지 못했다'로 시작하지 않는다 | COSMOS 컨테이너에서 명령 중계가 실행 중이 아니다. `live_ot/nos3/nos3.sh relay`로 다시 시작하고, 시작되지 않으면 `docker logs jn-gsw`에서 중계의 기록을 확인한다 |
-| 판정 시험이 '시뮬레이션 시간 한도'로 시작하지 않는다 | 시뮬레이션은 7200초에 종료한다. 시뮬레이션을 다시 시작한 뒤 시험을 시작한다 |
-| 판정 시험이 '관측점 수집 파일에 N초 동안 새 기록이 없다'로 시작하지 않는다 | 시뮬레이션 시각이 진행하지 않는다. Qtenv에서 시뮬레이션이 정지 상태이면 ▶▶로 다시 실행한다 |
-| 자세 제어가 `판정 유보`이고 근거가 '별 추적기가 유효한 자세를 보고하지 않았다'이다 | 그 시각에 기동한 NOS3에서는 과업을 시작할 때 별 추적기의 시야가 가려 있었다. 다른 시간대에 기준 시험과 비교 시험을 이어서 다시 수행한다 |
-| 자세 제어가 `판정 유보`이고 근거가 '별 추적기 보고가 없어 자세 제어가 시작됐는지 확인할 수 없다'이다 | 과업을 시작하는 명령은 위성에 도달했지만 과업을 시작할 때의 별 추적기 보고를 수신하지 못했다. 명령 표에서 별 추적기 전원·사용 명령이 처리됐는지, 수신 보고에 누락이 있는지 확인한다 |
-| 시나리오 탭에 '이 근거 묶음을 기록한 뒤에 시험 정의가 바뀌었다'가 표시된다 | 표시된 기록은 고치기 전의 정의로 판정한 것이고, 운용 요구조건 칸도 그 기록의 기준이다. 고친 정의로 시험을 다시 수행한다 |
-| 시나리오 탭에 '기준 시험의 근거 묶음이 이 판정 뒤에 다시 기록됐다'가 표시된다 | 비교 시험을 판정한 뒤에 기준 시험을 같은 실행 폴더에서 다시 수행했다. 기준 시험 칸은 판정에 쓴 기록이 아니다. 비교 시험을 다시 수행한다 |
-| 판정 시험이 'NOS3 시각이 벽시계보다 N초 뒤처졌다' 또는 'NOS3 시각을 잴 수 없다'로 중단되거나, 모든 판정이 '시험 중 NOS3 시각이 벽시계보다 최대 N초 뒤처졌다'로 `판정 유보`다 | NOS3가 실시간으로 실행되지 못했다. 근거 묶음의 `nos3_clock.csv`에서 시각 차가 벗어난 때를 확인하고, 호스트의 부하를 줄인 뒤 기준 시험과 비교 시험을 다시 수행한다. 시작하기 전의 시각 차는 `live_ot/nos3/nos3.sh sync`로 확인한다 |
-| 교신까지 오래 남았다 | 교신 띠의 [다음 교신으로]로 궤도 시각을 옮긴다. NOS3는 약 40초 동안 다시 동기화한다 |
+| A command is shown as 'not delivered' | It is outside a pass or the simulation is halted. Check the current position on the Satellite tab and the simulation state at the top |
+| No telemetry is received | Telemetry output is off. Turn it on during a pass with [Turn on telemetry output] on the NOS3 tab |
+| The pointing mark on the sky map is a red dotted line | The pointing error exceeds 3.2°. Check the pointing azimuth error of flight dynamics (FDS) and clear it with `python3 /sim/ot_sim.py bias 0` |
+| The Satellite and NOS3 tabs are missing | The space segment scenario or NOS3 is not running |
+| A judgment test does not start, with 'the COSMOS command relay does not accept N commands of this test' | The command relay in the COSMOS container is an old copy. The relay is replaced with the repository file only when the COSMOS container starts and when `live_ot/nos3/nos3.sh relay` is run. Restarting the simulation does not replace it |
+| A judgment test does not start, with 'could not find the command relay process' | The command relay is not running in the COSMOS container. Restart it with `live_ot/nos3/nos3.sh relay`; if it does not start, check the relay's log with `docker logs jn-gsw` |
+| A judgment test does not start, citing the 'simulation time limit' | The simulation ends at 7200 s. Restart the simulation, then start the test |
+| A judgment test does not start, with 'no new record in the observation point capture file for N s' | Simulation time is not advancing. If the simulation is stopped in Qtenv, run it again with ▶▶ |
+| Attitude control is `Verdict withheld` with the reason 'the star tracker did not report a valid attitude' | In the NOS3 started at that time, the star tracker's field of view was occluded when the task started. Run the baseline test and the comparison test again, back to back, in a different time window |
+| Attitude control is `Verdict withheld` with the reason 'no star tracker report, so it cannot be confirmed whether attitude control started' | The commands that start the task reached the satellite, but no star tracker report was received when the task started. In the command table, check whether the star tracker power and use commands were processed and whether received reports are missing |
+| The Scenarios tab shows 'the test definition changed after this evidence bundle was recorded' | The record shown was judged with the definition before the change, and the operational requirement column also follows that record. Run the test again with the changed definition |
+| The Scenarios tab shows 'the baseline test's evidence bundle was recorded again after this verdict' | After the comparison test was judged, the baseline test was run again in the same run folder. The baseline test column is not the record used for the verdict. Run the comparison test again |
+| A judgment test stops with 'NOS3 time is N s behind the wall clock' or 'cannot measure NOS3 time', or all verdicts are `Verdict withheld` with 'during the test NOS3 time was up to N s behind the wall clock' | NOS3 could not run in real time. Check in `nos3_clock.csv` of the evidence bundle when the offset went out of range, reduce the host load, then run the baseline test and the comparison test again. Check the offset before starting with `live_ot/nos3/nos3.sh sync` |
+| The next pass is a long way off | Move the orbit time with [To next pass] on the pass strip. NOS3 resynchronises for about 40 s |

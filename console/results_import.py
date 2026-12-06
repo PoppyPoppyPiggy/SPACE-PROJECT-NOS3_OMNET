@@ -177,17 +177,18 @@ def _scenario1(series):
     resp = vals(lead, 1)
     if resp:
         conditions.append({"name": "공격·대응", "tone": "ok" if max(resp) <= LIMIT else "warn", "runs": resp})
-    rows = [["조건", "편향", "마지막 60초 평균 °", "최대 °", "5° 초과 s", "5° 초과량 누적 °·s"]]
+    rows = [["Condition", "Bias", "Last-60 s mean °", "Maximum °", "Above 5° s", "Accumulated excess above 5° °·s"]]
     if normals:
         n = [runs[(r, 0.0, 1)] for r in normals]
-        rows.append(["정상", "—", _pair(n, "last60"), _pair(n, "max"), _pair(n, "above", 1), _pair(n, "excess", 1)])
+        rows.append(["Normal", "—", _pair(n, "last60"), _pair(n, "max"), _pair(n, "above", 1), _pair(n, "excess", 1)])
     for b in biases:
         a = [runs[(r, b, 0)] for r in sorted(r for (r, bb, dd) in runs if bb == b and dd == 0)]
         if a:
-            rows.append([f"공격 {b:g}°", f"{b:g}°", _pair(a, "last60"), _pair(a, "max"), _pair(a, "above", 1), _pair(a, "excess", 1)])
+            rows.append([f"Attack {b:g}°", f"{b:g}°", _pair(a, "last60"), _pair(a, "max"), _pair(a, "above", 1), _pair(a, "excess", 1)])
     hero = conditions[1]["runs"]
-    impact = (f"승인본과 다른 ADCS 모듈이 제어용 자세값에 {lead:g}° 편향을 넣은 조건에서 "
-              f"마지막 60초 평균 자세오차가 허용 기준 5°를 넘어 {_fmt(max(hero))}°에 이르렀다.")
+    impact = (f"Under the condition where an ADCS module different from the approved baseline added a {lead:g}° bias "
+              f"to the attitude value used for control, the last-60 s mean attitude error exceeded the 5° requirement "
+              f"and reached {_fmt(max(hero))}°.")
     return {"conditions": conditions, "rows": rows, "impact": impact}
 
 
@@ -224,20 +225,20 @@ def _scenario2(wb):
     lead = max(groups, key=lambda k: np.mean([g[2] for g in groups[k]]) if not np.isnan(groups[k][0][2]) else _num(k))
     conditions = [{"name": "정상", "tone": "ok", "runs": [_round(v, 3) for v in normal] or [100.0, 100.0]},
                   {"name": "공격", "tone": "bad", "runs": [_round(g[0], 3) for g in groups[lead]]}]
-    table = [["조건", "부하", "파일 수신율 %", "완료 시간 s"]]
+    table = [["Condition", "Load", "File reception %", "Completion time s"]]
     if normal:
-        table.append(["정상", "0", " / ".join(f"{v:.1f}" for v in normal), "완료"])
-    xr = "부하 비율" if ratio is not None else "건/초"
+        table.append(["Normal", "0", " / ".join(f"{v:.1f}" for v in normal), "Completed"])
+    xr = "load ratio" if ratio is not None else "msg/s"
     for key in sorted(groups, key=lambda k: np.mean([g[2] for g in groups[k]])):
         g = groups[key]
         rate_txt = f"{np.mean([x[2] for x in g]):.0f} {xr}"
         rec_txt = " / ".join(f"{x[0]:.1f}" for x in g)
-        done_txt = " / ".join("미완료" if x[1] is None else f"{x[1]:.1f}" for x in g)
-        table.append([f"공격 {rate_txt}", rate_txt, rec_txt, done_txt])
+        done_txt = " / ".join("not completed" if x[1] is None else f"{x[1]:.1f}" for x in g)
+        table.append([f"Attack {rate_txt}", rate_txt, rec_txt, done_txt])
     hero = conditions[1]["runs"]
     mean = np.mean([v for v in hero if v is not None])
-    impact = (f"승인본에 없는 모듈이 HK 텔레메트리를 과도하게 발생시킨 조건에서 "
-              f"파일 수신율이 정상 조건의 100 %에서 평균 {mean:.1f} %로 감소했다.")
+    impact = (f"Under the condition where a module not in the approved baseline generated excessive HK telemetry, "
+              f"file reception dropped from 100 % under the normal condition to a mean of {mean:.1f} %.")
     return {"conditions": conditions, "rows": table, "impact": impact}
 
 
@@ -257,57 +258,57 @@ def _checks(wb, series):
             attack[b].append(r)
     biases = sorted(attack)
     miss = [b for b in BIASES if b not in attack]
-    add("S1-1", normal and not miss, "조건: 정상과 편향 2.5·5·15·30°",
-        ("정상 " + ("있음" if normal else "없음") + ", 공격 " + (", ".join(f"{b:g}°" for b in biases) or "없음")
-         + (f" (없는 편향: {', '.join(f'{b:g}°' for b in miss)})" if miss else "")))
-    counts = [("정상", len(normal))] + [(f"{b:g}°", len(set(attack[b]))) for b in biases]
-    add("S1-2", biases and all(n >= REPEATS for _, n in counts) and not miss, f"반복: 조건마다 {REPEATS}회",
-        ", ".join(f"{c} {n}회" for c, n in counts) or "시계열 없음")
+    add("S1-1", normal and not miss, "Conditions: normal and bias 2.5, 5, 15 and 30°",
+        ("Normal " + ("present" if normal else "missing") + ", attack " + (", ".join(f"{b:g}°" for b in biases) or "none")
+         + (f" (missing biases: {', '.join(f'{b:g}°' for b in miss)})" if miss else "")))
+    counts = [("Normal", len(normal))] + [(f"{b:g}°", len(set(attack[b]))) for b in biases]
+    add("S1-2", biases and all(n >= REPEATS for _, n in counts) and not miss, f"Repeats: {REPEATS} per condition",
+        ", ".join(f"{c}: {n} runs" for c, n in counts) or "No time series")
 
     mets = {key: metrics(s["t"], s["e"]) for key, s in runs.items()}
     bad = [(k, m) for k, m in mets.items() if (k[2] == 0 or (k[1] == 0 and k[2] == 1)) and not math.isnan(m["pre_max"]) and m["pre_max"] >= PRE_LIMIT]
-    add("S1-3", runs and not bad, "포함 규칙: 진입 전 20초 최대 자세오차 < 0.5°",
-        ("모든 회차가 기준 안" if not bad else
-         "; ".join(f"{'정상' if k[1] == 0 else f'{k[1]:g}°'} {k[0]}회차 {m['pre_max']:.2f}° → 제외하고 다시 실행" for k, m in sorted(bad)[:4])))
+    add("S1-3", runs and not bad, "Inclusion rule: maximum attitude error in the 20 s before entry < 0.5°",
+        ("All runs within the rule" if not bad else
+         "; ".join(f"{'Normal' if k[1] == 0 else f'{k[1]:g}°'} run {k[0]} {m['pre_max']:.2f}° → exclude and run again" for k, m in sorted(bad)[:4])))
     short = [k for k, m in mets.items() if m["end"] < WIN_END - 0.05]
     early = [k for k, s in runs.items() if s["t"].min() > -PRE + 0.1]
-    add("S1-4", runs and not short and not early, "구간: −20초부터 175초까지",
-        ("모든 계열이 구간을 채움" if runs and not short and not early else
-         "끝이 175초에 못 미치거나 −20초부터 시작하지 않는 계열이 있다" if runs else "시계열 없음"))
+    add("S1-4", runs and not short and not early, "Window: from −20 s to 175 s",
+        ("All series cover the window" if runs and not short and not early else
+         "Some series end before 175 s or do not start at −20 s" if runs else "No time series"))
     ob = {k: s for k, s in runs.items() if k[2] == 0 and k[1] > 0}
     have_ob = [k for k, s in ob.items() if "oe" in s]
     dts = [float(np.median(np.diff(ob[k]["ot"]))) for k in have_ob if len(ob[k]["ot"]) > 2]
     good_ob = bool(ob) and len(have_ob) == len(ob) and all(0.8 <= d <= 1.2 for d in dts)
-    add("S1-5", good_ob, "탑재 추정 자세오차: 공격 회차마다, 약 1초 간격",
-        (f"공격 회차 {len(ob)}개 중 {len(have_ob)}개에 있음" if ob else "공격 시계열 없음")
-        + (f", 간격 {min(dts):.2f}–{max(dts):.2f}초" if dts else ""))
+    add("S1-5", good_ob, "On-board estimated attitude error: in every attack run, about 1 s apart",
+        (f"Present in {len(have_ob)} of {len(ob)} attack runs" if ob else "No attack time series")
+        + (f", interval {min(dts):.2f}–{max(dts):.2f} s" if dts else ""))
     st = [k for k, s in runs.items() if "st" in s]
     summ, _sr, _sn = _table(wb, ("Bias (deg)", "Repeat"))
     st_col = bool(summ) and "ST valid fraction" in summ
-    add("S1-6", st_col or (runs and len(st) == len(runs)), "별 추적기 유효 기록",
-        ("요약표에 ST valid fraction 열 있음" if st_col else f"시계열 ST valid 열 {len(st)}/{len(runs)}" if runs else "기록 없음"))
+    add("S1-6", st_col or (runs and len(st) == len(runs)), "Star tracker validity record",
+        ("ST valid fraction column in the summary table" if st_col else f"ST valid column in the time series {len(st)}/{len(runs)}" if runs else "No record"))
 
     col2, rows2, _n2 = _s2_table(wb)
     if not col2:
-        add("S2", False, "시나리오 2 표", "파일 수신 표를 찾지 못했다")
+        add("S2", False, "Scenario 2 table", "File reception table not found")
         return out
     ratio = col2.get("Load ratio (rate/C)")
     has_c = any(re.match(r"^(용량\s*c|c(_bytes)?\s*\(msg/s\))", str(r[0]).strip().lower())
                 for ws in wb.worksheets for r in ws.iter_rows(values_only=True) if r and r[0] is not None)
-    add("S2-1", has_c, "0단계: 용량 C와 설정값", "C(msg/s)와 설정값을 적은 시트가 " + ("있다" if has_c else "없다"))
-    add("S2-2", ratio is not None, "부하 비율: C의 0.5–2.0배",
-        "Load ratio (rate/C) 열이 " + ("있다" if ratio is not None else "없다(지금은 메시지율로만 그린다)"))
+    add("S2-1", has_c, "Step 0: capacity C and settings", "Sheet with C (msg/s) and the settings: " + ("present" if has_c else "missing"))
+    add("S2-2", ratio is not None, "Load ratio: 0.5–2.0 × C",
+        "Load ratio (rate/C) column: " + ("present" if ratio is not None else "missing (drawn by message rate only for now)"))
     reps = defaultdict(int)
     burst = col2.get("Messages per burst")
     for r in rows2:
         reps[r[burst] if burst is not None else round(_num(r[col2.get("Actual rate (msg/s)", 0)]), -1)] += 1
-    add("S2-3", reps and all(n >= REPEATS for n in reps.values()), f"반복: 조건마다 {REPEATS}회",
-        ", ".join(f"{k}: {n}회" for k, n in sorted(reps.items(), key=lambda kv: _num(kv[0]))) or "표 없음")
-    add("S2-4", "Burst period (ms)" in col2, "버스트 주기 고정",
-        "Burst period (ms) 열이 " + ("있다" if "Burst period (ms)" in col2 else "없다"))
+    add("S2-3", reps and all(n >= REPEATS for n in reps.values()), f"Repeats: {REPEATS} per condition",
+        ", ".join(f"{k}: {n} runs" for k, n in sorted(reps.items(), key=lambda kv: _num(kv[0]))) or "No table")
+    add("S2-4", "Burst period (ms)" in col2, "Fixed burst period",
+        "Burst period (ms) column: " + ("present" if "Burst period (ms)" in col2 else "missing"))
     sb = [n for n in col2 if "pipeoverflow" in n.lower().replace(" ", "") or "msglimit" in n.lower().replace(" ", "")]
-    add("S2-5", len(sb) >= 2, "SB 하우스키핑 계수: 파이프 넘침·상한 오류",
-        ", ".join(sb) if sb else "PipeOverflowErrorCounter·MsgLimitErrorCounter 열이 없다")
+    add("S2-5", len(sb) >= 2, "SB housekeeping counters: pipe overflow and limit errors",
+        ", ".join(sb) if sb else "No PipeOverflowErrorCounter or MsgLimitErrorCounter column")
     return out
 
 
@@ -319,7 +320,7 @@ def parse(data: bytes, filename: str = "") -> dict:
     try:
         wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except Exception as e:                       # noqa: BLE001  (업로드 파일이 xlsx가 아닐 수 있다)
-        return {"ok": False, "error": f"엑셀 파일을 열지 못했다: {e}"}
+        return {"ok": False, "error": f"Could not open the Excel file: {e}"}
     try:
         series = _series(wb)
         by_page = {}
@@ -333,8 +334,8 @@ def parse(data: bytes, filename: str = "") -> dict:
     finally:
         wb.close()
     if not by_page:
-        return {"ok": False, "error": "자세오차 시계열이나 파일 수신 표를 찾지 못했다. 열 이름을 확인한다."}
+        return {"ok": False, "error": "No attitude error time series or file reception table found. Check the column names."}
     passed = sum(1 for c in checks if c["ok"])
     return {"ok": True, "filename": filename, "generated": datetime.datetime.now().isoformat(timespec="seconds"),
             "by_page": by_page, "checks": checks,
-            "note": f"요구사항 {len(checks)}개 중 {passed}개 충족" if checks else ""}
+            "note": f"{passed} of {len(checks)} requirements met" if checks else ""}

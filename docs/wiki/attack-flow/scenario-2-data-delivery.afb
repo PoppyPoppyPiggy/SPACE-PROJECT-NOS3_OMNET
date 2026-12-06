@@ -7,11 +7,11 @@
    "properties": [
     [
      "name",
-     "시나리오 2: 데이터 전달"
+     "Scenario 2: data delivery"
     ],
     [
      "description",
-     "승인본에 없는 부하·트리거 모듈이 공급망으로 비행 소프트웨어에 들어가 지상국 앙각 조건에서 하우스키핑 텔레메트리를 반복 생성하는 시나리오다. 영향성 지표는 파일 수신율이다. 전술과 기법 번호는 SPARTA이고, 행위의 이름과 설명은 docs/wiki의 시나리오 문서와 같다."
+     "Load and trigger modules that are not in the approved release enter the flight software through the supply chain and generate housekeeping telemetry repeatedly once the ground-station elevation condition holds. The impact indicator is the file reception. Tactic and technique identifiers are SPARTA."
     ],
     [
      "tags",
@@ -22,7 +22,7 @@
      [
       [
        "name",
-       "SSSpace 테스트베드"
+       "SOS testbed"
       ],
       [
        "identity_class",
@@ -88,7 +88,7 @@
         ],
         [
          "description",
-         "이 테스트베드의 공격 시나리오 문서"
+         "Scenario documents of this testbed"
         ],
         [
          "url",
@@ -146,14 +146,14 @@
    "properties": [
     [
      "name",
-     "데이터 버스 분석"
+     "Software bus analysis"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0001 정찰"
+       "ST0001 Reconnaissance"
       ],
       [
        "technique",
@@ -163,7 +163,7 @@
     ],
     [
      "description",
-     "소프트웨어 버스 메시지와 탑재 트리거의 조건을 소스에서 확인한다."
+     "Identify the software bus messages and the on-board trigger condition from the source."
     ],
     [
      "confidence",
@@ -203,14 +203,14 @@
    "properties": [
     [
      "name",
-     "명령 정보 수집"
+     "Commanding details"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0001 정찰"
+       "ST0001 Reconnaissance"
       ],
       [
        "technique",
@@ -220,7 +220,7 @@
     ],
     [
      "description",
-     "부하 시작 명령의 형식과 그 명령을 전달하는 소프트웨어 버스 경로를 소스에서 확인한다."
+     "Identify the load-start command format and the software bus route that delivers it."
     ],
     [
      "confidence",
@@ -260,14 +260,14 @@
    "properties": [
     [
      "name",
-     "텔레메트리 후보 준비"
+     "Telemetry module preparation"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0002 자원 개발"
+       "ST0002 Resource Development"
       ],
       [
        "technique",
@@ -277,7 +277,7 @@
     ],
     [
      "description",
-     "탑재 부하 모듈과 트리거, 출력 제한 오버레이를 정상 조건과 구분해 빌드한다."
+     "Build the on-board load and trigger modules."
     ],
     [
      "confidence",
@@ -317,14 +317,14 @@
    "properties": [
     [
      "name",
-     "소프트웨어 공급망"
+     "Software supply chain"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0003 초기 접근"
+       "ST0003 Initial Access"
       ],
       [
        "technique",
@@ -334,7 +334,7 @@
     ],
     [
      "description",
-     "개발·릴리스 권한을 보유했다는 전제에서 변경 모듈이 탑재되는 경로와 시험 범위를 구분한다."
+     "With development and release privileges, the modified module is placed in the release that is handed over."
     ],
     [
      "confidence",
@@ -374,7 +374,7 @@
    "properties": [
     [
      "description",
-     "승인본과 다른 모듈이 인계 지점을 통과해 비행 소프트웨어에 탑재된다"
+     "Modified module loaded without comparison against the approved baseline"
     ],
     [
      "orientation",
@@ -421,14 +421,14 @@
    "properties": [
     [
      "name",
-     "악성 코드"
+     "Malicious code"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0004 실행"
+       "ST0004 Execution"
       ],
       [
        "technique",
@@ -438,7 +438,7 @@
     ],
     [
      "description",
-     "탑재 소프트웨어에 조건부 동작을 추가하고, 그 코드가 비행 프로세스에서 실행됐는지 확인한다."
+     "The modified code runs in the flight process and waits for its trigger condition."
     ],
     [
      "confidence",
@@ -478,14 +478,14 @@
    "properties": [
     [
      "name",
-     "PNT 지오펜싱"
+     "PNT geofencing"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0004 실행"
+       "ST0004 Execution"
       ],
       [
        "technique",
@@ -495,7 +495,7 @@
     ],
     [
      "description",
-     "탑재 트리거가 NAV 위치로 계산한 지상국 앙각을 조건으로 부하를 시작한다."
+     "The on-board trigger starts the load from the ground-station elevation computed with navigation data."
     ],
     [
      "confidence",
@@ -535,7 +535,7 @@
    "properties": [
     [
      "description",
-     "지상국 앙각이 8° 이상이다"
+     "Ground-station elevation of 8° or higher"
     ],
     [
      "orientation",
@@ -582,14 +582,14 @@
    "properties": [
     [
      "name",
-     "텔레메트리 플러딩"
+     "Telemetry flooding"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0004 실행"
+       "ST0004 Execution"
       ],
       [
        "technique",
@@ -599,7 +599,7 @@
     ],
     [
      "description",
-     "탑재 앱이 정상 형식의 HK 텔레메트리를 반복 송신해 같은 경로의 파일 데이터 수신량이 감소한다."
+     "Valid-format housekeeping messages are emitted about 1,000 times per second."
     ],
     [
      "confidence",
@@ -639,14 +639,14 @@
    "properties": [
     [
      "name",
-     "자원 경합"
+     "Resource contention"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0009 영향"
+       "ST0009 Impact"
       ],
       [
        "technique",
@@ -656,7 +656,7 @@
     ],
     [
      "description",
-     "HK 버스트가 파일 데이터와 같은 SB·TO 자원을 사용할 때 수신되지 않은 파일 바이트를 측정한다."
+     "File data sharing the software bus and telemetry output path is lost. The impact is measured as the file reception."
     ],
     [
      "confidence",
@@ -696,7 +696,7 @@
    "properties": [
     [
      "description",
-     "파일 수신율이 정상 조건의 100 %에서 평균 16.2 %로 감소한다(초당 약 1,000건)"
+     "File reception 16.2 % on average (normal 100 %, about 1,000 messages per second)"
     ],
     [
      "orientation",
@@ -743,11 +743,11 @@
    "properties": [
     [
      "name",
-     "배포본"
+     "Flight software release"
     ],
     [
      "description",
-     "개발기관이 시험과 운용에 인계하는 비행 소프트웨어 배포본"
+     "Release handed over from development to test and operations"
     ],
     [
      "tags",
@@ -775,7 +775,7 @@
    "properties": [
     [
      "name",
-     "대조 지점 A · 배포본 불일치(DT&E)"
+     "Check point A: release mismatch (DT&E)"
     ],
     [
      "detection_id",
@@ -783,11 +783,11 @@
     ],
     [
      "description",
-     "빌드의 식별자와 해시값을 승인본과 대조한다"
+     "Compare the build identifier and hash with the approved baseline"
     ],
     [
      "system",
-     "빌드 서버, AIT 시험 입력, 운용 인수"
+     "Integration test: build server, AIT test input, release acceptance"
     ],
     [
      "log_sources",
@@ -819,11 +819,11 @@
    "properties": [
     [
      "name",
-     "비행 소프트웨어(cFS)"
+     "Flight software (cFS)"
     ],
     [
      "description",
-     "NOS3 위성에서 실행되는 탑재 소프트웨어"
+     "On-board software running on the NOS3 spacecraft"
     ],
     [
      "tags",
@@ -851,11 +851,11 @@
    "properties": [
     [
      "name",
-     "소프트웨어 버스(SB) · 텔레메트리 출력(TO)"
+     "Software Bus and Telemetry Output"
     ],
     [
      "description",
-     "상태 보고와 파일 데이터가 함께 사용하는 하향 경로"
+     "Downlink path shared by housekeeping telemetry and file data"
     ],
     [
      "tags",
@@ -883,7 +883,7 @@
    "properties": [
     [
      "name",
-     "임무 영향 평가(OT&E)"
+     "Mission impact assessment (OT&E)"
     ],
     [
      "detection_id",
@@ -891,11 +891,11 @@
     ],
     [
      "description",
-     "파일 수신율을 운용 요구조건(정상 조건의 수신율)과 비교한다"
+     "Compare the file reception with the operational requirement (reception under the normal condition)"
     ],
     [
      "system",
-     "지상 수신 기록"
+     "Data received on the ground"
     ],
     [
      "log_sources",

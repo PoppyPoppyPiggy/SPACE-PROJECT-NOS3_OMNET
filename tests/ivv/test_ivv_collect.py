@@ -67,7 +67,7 @@ def test_proc_times_are_dropped_when_they_do_not_line_up():
     kept, note = collect.trust_proc([ok, chain.Chain(**{**ok.__dict__})])
     assert note is None and kept[0].proc == 1.3
     dropped, note = collect.trust_proc([ok, late])
-    assert [c.proc for c in dropped] == [None, None] and "사용할 수 없다" in note
+    assert [c.proc for c in dropped] == [None, None] and "cannot be used" in note
     assert all(c.proc_withheld for c in dropped)
     assert ok.proc == 1.3 and not ok.proc_withheld          # 입력은 바뀌지 않는다
 

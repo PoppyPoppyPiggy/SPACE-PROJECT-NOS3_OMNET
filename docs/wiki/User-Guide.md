@@ -1,197 +1,197 @@
-# 사용설명서
+# User guide
 
-*설치 점검부터 실행, 웹 콘솔 사용, 종료까지를 사용 순서대로 안내한다.*
+*Covers the installation check, running the testbed, using the web console and shutting down, in the order of use.*
 
-[위키](Home.md) > 사용설명서
+[Wiki](Home.md) > User guide
 
-테스트베드를 처음 실행하는 사람이 따라 할 수 있도록 사용법을 한 문서로 정리했다. 교신의 진행 순서는 [기본 운용](Basic-Operations.md), 구성 요소와 경로는 [시스템 구조](System-Architecture.md), 시나리오는 [공격 시나리오](Attack-Scenarios.md)에 자세히 있다. 이 문서는 그 문서들을 읽기 전에 필요한 내용과 실행 방법을 다룬다.
+This page puts the use of the testbed in one document that someone running it for the first time can follow. The steps of a pass are covered in detail in [Basic operations](Basic-Operations.md), the components and paths in [System architecture](System-Architecture.md), and the scenarios in [Attack scenarios](Attack-Scenarios.md). This page covers what you need before reading those pages, and how to run the testbed.
 
-## 테스트베드 개요
+## Testbed overview
 
-위성이 개발, 제조·시험, 운용을 거쳐 궤도에서 운용되는 과정과 그 과정에 쓰이는 망을 재현한다. 지상의 망은 시뮬레이션이고, 그 망에 연결된 서버·DB·관제 장비는 실제로 실행되는 프로그램이며, 위성은 NASA의 위성 시뮬레이터 NOS3다. 운용자가 지상에서 송신한 명령은 망과 우주 링크를 경유해 위성의 비행 소프트웨어에 도달하고, 위성의 텔레메트리는 같은 경로를 반대 방향으로 경유해 지상에 도달한다. 이 과정을 웹 브라우저 한 화면에서 관측하고 조작한다.
+The testbed reproduces how a satellite goes through development, manufacturing and test, and operations to be operated in orbit, together with the networks used in that process. The ground network is a simulation; the servers, DBs and control equipment connected to it are programs that actually run; and the satellite is NASA's satellite simulator NOS3. Commands the operator sends from the ground reach the satellite's flight software through the network and the space link, and the satellite's telemetry reaches the ground along the same path in the opposite direction. You observe and operate this process from a single screen in a web browser.
 
-### 구성 요소
+### Components
 
-| 구성 요소 | 구현 | 하는 일 |
+| Component | Implementation | What it does |
 | --- | --- | --- |
-| 망 트윈 | OMNeT++ 6 / INET 4.5 | 세 기관의 망, 방화벽 7대, 사업자 WAN, 우주 링크를 실제 시각에 맞춰 모의한다. 컨테이너의 실제 패킷이 이 망을 경유한다 |
-| 실제 컨테이너 25개 | Docker | 업무 서버·DB 12개, 우주·OT 장비의 프로토콜 모의기 9개, NOS3 경계 노드 3개(COSMOS, CryptoLib, 위성 무선), 공격자 호스트 1개 |
-| 위성 | NASA NOS3(cFS 비행 소프트웨어, 42 궤도·자세 동역학) | 명령을 처리하고 텔레메트리를 송신한다. 궤도와 시각은 망 트윈에 맞춰 동기화된다 |
-| 웹 콘솔 | `console/` | 패킷, 판정, 컨테이너 셸, 위성 상태, 문서를 브라우저에 표시한다 |
-| M&S 창 | OMNeT++ Qtenv | 시뮬레이션을 실행하고 망의 동작을 그림으로 표시한다 |
+| Network twin | OMNeT++ 6 / INET 4.5 | Simulates the networks of the three organisations, seven firewalls, the carrier WAN and the space link in real time. The containers' real packets pass through this network |
+| 25 real containers | Docker | 12 business servers and DBs, 9 protocol simulators for space and OT equipment, 3 NOS3 boundary nodes (COSMOS, CryptoLib, satellite radio), 1 attacker host |
+| Satellite | NASA NOS3 (cFS flight software, 42 orbit and attitude dynamics) | Processes commands and sends telemetry. Orbit and time are synchronised with the network twin |
+| Web console | `console/` | Shows packets, verdicts, container shells, satellite state and documents in the browser |
+| M&S window | OMNeT++ Qtenv | Runs the simulation and shows the network's behaviour graphically |
 
-### 망의 구조
+### Network structure
 
-기관은 셋이다. 기관 사이의 연결은 사업자 WAN을 경유한다. 기관의 망은 보안 수준이 다른 구역으로 나뉘고, 구역 사이의 연결은 방화벽 7대가 정책에 따라 허용하거나 차단한다. 운용기관의 지상국 안테나와 위성 사이는 S밴드 우주 링크이며 교신 구간에만 연결된다.
+There are three organisations. Connections between organisations go through the carrier WAN. Each organisation's network is divided into zones with different security levels, and seven firewalls allow or block connections between zones according to policy. Between the operations organisation's ground station antenna and the satellite is an S-band space link, which is up only during a pass.
 
-| 구역(Purdue 수준) | 개발기관<br>화면 이름: DT&E 클러스터 | 제조·시험기관<br>화면 이름: OT&E 클러스터 | 운용기관<br>화면 이름: 임무 운용 |
+| Zone (Purdue level) | Development organisation<br>Screen name: DT&E cluster | Manufacturing and test (AIT) organisation<br>Screen name: OT&E cluster | Operations organisation<br>Screen name: Mission operations |
 | --- | --- | --- | --- |
-| 업무망(L4) | 업무 요청 단말, 개발 업무 서버, 개발 파일 저장소, 개발 DB, 공격자 호스트(보안 시험용) | 기관 경계(중계만 한다) | 기관 경계(중계만 한다) |
-| DMZ(L3.5) | 없음 | 시험 DMZ 중계 | 릴리스 DMZ 중계 |
-| 운영 관리망(L3) | 없음 | 시험 업무 서버, 시험 파일 저장소, 시험 DB | 운용 업무 서버, 운용 파일 저장소, 운용 DB |
-| 감시·제어망(L2) | 없음 | 위성 시험 관제(CCS), 시설 SCADA | 위성 임무관제(MCS), 비행역학(FDS), COSMOS |
-| 기본 제어망(L1) | 없음 | 위성 시험장비(EGSE), 열진공 챔버 PLC | 지상국 전단처리기(FEP), 안테나 제어기(ACU), CryptoLib, 지상국 안테나·RF |
-| 우주 구간(L0) | 없음 | 없음 | 위성 본체(OBC), NOS3 위성 무선(radio-sim) |
+| Business network (L4) | Work request terminal, development business server, development file store, development DB, attacker host (for security tests) | Organisation boundary (relay only) | Organisation boundary (relay only) |
+| DMZ (L3.5) | None | Test DMZ relay | Release DMZ relay |
+| Operations management network (L3) | None | Test business server, test file store, test DB | Operations business server, operations file store, operations DB |
+| Supervisory control network (L2) | None | Satellite test control (CCS), facility SCADA | Satellite mission control (MCS), flight dynamics (FDS), COSMOS |
+| Basic control network (L1) | None | Satellite test equipment (EGSE), thermal vacuum chamber PLC | Ground station front-end processor (FEP), antenna control unit (ACU), CryptoLib, ground station antenna and RF |
+| Space segment (L0) | None | None | Satellite bus (OBC), NOS3 satellite radio (radio-sim) |
 
-수준의 숫자가 작을수록 장비에 가깝다. 외부에서 들어오는 연결은 DMZ까지만 허용되고, 내부 서버가 DMZ에서 자료를 가져간다. 콘솔의 네트워크 그래프도 이 표와 같은 배치다. 사업자 WAN을 위에 두고 그 아래에 세 기관을 왼쪽부터 나란히 두며, 기관 안의 구역은 위에서 아래로 놓인다. 방화벽은 구역 사이에 있다.
+The lower the level number, the closer to the equipment. Incoming connections from outside are allowed only as far as the DMZ, and internal servers fetch data from the DMZ. The console's network graph uses the same layout as this table: the carrier WAN at the top, the three organisations side by side below it from the left, and the zones of each organisation from top to bottom. The firewalls sit between the zones.
 
-이름을 읽을 때 주의할 점이 두 가지 있다.
+Two points to note when reading the names:
 
-- DT&E는 개발시험평가, OT&E는 운용시험평가다. DT와 OT만 따로 쓰면 디지털 트윈(DT), 운영기술(OT)과 겹치므로 화면과 문서는 항상 DT&E, OT&E로 쓴다.
-- 화면의 'OT&E 클러스터'는 제조·시험기관의 망을 가리키는 이름이다. 운용 설정을 대조하는 대조 지점 B(OT&E)는 임무 운용의 교신 전 확인에서 수행한다. 이름이 비슷하므로 구분해서 읽는다.
+- DT&E is developmental test and evaluation, OT&E is operational test and evaluation. DT or OT on their own would clash with digital twin (DT) and operational technology (OT), so the screens and documents always write DT&E and OT&E.
+- 'OT&E cluster' on screen is the name of the manufacturing and test organisation's network. Check point B (OT&E), which compares the operational configuration, is performed in the pre-pass check of mission operations. The names are similar, so keep them apart when reading.
 
-### 이 테스트베드로 하는 일
+### What you do with this testbed
 
-1. **운용 관측.** 교신 한 번 동안 명령과 텔레메트리가 전달되는 과정을 구간별로 관측한다.
-2. **판정 시험.** 승인 기준과 실제 사용 대상이 같은지(불일치 판정), 다를 때 운용에 영향이 있었는지(영향 판정)를 따로 판정한다.
-3. **공격 시나리오와 영향 평가.** 시나리오를 수행하고, 그 영향이 운용에서 어떻게 관측되는지 확인한다.
-4. **손 실습.** 컨테이너 셸에서 DB 질의, 방화벽 차단, 장비 프로토콜, 우주 링크를 직접 다뤄 본다.
+1. **Operations observation.** Observe, section by section, how commands and telemetry are delivered during one pass.
+2. **Judgment tests.** Give separate verdicts on whether what is actually used matches the approved baseline (mismatch verdict) and, if it differs, whether operations were affected (impact verdict).
+3. **Attack scenarios and impact assessment.** Carry out scenarios and check how their impact is observed in operations.
+4. **Hands-on exercises.** Work directly with DB queries, firewall blocking, equipment protocols and the space link from container shells.
 
-## 용어
+## Terms
 
-화면과 문서에 자주 나오는 낱말만 옮겼다. 전체 목록과 쓰지 않는 표현은 [`GLOSSARY.md`](../../GLOSSARY.md)에 있다. 콘솔에서는 [용어] 버튼이나 `?` 키로 풀이를 연다.
+Only words that appear often on the screens and in the documents are listed here. The full list, and the expressions that are not used, are in [`GLOSSARY.md`](../../GLOSSARY.md). In the console, open the explanations with the [Terms] button or the `?` key.
 
-### 구성
+### Structure
 
-| 용어 | 뜻 |
+| Term | Meaning |
 | --- | --- |
-| 망 트윈 | OMNeT++/INET가 모의하는 네트워크. 네트워크 디지털 트윈을 줄인 말이다 |
-| 실제 컨테이너 | 망 트윈에 연결되어 실제 패킷을 송수신하는 Docker 컨테이너 |
-| 프로토콜 모의기 | 실제 장비 대신 같은 프로토콜 메시지를 송수신하는 프로그램. 메시지는 실제 형식이고 값은 모의값이다 |
-| 자리표시자 | 연결을 수락하고 정해진 응답만 반환하는 업무 서버 |
-| 단일 원천(SoT) | 장비·링크·주소·정책을 정의한 YAML 파일 묶음(`sot/ot_target/`). 시뮬레이션 입력과 방화벽 규칙을 여기서 생성한다 |
-| 구역, Purdue 수준 | 보안 요구가 같은 장비의 묶음과 그 수준. L4 업무망, L3.5 DMZ, L3 운영 관리망, L2 감시·제어망, L1 기본 제어망, L0 우주 구간이다 |
-| 정책 흐름 | 방화벽 정책이 허용 또는 차단으로 정한 연결 하나(출발, 도착, 프로토콜, 포트). 허용한 것은 정상 운용 연결, 차단하도록 정한 것은 막아야 할 경로라고 부른다 |
-| 관측점 | 망 트윈에서 통과하는 패킷을 기록하는 지점. 10곳이다 |
-| 차단 기록 | 방화벽이 폐기한 패킷마다 남기는 기록(출발, 도착, 프로토콜, 포트, 사유) |
-| 실행, 실행 폴더 | 시뮬레이션을 시작해 정지할 때까지의 한 번과, 그 기록이 저장되는 폴더(`live_ot/results/<날짜-시각>-Run/`) |
+| Network twin | The network simulated by OMNeT++/INET. Short for network digital twin |
+| Real container | A Docker container connected to the network twin that sends and receives real packets |
+| Protocol simulator | A program that sends and receives the same protocol messages in place of real equipment. The messages have the real format; the values are simulated |
+| Placeholder | A business server that accepts connections and returns only fixed responses |
+| Single source of truth (SoT) | The set of YAML files that define equipment, links, addresses and policy (`sot/ot_target/`). Simulation inputs and firewall rules are generated from it |
+| Zone, Purdue level | A group of devices with the same security requirements, and its level: L4 business network, L3.5 DMZ, L3 operations management network, L2 supervisory control network, L1 basic control network, L0 space segment |
+| Policy flow | One connection (source, destination, protocol, port) that the firewall policy sets to allow or block. Allowed ones are called normal operations connections; those set to be blocked are called paths to block |
+| Observation point | A point in the network twin that records the packets passing through. There are 10 |
+| Drop record | The record a firewall writes for each packet it drops (source, destination, protocol, port, reason) |
+| Run, run folder | One simulation from start to stop, and the folder where its records are stored (`live_ot/results/<date-time>-Run/`) |
 
-### 위성 교신
+### Satellite contact
 
-| 용어 | 뜻 |
+| Term | Meaning |
 | --- | --- |
-| 교신 구간 | 위성이 지상국에서 보이는 동안. 우주 링크는 이 구간에서만 연결된다. 시작을 신호 획득(AOS), 끝을 신호 소실(LOS)이라 한다 |
-| 앙각, 차폐각 | 지평선에서 위성까지 올려다본 각도와, 그보다 낮으면 교신할 수 없다고 보는 각도(5°) |
-| 원격명령(TC), 텔레메트리(TM) | 지상에서 위성으로 송신하는 명령과, 위성이 지상으로 송신하는 상태·측정 데이터 |
-| 대역 내 명령 경로 | 운용자의 명령이 망 트윈을 경유해 위성으로 가는 경로. 방화벽 규칙과 관측점을 통과한다 |
-| 대역 외 관리 경로 | 망 트윈을 경유하지 않고 컨테이너에 직접 접근하는 경로(`docker exec`). 콘솔이 DB와 장비 설정을 읽을 때 쓴다 |
+| Pass | The time during which the satellite is visible from the ground station. The space link is up only during this time. The start is called acquisition of signal (AOS), the end loss of signal (LOS) |
+| Elevation, mask angle | The angle looking up from the horizon to the satellite, and the angle below which contact is considered impossible (5°) |
+| Telecommand (TC), telemetry (TM) | Commands sent from the ground to the satellite, and the state and measurement data the satellite sends to the ground |
+| In-band command path | The path by which operator commands go to the satellite through the network twin. It passes the firewall rules and observation points |
+| Out-of-band management path | A path that accesses a container directly without going through the network twin (`docker exec`). The console uses it to read DBs and equipment settings |
 
-### 시험과 판정
+### Tests and verdicts
 
-| 용어 | 뜻 |
+| Term | Meaning |
 | --- | --- |
-| 대조 지점 A, B | 승인 기준과 실제 사용 대상을 대조하는 두 지점. A는 배포본의 해시값(DT&E), B는 교신 전에 장비에서 읽은 운용 설정(OT&E)이다 |
-| 불일치 판정 | 대조 지점의 대조 결과. 일치, 불일치, 확인 안 됨 |
-| 영향 판정 | 기준 시험과 비교한 결과. 영향 확인, 관측 범위 내 차이 없음, 판정 유보 |
-| 기준 시험, 비교 시험 | 승인 기준을 그대로 쓴 시험과, 조건 하나만 바꾼 시험 |
-| 근거 묶음 | 시험 한 번의 기록(명령, 텔레메트리, 판정)을 모아 실행 폴더에 저장한 것 |
-| 값의 출처(시점) | 값마다 붙는 배지. `지상국`은 지상에서 관측하거나 계산한 값, `위성 보고`는 위성이 텔레메트리로 보고한 값, `시뮬레이터`는 시뮬레이터만 아는 실제값이다. 운용자가 교신 중에 쓸 수 있는 값은 앞의 둘이다 |
-| 관점 | 판정에 쓰는 근거의 범위. 개발 담당자, 운용자(교신 중), 사후 분석자 |
-| 자리 | 셸 탭에서 컨테이너 한 대를 가리키는 말. 자리마다 그 시스템의 상태, 단계, 대조 지점, 송수신 기록을 표시한다 |
+| Check points A, B | The two points where what is actually used is compared with the approved baseline. At A it is the release hash (DT&E); at B, the operational configuration read from the equipment before a pass (OT&E) |
+| Mismatch verdict | The result of the comparison at a check point: match, mismatch, not checked |
+| Impact verdict | The result of the comparison with the baseline test: impact confirmed, no difference in observed range, verdict withheld |
+| Baseline test, comparison test | A test that uses the approved baseline as is, and a test with only one condition changed |
+| Evidence bundle | The records of one test (commands, telemetry, verdicts) collected and stored in the run folder |
+| Source of a value (viewpoint) | The badge on each value. `Ground station` is a value observed or computed on the ground, `Satellite report` a value the satellite reported in telemetry, `Simulator` a true value only the simulator knows. The values the operator can use during a pass are the first two |
+| View | The range of evidence used for a verdict: developer, operator (during a pass), post-hoc analyst |
+| Seat | The word for one container on the Shell tab. Each seat shows that system's state, stage, check points and send/receive records |
 
-### 장비와 소프트웨어의 이름
+### Equipment and software names
 
-| 이름 | 하는 일 |
+| Name | What it does |
 | --- | --- |
-| 위성 임무관제(MCS) | 운용자가 위성 명령을 계획하고 지상국 장비로 송신하는 임무 관제 시스템 |
-| 비행역학(FDS) | 위성 위치를 계산해 안테나의 지향 방향(방위·앙각)을 산출한다 |
-| 지상국 전단처리기(FEP) | 임무관제의 명령을 송신 프레임으로 변환하고, 위성 신호를 수신해 복원한다 |
-| 안테나 제어기(ACU) | 비행역학이 산출한 방향으로 지상국 안테나를 지향한다 |
-| COSMOS | NOS3에 포함된 지상 관제 소프트웨어. 위성에 명령을 송신하고 수신한 텔레메트리를 표시한다 |
-| CryptoLib | 명령을 CCSDS 전송 프레임에 담아 보안 헤더(SDLS)를 붙이고, 수신 프레임을 COSMOS에 전달한다 |
-| cFS | NASA의 비행 소프트웨어. NOS3 위성에서 명령을 처리하고 텔레메트리를 만든다 |
-| 42 | NOS3에 포함된 궤도·자세 동역학 시뮬레이터 |
-| NOS3 위성 무선(radio-sim) | NOS3 위성(cFS)과 우주 링크를 연결하는 무선 모의기 |
-| 위성 시험 관제(CCS) | 지상 시험에서 시험 대상 위성에 점검 명령을 송신하고 상태를 감시한다 |
-| 위성 시험장비(EGSE) | 시험 대상 위성에 직접 연결되어 CCS의 명령을 위성에 전달하는 전기 지상지원장비 |
-| 시설 SCADA, 열진공 챔버 PLC | 시험 시설의 감시 시스템과, 진공·극저온 환경을 만드는 챔버의 제어기 |
-| DMZ 중계 | 기관 사이에서 주고받는 요청과 배포본을 받아 두는 서버. 내부 서버가 여기서 가져간다 |
+| Satellite mission control (MCS) | The mission control system in which the operator plans satellite commands and sends them to the ground station equipment |
+| Flight dynamics (FDS) | Computes the satellite position and derives the antenna pointing direction (azimuth and elevation) |
+| Ground station front-end processor (FEP) | Converts mission control commands into transmit frames, and receives and recovers satellite signals |
+| Antenna control unit (ACU) | Points the ground station antenna in the direction derived by flight dynamics |
+| COSMOS | The ground control software included in NOS3. Sends commands to the satellite and displays received telemetry |
+| CryptoLib | Puts commands into CCSDS transfer frames with a security header (SDLS), and passes received frames to COSMOS |
+| cFS | NASA's flight software. Processes commands and produces telemetry on the NOS3 satellite |
+| 42 | The orbit and attitude dynamics simulator included in NOS3 |
+| NOS3 satellite radio (radio-sim) | The radio simulator that connects the NOS3 satellite (cFS) to the space link |
+| Satellite test control (CCS) | Sends check commands to the satellite under test during ground tests and monitors its state |
+| Satellite test equipment (EGSE) | Electrical ground support equipment connected directly to the satellite under test that passes CCS commands to the satellite |
+| Facility SCADA, thermal vacuum chamber PLC | The test facility's monitoring system, and the controller of the chamber that creates the vacuum and cryogenic environment |
+| DMZ relay | A server that holds the requests and releases exchanged between organisations. Internal servers fetch them from here |
 
-## 설치
+## Installation
 
-- Linux 또는 WSL2, Docker, sudo 권한(망 연결 스크립트에만 쓴다)
-- OMNeT++ 6.0.3(기본 위치 `~/omnetpp-6.0.3`)
-- INET 4.5.4 에뮬레이션 빌드(기본 위치 `~/inet-4.5.4-emu`). `tools/setup/build-inet-emu.sh`로 빌드하며 필요한 패치가 자동으로 적용된다
-- Python 3.10 이상과 `requirements.txt`의 패키지
-- NASA NOS3 v1.07(기본 위치 `~/nos3`, 빌드 완료 상태)
+- Linux or WSL2, Docker, sudo rights (used only for the network connection scripts)
+- OMNeT++ 6.0.3 (default location `~/omnetpp-6.0.3`)
+- INET 4.5.4 emulation build (default location `~/inet-4.5.4-emu`). Build it with `tools/setup/build-inet-emu.sh`; the required patches are applied automatically
+- Python 3.10 or later and the packages in `requirements.txt`
+- NASA NOS3 v1.07 (default location `~/nos3`, already built)
 
-설치 위치가 다르면 환경 변수 `LIVE_OMNET_ROOT`, `LIVE_INET_EMU`, `NOS3_DIR`로 지정한다. 빠진 항목은 설치 점검 스크립트로 확인한다. 이 스크립트는 아무것도 변경하지 않고, 항목마다 준비 여부와 해결 방법을 출력한다.
+If the install locations differ, set them with the environment variables `LIVE_OMNET_ROOT`, `LIVE_INET_EMU` and `NOS3_DIR`. Check for missing items with the installation check script. The script changes nothing; for each item it prints whether it is ready and how to fix it.
 
 ```bash
 ./tools/setup/doctor.sh
 ```
 
-## 실행
+## Running
 
-모든 명령은 저장소 루트에서 실행한다. 터미널은 두 개를 쓴다. 하나는 시뮬레이션, 다른 하나는 웹 콘솔이다.
+Run all commands from the repository root. Use two terminals: one for the simulation, the other for the web console.
 
-### 1단계. 프로젝트 모델을 빌드한다
+### Step 1. Build the project model
 
-OMNeT++와 INET의 환경을 불러오고 모델을 빌드한다. 빌드는 처음 한 번과 `model/`을 고쳤을 때만 한다.
+Load the OMNeT++ and INET environments and build the model. Build only the first time and after changing `model/`.
 
 ```bash
 source ~/omnetpp-6.0.3/setenv -q && source ~/inet-4.5.4-emu/setenv -q
 make -C model/src MODE=release
 ```
 
-### 2단계. 시뮬레이션 입력을 생성한다
+### Step 2. Generate the simulation inputs
 
-단일 원천에서 시뮬레이션 입력과 망 연결 스크립트를 생성한다. 처음 한 번과 `sot/ot_target/`을 고쳤을 때만 한다.
+Generate the simulation inputs and the network connection scripts from the single source of truth. Do this only the first time and after changing `sot/ot_target/`.
 
 ```bash
 ./live_ot/scripts/run.sh gen
 ```
 
-### 3단계. 컨테이너와 NOS3 위성을 시작한다
+### Step 3. Start the containers and the NOS3 satellite
 
-컨테이너 25개와 NOS3 위성을 시작한다. 약 1분이 걸린다.
+Start the 25 containers and the NOS3 satellite. This takes about 1 minute.
 
 ```bash
 ./live_ot/scripts/run.sh up
 ```
 
-### 4단계. 컨테이너를 망 트윈에 연결한다
+### Step 4. Connect the containers to the network twin
 
-sudo 암호를 입력한다.
+Enter the sudo password.
 
 ```bash
 sudo ./live_ot/simulations/generated/net-up.sh
 ```
 
-### 5단계. 시뮬레이션을 시작한다
+### Step 5. Start the simulation
 
-M&S 창이 열리면 창의 도구 모음에서 ▶▶(Fast, F6)를 누른다.
+When the M&S window opens, press ▶▶ (Fast, F6) on its toolbar.
 
 ```bash
 ./live_ot/scripts/run.sh sim Qtenv
 ```
 
-- ▶▶(Fast)로 실행한다. ▶(Run)은 패킷마다 애니메이션을 그려 실시간보다 지연되고, 그 결과 연결 시간 초과가 생길 수 있다.
-- 3단계와 4단계를 마쳤으면 이 단계 대신 콘솔 상단의 버튼을 써도 된다. [M&S 시뮬레이션 켜기]는 M&S 창을 열며 창에서 ▶▶를 눌러야 시작된다. [창 없이 켜기]는 창 없이 바로 시작한다.
+- Run with ▶▶ (Fast). ▶ (Run) draws an animation for each packet and falls behind real time, which can cause connection timeouts.
+- Once steps 3 and 4 are done, you can use the buttons at the top of the console instead of this step. [Start M&S simulation] opens the M&S window; the simulation starts when you press ▶▶ in the window. [Start without window] starts it right away without a window.
 
-### 6단계. 웹 콘솔을 실행한다
+### Step 6. Start the web console
 
-다른 터미널에서 실행한다. 서버가 준비되면 기본 브라우저가 콘솔 주소를 연다.
+Run it in the other terminal. When the server is ready, the default browser opens the console address.
 
 ```bash
 ./console/run.sh
 ```
 
-콘솔 주소에는 접속 토큰이 들어 있다. 콘솔은 이 컴퓨터(`127.0.0.1`)에서만 접속을 받고, 실행할 때마다 토큰을 새로 만든다. 주소를 다른 사람에게 전달하지 않는다.
+The console address contains an access token. The console accepts connections only from this computer (`127.0.0.1`) and creates a new token each time it starts. Do not pass the address on to others.
 
-### 7단계. 예시 업무 데이터를 넣는다
+### Step 7. Insert sample business data
 
-컨테이너를 새로 시작했으면 콘솔의 데이터 탭에서 [예시 업무 데이터 넣기]를 한 번 누른다. 세 기관의 업무 DB에 업무 기록과 승인 임무 프로파일이 기록되어 대조 지점 A와 B의 기준값이 생긴다. 다시 눌러도 결과는 같다.
+If you have started the containers afresh, press [Insert sample data] once on the console's Data tab. Business records and the approved mission profile are written to the business DBs of the three organisations, which gives check points A and B their reference values. Pressing it again gives the same result.
 
-### 실행한 뒤 알아 둘 점
+### Points to know after starting
 
-- **첫 교신은 약 90초 뒤에 시작된다.** ▶▶를 누른 뒤 약 90초가 지나면 위성이 지상국의 가시 범위에 들어오고, 교신은 약 10분간 이어진다. 최고 앙각은 64°다.
-- **시작 직후 약 15초는 기본 제어망(L1) 장비에 도달하지 못한다.** L1의 링 구조가 경로를 정하는 데 걸리는 시간이다. 장비 로그의 처음 몇 줄에 나오는 통신 실패는 이 때문이다.
-- **시뮬레이션은 7200초(2시간)에 종료한다.** 콘솔 상단에 `시뮬레이션 종료`가 표시되면 시뮬레이션을 다시 시작한다.
+- **The first pass starts after about 90 s.** About 90 s after you press ▶▶, the satellite comes into view of the ground station, and the pass lasts about 10 minutes. The maximum elevation is 64°.
+- **For about 15 s after the start, the basic control network (L1) equipment cannot be reached.** This is the time the L1 ring takes to settle its paths. The communication failures in the first few lines of the equipment logs are due to this.
+- **The simulation ends at 7200 s (2 hours).** When `Simulation ended` appears at the top of the console, restart the simulation.
 
-### 종료
+### Shutdown
 
-M&S 창을 먼저 닫고 다음 두 명령을 차례로 실행한다.
+Close the M&S window first, then run the following two commands in order.
 
 ```bash
 sudo ./live_ot/simulations/generated/net-down.sh
@@ -201,163 +201,163 @@ sudo ./live_ot/simulations/generated/net-down.sh
 ./live_ot/scripts/run.sh down
 ```
 
-### 다시 시작
+### Restarting
 
-- **시뮬레이션만 다시 시작한다.** 컨테이너와 망 연결이 그대로이면 M&S 창을 닫고 5단계를 다시 하거나 콘솔의 켜기 버튼을 쓴다. 새 실행 폴더가 생성되고 콘솔은 그 폴더로 전환한다.
-- **전체를 다시 시작한다.** 컨테이너가 꺼졌으면 종료 절차를 수행한 뒤 3단계부터 다시 한다. `run.sh up`은 같은 이름의 컨테이너가 남아 있으면 시작하지 못하므로 `run.sh down`을 먼저 실행해야 한다. 구성(`sot/ot_target/`)을 고쳤으면 2단계부터 다시 한다.
+- **Restart only the simulation.** If the containers and network connections are still in place, close the M&S window and repeat step 5, or use the console's start buttons. A new run folder is created and the console switches to it.
+- **Restart everything.** If the containers are down, carry out the shutdown procedure and start again from step 3. `run.sh up` cannot start while containers of the same name remain, so run `run.sh down` first. If you changed the configuration (`sot/ot_target/`), start again from step 2.
 
-컨테이너 25개의 상태는 다음 명령으로 확인한다. 콘솔의 노드 탭에도 같은 상태가 표시된다.
+Check the state of the 25 containers with the following command. The console's Nodes tab shows the same state.
 
 ```bash
 ./live_ot/scripts/run.sh status
 ```
 
-## 웹 콘솔
+## Web console
 
-### 화면 구성
+### Screen layout
 
-| 영역 | 표시하는 것 |
+| Area | What it shows |
 | --- | --- |
-| 상단 줄 | 실행 폴더 이름, 시뮬레이션 상태와 시각, 다음 교신까지 남은 시간, [용어]·[밝게]·[그래프]·[업무 트래픽 켜기] |
-| 관제 현황 | 최근 사건 한 줄과 상태 타일 다섯 개: M&S 망, 경계 통제, 대조 지점, 위성 연동(NOS3), 업무 트래픽. 타일마다 상태 낱말과 근거 한 문장이 있다. 왼쪽의 줄 셋 단추로 타일을 접으면 사건 줄 옆에 상태 낱말만 남는다 |
-| 네트워크 그래프 | 기관, 구역, 장비, 링크. 패킷이 통과한 링크가 프로토콜 색으로 표시되고, 방화벽에는 차단 수가 표시된다. 노드를 선택하면 노드 상세가 열린다 |
-| 교신 띠 | 앙각의 시간 변화, 교신 구간, 현재 위성 위치, 하늘 지도 |
-| 탭 8개 | 아래 표 |
+| Top bar | Run folder name, simulation state and time, time left until the next pass, [Terms] · [Light] · [Graph] · [Start business traffic] |
+| Status board | One line with the latest event, and five status tiles: M&S network, Boundary control, Check points, Satellite link (NOS3), Business traffic. Each tile has a state word and one sentence of evidence. When you fold the tiles with the three-line button on the left, only the state words remain next to the event line |
+| Network graph | Organisations, zones, equipment, links. Links that packets have passed are shown in the protocol's colour, and firewalls show their drop counts. Selecting a node opens the node details |
+| Pass strip | Elevation over time, passes, current satellite position, sky map |
+| 8 tabs | Table below |
 
-상태 색은 초록(정상), 파랑(관측됨), 노랑(주의), 빨강(위험), 회색(꺼짐·미확인)이다. 방화벽의 차단은 통제가 동작한 기록이므로 파랑이고, 빨강은 막아야 할 경로의 차단에 실패했을 때뿐이다.
+State colours are green (normal), blue (observed), yellow (caution), red (danger) and grey (off or unconfirmed). A firewall drop is a record of the control working, so it is blue; red appears only when blocking a path to block has failed.
 
-### 탭
+### Tabs
 
-| 탭(단축키) | 용도 |
+| Tab (shortcut) | Purpose |
 | --- | --- |
-| 패킷(`1`) | 관측점에서 기록한 패킷 목록. 행을 선택하면 계층별 필드(HTTP, SQL, CCSDS, Modbus, NOS3 프레임)와 원본 바이트를 표시한다. [pcap 받기]로 파일을 내려받는다 |
-| 시나리오(`2`) | 맨 위의 시나리오 선택 줄(시나리오 1 · 2)에서 고른 시나리오의 공격 흐름(전술마다 가로 칸에 행위·조건을 차례대로 잇고 끝 조건을 결과 상태로 표시하는 차트. 오른쪽의 점검 상자는 DT&E의 대조 지점 A와 현재 판정, OT&E의 임무 영향 평가와 판정이다. 행위를 선택하면 위키 문서가 열린다)과 그 시나리오의 임무 영향 평가(영향성 지표의 측정 기록. 자세오차는 가운데가 목표 자세이고 반지름이 오차인 원형 계기, 파일 수신율은 한 바퀴가 100 %인 고리로 표시. [결과 워크북 가져오기]로 올린 결과의 측정값과 세기별 값, 요구사항 점검으로 바꿀 수 있다), 판정 시험의 선택과 실행, 불일치 판정(대조 지점 A·B), 영향 판정, 망 정책 표 |
-| 노드(`3`) | 컨테이너의 상태와 송신·수신 패킷 수. [상세]는 장비 설명, 주소, 발신 연결, 통신 상대를 표시한다 |
-| 위성(`4`) | 위성의 운용 모드, 현재 위치, 지상 궤적, 지상국 하늘 지도, 텔레메트리 최신값, 교신 구간별 추이 |
-| NOS3(`5`) | 명령(상향)과 텔레메트리(하향) 경로의 구간별 패킷 수, 명령별 진행, [NOOP 명령 송신]·[텔레메트리 송신 켜기] |
-| 데이터(`6`) | 세 기관의 업무 DB. V모델과 단계별 기록(대조 지점 A의 해시값 인계, B의 설정, 운용 요구조건과 측정 기록, 업무별 진행), 업무가 기관 사이로 전달된 과정(공정 흐름), DB 구조, 테이블 내용 |
-| 셸(`7`) | 컨테이너별 자리 화면과 컨테이너 내부의 실제 셸 |
-| 위키(`8`) | 이 위키의 문서 |
+| Packets (`1`) | List of packets recorded at the observation points. Selecting a row shows the fields by layer (HTTP, SQL, CCSDS, Modbus, NOS3 frames) and the raw bytes. [Download pcap] downloads the file |
+| Scenarios (`2`) | The attack flow (a chart that links actions and conditions in order in one row per tactic and shows the final condition as the resulting state. The Check boxes on the right are check point A of DT&E with its current verdict, and the mission impact assessment of OT&E with its verdict. Selecting an action opens its wiki page) of the scenario chosen in the scenario bar at the top (Scenario 1 · 2), and that scenario's mission impact assessment (measured records of the impact indicators. Attitude error is shown as a round instrument whose centre is the target attitude and whose radius is the error, file reception as a ring where one full turn is 100 %. It can be switched to the measured values, values by strength and requirement check of results uploaded with [Import results workbook]), selection and running of judgment tests, mismatch verdicts (check points A and B), impact verdicts, network policy table |
+| Nodes (`3`) | Container state and the numbers of packets sent and received. [Details] shows the equipment description, addresses, outgoing connections and peers |
+| Satellite (`4`) | Satellite operating mode, current position, ground track, ground station sky map, latest telemetry, trend by pass |
+| NOS3 (`5`) | Packet counts per section of the command (uplink) and telemetry (downlink) paths, progress by command, [Send NOOP command] · [Turn on telemetry output] |
+| Data (`6`) | The business DBs of the three organisations. The V-model and records by stage (hash handover for check point A, the configuration for B, operational requirements and measured records, progress by work item), how work was passed between organisations (process flow), DB structure, table contents |
+| Shell (`7`) | A seat screen for each container and the real shell inside the container |
+| Wiki (`8`) | The pages of this wiki |
 
-그 밖의 단축키는 `g`(그래프 표시 전환), `?`(용어 풀이), `/`(패킷 검색), 스페이스(패킷 일시정지), `Esc`(용어 풀이·노드 상세 닫기)다. 화면별 세부 항목은 [`console/README.md`](../../console/README.md)에 있다.
+Other shortcuts are `g` (toggle graph), `?` (term explanations), `/` (packet search), Space (pause packets) and `Esc` (close term explanations and node details). Details for each screen are in [`console/README.md`](../../console/README.md).
 
-## 사용 방법
+## How to use
 
-### 교신 한 번을 진행한다
+### Run one pass
 
-교신은 운용자가 다음 순서로 진행한다. 각 단계의 값을 콘솔에서 확인하는 위치는 [기본 운용의 운용 단계](Basic-Operations.md#운용-단계)에 있다.
+The operator runs a pass in the following order. Where to check the values of each step in the console is in [Operations steps in Basic operations](Basic-Operations.md#operations-steps).
 
-1. **교신 전 확인.** 다음 교신의 시각과 최고 앙각을 확인한다. 셸 탭 운용자 자리의 [설정 읽기]로 장비 설정을 읽어 승인 임무 프로파일과 대조한다.
-2. **신호 획득(AOS).** 위성이 차폐각 5° 위로 올라오면 우주 링크가 연결된다. 앙각 8° 이상에서 텔레메트리 송신이 자동으로 켜진다.
-3. **명령 송신.** 셸 탭 운용자 자리의 [NOOP 명령 송신]은 명령 한 줄을 셸에 입력하며, Enter로 송신한다.
-4. **위성 보고 확인.** 텔레메트리로 명령의 처리 여부와 위성 상태를 확인한다.
-5. **신호 소실(LOS).** 교신 구간이 끝난다. 다음 교신까지 명령과 텔레메트리가 전달되지 않는다.
-6. **운용 평가.** 시나리오 탭에서 불일치와 영향을 따로 판정한다.
+1. **Pre-pass check.** Check the time and maximum elevation of the next pass. Read the equipment configuration with [Read settings] on the operator seat of the Shell tab and compare it with the approved mission profile.
+2. **Acquisition of signal (AOS).** When the satellite rises above the 5° mask angle, the space link comes up. Telemetry output turns on automatically at elevations of 8° or more.
+3. **Command sending.** [Send NOOP command] on the operator seat of the Shell tab types one command line into the shell; press Enter to send it.
+4. **Satellite report check.** Check from telemetry whether the command was processed and what state the satellite is in.
+5. **Loss of signal (LOS).** The pass ends. No commands or telemetry are delivered until the next pass.
+6. **Operations evaluation.** On the Scenarios tab, give separate verdicts on mismatch and impact.
 
-- 교신 구간 밖에서 송신한 명령은 위성에 도달하지 않는다.
-- 다음 교신까지 2분 넘게 남았으면 교신 띠의 [다음 교신으로]로 궤도 시각을 옮긴다. NOS3는 약 40초 동안 다시 동기화한다.
-- 명령이 전달되는 순서와 COSMOS 명령 중계가 수락하는 명령은 [기본 운용의 대역 내 명령 경로](Basic-Operations.md#대역-내-명령-경로)에 있다.
+- Commands sent outside a pass do not reach the satellite.
+- If the next pass is more than 2 minutes away, move the orbit time with [To next pass] on the pass strip. NOS3 resynchronises for about 40 s.
+- The order in which commands are delivered and the commands the COSMOS command relay accepts are in [In-band command path in Basic operations](Basic-Operations.md#in-band-command-path).
 
-### 셸에서 직접 해 본다
+### Try it in the shell
 
-셸 탭에서 자리를 선택하면 그 시스템의 자리 화면이 표시되고, [셸 열기]는 컨테이너 내부의 실제 셸을 연다. 셸에서 송신한 패킷은 모두 망 트윈과 방화벽을 경유하며, 결과는 M&S 창의 링크 표시, 콘솔의 패킷 탭, 셸 아래의 발신 연결에 표시된다.
+Selecting a seat on the Shell tab shows that system's seat screen, and [Open shell] opens the real shell inside the container. All packets sent from the shell go through the network twin and the firewalls, and the results appear in the link display of the M&S window, on the console's Packets tab and in the outgoing connections below the shell.
 
-- **침해 가정.** 맨 위의 단추 넷(DT&E 침해, OT&E 침해, 임무 운용 침해, 위성 침해) 가운데 하나를 선택하면 공격자가 그 영역을 이미 확보했다고 가정한 카드가 표시된다. 카드에는 전제와 목표, 그 영역의 자리, 그 가정에서 수행하는 시나리오 문서, 식별하는 대조 지점이 있다. 그래프에는 그 영역이 붉은 점선으로 표시된다. DT&E 침해는 개발·릴리스 권한을 가진 공격자를 가정하며, 시나리오 1 · 2의 출발점이다.
-- **자리 화면.** 이름과 컨테이너 상태, 기능 한 문장, V모델에서 그 자리가 속한 단계와 대조 지점 A·B, 그 자리가 보유한 대조 지점의 값, 그 자리에서 수행하는 시나리오, 송수신 패킷을 표시한다. 공격자 자리에는 시나리오 1 · 2가 시나리오별로(시나리오 탭과 같은 공격 흐름 차트, 측정 기록) 표시되고, 그 아래 위키의 공격 시나리오 색인이 전술별로 표시된다.
-- **빠른 명령.** 셸을 열면 그 컨테이너에서 쓸 수 있는 명령이 실제 주소와 함께 종류별(정상 운용 연결, 네트워크 점검, 장비 명령·직접 송신)로 표시된다. 명령을 선택하면 셸에 입력되고 Enter로 실행한다.
-- **도구.** 업무 컨테이너에는 `ping`, `wget`, `nc`, `psql`이 있다. 우주·OT 장비 컨테이너에는 `python3 /sim/ot_sim.py`만 있다. 인자 없이 실행하면 사용법을 출력한다.
+- **Compromise assumptions.** Selecting one of the four buttons at the top (DT&E compromise, OT&E compromise, mission operations compromise, satellite compromise) shows a card that assumes the attacker already holds that area. The card has the premise and goal, the seats in that area, the scenario pages carried out under that assumption, and the check points that identify it. On the graph, that area is marked with a red dotted line. DT&E compromise assumes an attacker with development and release rights, and is the starting point of scenarios 1 · 2.
+- **Seat screen.** Shows the name and container state, one sentence on its function, the seat's stage in the V-model with check points A and B, the check point values the seat holds, the scenarios carried out from the seat, and the packets sent and received. The attacker seat shows scenarios 1 · 2 per scenario (the same attack flow chart as on the Scenarios tab, measured records), and below that the wiki's attack scenario index by tactic.
+- **Quick commands.** When you open a shell, the commands available in that container are shown with real addresses, by type (normal operations connections, network checks, equipment commands and direct sending). Selecting a command types it into the shell; press Enter to run it.
+- **Tools.** Business containers have `ping`, `wget`, `nc` and `psql`. Space and OT equipment containers have only `python3 /sim/ot_sim.py`. Run without arguments, it prints its usage.
 
-| 자리 | 명령 | 결과 |
+| Seat | Command | Result |
 | --- | --- | --- |
-| 비행역학(FDS) | `python3 /sim/ot_sim.py pass` | 위성의 앙각·방위·거리. 가시 범위 밖이면 다음 신호 획득까지 남은 시간 |
-| 위성 임무관제(MCS) | `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | 지상국을 거쳐 위성이 응답한 텔레메트리. 교신 구간 밖이면 `{"link": "LOS"}` |
-| 위성 임무관제(MCS) | `python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'` | NOS3 위성에 NOOP 명령을 대역 내 명령 경로로 송신한다 |
-| 시설 SCADA | `python3 /sim/ot_sim.py regs 10.20.10.11` | 열진공 챔버 PLC의 압력, 온도, 펌프 단계 |
-| 위성 시험 관제(CCS) | `python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ PWR_ON` | 위성 시험장비(EGSE)가 응답한 전압·배터리·온도 |
-| 개발 업무 서버 | `psql -h 10.10.42.20 -U postgres -c "select now()"` | 개발 DB의 응답. 패킷 탭에서 SQL 문장을 확인한다 |
+| Flight dynamics (FDS) | `python3 /sim/ot_sim.py pass` | Satellite elevation, azimuth and range. If out of view, the time left until the next acquisition of signal |
+| Satellite mission control (MCS) | `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | The telemetry with which the satellite replied via the ground station. Outside a pass, `{"link": "LOS"}` |
+| Satellite mission control (MCS) | `python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'` | Sends a NOOP command to the NOS3 satellite over the in-band command path |
+| Facility SCADA | `python3 /sim/ot_sim.py regs 10.20.10.11` | Pressure, temperature and pump stage of the thermal vacuum chamber PLC |
+| Satellite test control (CCS) | `python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ PWR_ON` | Voltage, battery and temperature returned by the satellite test equipment (EGSE) |
+| Development business server | `psql -h 10.10.42.20 -U postgres -c "select now()"` | The development DB's reply. Check the SQL statement on the Packets tab |
 
-같은 구역 안의 연결은 모두 통과하고, 구역 사이의 연결은 정책이 허용한 포트만 통과한다. 허용되지 않은 연결은 방화벽이 폐기하고 차단 기록을 남긴다. 단계별 실습 12가지는 [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md)에 있다.
+All connections within a zone pass; connections between zones pass only on the ports the policy allows. The firewall drops connections that are not allowed and writes a drop record. The 12 step-by-step exercises are in [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md).
 
-### 판정 시험을 수행한다
+### Run a judgment test
 
-판정 시험은 교신 한 번에 정해진 명령 일정을 수행하고, 불일치와 영향을 따로 판정한다. 시험 네 개의 명령 일정, 판정 기준, 운용 요구조건은 [기본 운용의 판정 시험](Basic-Operations.md#판정-시험)에 있다.
+A judgment test runs a fixed command schedule in one pass and gives separate verdicts on mismatch and impact. The command schedules, verdict criteria and operational requirements of the four tests are in [Judgment tests in Basic operations](Basic-Operations.md#judgment-tests).
 
-1. 시뮬레이션이 실행 중인지 확인한다(콘솔 상단의 `시뮬레이션 실행 중`).
-2. 시나리오 탭에서 시험을 선택하고 [시험 시작]을 누른다. 실행기가 궤도 시각을 시험의 교신 구간에 맞추고 일정에 따라 명령을 송신한다. 시험 하나에 약 13분이 걸린다.
-3. 기준 시험을 먼저 수행하고, 같은 시간대에 이어서 비교 시험을 수행한다. 비교 시험은 실행기가 조건을 설정하고 종료할 때 해제한다.
-4. 관점(개발 담당자, 운용자 · 교신 중, 사후 분석자)을 바꿔 가며 판정을 읽는다. 운용자 관점은 지상 관측과 위성 보고만 쓰고, 사후 분석자 관점은 시뮬레이터 기록까지 쓴다.
+1. Check that the simulation is running (`Simulation running` at the top of the console).
+2. On the Scenarios tab, select a test and press [Start test]. The runner sets the orbit time to the test's pass and sends the commands on schedule. One test takes about 13 minutes.
+3. Run the baseline test first, then the comparison test right after it in the same time window. For the comparison test, the runner sets the condition and clears it when the test ends.
+4. Read the verdicts while switching views (developer, operator · during pass, post-hoc analyst). The operator view uses only ground observations and satellite reports; the post-hoc analyst view also uses the simulator records.
 
-- 불일치가 확인되어도 영향은 별도의 근거로 판정한다. 교신 중에 응답이 없었다는 사실만으로 위성 상태가 변경됐다고 판정하지 않는다.
-- 2026-12-03 기준으로 네 시험의 완료된 실행 기록은 없다. 일부 판정 기준은 임시값이다.
-- 시나리오 탭의 '임무 영향 평가(측정 기록)'는 이 실행의 관측이 아니다. 망 트윈과 분리한 NOS3 시험에서 측정한 기록이다.
-- 측정 결과 워크북(xlsx)이 있으면 '임무 영향 평가' 칸의 [결과 워크북 가져오기]로 올린다. 콘솔이 워크북을 읽어 그 측정값으로 계기와 세기별 값을 바꾸고, 요구사항 점검(조건, 반복, 진입 전 안정, 탑재 추정 자세오차, 별 추적기 유효, 부하 비율, 버스트 주기, SB 계수의 충족 여부)을 함께 표시한다. [저장된 기록으로]는 다시 저장된 값으로 되돌린다. 워크북을 읽기만 하며 공격을 수행하지 않는다.
+- Even when a mismatch is confirmed, impact is judged on separate evidence. The absence of a reply during a pass is not by itself taken as a change in satellite state.
+- As of 2026-12-03 there is no completed run record for the four tests. Some verdict criteria are provisional values.
+- 'Mission impact assessment (measured record)' on the Scenarios tab is not an observation from this run. It is a record measured in NOS3 tests separated from the network twin.
+- If you have a results workbook (xlsx), upload it with [Import results workbook] in the 'Mission impact assessment' panel. The console reads the workbook, replaces the instruments and the values by strength with its measured values, and also shows the requirement check (whether conditions, repetitions, stability before entry, on-board estimated attitude error, star tracker validity, load ratio, burst period and SB counters are met). [Back to stored record] returns to the stored values. It only reads the workbook and does not run any attack.
 
-### 공격 시나리오를 수행하고 영향을 평가한다
+### Carry out attack scenarios and assess the impact
 
-운용 경로 시나리오 4개는 이 테스트베드에서 교신 한 번의 진행 중에 수행한다. 비행 소프트웨어 시나리오 12개는 `research` 브랜치의 NOS3 시험에서 수행한 측정 기록이며 문서로 읽는다.
+The 4 operations path scenarios are carried out on this testbed during one pass. The 12 flight software scenarios are measured records from NOS3 tests on the `research` branch, and are read as documents.
 
-1. [공격 시나리오](Attack-Scenarios.md)에서 시나리오를 선택한다. 전술 색인 표에서 이 테스트베드에서 수행하는 시나리오에는 표시가 붙어 있다. 비행 소프트웨어 시나리오가 시나리오 1 · 2에서 이어지는 순서는 시나리오 탭의 흐름과 [시나리오별 Attack Flow](Attack-Flow.md)에 있다.
-2. 문서의 설명과 자원을 읽는다. 자원의 '수행 위치' 줄에 있는 [이 자리 열기]를 누르면 셸 탭의 해당 자리로 이동한다.
-3. 교신 구간 안에서 문서의 풀이에 따라 수행한다. 풀이는 접혀 있으며 누르면 단계가 펴진다.
-4. 영향을 관측한다. [시나리오별 영향](Impact-By-Scenario.md)은 시나리오마다 이 실행에서 관측한 값을 표시한다. 평가 방법은 [영향성 평가](Impact-Assessment.md)에 있다.
-5. 풀이의 마지막 단계에 따라 설정을 복구한다. 지향 방위 오차는 0으로 되돌리고, 중지한 텔레메트리 송신은 재개한다.
+1. Choose a scenario in [Attack scenarios](Attack-Scenarios.md). In the tactic index table, the scenarios carried out on this testbed are marked. The order in which the flight software scenarios follow one another in scenarios 1 · 2 is in the flow on the Scenarios tab and in [Attack flow by scenario](Attack-Flow.md).
+2. Read the page's description and resources. Pressing [Open this seat] on the 'Where to carry out' line of the resources takes you to that seat on the Shell tab.
+3. Within a pass, carry it out following the page's walkthrough. The walkthrough is folded; click it to unfold the steps.
+4. Observe the impact. [Impact by scenario](Impact-By-Scenario.md) shows, for each scenario, the values observed in this run. The assessment method is in [Impact assessment](Impact-Assessment.md).
+5. Restore the settings following the last step of the walkthrough. Set the pointing azimuth error back to 0 and resume any telemetry output that was stopped.
 
-- 셸 탭의 자리 화면에는 시나리오의 제목과 링크만 있다. 절차와 명령은 시나리오 문서에만 있다.
-- 망 정책이 차단하도록 정한 연결 19개는 시나리오로 다루지 않는다. [보안 통제와 한계](Controls-and-Limits.md)와 시나리오 탭의 망 정책 표에 참고 자료로 있다.
-- 모든 시나리오는 이 테스트베드의 망 트윈과 시뮬레이션 위성만 대상으로 한다. 시나리오의 명령과 변경 코드를 실제 위성, 지상국, 기관 망에 사용하지 않는다.
+- The seat screens on the Shell tab have only the scenario titles and links. Procedures and commands are only in the scenario pages.
+- The 19 connections that the network policy sets to block are not treated as scenarios. They are kept as reference material in [Controls and limits](Controls-and-Limits.md) and in the network policy table on the Scenarios tab.
+- All scenarios target only this testbed's network twin and simulated satellite. Do not use the scenarios' commands or modified code on real satellites, ground stations or organisation networks.
 
-## 기록이 저장되는 곳
+## Where records are stored
 
-시뮬레이션을 한 번 실행할 때마다 `live_ot/results/<날짜-시각>-Run/` 폴더가 하나 생성된다. `live_ot/results/LATEST`는 마지막 실행 폴더의 경로를 적은 파일이다.
+Each simulation run creates one `live_ot/results/<date-time>-Run/` folder. `live_ot/results/LATEST` is a file holding the path of the last run folder.
 
-| 파일 | 내용 |
+| File | Contents |
 | --- | --- |
-| `<장비>.pcap`(10개) | 관측점을 통과한 패킷 |
-| `<방화벽>-drops.csv` | 방화벽의 차단 기록 |
-| `sim.log` | 시뮬레이션 출력 |
-| `manifest.json` | 입력·생성물·빌드의 해시값과 컨테이너 이미지 |
-| `evidence/<시험 번호>/` | 판정 시험의 근거 묶음 |
+| `<device>.pcap` (10) | Packets that passed the observation points |
+| `<firewall>-drops.csv` | Firewall drop records |
+| `sim.log` | Simulation output |
+| `manifest.json` | Hashes of the inputs, generated files and builds, and the container images |
+| `evidence/<test ID>/` | Evidence bundles of the judgment tests |
 
-pcap 파일은 수 GB가 될 수 있다. 콘솔 패킷 탭의 [pcap 받기]로 내려받거나, 관측점별 실시간 스트림을 Wireshark에 연결한다. 방법은 [`console/README.md`](../../console/README.md)의 Wireshark 연동에 있다.
+pcap files can grow to several GB. Download them with [Download pcap] on the console's Packets tab, or connect the live stream of each observation point to Wireshark. How to do this is under Wireshark integration in [`console/README.md`](../../console/README.md).
 
-## 문제 해결
+## Troubleshooting
 
-| 증상 | 확인과 조치 |
+| Symptom | Check and action |
 | --- | --- |
-| 콘솔 상단에 `시뮬레이션 꺼짐`이 표시된다 | 시뮬레이션이 실행 중이 아니다. [M&S 시뮬레이션 켜기]를 누르고 M&S 창에서 ▶▶를 누르거나, [창 없이 켜기]를 누른다 |
-| 켜기 버튼이 눌리지 않고 '컨테이너가 꺼져 있다'가 표시된다 | 표시된 컨테이너가 꺼져 있다. 종료 절차를 수행한 뒤 실행의 3단계부터 다시 한다 |
-| 켜기 버튼이 눌리지 않고 '망 트윈에 연결되지 않았다'가 표시된다 | `sudo ./live_ot/simulations/generated/net-up.sh`를 다시 실행한다 |
-| `시뮬레이션 멈춤`이 표시된다 | 10초 넘게 새 패킷 기록이 없다. M&S 창이 일시정지 상태이면 ▶▶로 다시 실행한다 |
-| `시뮬레이션 종료`가 표시된다 | 시간 한도 7200초에 도달했다. 시뮬레이션을 다시 시작한다 |
-| 연결이 간헐적으로 시간 초과로 실패한다 | M&S 창이 ▶(Run)으로 실행 중인지 확인하고 ▶▶(Fast)로 바꾼다 |
-| 명령이 '미도달'로 표시된다 | 교신 구간 밖이거나 시뮬레이션이 멈춰 있다. 교신 띠와 상단의 시뮬레이션 상태를 확인한다 |
-| 교신 중인데 수신한 텔레메트리가 없다 | 텔레메트리 송신이 꺼져 있다. NOS3 탭의 [텔레메트리 송신 켜기]로 켠다. 최고 앙각이 8°를 넘지 않는 교신에서는 자동으로 켜지지 않는다 |
-| 하늘 지도의 지향 표시가 빨간 점선이다 | 지향 오차가 3.2°를 넘었다. 비행역학(FDS) 셸에서 `python3 /sim/ot_sim.py bias 0`으로 지향 방위 오차를 해제한다 |
-| 교신까지 오래 남았다 | 교신 띠의 [다음 교신으로]를 누른다 |
-| 위성 탭과 NOS3 탭이 없다 | 우주 구간의 궤도 시각 기록이나 NOS3가 아직 없다. `run.sh up`이 끝났는지, 시뮬레이션을 한 번 시작했는지 확인한다 |
-| 대조 지점 A나 B가 `확인 안 됨`이다 | 업무 DB에 기록이 없거나 설정을 아직 읽지 않았다. 데이터 탭의 [예시 업무 데이터 넣기]를 누르고, B는 셸 탭 운용자 자리의 [설정 읽기]로 읽는다 |
-| 판정 시험이 '명령 중계'를 이유로 시작하지 않는다 | COSMOS 컨테이너의 명령 중계가 이전 사본이거나 실행 중이 아니다. `./live_ot/nos3/nos3.sh relay`로 다시 시작한다. 시뮬레이션을 다시 시작해도 중계는 교체되지 않는다 |
-| 판정 시험이 '시뮬레이션 시간 한도'를 이유로 시작하지 않는다 | 남은 시뮬레이션 시간이 시험 시간보다 짧다. 시뮬레이션을 다시 시작한 뒤 시험을 시작한다 |
-| 브라우저가 콘솔 접속을 거부한다(401) | 토큰이 없는 주소로 접속했다. `./console/run.sh`가 연 주소를 쓴다. 콘솔을 다시 실행하면 토큰이 바뀐다 |
+| `Simulation off` appears at the top of the console | The simulation is not running. Press [Start M&S simulation] and then ▶▶ in the M&S window, or press [Start without window] |
+| The start buttons do not respond and 'container is down' appears | The container shown is down. Carry out the shutdown procedure, then start again from step 3 of Running |
+| The start buttons do not respond and 'not connected to the network twin' appears | Run `sudo ./live_ot/simulations/generated/net-up.sh` again |
+| `Simulation stalled` appears | No new packet record for over 10 s. If the M&S window is paused, run it again with ▶▶ |
+| `Simulation ended` appears | The time limit of 7200 s was reached. Restart the simulation |
+| Connections now and then fail with timeouts | Check whether the M&S window is running with ▶ (Run), and switch to ▶▶ (Fast) |
+| A command is shown as 'not delivered' | It is outside a pass or the simulation is halted. Check the pass strip and the simulation state at the top |
+| No telemetry is received during a pass | Telemetry output is off. Turn it on with [Turn on telemetry output] on the NOS3 tab. In a pass whose maximum elevation does not exceed 8°, it is not turned on automatically |
+| The pointing mark on the sky map is a red dotted line | The pointing error exceeds 3.2°. Clear the pointing azimuth error with `python3 /sim/ot_sim.py bias 0` in the flight dynamics (FDS) shell |
+| The next pass is a long way off | Press [To next pass] on the pass strip |
+| The Satellite and NOS3 tabs are missing | There is no orbit time record of the space segment or no NOS3 yet. Check that `run.sh up` has finished and that the simulation has been started once |
+| Check point A or B is `Not checked` | There are no records in the business DB, or the configuration has not been read yet. Press [Insert sample data] on the Data tab; for B, read it with [Read settings] on the operator seat of the Shell tab |
+| A judgment test does not start, citing the 'command relay' | The command relay in the COSMOS container is an old copy or is not running. Restart it with `./live_ot/nos3/nos3.sh relay`. Restarting the simulation does not replace the relay |
+| A judgment test does not start, citing the 'simulation time limit' | The remaining simulation time is shorter than the test time. Restart the simulation, then start the test |
+| The browser is refused access to the console (401) | You connected to an address without the token. Use the address opened by `./console/run.sh`. Restarting the console changes the token |
 
-판정 시험의 그 밖의 중단 사유와 판정 유보의 조건은 [기본 운용의 문제 해결](Basic-Operations.md#문제-해결)에 있다.
+Other reasons for a judgment test to stop, and the conditions for withholding a verdict, are in [Troubleshooting in Basic operations](Basic-Operations.md#troubleshooting).
 
-## 한계와 주의
+## Limits and cautions
 
-- **모의 범위.** 망과 무선 구간은 모의다. 무선은 신호 세기와 신호 대 잡음비에서 패킷 오류를 산출하는 수준이며, 변조, 채널 부호, 도플러, 대기 감쇠는 모델링하지 않는다.
-- **업무 서버.** 업무 서버는 자리표시자다. 파일을 전달하지 않으므로 대조 지점 A는 업무 DB에 기록된 해시값을 대조한다.
-- **장비의 값.** 프로토콜 모의기는 실제 형식의 메시지를 송수신하지만 전압, 압력 같은 값은 모의값이다.
-- **측정 기록의 출처.** 비행 소프트웨어 시나리오 12개와 임무 영향 평가의 수치는 `research` 브랜치에서 망 트윈과 분리해 측정한 기록이다.
-- **판정 시험.** 네 시험의 완료된 실행 기록이 아직 없고, 일부 판정 기준은 임시값이다.
-- **사용 범위.** 연구와 교육에 쓴다. 시나리오의 명령과 변경 코드를 실제 시스템에 사용하지 않는다.
-- **라이선스.** OMNeT++는 Academic Public License다. 사용 조건은 [`README.md`](../../README.md)의 라이선스 주의를 먼저 확인한다.
+- **Simulation scope.** The network and the radio sections are simulated. The radio model derives packet errors from signal strength and signal-to-noise ratio; modulation, channel coding, Doppler and atmospheric attenuation are not modelled.
+- **Business servers.** The business servers are placeholders. They do not transfer files, so check point A compares the hashes recorded in the business DB.
+- **Equipment values.** The protocol simulators send and receive messages in the real format, but values such as voltage and pressure are simulated.
+- **Source of the measured records.** The 12 flight software scenarios and the figures in the mission impact assessment are records measured on the `research` branch, separately from the network twin.
+- **Judgment tests.** There is no completed run record for the four tests yet, and some verdict criteria are provisional values.
+- **Scope of use.** For research and education. Do not use the scenarios' commands or modified code on real systems.
+- **Licence.** OMNeT++ is under the Academic Public License. Check the licence notice in [`README.md`](../../README.md) first for the terms of use.
 
-## 관련 문서
+## Related documents
 
-- [기본 운용](Basic-Operations.md): 운용 단계, 대역 내 명령 경로, 운용자 자리, 판정 시험
-- [시스템 구조](System-Architecture.md): 구성 요소, 명령과 텔레메트리의 경로, 관측점
-- [공격 시나리오](Attack-Scenarios.md): 전술별 색인과 시나리오의 절차
-- [영향성 평가](Impact-Assessment.md): 운용 관측, 임무 성능과 운용 요구조건
-- [`README.md`](../../README.md), [`live_ot/README.md`](../../live_ot/README.md): 전체 개요와 구현, 장비별 명령
-- [`console/README.md`](../../console/README.md): 화면과 탭의 모든 항목, Wireshark 연동, 접근 제한
-- [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md): 손 실습 12가지, DB 사용법, NOS3 조작
+- [Basic operations](Basic-Operations.md): operations steps, in-band command path, operator seat, judgment tests
+- [System architecture](System-Architecture.md): components, command and telemetry paths, observation points
+- [Attack scenarios](Attack-Scenarios.md): index by tactic and the scenario procedures
+- [Impact assessment](Impact-Assessment.md): operational observations, mission performance and operational requirements
+- [`README.md`](../../README.md), [`live_ot/README.md`](../../live_ot/README.md): overall overview and implementation, commands per device
+- [`console/README.md`](../../console/README.md): all items of the screens and tabs, Wireshark integration, access restrictions
+- [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md): the 12 hands-on exercises, DB usage, NOS3 operation

@@ -131,8 +131,8 @@ def test_old_drop_row_does_not_count(tmp_path, monkeypatch):
 
 def test_step_titles_come_from_explain(tmp_path, monkeypatch):
     rep = run_sc1_with(tmp_path, monkeypatch, flow_rc=1, writes_drop=True)
-    assert rep["steps"][0]["title"] == "네트워크 위치와 외부 경로 파악"
-    assert rep["steps"][1]["title"] == "시험 DMZ 중계에 위조 시험 요청"
+    assert rep["steps"][0]["title"] == "Identifying the network location and external paths"
+    assert rep["steps"][1]["title"] == "Forged test request to the test DMZ relay"
 
 
 def test_write_report(tmp_path, monkeypatch):

@@ -1,4 +1,5 @@
-# 소스 설계 분석
+# Source design analysis
+*This page is available in Korean only.*
 
 *비행 소프트웨어 소스에서 ADCS의 변경 후보 지점과 모드 전환 조건을 확인한다.*
 
@@ -12,7 +13,7 @@
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경. 테스트베드와 NOS3 소스를 읽을 수 있는 연구 환경이다
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경. 테스트베드와 NOS3 소스를 읽을 수 있는 연구 환경이다
 - 분석 대상: `generic_adcs`, MGR/SC, 감시 앱
 - 도구: Bash, ripgrep, Git
 
@@ -46,4 +47,4 @@ rg -n 'tg_limit|required_windows|burst_capacity' live_ot/scenarios/defense/to_gu
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#소스-설계-분석)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#source-design-analysis)에 있다.

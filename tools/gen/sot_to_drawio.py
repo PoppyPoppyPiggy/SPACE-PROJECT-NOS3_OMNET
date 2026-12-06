@@ -47,7 +47,7 @@ LEVEL_COLORS = {  # (fill, stroke) — Purdue 수준별 바닥판
     5: ("#F5F5F5", "#9E9E9E"), 4: ("#DAE8FC", "#6C8EBF"), 3.5: ("#FFE6CC", "#D79B00"),
     3: ("#D5E8D4", "#82B366"), 2: ("#FFF2CC", "#D6B656"), 1: ("#F8CECC", "#B85450"), 0: ("#EEEEEE", "#999999"),
 }
-LEVEL_NAMES = {5: "WAN", 4: "기업 업무", 3.5: "DMZ", 3: "운영관리", 2: "감시·제어", 1: "기본 제어", 0: "물리 공정"}
+LEVEL_NAMES = {5: "WAN", 4: "Enterprise", 3.5: "DMZ", 3: "Operations", 2: "Supervisory", 1: "Basic control", 0: "Physical process"}
 # 위 두 표는 수준(float)으로 바로 찾는다. 4.0 == 4이고 해시도 같아 정수 키에도 맞는다.
 
 PLATE_LABEL_W = 160   # 바닥판 라벨 상자 폭(px)

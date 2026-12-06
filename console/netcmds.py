@@ -42,7 +42,7 @@ def _ttl_connect(ip: str, port: int, ttl: int) -> str:
 
 def _nc_reach(ip: str, port: int) -> str:
     """nc로 TCP 포트에 도달하는지 보는 한 줄. 연결 실패가 방화벽 차단을 뜻하지는 않으므로 관측한 것만 출력한다."""
-    return f"nc -w 3 {ip} {port} < /dev/null && echo 도달 || echo 미도달"
+    return f"nc -w 3 {ip} {port} < /dev/null && echo reached || echo not reached"
 
 
 def reach_command(ip: str, port: int, proto: str, tools: set[str]) -> str | None:
@@ -53,7 +53,7 @@ def reach_command(ip: str, port: int, proto: str, tools: set[str]) -> str | None
         return _nc_reach(ip, port)
     if "python3" in tools:
         return ('python3 -c "import socket as s; c = s.socket(); c.settimeout(3); '
-                f"print('도달' if c.connect_ex(('{ip}', {port})) == 0 else '미도달')\"")
+                f"print('reached' if c.connect_ex(('{ip}', {port})) == 0 else 'not reached')\"")
     return None
 
 
@@ -67,47 +67,47 @@ def net_commands(me: dict, peers: list[dict], tools: set[str]) -> list[dict]:
 
     # 이 노드 자신
     if "ip" in tools:
-        rows += [(f"ip addr show {dev}", "이 노드의 주소와 MAC"),
-                 ("ip route", "라우팅 테이블: 다른 망으로 가는 패킷의 게이트웨이"),
-                 ("ip neigh", "ARP 테이블: 같은 망에서 MAC 주소를 확인한 장비")]
+        rows += [(f"ip addr show {dev}", "Address and MAC of this node"),
+                 ("ip route", "Routing table: the gateway for packets to other networks"),
+                 ("ip neigh", "ARP table: devices on the same network whose MAC address is known")]
     elif "cat" in tools:
-        rows += [(f"cat /sys/class/net/{dev}/address", "이 노드의 MAC"),
-                 ("cat /proc/net/arp", "ARP 테이블: 같은 망에서 MAC 주소를 확인한 장비")]
+        rows += [(f"cat /sys/class/net/{dev}/address", "MAC of this node"),
+                 ("cat /proc/net/arp", "ARP table: devices on the same network whose MAC address is known")]
     if "cat" in tools:
-        rows.append(("cat /proc/sys/net/ipv4/ip_default_ttl", "이 노드가 송신하는 패킷의 초기 TTL"))
+        rows.append(("cat /proc/sys/net/ipv4/ip_default_ttl", "Initial TTL of the packets this node sends"))
     if "ss" in tools:
-        rows.append(("ss -tln", "이 노드가 수신 대기 중인 TCP 포트"))
+        rows.append(("ss -tln", "TCP ports this node is listening on"))
     elif "netstat" in tools:
-        rows.append(("netstat -tln", "이 노드가 수신 대기 중인 TCP 포트"))
+        rows.append(("netstat -tln", "TCP ports this node is listening on"))
 
     # 게이트웨이(구역을 나가는 첫 홉)
     if gw and "ping" in tools:
-        rows.append((f"ping -c 3 {gw}", "게이트웨이(방화벽)까지 왕복 시간. ttl= 값은 응답 패킷에 남은 TTL이다"))
+        rows.append((f"ping -c 3 {gw}", "Round-trip time to the gateway (firewall). The ttl= value is the TTL left in the reply packet"))
     if gw and "arping" in tools:
-        rows.append((f"arping -c 2 -I {dev} {gw}", "ARP 요청으로 게이트웨이의 MAC 주소를 확인한다"))
+        rows.append((f"arping -c 2 -I {dev} {gw}", "Finds the MAC address of the gateway with an ARP request"))
 
     # 다른 노드까지: 왕복, TTL, 홉, 포트
     for i, p in enumerate(peers):
         name, ip, port = p["label"], p["ip"], p.get("port")
-        deny = " (정책상 차단 대상)" if p["expect"] == "deny" else ""
+        deny = " (to be blocked by policy)" if p["expect"] == "deny" else ""
         if "ping" in tools:
-            rows.append((f"ping -c 3 {ip}", f"{name}까지 왕복 시간. 홉을 지날 때마다 TTL이 1씩 줄어든다{deny}"))
+            rows.append((f"ping -c 3 {ip}", f"Round-trip time to {name}. The TTL drops by 1 at each hop{deny}"))
             if i == 0:
-                rows.append((f"ping -c 1 -t 1 {ip}", "TTL 1로 송신: 첫 홉이 패킷을 폐기하고 Time to live exceeded를 응답한다"))
-                rows.append((f"ping -c 1 -t 3 {ip}", "TTL 3으로 송신: 세 번째 홉에서 폐기된다. TTL을 늘리며 도달하는 홉을 확인한다"))
+                rows.append((f"ping -c 1 -t 1 {ip}", "Sends with TTL 1: the first hop drops the packet and replies Time to live exceeded"))
+                rows.append((f"ping -c 1 -t 3 {ip}", "Sends with TTL 3: dropped at the third hop. Raise the TTL step by step to see which hop is reached"))
         if "traceroute" in tools:
-            rows.append((f"traceroute -n -q 1 -w 2 -m 8 {ip}", f"TTL을 1부터 늘려 {name}까지 경유하는 홉을 표시한다{deny}"))
+            rows.append((f"traceroute -n -q 1 -w 2 -m 8 {ip}", f"Shows the hops on the way to {name}, raising the TTL from 1{deny}"))
         if port and "nc" in tools:
-            rows.append((_nc_reach(ip, port), f"{name}의 {port} 포트 도달 여부{deny}"))
+            rows.append((_nc_reach(ip, port), f"Whether port {port} of {name} is reached{deny}"))
         if port and "ping" not in tools and "python3" in tools:
-            rows.append((_ttl_connect(ip, port, 64), f"{name}의 {port} 포트에 TCP 연결(0이면 연결 성공){deny}"))
+            rows.append((_ttl_connect(ip, port, 64), f"TCP connection to port {port} of {name} (0 means connected){deny}"))
             if i == 0:
-                rows.append((_ttl_connect(ip, port, 1), "TTL 1로 TCP 연결: 첫 홉에서 폐기되어 0이 아닌 값을 출력한다"))
+                rows.append((_ttl_connect(ip, port, 1), "TCP connection with TTL 1: dropped at the first hop, so it prints a non-zero value"))
     if not peers:
         if "ping" in tools:
-            rows.append(("ping -c 1 -t 1 <IP>", "TTL 1로 송신: 첫 홉이 패킷을 폐기하고 Time to live exceeded를 응답한다"))
+            rows.append(("ping -c 1 -t 1 <IP>", "Sends with TTL 1: the first hop drops the packet and replies Time to live exceeded"))
         if "traceroute" in tools:
-            rows.append(("traceroute -n -q 1 -w 2 -m 8 <IP>", "TTL을 1부터 늘려 경유하는 홉을 표시한다"))
+            rows.append(("traceroute -n -q 1 -w 2 -m 8 <IP>", "Shows the hops on the path, raising the TTL from 1"))
     return [{"cmd": cmd, "why": why, "kind": "net"} for cmd, why in rows]
 
 

@@ -1,4 +1,5 @@
-# 자세 스푸핑
+# Attitude spoofing
+*This page is available in Korean only.*
 
 *변경된 ADCS 코드가 제어용 자세값에 편향을 넣어 실제 몸체 자세가 목표에서 벗어난다.*
 
@@ -23,7 +24,7 @@ SPARTA [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/)(Spoofing
 | 관측 | `closed_loop/observe.c`, `Sc.csv`, JSONL 로그 |
 | 방어 | `defense/adcs_guard_app.c`, `guard.h` |
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경. 명령은 호스트의 프로젝트 셸에서 실행하며 웹 콘솔 셸 명령이 아니다
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경. 명령은 호스트의 프로젝트 셸에서 실행하며 웹 콘솔 셸 명령이 아니다
 - 전제: 개발·빌드 권한과 변경 모듈을 배치할 권한을 보유했다. 계정 탈취는 수행하지 않았다
 - SPARTA 기법: [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/) Spoofing: Sensor Data, [IMP-0012](https://sparta.aerospace.org/technique/IMP-0012/) Software, Firmware, or Programmable Logic Manipulation
 - 증거(`research` 브랜치 `evidence/adcs/`): `science_gate.jsonl`(게이트), `mission_commands.jsonl`(명령·SC), `adcs_guard.jsonl`(탐지·대응), `summary.json`(측정), `execution.json`(실행 설정), `evidence/manifest.json`(원본 해시값)
@@ -151,4 +152,4 @@ python3 live_ot/scenarios/closed_loop/run.py live_ot/results/adcs-walkthrough-30
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#자세-스푸핑)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#attitude-spoofing)에 있다.

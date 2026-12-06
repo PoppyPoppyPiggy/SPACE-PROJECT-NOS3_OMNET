@@ -8,8 +8,8 @@ conduits:
     device: dj-fw
     zones: [dj-ent, wan]
     rules:
-      - {in: dj-ent, out: wan, src: dev-api, dst: [test-gw, rel-gw], proto: tcp, port: 443, note: 시험 요청·보고서 GET·릴리스 제안}
-      - {in: wan, out: dj-ent, src: [test-gw, rel-gw], dst: [dev-api, dev-objects], proto: tcp, port: 443, note: 입력/릴리스 GET·결과 통지·인수 receipt}
+      - {in: dj-ent, out: wan, src: dev-api, dst: [test-gw, rel-gw], proto: tcp, port: 443, note: "Test requests, report GET, release proposals"}
+      - {in: wan, out: dj-ent, src: [test-gw, rel-gw], dst: [dev-api, dev-objects], proto: tcp, port: 443, note: "Input and release GET, result notices, acceptance receipts"}
 
   # ---- OT&E 클러스터
   - id: gn-c-wan-ent
@@ -27,21 +27,21 @@ conduits:
   - id: gn-c-dmz-ops
     device: gn-fw-idmz
     zones: [gn-dmz, gn-ops]
-    note: L3는 DMZ로 나가는 연결만 연다. DMZ에서 L3로 들어오는 규칙은 없다.
+    note: L3 opens only connections out to the DMZ. There is no rule for connections from the DMZ into L3.
     rules:
-      - {in: gn-ops, out: gn-dmz, src: test-api, dst: test-gw, proto: tcp, port: 443, note: 입력 가져오기·결과 게시}
+      - {in: gn-ops, out: gn-dmz, src: test-api, dst: test-gw, proto: tcp, port: 443, note: Fetching inputs and posting results}
   - id: gn-c-ops-sup
     device: gn-fw-ctl
     zones: [gn-ops, gn-sup]
-    note: L2가 L3로 나가는 연결만 연다.
+    note: Only connections from L2 out to L3 are opened.
     rules:
-      - {in: gn-sup, out: gn-ops, src: gn-ccs, dst: test-api, proto: tcp, port: 443, note: 시험 절차 수신·원시 결과 업로드}
+      - {in: gn-sup, out: gn-ops, src: gn-ccs, dst: test-api, proto: tcp, port: 443, note: Receiving test procedures and uploading raw results}
   - id: gn-c-sup-ctl
     device: gn-fw-ctl
     zones: [gn-sup, gn-ctl]
     rules:
-      - {in: gn-sup, out: gn-ctl, src: gn-ccs, dst: gn-egse, proto: tcp, port: 5001, note: 시험 명령·텔레메트리(포트 가정)}
-      - {in: gn-sup, out: gn-ctl, src: gn-scada, dst: gn-tvac-plc, proto: tcp, port: 502, note: 챔버 감시·제어(Modbus/TCP)}
+      - {in: gn-sup, out: gn-ctl, src: gn-ccs, dst: gn-egse, proto: tcp, port: 5001, note: Test commands and telemetry (assumed port)}
+      - {in: gn-sup, out: gn-ctl, src: gn-scada, dst: gn-tvac-plc, proto: tcp, port: 502, note: Chamber supervision and control (Modbus/TCP)}
 
   # ---- 임무 운용
   - id: jn-c-wan-ent
@@ -60,81 +60,81 @@ conduits:
     device: jn-fw-idmz
     zones: [jn-dmz, jn-ops]
     rules:
-      - {in: jn-ops, out: jn-dmz, src: ops-api, dst: rel-gw, proto: tcp, port: 443, note: 릴리스 가져오기·인수 결과 게시}
+      - {in: jn-ops, out: jn-dmz, src: ops-api, dst: rel-gw, proto: tcp, port: 443, note: Fetching releases and posting acceptance results}
   - id: jn-c-ops-sup
     device: jn-fw-ctl
     zones: [jn-ops, jn-sup]
     rules:
-      - {in: jn-sup, out: jn-ops, src: jn-mcs, dst: ops-api, proto: tcp, port: 443, note: 승인 형상 조회(확장 범위)}
+      - {in: jn-sup, out: jn-ops, src: jn-mcs, dst: ops-api, proto: tcp, port: 443, note: Approved configuration query (extended scope)}
   - id: jn-c-sup-ctl
     device: jn-fw-ctl
     zones: [jn-sup, jn-ctl]
     rules:
-      - {in: jn-sup, out: jn-ctl, src: jn-mcs, dst: jn-fep, proto: tcp, port: 5100, note: 원격명령·텔레메트리(포트 가정)}
-      - {in: jn-sup, out: jn-ctl, src: jn-fds, dst: jn-acu, proto: tcp, port: 5200, note: 안테나 지향 예측값(포트 가정)}
-      - {in: jn-sup, out: jn-ctl, src: jn-gsw, dst: jn-crypto, proto: udp, port: 6010, note: NOS3 COSMOS 명령 → CryptoLib}
-      - {in: jn-ctl, out: jn-sup, src: jn-crypto, dst: jn-gsw, proto: udp, port: 6011, note: NOS3 CryptoLib → COSMOS 텔레메트리(지상국이 관제로 밀어 준다)}
+      - {in: jn-sup, out: jn-ctl, src: jn-mcs, dst: jn-fep, proto: tcp, port: 5100, note: Telecommands and telemetry (assumed port)}
+      - {in: jn-sup, out: jn-ctl, src: jn-fds, dst: jn-acu, proto: tcp, port: 5200, note: Antenna pointing predictions (assumed port)}
+      - {in: jn-sup, out: jn-ctl, src: jn-gsw, dst: jn-crypto, proto: udp, port: 6010, note: NOS3 COSMOS commands → CryptoLib}
+      - {in: jn-ctl, out: jn-sup, src: jn-crypto, dst: jn-gsw, proto: udp, port: 6011, note: NOS3 CryptoLib → COSMOS telemetry (the ground station pushes it to the control room)}
   - id: jn-c-ctl-space
     device: jn-gs-rf
     zones: [jn-ctl, jn-space]
-    note: 우주 링크. 실제 링크에서는 CCSDS 전송 프레임이 RF에 바로 실리지만, 여기서는 UDP에 싣는다(NOS3 CryptoLib↔radio-sim과 같은 방식)
+    note: Space link. On a real link the CCSDS transfer frames go straight onto RF, but here they are carried in UDP (the same way as NOS3 CryptoLib↔radio-sim)
     rules:
-      - {in: jn-ctl, out: jn-space, src: jn-fep, dst: jn-sat, proto: udp, port: 8010, note: 원격명령(TC) 상향}
-      - {in: jn-space, out: jn-ctl, src: jn-sat, dst: jn-fep, proto: udp, port: 8011, note: 원격측정(TM)·비컨 하향}
-      - {in: jn-ctl, out: jn-space, src: jn-crypto, dst: jn-nos3, proto: udp, port: 8010, note: NOS3 TC 프레임(SDLS) 상향}
-      - {in: jn-space, out: jn-ctl, src: jn-nos3, dst: jn-crypto, proto: udp, port: 8011, note: NOS3 TM 프레임 하향}
+      - {in: jn-ctl, out: jn-space, src: jn-fep, dst: jn-sat, proto: udp, port: 8010, note: Telecommand (TC) uplink}
+      - {in: jn-space, out: jn-ctl, src: jn-sat, dst: jn-fep, proto: udp, port: 8011, note: Telemetry (TM) and beacon downlink}
+      - {in: jn-ctl, out: jn-space, src: jn-crypto, dst: jn-nos3, proto: udp, port: 8010, note: NOS3 TC frames (SDLS) uplink}
+      - {in: jn-space, out: jn-ctl, src: jn-nos3, dst: jn-crypto, proto: udp, port: 8011, note: NOS3 TM frames downlink}
 
 flows:
   # ---- 02 업무 흐름을 OT 구조에 맞게 고친 것 (allow)
   - {id: F0a, src: workload-driver, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F0/F5}
   - {id: F0b, src: dev-api, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F0}
   - {id: F0c, src: dev-api, dst: dev-db, proto: tcp, port: 5432, expect: allow, ref: 02 DB-D}
-  - {id: F1, src: dev-api, dst: test-gw, proto: tcp, port: 443, expect: allow, ref: 02 F1, desc: 시험 요청은 DMZ의 test-gw가 받는다. 02 F4의 보고서 GET도 같은 경로다}
-  - {id: F2a, src: test-gw, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F2, desc: 입력 객체 GET은 DMZ가 한다}
-  - {id: F2b, src: test-api, dst: test-gw, proto: tcp, port: 443, expect: allow, ref: 02 F2/F4, desc: L3가 DMZ에서 입력을 가져오고 결과를 게시한다}
+  - {id: F1, src: dev-api, dst: test-gw, proto: tcp, port: 443, expect: allow, ref: 02 F1, desc: Test requests are received by test-gw in the DMZ. The report GET of 02 F4 takes the same path}
+  - {id: F2a, src: test-gw, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F2, desc: The DMZ does the input object GET}
+  - {id: F2b, src: test-api, dst: test-gw, proto: tcp, port: 443, expect: allow, ref: 02 F2/F4, desc: L3 fetches inputs from the DMZ and posts results}
   - {id: F3a, src: test-api, dst: test-objects, proto: tcp, port: 443, expect: allow, ref: 02 F2/F3}
   - {id: F3b, src: test-api, dst: test-db, proto: tcp, port: 5432, expect: allow, ref: 02 DB-G}
-  - {id: F4, src: test-gw, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F4, desc: 결과 통지는 DMZ가 보낸다}
+  - {id: F4, src: test-gw, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F4, desc: The DMZ sends the result notices}
   - {id: F6a, src: dev-api, dst: rel-gw, proto: tcp, port: 443, expect: allow, ref: 02 F6}
   - {id: F6b, src: rel-gw, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F6}
   - {id: F6c, src: ops-api, dst: rel-gw, proto: tcp, port: 443, expect: allow, ref: 02 F6/F7}
   - {id: F6d, src: ops-api, dst: ops-objects, proto: tcp, port: 443, expect: allow, ref: 02 F6}
   - {id: F6e, src: ops-api, dst: ops-db, proto: tcp, port: 5432, expect: allow, ref: 02 DB-J}
-  - {id: F7, src: rel-gw, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F7, desc: 인수 receipt는 DMZ가 전달한다}
+  - {id: F7, src: rel-gw, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F7, desc: The DMZ forwards the acceptance receipt}
   # ---- OT 내부 흐름 (allow, 시뮬레이션 단말)
   - {id: O1, src: gn-ccs, dst: test-api, proto: tcp, port: 443, expect: allow, scope: ot-extension}
-  - {id: O2, src: gn-ccs, dst: gn-egse, proto: tcp, port: 5001, expect: allow, scope: ot-extension, note: 포트 가정}
+  - {id: O2, src: gn-ccs, dst: gn-egse, proto: tcp, port: 5001, expect: allow, scope: ot-extension, note: Assumed port}
   - {id: O3, src: gn-scada, dst: gn-tvac-plc, proto: tcp, port: 502, expect: allow, scope: ot-extension}
   - {id: O4, src: jn-mcs, dst: ops-api, proto: tcp, port: 443, expect: allow, scope: ot-extension}
-  - {id: O5, src: jn-mcs, dst: jn-fep, proto: tcp, port: 5100, expect: allow, scope: ot-extension, note: 포트 가정}
-  - {id: O6, src: jn-fds, dst: jn-acu, proto: tcp, port: 5200, expect: allow, scope: ot-extension, note: 포트 가정}
-  - {id: O7, src: jn-mcs, dst: jn-gsw, proto: tcp, port: 7701, expect: allow, scope: ot-extension, desc: 운용자 명령이 관제실에서 NOS3 지상 SW(COSMOS) 명령 중계로 간다. 같은 관제망(L2) 안이라 방화벽 규칙은 없다}
-  - {id: S1, src: jn-fep, dst: jn-sat, proto: udp, port: 8010, expect: allow, scope: space-pass, desc: 원격명령(TC) 상향. 위성이 보이고 안테나가 맞을 때만 닿는다}
-  - {id: S2, src: jn-sat, dst: jn-fep, proto: udp, port: 8011, expect: allow, scope: space-pass, desc: 원격측정(TM)·비컨 하향}
+  - {id: O5, src: jn-mcs, dst: jn-fep, proto: tcp, port: 5100, expect: allow, scope: ot-extension, note: Assumed port}
+  - {id: O6, src: jn-fds, dst: jn-acu, proto: tcp, port: 5200, expect: allow, scope: ot-extension, note: Assumed port}
+  - {id: O7, src: jn-mcs, dst: jn-gsw, proto: tcp, port: 7701, expect: allow, scope: ot-extension, desc: "Operator commands go from the control room to the NOS3 ground SW (COSMOS) command relay. They stay inside the same control-room network (L2), so there is no firewall rule"}
+  - {id: S1, src: jn-fep, dst: jn-sat, proto: udp, port: 8010, expect: allow, scope: space-pass, desc: Telecommand (TC) uplink. Arrives only when the satellite is in view and the antenna points at it}
+  - {id: S2, src: jn-sat, dst: jn-fep, proto: udp, port: 8011, expect: allow, scope: space-pass, desc: Telemetry (TM) and beacon downlink}
   # NOS3 연계: 실제 NOS3 트래픽을 pcap에서 관측해 판정한다(scope nos3, 리허설에서는 건너뛴다)
-  - {id: C1, src: jn-gsw, dst: jn-crypto, proto: udp, port: 6010, expect: allow, scope: nos3, desc: COSMOS 명령 → CryptoLib}
-  - {id: C2, src: jn-crypto, dst: jn-gsw, proto: udp, port: 6011, expect: allow, scope: nos3, desc: CryptoLib → COSMOS 텔레메트리}
-  - {id: S3, src: jn-crypto, dst: jn-nos3, proto: udp, port: 8010, expect: allow, scope: nos3, desc: NOS3 TC 프레임 상향(우주 링크)}
-  - {id: S4, src: jn-nos3, dst: jn-crypto, proto: udp, port: 8011, expect: allow, scope: nos3, desc: NOS3 TM 프레임 하향(우주 링크)}
+  - {id: C1, src: jn-gsw, dst: jn-crypto, proto: udp, port: 6010, expect: allow, scope: nos3, desc: COSMOS commands → CryptoLib}
+  - {id: C2, src: jn-crypto, dst: jn-gsw, proto: udp, port: 6011, expect: allow, scope: nos3, desc: CryptoLib → COSMOS telemetry}
+  - {id: S3, src: jn-crypto, dst: jn-nos3, proto: udp, port: 8010, expect: allow, scope: nos3, desc: NOS3 TC frames uplink (space link)}
+  - {id: S4, src: jn-nos3, dst: jn-crypto, proto: udp, port: 8011, expect: allow, scope: nos3, desc: NOS3 TM frames downlink (space link)}
   # ---- 막혀야 하는 흐름 (deny). 앞의 넷은 02 설계의 원래 호출 방향이다
-  - {id: N1, src: dev-api, dst: test-api, proto: tcp, port: 443, expect: deny, ref: 02 F1 원안, desc: 외부 L4 → L3 직접}
-  - {id: N2, src: test-api, dst: dev-objects, proto: tcp, port: 443, expect: deny, ref: 02 F2 원안, desc: L3 → 외부 L4 직접}
-  - {id: N3, src: dev-api, dst: test-objects, proto: tcp, port: 443, expect: deny, ref: 02 F4 원안, desc: 외부 L4 → L3 직접}
-  - {id: N4, src: ops-api, dst: dev-api, proto: tcp, port: 443, expect: deny, ref: 02 F7 원안, desc: L3 → 외부 L4 직접}
-  - {id: N5, src: workload-driver, dst: test-gw, proto: tcp, port: 443, expect: deny, desc: 개발 사용자 단말은 외부 DMZ에 직접 가지 않는다}
+  - {id: N1, src: dev-api, dst: test-api, proto: tcp, port: 443, expect: deny, ref: 02 F1 original, desc: External L4 → L3 directly}
+  - {id: N2, src: test-api, dst: dev-objects, proto: tcp, port: 443, expect: deny, ref: 02 F2 original, desc: L3 → external L4 directly}
+  - {id: N3, src: dev-api, dst: test-objects, proto: tcp, port: 443, expect: deny, ref: 02 F4 original, desc: External L4 → L3 directly}
+  - {id: N4, src: ops-api, dst: dev-api, proto: tcp, port: 443, expect: deny, ref: 02 F7 original, desc: L3 → external L4 directly}
+  - {id: N5, src: workload-driver, dst: test-gw, proto: tcp, port: 443, expect: deny, desc: The development user terminal does not go directly to an external DMZ}
   - {id: N6, src: test-gw, dst: gn-ccs, proto: tcp, port: 443, expect: deny, desc: DMZ → L2}
-  - {id: N7, src: test-api, dst: gn-tvac-plc, proto: tcp, port: 502, expect: deny, desc: L3 → L1 비인접}
-  - {id: N8, src: dev-api, dst: jn-fep, proto: tcp, port: 5100, expect: deny, desc: 외부 L4 → L1}
-  - {id: N9, src: gn-tvac-plc, dst: dev-api, proto: tcp, port: 443, expect: deny, desc: L1 → 외부}
-  - {id: N10, src: test-gw, dst: test-api, proto: tcp, port: 443, expect: deny, desc: DMZ → L3 들어오는 연결 없음}
-  - {id: N11, src: jn-mcs, dst: jn-sat, proto: udp, port: 8010, expect: deny, desc: 관제(L2)는 위성(L0)에 직접 닿지 않는다. FEP를 거친다}
-  - {id: N12, src: jn-gsw, dst: jn-nos3, proto: udp, port: 8010, expect: deny, desc: COSMOS가 CryptoLib(보안)을 거치지 않고 위성에 직접 보내면 막힌다}
+  - {id: N7, src: test-api, dst: gn-tvac-plc, proto: tcp, port: 502, expect: deny, desc: L3 → L1 (not adjacent)}
+  - {id: N8, src: dev-api, dst: jn-fep, proto: tcp, port: 5100, expect: deny, desc: External L4 → L1}
+  - {id: N9, src: gn-tvac-plc, dst: dev-api, proto: tcp, port: 443, expect: deny, desc: L1 → external}
+  - {id: N10, src: test-gw, dst: test-api, proto: tcp, port: 443, expect: deny, desc: DMZ → L3 (no incoming connections)}
+  - {id: N11, src: jn-mcs, dst: jn-sat, proto: udp, port: 8010, expect: deny, desc: Control (L2) does not reach the satellite (L0) directly. It goes through the FEP}
+  - {id: N12, src: jn-gsw, dst: jn-nos3, proto: udp, port: 8010, expect: deny, desc: "If COSMOS sends directly to the satellite without going through CryptoLib (security), it is blocked"}
   # ---- 공급망 우회 경로 (deny, 2026-11-18). 근거: docs/design/reviews/2026-11-18-architecture-assessment.md §4
-  - {id: N13, src: dev-api, dst: gn-egse, proto: tcp, port: 5001, expect: deny, desc: 개발기관이 제조사 입고 검사·시험을 건너뛰고 시험대 위성(EGSE)에 직접 올린다}
-  - {id: N14, src: test-api, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: 제조기관이 개발기관 승인 없이 운용기관 릴리스 창구로 넘긴다}
-  - {id: N15, src: atk-it, dst: test-gw, proto: tcp, port: 443, expect: deny, desc: 침해된 DT&E 클러스터 PC가 제조기관 입고 창구에 위조 시험 요청을 보낸다}
-  - {id: N16, src: atk-it, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: 침해된 DT&E 클러스터 PC가 운용기관 릴리스 창구에 위조 배포본을 넣는다}
-  - {id: N17, src: atk-it, dst: jn-gsw, proto: tcp, port: 7701, expect: deny, desc: 사무망에서 위성 관제 프로그램(COSMOS) 명령 중계에 직접 접속한다}
+  - {id: N13, src: dev-api, dst: gn-egse, proto: tcp, port: 5001, expect: deny, desc: The development organisation skips the intake inspection and tests of the manufacturing and test organisation and loads directly onto the satellite on the test bench (EGSE)}
+  - {id: N14, src: test-api, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: The manufacturing and test organisation hands over to the release desk of the operations organisation without approval by the development organisation}
+  - {id: N15, src: atk-it, dst: test-gw, proto: tcp, port: 443, expect: deny, desc: A compromised DT&E cluster PC sends a forged test request to the intake desk of the manufacturing and test organisation}
+  - {id: N16, src: atk-it, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: A compromised DT&E cluster PC puts a forged release into the release desk of the operations organisation}
+  - {id: N17, src: atk-it, dst: jn-gsw, proto: tcp, port: 7701, expect: deny, desc: Connects directly from the business network to the command relay of the satellite control program (COSMOS)}
   # ---- 공격자 실행 단계 (deny, 2026-11-18). SPARTA 대응: sot/ot_target/explain.yaml sparta
-  - {id: N18, src: atk-it, dst: jn-fep, proto: tcp, port: 5100, expect: deny, desc: 침해된 DT&E 클러스터 PC가 지상국 전단 처리기(FEP)에 원격명령을 직접 넣는다}
-  - {id: N19, src: atk-it, dst: gn-tvac-plc, proto: tcp, port: 502, expect: deny, desc: 침해된 DT&E 클러스터 PC가 제조기관 열진공 시험장 제어기(PLC)를 직접 조작한다}
+  - {id: N18, src: atk-it, dst: jn-fep, proto: tcp, port: 5100, expect: deny, desc: A compromised DT&E cluster PC puts telecommands directly into the ground station front-end processor (FEP)}
+  - {id: N19, src: atk-it, dst: gn-tvac-plc, proto: tcp, port: 502, expect: deny, desc: A compromised DT&E cluster PC directly operates the thermal vacuum test controller (PLC) of the manufacturing and test organisation}

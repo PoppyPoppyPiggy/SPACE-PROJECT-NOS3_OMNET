@@ -27,7 +27,7 @@ _spec.loader.exec_module(ot_sim)
 RELAY_TEXT = (REPO / "live_ot" / "nos3" / "gsw_relay.rb").read_text(encoding="utf-8")
 CLOCK0 = 1_000_000.0
 T0 = 2_000_000.0
-SC = {"epoch": 1_999_000.0, "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
+SC = {"epoch": 1_999_000.0, "site": {"name": "Ground station", "latitude_deg": 34.43, "longitude_deg": 127.53},
       "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12},
       "horizon_mask_deg": 5, "clock0_unix": CLOCK0}
 
@@ -144,14 +144,14 @@ def go(env, name, text=""):
 
 def test_comparison_without_baseline_bundle_changes_nothing(env):
     before = (env.runtime / "scenario.json").read_text()
-    with pytest.raises(run.RunError, match="기준 시험 T-0116의 근거 묶음이 없다"):
+    with pytest.raises(run.RunError, match="There is no evidence bundle for baseline test T-0116"):
         go(env, "T-0117")
     assert (env.runtime / "scenario.json").read_text() == before and bias_calls(env) == []
 
 
 def test_refuses_while_another_test_runs(env):
     bundle.write_active(env.runtime, {"test": "T-0116", "run": "x", "pid": os.getpid()})
-    with pytest.raises(run.RunError, match="다른 판정 시험이 실행 중이다"):
+    with pytest.raises(run.RunError, match="Another judgment test is running"):
         go(env, "T-0116")
 
 
@@ -166,7 +166,7 @@ def test_condition_is_cleared_when_sending_blows_up(env_with_baseline, monkeypat
 def test_unsynced_nos3_stops_before_the_condition(env_with_baseline):
     env = env_with_baseline
     env.box.never_sync = True
-    with pytest.raises(run.RunError, match="NOS3가 새 궤도 시각에 동기화되지 않았다"):
+    with pytest.raises(run.RunError, match="NOS3 is not synchronised to the new orbit time"):
         go(env, "T-0117")
     assert bias_calls(env) == [] and bundle.read_active(env.runtime) is None
 
@@ -189,14 +189,14 @@ def test_failed_clear_is_reported_and_the_marker_is_kept_with_bias_uncleared(env
     env = env_with_baseline
     env.box.bias_fail = True
     folder = go(env, "T-0117")
-    assert "지향 방위 오차를 되돌리지 못했다" in capsys.readouterr().err
+    assert "Could not restore the pointing azimuth error" in capsys.readouterr().err
     assert bias_calls(env) == ["3", "0", "0", "0"]
     marker = bundle.read_active(env.runtime)
     assert marker["bias_uncleared"] is True and marker["test"] == "T-0117" and marker["pid"] == os.getpid()
     assert bundle.read(folder)["manifest"]["condition"]["cleared_unix"] is None
     bundle.write_active(env.runtime, {**marker, "pid": 2 ** 22 + 12345})          # 실행기가 끝난 뒤
     status, m = bundle.marker_status(env.runtime)
-    assert status == "stale" and "지향 방위 오차가 0인지 확인한 뒤" in bundle.stale_text(m)
+    assert status == "stale" and "Check that the pointing azimuth error of flight dynamics (FDS) is 0" in bundle.stale_text(m)
 
 
 def test_baseline_test_never_touches_the_bias(env):
@@ -258,17 +258,17 @@ def test_refusals_change_nothing(env_with_baseline, what):
         sc = json.loads(sc_path.read_text())
         sc.pop("clock0_unix")
         sc_path.write_text(json.dumps(sc))
-        want = "실행 중 궤도 시각 변경을 지원하지 않는다"
+        want = "does not support changing the orbit time during a run"
     elif what == "no_opp_run":
         env.box.pgrep = False
-        want = "시뮬레이션이 실행 중이 아니다"
+        want = "The simulation is not running"
     elif what == "follow_off":
         env.follow_ok = lambda: False
-        want = "NOS3 따라가기가 실행 중이 아니다"
+        want = "NOS3 follow is not running"
     else:
         bundle.write_active(env.runtime, {"test": "T-0116", "run": "x", "pid": 2 ** 22 + 12345})
         marker = (env.runtime / "ivv" / "active.json").read_text()
-        want = "이전 판정 시험 T-0116이 정리되지 않은 채 중단됐다.*지향 방위 오차가 0인지 확인한 뒤"
+        want = r"The earlier judgment test T-0116 stopped without cleaning up.*pointing azimuth error of flight dynamics \(FDS\) is 0"
     before = sc_path.read_bytes()
     with pytest.raises(run.RunError, match=want):
         go(env, "T-0117")
@@ -281,14 +281,14 @@ def test_refusals_change_nothing(env_with_baseline, what):
 
 def test_marker_without_pid_is_stale(env_with_baseline):
     bundle.write_active(env_with_baseline.runtime, {"test": "T-0116", "run": "x"})
-    with pytest.raises(run.RunError, match="정리되지 않은 채 중단됐다"):
+    with pytest.raises(run.RunError, match="stopped without cleaning up"):
         go(env_with_baseline, "T-0117")
 
 
 def test_failed_set_bias_is_cleared_and_the_marker_removed(env_with_baseline):
     env = env_with_baseline
     env.box.set_fail = True
-    with pytest.raises(run.RunError, match="지향 방위 오차를 적용하지 못했다"):
+    with pytest.raises(run.RunError, match="Could not apply the pointing azimuth error"):
         go(env, "T-0117")
     assert bias_calls(env) == ["3", "0"] and env.box.bias == 0.0 and bundle.read_active(env.runtime) is None
 
@@ -312,7 +312,7 @@ def test_lost_claim_race_leaves_the_other_marker_alone(env_with_baseline, monkey
     other = {}
     monkeypatch.setattr(run, "_preflight", pf)
     sc_before = (env.runtime / "scenario.json").read_bytes()
-    with pytest.raises(run.RunError, match="다른 판정 시험이 실행 중이다"):
+    with pytest.raises(run.RunError, match="Another judgment test is running"):
         go(env, "T-0117")
     assert (env.runtime / "ivv" / "active.json").read_text() == other["text"]
     assert [q.name for q in (env.runtime / "ivv").iterdir()] == ["active.json"]
@@ -326,15 +326,15 @@ def test_main_exits_3_when_the_clear_raises(env_with_baseline, monkeypatch, caps
     monkeypatch.setattr(run, "build_env", lambda *a: env)
     assert run.main(["T-0117"]) == 3
     out = capsys.readouterr()
-    assert "지향 방위 오차를 되돌리지 못했다" in out.err and "지향 방위 오차를 되돌리지 못했다" in out.out
+    assert "Could not restore the pointing azimuth error" in out.err and "Could not restore the pointing azimuth error" in out.out
     assert bundle.read_active(env.runtime)["bias_uncleared"] is True                  # F-I2: 지우지 않는다
     last = bundle.read_last(env.runtime)
-    assert last["outcome"] == "failed" and "지향 방위 오차를 되돌리지 못했다" in last["message"]
+    assert last["outcome"] == "failed" and "Could not restore the pointing azimuth error" in last["message"]
 
 
 def test_real_run_times_out_and_tolerates_bad_bytes():
     rc, out = run._real_run([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
-    assert rc == 124 and out.startswith("시간 초과: ")
+    assert rc == 124 and out.startswith("Timed out: ")
     rc, out = run._real_run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'ok\\xff\\xfe')"])
     assert rc == 0 and out.startswith("ok")
 
@@ -391,11 +391,11 @@ def test_sigterm_clears_the_bias_and_the_marker(tmp_path):
 
 @pytest.mark.parametrize("rc,out", [(124, "4242 opp_run -u Cmdenv live_ot"),
                                     (0, "9999 pgrep -af opp_run.*live_ot"),
-                                    (124, "시간 초과: pgrep -af opp_run.*live_ot")])
+                                    (124, "Timed out: pgrep -af opp_run.*live_ot")])
 def test_pgrep_needs_rc_zero_and_a_real_opp_run_line(env, rc, out):
     env.run = lambda argv: (rc, out) if argv[0] == "pgrep" else (0, "")
     before = (env.runtime / "scenario.json").read_bytes()
-    with pytest.raises(run.RunError, match="시뮬레이션이 실행 중이 아니다"):
+    with pytest.raises(run.RunError, match="The simulation is not running"):
         go(env, "T-0116")
     assert (env.runtime / "scenario.json").read_bytes() == before and bundle.read_active(env.runtime) is None
 
@@ -405,7 +405,7 @@ def test_unreadable_marker_is_stale_and_left_alone(env, body):
     path = env.runtime / "ivv" / "active.json"
     path.parent.mkdir(parents=True)
     path.write_text(body, encoding="utf-8")
-    with pytest.raises(run.RunError, match="이전 판정 시험 알 수 없음이 정리되지 않은 채 중단됐다"):
+    with pytest.raises(run.RunError, match="The earlier judgment test unknown stopped without cleaning up"):
         go(env, "T-0116")
     assert path.read_text(encoding="utf-8") == body
 
@@ -418,7 +418,7 @@ def test_main_exits_3_when_another_exception_follows_a_failed_clear(env_with_bas
     monkeypatch.setattr(run, "build_env", lambda *a: env)
     assert run.main(["T-0117"]) == 3
     err = capsys.readouterr().err
-    assert "OSError" in err and "지향 방위 오차를 되돌리지 못했다" in err
+    assert "OSError" in err and "Could not restore the pointing azimuth error" in err
     assert bundle.read_active(env.runtime)["bias_uncleared"] is True                  # F-I2: 지우지 않는다
     assert bundle.read_last(env.runtime)["outcome"] == "failed"
 
@@ -607,10 +607,10 @@ def test_last_run_is_written_for_ok(env_with_baseline, monkeypatch):
 
 
 @pytest.mark.parametrize("what,outcome,words", [
-    ("no_opp_run", "refused", "시작하지 않았다: 시뮬레이션이 실행 중이 아니다"),
-    ("no_baseline", "refused", "시작하지 않았다: 기준 시험 T-0116의 근거 묶음이 없다"),
-    ("set_fail", "failed", "중단됐다: 지향 방위 오차를 적용하지 못했다"),
-    ("send_blows_up", "failed", "예기치 않은 오류로 중단됐다"),
+    ("no_opp_run", "refused", "Not started: The simulation is not running"),
+    ("no_baseline", "refused", "Not started: There is no evidence bundle for baseline test T-0116"),
+    ("set_fail", "failed", "Stopped: Could not apply the pointing azimuth error"),
+    ("send_blows_up", "failed", "Stopped by an unexpected error"),
 ])
 def test_last_run_is_written_for_refusals_and_failures(tmp_path, monkeypatch, what, outcome, words):
     env = make_env(tmp_path)
@@ -631,14 +631,14 @@ def test_last_run_is_written_for_refusals_and_failures(tmp_path, monkeypatch, wh
 def test_last_run_for_an_unreadable_definition_goes_to_live_runtime(tmp_path, monkeypatch):
     assert run.main(["T-9999"]) == 2
     last = bundle.read_last(tmp_path / "fallback-runtime")
-    assert (last["test"], last["outcome"]) == ("T-9999", "refused") and "시험 정의를 읽을 수 없다" in last["message"]
+    assert (last["test"], last["outcome"]) == ("T-9999", "refused") and "Cannot read the test definition" in last["message"]
 
 
 def test_unread_fsw_events_are_noted_in_the_manifest(env_with_baseline):
     env = env_with_baseline
     env.events = lambda since, c0: None
     m = bundle.read(go(env, "T-0117"))["manifest"]
-    assert "탑재 처리 기록을 읽지 못했다: 처리 지연 대신 왕복시간으로 판정한다" in m["notes"]
+    assert "Could not read the on-board processing records: judged by round-trip time instead of processing delay" in m["notes"]
     read = make_env(env.run_dir.parent.parent / "again")
     _baseline(read)
     assert bundle.read(go(read, "T-0117"))["manifest"]["notes"] == []
@@ -664,10 +664,10 @@ def test_second_orbit_clock_change_during_the_test_holds_every_command(env_with_
             path.write_text(json.dumps(sc), encoding="utf-8")
     env.sleep = sleep
     got = bundle.read(go(env, "T-0117"))
-    assert done and "시험 중에 궤도 시각이 다시 바뀌었다" in got["manifest"]["notes"]
+    assert done and "The orbit time changed again during the test" in got["manifest"]["notes"]
     for view in ("operator", "analyst"):
         assert [(v["rule"], v["text"]) for v in got["verdicts"][view]["commands"]] == \
-            [(2, "두 시험의 교신 구간이 다르다")] * 3
+            [(2, "The two tests had different passes")] * 3
 
 
 def test_main_takes_the_live_folder_and_honours_live_runtime(tmp_path, monkeypatch):
@@ -691,7 +691,7 @@ def test_main_takes_the_live_folder_and_honours_live_runtime(tmp_path, monkeypat
 @pytest.mark.parametrize("argv", [[], ["T-0116", "--live"], ["T-0116", "T-0117"], ["--bogus", "T-0116"]])
 def test_main_usage_errors(argv, capsys):
     assert run.main(argv) == 2
-    assert "사용법" in capsys.readouterr().err
+    assert "Usage" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------- 임무 과업(자세오차 · 파일 수신율)
@@ -822,7 +822,7 @@ def test_runner_stops_waiting_and_holds_when_the_record_stays_short(env, tmp_pat
     assert data["record"]["mission"]["attitude"]["complete"] is False
     assert run.NOTE_ATTITUDE_SHORT in data["manifest"]["notes"]
     row = data["verdicts"]["analyst"]["mission"][0]
-    assert (row["label"], row["text"]) == (judge.HOLD, "자세 기록이 평가 구간의 일부에만 있다")
+    assert (row["label"], row["text"]) == (judge.HOLD, "The attitude record covers only part of the evaluation window")
 
 
 def test_an_attitude_record_that_never_reaches_the_window_is_noted(env, tmp_path):
@@ -832,7 +832,7 @@ def test_an_attitude_record_that_never_reaches_the_window_is_noted(env, tmp_path
     att = data["record"]["mission"]["attitude"]
     assert att["n"] == 0 and data["manifest"]["notes"] == [run.NOTE_ATTITUDE_NONE]
     row = data["verdicts"]["analyst"]["mission"][0]
-    assert (row["label"], row["text"]) == (judge.HOLD, "평가 구간에 자세 기록이 없다")
+    assert (row["label"], row["text"]) == (judge.HOLD, "No attitude record in the evaluation window")
 
 
 def test_unread_attitude_record_and_missing_file_data(env, tmp_path):
@@ -841,7 +841,7 @@ def test_unread_attitude_record_and_missing_file_data(env, tmp_path):
     assert m["attitude"] is None and data["manifest"]["notes"] == [run.NOTE_ATTITUDE_UNREAD]
     assert (m["file"]["pct"], m["file"]["pdus"], m["file"]["tsn"], m["file"]["series"]) == (0.0, 0, None, [])
     an = data["verdicts"]["analyst"]["mission"]
-    assert (an[0]["label"], an[0]["text"]) == (judge.HOLD, "자세 기록을 읽지 못했다")
+    assert (an[0]["label"], an[0]["text"]) == (judge.HOLD, "Could not read the attitude record")
     assert an[1]["label"] == mission.UNMET, "명령은 송신했는데 파일 데이터가 오지 않았다"
     assert not (folder / "attitude.csv").exists() and not (folder / "file_pdus.csv").exists()
 
@@ -853,7 +853,7 @@ def test_unsent_task_commands_hold_the_mission_verdicts(env, tmp_path):
     m = data["record"]["mission"]
     assert m["attitude"]["unsent"] == [1] and m["file"]["sent"] is None and m["file"]["pct"] == 0.0
     assert [(r["label"], r["text"]) for r in data["verdicts"]["analyst"]["mission"]] == [
-        (judge.HOLD, "자세 과업 명령을 위성으로 송신하지 못했다"), (judge.HOLD, "파일 전송 명령을 위성으로 송신하지 못했다")]
+        (judge.HOLD, "The attitude task commands could not be sent to the satellite"), (judge.HOLD, "The file transfer command could not be sent to the satellite")]
     assert data["manifest"]["notes"] == [], "운용자 줄이 관측점에 없는 것은 송신 요청의 실패와 다르다"
 
 
@@ -895,8 +895,8 @@ def test_an_old_relay_copy_refuses_the_mission_schedule_before_anything_changes(
     before = (env.runtime / "scenario.json").read_bytes()
     with pytest.raises(run.RunError) as e:
         go(env, "T-0120")
-    assert str(e.value) == ("실행 중인 COSMOS 명령 중계가 이 시험의 명령 5개를 수락하지 않는다(#1, #2, #3, #4, #5). "
-                            "live_ot/nos3/nos3.sh relay 로 COSMOS 명령 중계를 다시 시작한다")
+    assert str(e.value) == ("The running COSMOS command relay does not accept 5 commands of this test (#1, #2, #3, #4, #5). "
+                            "Restart the COSMOS command relay with live_ot/nos3/nos3.sh relay")
     nothing_changed(env, before)
     assert ["docker", "exec", "jn-gsw", "cat", "/tmp/gsw_relay.rb"] in env.box.calls
 
@@ -908,7 +908,7 @@ def test_an_old_relay_copy_still_runs_the_tests_whose_commands_it_accepts(env):
 
 def test_a_relay_copy_that_lacks_one_command_names_that_command(env):
     env.box.relay = _relay_with(7)                    # 파일 하향 전송만 빠진 사본
-    with pytest.raises(run.RunError, match=r"명령 1개를 수락하지 않는다\(#5\)\. live_ot/nos3/nos3\.sh relay 로"):
+    with pytest.raises(run.RunError, match=r"does not accept 1 command of this test \(#5\)\. Restart the COSMOS command relay with live_ot/nos3/nos3\.sh relay"):
         go(env, "T-0120")
 
 
@@ -918,8 +918,8 @@ def test_an_unreadable_relay_copy_refuses_before_anything_changes(env, relay):
     before = (env.runtime / "scenario.json").read_bytes()
     with pytest.raises(run.RunError) as e:
         go(env, "T-0116")
-    assert str(e.value) == ("실행 중인 COSMOS 명령 중계의 허용 목록을 읽지 못했다. "
-                            "live_ot/nos3/nos3.sh relay 로 COSMOS 명령 중계를 다시 시작한다")
+    assert str(e.value) == ("Could not read the allow list of the running COSMOS command relay. "
+                            "Restart the COSMOS command relay with live_ot/nos3/nos3.sh relay")
     nothing_changed(env, before)
 
 
@@ -929,8 +929,8 @@ def test_a_relay_that_is_not_running_refuses_before_anything_changes(env):
     before = (env.runtime / "scenario.json").read_bytes()
     with pytest.raises(run.RunError) as e:
         go(env, "T-0120")
-    assert str(e.value) == ("COSMOS 컨테이너에서 명령 중계 프로세스를 찾지 못했다. "
-                            "live_ot/nos3/nos3.sh relay 로 COSMOS 명령 중계를 다시 시작한다")
+    assert str(e.value) == ("No command relay process found in the COSMOS container. "
+                            "Restart the COSMOS command relay with live_ot/nos3/nos3.sh relay")
     nothing_changed(env, before)
     asked = [a for a in env.box.calls if a[:4] == ["docker", "exec", "jn-gsw", "pgrep"]]
     assert asked == [["docker", "exec", "jn-gsw", "pgrep", "-f", r"ruby .*gsw_relay\.rb"]], "셸을 거치지 않고 pgrep만 실행한다"
@@ -950,7 +950,7 @@ def test_refuses_when_the_simulation_has_reached_its_time_limit(env):
     before = (env.runtime / "scenario.json").read_bytes()
     with pytest.raises(run.RunError) as e:
         go(env, "T-0116")
-    assert str(e.value) == f"시뮬레이션이 시간 한도({NOW_SIM - 5.0:.0f}초)에 도달했다. 시뮬레이션을 다시 시작한다"
+    assert str(e.value) == f"The simulation reached its time limit ({NOW_SIM - 5.0:.0f} s). Restart the simulation"
     nothing_changed(env, before)
 
 
@@ -960,8 +960,8 @@ def test_refuses_when_the_test_would_run_past_the_time_limit(env):
     before = (env.runtime / "scenario.json").read_bytes()
     with pytest.raises(run.RunError) as e:
         go(env, "T-0116")
-    assert str(e.value) == (f"시뮬레이션 시간 한도({env.sim_limit:.0f}초)까지 {need - 1.0:.0f}초 남았고 "
-                            f"이 시험은 {need:.0f}초가 필요하다. 시뮬레이션을 다시 시작한다")
+    assert str(e.value) == (f"{need - 1.0:.0f} s remain until the simulation time limit ({env.sim_limit:.0f} s), "
+                            f"and this test needs {need:.0f} s. Restart the simulation")
     assert 700 < need < 900
     nothing_changed(env, before)
 
@@ -979,8 +979,8 @@ def test_a_simulation_whose_capture_stopped_growing_is_refused_before_anything_c
     before = (env.runtime / "scenario.json").read_bytes()
     with pytest.raises(run.RunError) as e:
         go(env, "T-0116")
-    assert str(e.value) == (f"관측점 수집 파일에 43초 동안 새 기록이 없다(실행 폴더 {env.run_dir.name}). "
-                            "시뮬레이션이 멈췄는지 확인한다")
+    assert str(e.value) == (f"No new record in the observation point capture files for 43 s (run folder {env.run_dir.name}). "
+                            "Check whether the simulation has stopped")
     nothing_changed(env, before)
 
 
@@ -993,7 +993,7 @@ def test_a_capture_that_is_still_growing_or_unknown_does_not_stop_the_test(env, 
 def test_the_time_limit_is_named_before_the_stalled_capture(env):
     # 시간 한도에 도달한 시뮬레이션은 수집도 멈춰 있다. 까닭은 시간 한도이다
     env.sim_limit, env.capture_age = NOW_SIM - 5.0, lambda: 26000.0
-    with pytest.raises(run.RunError, match="시간 한도.*에 도달했다"):
+    with pytest.raises(run.RunError, match="reached its time limit"):
         go(env, "T-0116")
 
 
@@ -1025,16 +1025,16 @@ def test_an_attitude_window_that_does_not_open_before_it_closes_is_refused(env, 
     td, text = mission_td(tmp_path, "T-0116", MISSION.replace("from: AOS+240s", "from: AOS+900s"))   # 교신은 약 579초다
     env.box.td = td
     before = (env.runtime / "scenario.json").read_bytes()
-    with pytest.raises(run.RunError, match=r"자세 평가 구간의 시작\(AOS\+900s\)이 끝\(LOS-0s\)보다 이르지 않다"):
+    with pytest.raises(run.RunError, match=r"The start of the attitude evaluation window \(AOS\+900s\) is not earlier than its end \(LOS-0s\)"):
         run.run_test(env, td, text)
     nothing_changed(env, before)
 
 
 @pytest.mark.parametrize("what,words", [
-    ("relay", "시작하지 않았다: 실행 중인 COSMOS 명령 중계의 허용 목록을 읽지 못했다"),
-    ("relay_down", "시작하지 않았다: COSMOS 컨테이너에서 명령 중계 프로세스를 찾지 못했다"),
-    ("limit", "시작하지 않았다: 시뮬레이션이 시간 한도"),
-    ("stalled", "시작하지 않았다: 관측점 수집 파일에 60초 동안 새 기록이 없다"),
+    ("relay", "Not started: Could not read the allow list of the running COSMOS command relay"),
+    ("relay_down", "Not started: No command relay process found in the COSMOS container"),
+    ("limit", "Not started: The simulation reached its time limit"),
+    ("stalled", "Not started: No new record in the observation point capture files for 60 s"),
 ])
 def test_last_run_names_these_refusals_as_not_started(env_with_baseline, monkeypatch, what, words):
     env = env_with_baseline
@@ -1082,7 +1082,7 @@ def test_a_command_the_relay_refused_is_not_sent_for_its_task(env, tmp_path):
     m = data["record"]["mission"]
     assert m["attitude"]["unsent"] == [2] and m["attitude"]["max"] == 160.0 and m["file"]["sent"] is not None
     an = data["verdicts"]["analyst"]["mission"]
-    assert (an[0]["label"], an[0]["text"]) == (judge.HOLD, "자세 과업 명령을 위성으로 송신하지 못했다")
+    assert (an[0]["label"], an[0]["text"]) == (judge.HOLD, "The attitude task commands could not be sent to the satellite")
     assert an[1]["label"] == mission.MET, "1번 명령은 송신됐고 파일은 다 왔다"
     assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED.format(n=2, why=REFUSED)]
     ch = data["record"]["chains"][1]
@@ -1096,10 +1096,10 @@ def test_a_refused_file_command_holds_the_file_verdict_instead_of_failing_it(env
     m = data["record"]["mission"]
     assert m["file"]["sent"] is None and m["file"]["pct"] == 0.0 and m["attitude"]["unsent"] == [1]
     assert [(r["label"], r["text"]) for r in data["verdicts"]["analyst"]["mission"]] == [
-        (judge.HOLD, "자세 과업 명령을 위성으로 송신하지 못했다"), (judge.HOLD, "파일 전송 명령을 위성으로 송신하지 못했다")]
+        (judge.HOLD, "The attitude task commands could not be sent to the satellite"), (judge.HOLD, "The file transfer command could not be sent to the satellite")]
     assert mission_labels(data, "operator") == [("attitude", judge.HOLD), ("file", judge.HOLD)]
     assert data["manifest"]["notes"] == [
-        "명령 #1의 송신 요청이 실패했다: 거절됨: Command parameter 'DEST_ID' = 21 not in valid range"]
+        "The send request for command #1 failed: 거절됨: Command parameter 'DEST_ID' = 21 not in valid range"]
 
 
 def test_a_send_that_failed_but_was_seen_on_the_satellite_side_counts_as_sent(env, tmp_path):
@@ -1110,7 +1110,7 @@ def test_a_send_that_failed_but_was_seen_on_the_satellite_side_counts_as_sent(en
     m = data["record"]["mission"]
     assert m["attitude"]["unsent"] == [] and m["file"]["sent"] is not None
     assert mission_labels(data, "analyst") == [("attitude", mission.MET), ("file", mission.MET)]
-    assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED_BUT_SEEN.format(n=n, why="응답이 없다") for n in (1, 2, 3)]
+    assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED_BUT_SEEN.format(n=n, why="No reply") for n in (1, 2, 3)]
 
 
 def capture_ends(env, at):
@@ -1131,14 +1131,14 @@ def test_a_capture_that_ends_before_los_stops_the_test_without_a_bundle(env, tmp
     capture_ends(env, lambda aos, los: los - 40.0)
     with pytest.raises(run.RunError) as e:
         run_mission(env, tmp_path, "T-0116")
-    assert str(e.value) == "관측점 수집이 교신이 끝나기 40초 전에 끝났다. 시뮬레이션이 멈췄는지 확인한다"
+    assert str(e.value) == "Observation point capture ended 40 s before the end of the pass. Check whether the simulation has stopped"
     assert bundle.read_active(env.runtime) is None and not (env.run_dir / "evidence").exists()
     assert env.box.att_calls == [], "임무 지표도 구하지 않는다"
 
 
 def test_a_capture_without_any_record_stops_the_test(env):
     capture_ends(env, lambda aos, los: 0.0)
-    with pytest.raises(run.RunError, match="관측점 수집 파일에 기록이 없다. 실행 폴더 20261130-000000-Run의 수집 파일을 확인한다"):
+    with pytest.raises(run.RunError, match=r"No record in the observation point capture files\. Check the capture files in run folder 20261130-000000-Run"):
         go(env, "T-0116")
     assert bundle.read_active(env.runtime) is None and not (env.run_dir / "evidence").exists()
 
@@ -1153,7 +1153,7 @@ def test_last_run_says_the_test_was_interrupted_when_the_capture_ended_early(env
     capture_ends(env, lambda aos, los: los - 300.0)
     assert via_main(env, "T-0117", monkeypatch) == 2
     last = bundle.read_last(env.runtime)
-    assert last["outcome"] == "failed" and last["message"].startswith("중단됐다: 관측점 수집이 교신이 끝나기 300초 전에 끝났다")
+    assert last["outcome"] == "failed" and last["message"].startswith("Stopped: Observation point capture ended 300 s before the end of the pass")
     assert bias_calls(env) == ["3", "0"] and bundle.read_active(env.runtime) is None
 
 
@@ -1221,7 +1221,7 @@ def test_an_invalid_star_tracker_at_the_start_holds_the_attitude_verdict(env, tm
     # 별 추적기가 유효한 자세를 주지 않으면 자세 제어가 시작되지 않는다: 그때의 자세오차는 조건의 영향이 아니다
     data, att, row = sensor_run(env, tmp_path, lambda k: k >= 400, err_deg=160.0)
     assert att["sensor"]["at_start"] is False and att["max"] == 160.0
-    assert (row["label"], row["text"]) == (judge.HOLD, "과업을 시작할 때 별 추적기가 유효한 자세를 보고하지 않았다")
+    assert (row["label"], row["text"]) == (judge.HOLD, "The star tracker did not report a valid attitude when the task started")
     bad = 400 - (TASK_START_S + 1)
     assert att["sensor"]["n"] - att["sensor"]["valid"] == bad
     assert data["manifest"]["notes"] == [run.NOTE_SENSOR_START, run.NOTE_SENSOR.format(n=att["sensor"]["n"], bad=bad)]
@@ -1248,7 +1248,7 @@ def test_missing_star_tracker_reports_hold_a_requirement_miss(env, tmp_path):
     data, att, row = sensor_run(env, tmp_path, None, err_deg=160.0)
     assert att["sensor"]["at_start"] is None and att["max"] == 160.0
     assert (row["label"], row["text"]) == (
-        judge.HOLD, "과업을 시작할 때의 별 추적기 보고가 없어 자세 제어가 시작됐는지 확인할 수 없다")
+        judge.HOLD, "There is no star tracker report from when the task started, so it cannot be confirmed that attitude control started")
     assert data["manifest"]["notes"] == [run.NOTE_SENSOR_SILENT]
 
 
@@ -1272,7 +1272,7 @@ def test_a_hold_for_the_star_tracker_is_noted_even_when_every_later_report_is_va
         return False if k <= TASK_START_S else None if k <= TASK_START_S + 15 else True
     data, att, row = sensor_run(env, tmp_path, valid, err_deg=160.0)
     assert att["sensor"]["at_start"] is False and att["sensor"]["valid"] == att["sensor"]["n"] > 0
-    assert (row["label"], row["text"]) == (judge.HOLD, "과업을 시작할 때 별 추적기가 유효한 자세를 보고하지 않았다")
+    assert (row["label"], row["text"]) == (judge.HOLD, "The star tracker did not report a valid attitude when the task started")
     assert data["manifest"]["notes"] == [run.NOTE_SENSOR_START]
 
 
@@ -1281,7 +1281,7 @@ def test_a_tracker_command_that_did_not_arrive_explains_the_silence_and_the_miss
     lose(env, [1])
     data, att, row = sensor_run(env, tmp_path, None, err_deg=160.0)
     assert att["sensor"]["at_start"] is None and att["sensor"]["lost"] == [1] and att["unsent"] == []
-    assert row["label"] == mission.UNMET and row["text"].startswith("자세오차가 허용 기준 5.0°를")
+    assert row["label"] == mission.UNMET and row["text"].startswith("Attitude error exceeded the requirement 5.0°")
     assert data["manifest"]["notes"] == [run.NOTE_TASK_LOST.format(which="#1"), run.NOTE_SENSOR_SILENT]
     first = data["record"]["chains"][0]
     assert first.sat_rx is None and first.rf is not None, "지상국 RF 송신까지만 관측됐다"
@@ -1300,7 +1300,7 @@ def test_a_tracker_that_reported_was_on_even_if_its_command_was_not_seen_arrivin
     lose(env, [1])
     data, att, row = sensor_run(env, tmp_path, lambda k: False, err_deg=160.0)
     assert att["sensor"]["at_start"] is False and att["sensor"]["lost"] == []
-    assert (row["label"], row["text"]) == (judge.HOLD, "과업을 시작할 때 별 추적기가 유효한 자세를 보고하지 않았다")
+    assert (row["label"], row["text"]) == (judge.HOLD, "The star tracker did not report a valid attitude when the task started")
 
 
 def test_a_command_the_satellite_confirmed_is_not_lost_without_a_capture_record(env, tmp_path):
@@ -1321,7 +1321,7 @@ def test_a_command_the_satellite_confirmed_is_not_lost_without_a_capture_record(
     assert data["record"]["mission"]["attitude"]["sensor"]["lost"] == []
     row = data["verdicts"]["analyst"]["mission"][0]
     assert (row["label"], row["text"]) == (
-        judge.HOLD, "과업을 시작할 때의 별 추적기 보고가 없어 자세 제어가 시작됐는지 확인할 수 없다")
+        judge.HOLD, "There is no star tracker report from when the task started, so it cannot be confirmed that attitude control started")
     assert data["manifest"]["notes"] == [run.NOTE_SENSOR_SILENT]
 
 
@@ -1338,7 +1338,7 @@ def test_a_lost_tracker_command_shows_the_impact_against_a_baseline_that_met_the
     row = data["verdicts"]["analyst"]["mission"][0]
     assert (row["label"], row["changed_from"]) == (judge.IMPACT, judge.HOLD)
     assert data["record"]["mission"]["attitude"]["sensor"]["lost"] == [1]
-    assert data["verdicts"]["analyst"]["commands"][0]["text"] == "명령이 위성에 도달하지 않았다", "원인은 명령 판정에 있다"
+    assert data["verdicts"]["analyst"]["commands"][0]["text"] == "The command did not reach the satellite", "원인은 명령 판정에 있다"
 
 
 def test_sensor_validity_is_not_read_when_the_task_never_started(env, tmp_path):
@@ -1350,7 +1350,7 @@ def test_sensor_validity_is_not_read_when_the_task_never_started(env, tmp_path):
     att = data["record"]["mission"]["attitude"]
     assert "sensor" not in att and att["unsent"] == [2]
     assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED.format(n=2, why=REFUSED)]
-    assert data["verdicts"]["analyst"]["mission"][0]["text"] == "자세 과업 명령을 위성으로 송신하지 못했다"
+    assert data["verdicts"]["analyst"]["mission"][0]["text"] == "The attitude task commands could not be sent to the satellite"
 
 
 def test_tests_without_a_sensor_keep_the_attitude_record_shape(env, tmp_path):
@@ -1369,7 +1369,7 @@ def test_a_command_cosmos_never_sent_holds_the_command_verdict(env_with_baseline
     assert [c.send_failed for c in data["record"]["chains"]] == [False, True, False]
     for view in ("operator", "analyst"):
         v = data["verdicts"][view]["commands"][1]
-        assert (v["label"], v["text"]) == (judge.HOLD, "운용자 명령은 관측됐지만 COSMOS가 이 명령을 송신한 기록이 없다"), view
+        assert (v["label"], v["text"]) == (judge.HOLD, "The operator command was observed, but there is no record of COSMOS sending this command"), view
     assert data["verdicts"]["analyst"]["commands"][0]["label"] != judge.HOLD, "다른 명령의 판정은 그대로다"
     assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED.format(n=2, why=REFUSED)]
     assert not [m for m in env.box.marks if "send_failed" in m], "실행기의 응답은 진행 표시에 적지 않는다: 콘솔도 관측 기록으로 정한다"
@@ -1378,7 +1378,7 @@ def test_a_command_cosmos_never_sent_holds_the_command_verdict(env_with_baseline
 def test_the_verdict_follows_the_capture_when_the_runner_reply_and_the_capture_disagree(env_with_baseline):
     # 판정의 근거는 지상 관측이다. 실행기가 받은 응답은 근거 묶음의 기록 문장으로만 남는다
     env = env_with_baseline
-    env.box.send_reply = lambda command: ((1, "응답이 없다\n") if command == env.box.td.schedule[1].command
+    env.box.send_reply = lambda command: ((1, "No reply\n") if command == env.box.td.schedule[1].command
                                           else (0, f"보냄 {command}\n"))
     inner = env.link_for
 
@@ -1392,9 +1392,9 @@ def test_the_verdict_follows_the_capture_when_the_runner_reply_and_the_capture_d
     data = bundle.read(go(env, "T-0117"))
     assert [c.send_failed for c in data["record"]["chains"]] == [False, False, True]
     second, third = data["verdicts"]["analyst"]["commands"][1:]
-    assert (second["label"], second["text"]) == (judge.IMPACT, "명령이 지상국 RF에 도달하지 못했다")
-    assert (third["label"], third["text"]) == (judge.HOLD, "운용자 명령은 관측됐지만 COSMOS가 이 명령을 송신한 기록이 없다")
-    assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED_BUT_SEEN.format(n=2, why="응답이 없다"),
+    assert (second["label"], second["text"]) == (judge.IMPACT, "The command did not reach the ground station RF")
+    assert (third["label"], third["text"]) == (judge.HOLD, "The operator command was observed, but there is no record of COSMOS sending this command")
+    assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED_BUT_SEEN.format(n=2, why="No reply"),
                                          run.NOTE_NOT_EMITTED.format(n=3)]
 
 
@@ -1407,7 +1407,7 @@ def test_the_comparison_bundle_names_the_baseline_bundle_it_was_judged_against(e
 
 # ---------------------------------------------------------------- NOS3 시각이 벽시계에서 벗어난 시험
 
-SLIPPED = "시험 중 NOS3 시각이 벽시계보다 최대 40.0초 뒤처졌다(허용 기준 2초)"
+SLIPPED = "During the test, the NOS3 clock was up to 40.0 s behind the wall clock (requirement 2 s)"
 
 
 def clock_calls(env, answer, takes=0.0):
@@ -1429,15 +1429,15 @@ def test_the_runner_waits_until_the_nos3_clock_can_be_measured_and_is_in_step(en
     env.nos3_clock = lambda: next(answers, 0.2)
     data = bundle.read(go(env, "T-0117"))
     assert "invalid" not in data["record"]
-    said = [n for n in data["manifest"]["notes"] if "NOS3 시각" in n]
-    assert len(said) == 1 and said[0].startswith("시험 중 NOS3 시각과 벽시계의 차는 최대 0.2초였다"), "유효한 시험의 근거로만 남는다"
+    said = [n for n in data["manifest"]["notes"] if "NOS3 clock" in n]
+    assert len(said) == 1 and said[0].startswith("During the test, the difference between the NOS3 clock and the wall clock was at most 0.2 s"), "유효한 시험의 근거로만 남는다"
     assert [c["label"] for c in data["verdicts"]["analyst"]["commands"]] != [judge.HOLD] * 3
 
 
 @pytest.mark.parametrize("answer,words", [
-    (-3.5, "NOS3 시각이 벽시계보다 3.5초 뒤처졌다. live_ot/nos3/nos3.sh sync 로 시각 차를 확인한다"),
-    (2.5, "NOS3 시각이 벽시계보다 2.5초 앞섰다. live_ot/nos3/nos3.sh sync 로 시각 차를 확인한다"),
-    (None, "NOS3 시각을 잴 수 없다. live_ot/nos3/nos3.sh sync 로 시각 차를 확인한다"),
+    (-3.5, "The NOS3 clock is 3.5 s behind the wall clock. Check the clock difference with live_ot/nos3/nos3.sh sync"),
+    (2.5, "The NOS3 clock is 2.5 s ahead of the wall clock. Check the clock difference with live_ot/nos3/nos3.sh sync"),
+    (None, "The NOS3 clock cannot be measured. Check the clock difference with live_ot/nos3/nos3.sh sync"),
 ])
 def test_the_runner_stops_before_the_condition_when_the_nos3_clock_stays_off(env_with_baseline, answer, words):
     env = env_with_baseline
@@ -1449,7 +1449,7 @@ def test_the_runner_stops_before_the_condition_when_the_nos3_clock_stays_off(env
     assert bundle.read_active(env.runtime) is None
 
 
-@pytest.mark.parametrize("after,why", [(-40.0, SLIPPED), (None, "NOS3 시각을 잴 수 없다")])
+@pytest.mark.parametrize("after,why", [(-40.0, SLIPPED), (None, "The NOS3 clock cannot be measured")])
 def test_a_nos3_clock_that_slipped_during_the_pass_holds_every_verdict(env, tmp_path, after, why):
     # 42와 비행 소프트웨어의 기록은 기동 때 잰 시각 차로 시뮬레이션 시각에 놓는다. 그 차가 달라졌으면 기록의 시각이 틀리다:
     # 뒤처진 42의 표본은 실제보다 이른 시각에 놓여, 늦게 끝난 선회가 평가 구간 전에 끝난 것으로 읽힌다
@@ -1484,7 +1484,7 @@ def test_a_nos3_clock_that_slipped_and_recovered_within_the_pass_still_holds_eve
     attitude_record(env)
     clock_calls(env, lambda k: -7.5 if k == 9 else 0.2)
     _folder, data = run_mission(env, tmp_path, "T-0116")
-    why = "시험 중 NOS3 시각이 벽시계보다 최대 7.5초 뒤처졌다(허용 기준 2초)"
+    why = "During the test, the NOS3 clock was up to 7.5 s behind the wall clock (requirement 2 s)"
     assert data["record"]["invalid"] == why and why in data["manifest"]["notes"]
     seen, p = data["record"]["nos3_clock"], data["manifest"]["pass"]
     assert (seen["worst_s"], seen["tol_s"], seen["unread"]) == (-7.5, 2.0, 0)
@@ -1502,8 +1502,8 @@ def test_a_run_in_step_records_the_largest_nos3_clock_difference_as_evidence(env
     seen = data["record"]["nos3_clock"]
     assert "invalid" not in data["record"] and n > 20
     assert (seen["tol_s"], seen["n"], seen["unread"], seen["worst_s"]) == (2.0, n, 0, -0.4)
-    said = [x for x in data["manifest"]["notes"] if "NOS3 시각" in x]
-    assert said == [f"시험 중 NOS3 시각과 벽시계의 차는 최대 0.4초였다(허용 기준 2초, 측정 {n}회)"]
+    said = [x for x in data["manifest"]["notes"] if "NOS3 clock" in x]
+    assert said == [f"During the test, the difference between the NOS3 clock and the wall clock was at most 0.4 s (requirement 2 s, {n} measurements)"]
     rows = (folder / "nos3_clock.csv").read_text(encoding="utf-8").splitlines()
     assert rows[0] == "sim_s,diff_s" and len(rows) == n + 1 and float(rows[1].split(",")[1]) == 0.3
     first, last = float(rows[1].split(",")[0]), float(rows[-1].split(",")[0])
@@ -1518,7 +1518,8 @@ def test_measurements_that_fail_in_the_middle_are_counted_but_do_not_hold_the_ve
     folder, data = run_mission(env, tmp_path, "T-0116")
     seen = data["record"]["nos3_clock"]
     assert "invalid" not in data["record"] and seen["unread"] == 2
-    assert (f"시험 중 NOS3 시각과 벽시계의 차는 최대 0.2초였다(허용 기준 2초, 측정 {seen['n']}회 가운데 2회는 재지 못했다)"
+    assert (f"During the test, the difference between the NOS3 clock and the wall clock was at most 0.2 s "
+            f"(requirement 2 s, {seen['n']} measurements, 2 of which could not be measured)"
             in data["manifest"]["notes"])
     assert [r for r in (folder / "nos3_clock.csv").read_text(encoding="utf-8").splitlines() if r.endswith(",")], \
         "재지 못한 때도 원본 기록에 남는다"
@@ -1538,7 +1539,7 @@ def test_the_nos3_clock_tolerance_is_read_from_the_test_definition(env, tmp_path
     env.box.td = td
     clock_calls(env, lambda k: 0.1 if k == 1 else 1.0)
     data = bundle.read(run.run_test(env, td, text))
-    assert data["record"]["invalid"] == "시험 중 NOS3 시각이 벽시계보다 최대 1.0초 앞섰다(허용 기준 0.5초)"
+    assert data["record"]["invalid"] == "During the test, the NOS3 clock was up to 1.0 s ahead of the wall clock (requirement 0.5 s)"
     assert data["record"]["nos3_clock"]["tol_s"] == 0.5
 
 
@@ -1549,7 +1550,7 @@ def test_the_nos3_clock_check_before_the_pass_uses_the_same_tolerance(env, tmp_p
     td = testdef.load(path)
     env.box.td = td
     env.nos3_clock = lambda: 1.0
-    with pytest.raises(run.RunError, match="NOS3 시각이 벽시계보다 1.0초 앞섰다"):
+    with pytest.raises(run.RunError, match="The NOS3 clock is 1.0 s ahead of the wall clock"):
         run.run_test(env, td, text)
     assert bias_calls(env) == [] and send_calls(env) == []
 

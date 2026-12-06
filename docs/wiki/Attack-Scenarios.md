@@ -1,53 +1,53 @@
-# 공격 시나리오
+# Attack scenarios
 
-[위키](Home.md) > 공격 시나리오
+[Wiki](Home.md) > Attack scenarios
 
-이 테스트베드의 공격 시나리오를 전술별로 정리한다. 정찰부터 시작해 열 순서대로 진행한다. 시나리오는 공격이 성립한 상태에서 수행하며, 풀이의 마지막 단계는 운용에서 관측되는 값이다.
+This page arranges the attack scenarios of this testbed by tactic. Start from Reconnaissance and go through the columns in order. Scenarios are carried out with the attack already established, and the last step of each walkthrough is a value observed in operations.
 
-| 정찰 | 자원 개발 | 초기 접근 | 실행 | 방어 회피 | 영향 |
+| Reconnaissance | Resource development | Initial access | Execution | Defense evasion | Impact |
 | --- | --- | --- | --- | --- | --- |
-| [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md) | [ADCS 후보 준비](ADCS-Candidate-Preparation.md) | [계획에 없는 명령 송신](Unplanned-Commanding.md) | [자세 스푸핑](Attitude-Spoofing.md) | [텔레메트리 송신 중단](Telemetry-Output-Stop.md) | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) |
-| [소스 설계 분석](Source-Design-Analysis.md) | [텔레메트리 후보 준비](Telemetry-Candidate-Preparation.md) | [소프트웨어 공급망](Software-Supply-Chain.md) | [텔레메트리 플러딩](Telemetry-Flooding.md) | | [데이터 조작](Data-Manipulation.md) |
-| [데이터 버스 분석](Data-Bus-Analysis.md) | | | [악성 코드](Malicious-Code.md) | | [자원 경합](Resource-Contention.md) |
-| [명령 정보 수집](Commanding-Details.md) | | | [PNT 지오펜싱](PNT-Geofencing.md) | | |
+| [Command and telemetry eavesdropping](Command-Telemetry-Eavesdropping.md) | [ADCS module preparation](ADCS-Candidate-Preparation.md) | [Unplanned commanding](Unplanned-Commanding.md) | [Attitude spoofing](Attitude-Spoofing.md) | [Telemetry output stop](Telemetry-Output-Stop.md) | [Pre-pass pointing setting change](Pointing-Setting-Change.md) |
+| [Source design analysis](Source-Design-Analysis.md) | [Telemetry module preparation](Telemetry-Candidate-Preparation.md) | [Software supply chain](Software-Supply-Chain.md) | [Telemetry flooding](Telemetry-Flooding.md) | | [Data manipulation](Data-Manipulation.md) |
+| [Software bus analysis](Data-Bus-Analysis.md) | | | [Malicious code](Malicious-Code.md) | | [Resource contention](Resource-Contention.md) |
+| [Commanding details](Commanding-Details.md) | | | [PNT geofencing](PNT-Geofencing.md) | | |
 
-- 열 = SPARTA 전술. 같은 행의 시나리오가 한 실행에서 이어진다는 뜻은 아니다.
-- 비행 소프트웨어 시나리오 12개는 시나리오 1(자세 제어)과 시나리오 2(데이터 전달)로 수행했다. 시나리오마다 이어지는 순서는 [시나리오별 Attack Flow](Attack-Flow.md)에 있다.
-- 시나리오 문서는 한 줄 요약, 경로, 설명, 자원, 풀이 순서로 구성한다. 운용 관측과 측정 결과는 [영향성 평가](Impact-Assessment.md)에서 따로 다룬다.
+- Columns = SPARTA tactics. Scenarios in the same row do not follow one another in one run.
+- The 12 flight software scenarios were carried out as scenario 1 (attitude control) and scenario 2 (data delivery). The order within each scenario is in [Attack flow by scenario](Attack-Flow.md).
+- Each scenario page has, in order, a one-line summary, path, description, resources and walkthrough. Operational observations and measured results are covered separately in [Impact assessment](Impact-Assessment.md).
 
-## 수행 환경
+## Environments
 
-| 수행 환경 | 수행 방법 | 시나리오 |
+| Environment | How it is carried out | Scenarios |
 | --- | --- | --- |
-| 운용 경로 | 이 저장소의 실행 환경에서 교신 한 번의 진행 중에 수행한다. 수행 위치는 위성 임무관제(MCS)와 비행역학(FDS)의 셸, 관측점의 패킷 기록이다 | 명령·텔레메트리 도청, 계획에 없는 명령 송신, 텔레메트리 송신 중단, 교신 전 지향 설정 변경 |
-| 비행 소프트웨어 | `research` 브랜치의 NOS3 부분 통합 시험에서 수행한 측정 기록이다 | 나머지 12개 |
+| Operations path | Carried out during one pass in the run environment of this repository. The positions used are the shells of satellite mission control (MCS) and flight dynamics (FDS) and the packet records at the observation points | Command and telemetry eavesdropping, Unplanned commanding, Telemetry output stop, Pre-pass pointing setting change |
+| Flight software | Measured records from the NOS3 partial integration tests on the `research` branch | The remaining 12 |
 
-- 운용 경로 시나리오는 정상 운용에 허용된 연결만 사용한다. 망 트윈의 방화벽 정책을 변경하지 않고 수행한다.
-- 비행 소프트웨어 시나리오는 개발·탑재 권한을 보유했다는 전제에서 변경 코드의 영향을 측정한다. 환경은 [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)에 있다.
+- Operations path scenarios use only connections allowed in normal operations. They are carried out without changing the network twin's firewall policy.
+- Flight software scenarios measure the effect of modified code on the premise that development and loading rights are held. The environment is described in [System architecture](System-Architecture.md#flight-software-test-environment).
 
-## 침해 가정
+## Compromise assumptions
 
-시나리오는 공격자가 한 영역을 이미 확보했다는 전제에서 시작한다. 전제는 네 가지이며, 콘솔의 셸 탭에서 가정을 선택하면 그 영역의 자리와 시나리오가 표시된다.
+Scenarios start from the premise that the attacker already holds one area. There are four premises; selecting an assumption in the console's Shell tab shows the seats and scenarios of that area.
 
-| 침해 가정 | 전제 | 시나리오 | 식별 |
+| Compromise assumption | Premise | Scenarios | Identification |
 | --- | --- | --- | --- |
-| DT&E 침해(개발기관) | 개발·릴리스 작업 공간의 권한을 보유했다 | 소스 설계 분석, 데이터 버스 분석, 명령 정보 수집, ADCS 후보 준비, 텔레메트리 후보 준비, 소프트웨어 공급망 | 대조 지점 A |
-| OT&E 침해(제조·시험기관) | 제조·시험기관의 업무 서버나 시험 DMZ 중계를 확보했다 | 문서화한 시나리오 없음 | 대조 지점 A(AIT 시험 입력) |
-| 임무 운용 침해(운용기관·지상국) | 임무 운용의 운용 자리를 확보했다 | 명령·텔레메트리 도청, 계획에 없는 명령 송신, 텔레메트리 송신 중단, 교신 전 지향 설정 변경 | 대조 지점 B, 영향 판정 |
-| 위성 침해(탑재 소프트웨어) | 승인본과 다른 모듈이 비행 소프트웨어에 탑재됐다 | 악성 코드, PNT 지오펜싱, 자세 스푸핑, 텔레메트리 플러딩, 데이터 조작, 자원 경합 | 대조 지점 A(탑재 전), 임무 영향 평가 |
+| DT&E compromise (development organisation) | Holds rights in the development and release workspace | Source design analysis, Software bus analysis, Commanding details, ADCS module preparation, Telemetry module preparation, Software supply chain | Check point A |
+| OT&E compromise (manufacturing and test organisation) | Holds a business server of the manufacturing and test (AIT) organisation or the test DMZ relay | No documented scenario | Check point A (AIT test input) |
+| Mission operations compromise (operations organisation and ground station) | Holds an operations seat in mission operations | Command and telemetry eavesdropping, Unplanned commanding, Telemetry output stop, Pre-pass pointing setting change | Check point B, impact verdict |
+| Satellite compromise (on-board software) | A module that differs from the approved baseline has been loaded into the flight software | Malicious code, PNT geofencing, Attitude spoofing, Telemetry flooding, Data manipulation, Resource contention | Check point A (before loading), mission impact assessment |
 
-- 전제를 확보하는 과정은 시나리오에 포함하지 않는다.
-- 각 영역에서 출발하는 연결 가운데 망 정책이 차단하는 것은 [보안 통제와 한계](Controls-and-Limits.md)에 있다.
+- How the premise is obtained is not part of the scenarios.
+- The connections from each area that the network policy blocks are listed in [Controls and limits](Controls-and-Limits.md).
 
-## 범위
+## Scope
 
-모든 시나리오는 이 테스트베드의 망 트윈과 시뮬레이션 위성(NOS3·cFS·42)만 대상으로 한다. 실제 위성·지상국·기관 망에는 적용하지 않는다. 시나리오는 보안 통제의 차단 여부를 다루지 않는다. 망 트윈의 방화벽 정책은 [보안 통제와 한계](Controls-and-Limits.md)에 참고 자료로 둔다.
+All scenarios target only the network twin and the simulated satellite (NOS3 · cFS · 42) of this testbed. They are not applied to real satellites, ground stations or organisation networks. The scenarios do not deal with whether security controls block them. The network twin's firewall policy is kept in [Controls and limits](Controls-and-Limits.md) as reference material.
 
-## 관련 문서
+## Related pages
 
-- [기본 운용](Basic-Operations.md): 운용 단계와 콘솔의 관측 위치
-- [시스템 구조](System-Architecture.md): 명령·텔레메트리 경로와 관측점, 비행 소프트웨어 시험 환경
-- [영향성 평가](Impact-Assessment.md): 시나리오별 운용 관측, 임무 성능과 운용 요구조건, 측정 기록
-- [IV&V 관점](IVV-View.md): 운용 관측과 근거의 출처, 대조 지점 A·B
-- [SPARTA·ATT&CK 대응](Technique-Mapping.md): 시나리오의 기법 대응과 기법별 색인
-- [코드 변경·검증](Code-Changes.md): 비행 소프트웨어 시나리오의 변경 범위와 검증 구조
+- [Basic operations](Basic-Operations.md): operations steps and where to observe them in the console
+- [System architecture](System-Architecture.md): command and telemetry paths, observation points, flight software test environment
+- [Impact assessment](Impact-Assessment.md): operational observations by scenario, mission performance and operational requirements, measured records
+- [IV&V view](IVV-View.md): operational observations and the sources of evidence, check points A and B
+- [SPARTA and ATT&CK mapping](Technique-Mapping.md): technique mapping of the scenarios and index by technique
+- [Code changes](Code-Changes.md): scope of the changes and verification structure of the flight software scenarios

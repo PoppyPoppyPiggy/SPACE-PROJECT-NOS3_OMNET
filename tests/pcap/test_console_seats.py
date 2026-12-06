@@ -36,5 +36,5 @@ def test_operator_buttons_resolve_to_node_commands_and_drop_missing_ones():
     banner = [{"cmd": "python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'", "why": "", "kind": "tool"}]
     v = seats.seat_view("jn-mcs", seat, [], {}, {}, set(), banner, [])
     buttons = v["steps"][1]["buttons"]
-    assert buttons == [{"label": "NOOP 명령 송신", "cmd": banner[0]["cmd"]}]     # 텔레메트리 송신 켜기 줄은 없어서 빠진다
+    assert buttons == [{"label": "Send NOOP command", "cmd": banner[0]["cmd"]}]     # 텔레메트리 송신 켜기 줄은 없어서 빠진다
     assert v["steps"][0]["action"] == "read_settings"

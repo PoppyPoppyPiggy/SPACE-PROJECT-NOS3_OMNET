@@ -42,40 +42,41 @@ DEFAULT_TM_ENABLE_EL = 8.0
 CLEAR_TRIES = 3
 PAD_S = 60
 DEFAULT_LIVE = REPO / "live_ot"
-CLEAR_FAILED_TEXT = "지향 방위 오차를 되돌리지 못했다: 비행역학(FDS) 셸에서 bias 0을 직접 입력한다"
-NOTE_EVENTS_UNREAD = "탑재 처리 기록을 읽지 못했다: 처리 지연 대신 왕복시간으로 판정한다"
-NOTE_ORBIT_MOVED = "시험 중에 궤도 시각이 다시 바뀌었다"
-NOTE_SCENARIO_UNREAD = "시나리오 파일을 다시 읽지 못해 교신 구간이 유지됐는지 확인할 수 없다"
+CLEAR_FAILED_TEXT = "Could not restore the pointing azimuth error: enter bias 0 directly in the flight dynamics (FDS) shell"
+NOTE_EVENTS_UNREAD = "Could not read the on-board processing records: judged by round-trip time instead of processing delay"
+NOTE_ORBIT_MOVED = "The orbit time changed again during the test"
+NOTE_SCENARIO_UNREAD = "Could not read the scenario file again, so it cannot be confirmed that the pass was kept"
 ATTITUDE_WAIT_S = 120              # 42는 자세 기록을 4 KiB씩 모아 쓴다: 마지막 줄이 최대 80초쯤 늦게 파일에 보인다
 ATTITUDE_POLL_S = 5
-NOTE_ATTITUDE_UNREAD = "42의 자세 기록을 읽지 못했다: 자세오차를 판정하지 않는다"
-NOTE_ATTITUDE_SHORT = "42의 자세 기록이 평가 구간의 일부에만 있다"
-NOTE_ATTITUDE_NONE = "42의 자세 기록에 평가 구간의 표본이 없다"
-NOTE_ATTITUDE_JOINED = "42의 시각 기록이 자세 기록보다 늦게 쓰여, 표본 {n}개의 시각은 기록 간격으로 이어 붙였다"
-NOTE_FILE_SIZE = "수신한 CFDP 메타데이터의 파일 크기({seen}바이트)가 시험 정의({want}바이트)와 다르다"
-NOTE_SEND_FAILED = "명령 #{n}의 송신 요청이 실패했다: {why}"
-NOTE_SEND_FAILED_BUT_SEEN = "명령 #{n}의 송신 요청은 실패로 끝났지만 COSMOS 송신이나 그 뒤 단계의 기록이 있다: {why}"
-NOTE_NOT_EMITTED = "명령 #{n}의 송신 요청은 수락됐지만 COSMOS가 이 명령을 송신한 기록이 없다"
-NOTE_SENSOR = "별 추적기가 과업 구간의 보고 {n}개 가운데 {bad}개에서 유효하지 않다고 보고했다"
-NOTE_SENSOR_SILENT = "과업을 시작할 때의 별 추적기 보고가 없어 그때의 유효 여부를 확인하지 못했다"
-NOTE_SENSOR_START = "과업을 시작할 때 별 추적기가 유효하지 않다고 보고했다"
-NOTE_TASK_LOST = "자세 과업을 시작하는 명령 가운데 위성에 도달하지 않은 명령이 있다: {which}"
-RELAY_HINT = "live_ot/nos3/nos3.sh relay 로 COSMOS 명령 중계를 다시 시작한다"
+NOTE_ATTITUDE_UNREAD = "Could not read the attitude record of 42: attitude error is not judged"
+NOTE_ATTITUDE_SHORT = "The attitude record of 42 covers only part of the evaluation window"
+NOTE_ATTITUDE_NONE = "The attitude record of 42 has no samples in the evaluation window"
+NOTE_ATTITUDE_JOINED = "The time record of 42 was written later than the attitude record; the times of {n} samples were joined at the record interval"
+NOTE_FILE_SIZE = "The file size in the received CFDP metadata ({seen} bytes) differs from the test definition ({want} bytes)"
+NOTE_SEND_FAILED = "The send request for command #{n} failed: {why}"
+NOTE_SEND_FAILED_BUT_SEEN = "The send request for command #{n} ended in failure, but there are records of the COSMOS send or of later steps: {why}"
+NOTE_NOT_EMITTED = "The send request for command #{n} was accepted, but there is no record of COSMOS sending this command"
+NOTE_SENSOR = "The star tracker reported invalid in {bad} of {n} reports in the task window"
+NOTE_SENSOR_SILENT = "There is no star tracker report from when the task started, so its validity at that time could not be confirmed"
+NOTE_SENSOR_START = "The star tracker reported invalid when the task started"
+NOTE_TASK_LOST = "Some of the commands that start the attitude task did not reach the satellite: {which}"
+RELAY_HINT = "Restart the COSMOS command relay with live_ot/nos3/nos3.sh relay"
 GPS_CONTAINER = "sc01_gps"         # 42의 값을 NOS3 시각과 함께 기록하는 모의기. nos3.sh sync가 시각 차를 재는 기록이다
 GPS_WINDOW_S = 6                   # 시각 차를 잴 때 읽는 기록의 길이(nos3.sh sync와 같다)
 CLOCK_POLL_S = 10                  # 교신 시작부터 기록을 모을 때까지 NOS3 시각 차를 이 간격으로 다시 잰다
 CLOCK_GUARD_S = 5                  # 예정된 명령이 이 안으로 다가오면 재지 않는다(재는 일이 명령을 늦추지 않게)
-NOS3_CLOCK_SLIPPED = "NOS3 시각이 벽시계보다 {s:.1f}초 {way}"
-NOS3_CLOCK_OFF = "시험 중 NOS3 시각이 벽시계보다 최대 {s:.1f}초 {way}(허용 기준 {tol:g}초)"
-NOS3_CLOCK_UNREAD = "NOS3 시각을 잴 수 없다"
-NOTE_CLOCK_OK = "시험 중 NOS3 시각과 벽시계의 차는 최대 {s:.1f}초였다(허용 기준 {tol:g}초, 측정 {n}회{unread})"
-NOTE_CLOCK_UNREAD = " 가운데 {k}회는 재지 못했다"
-NOS3_CLOCK_HINT = "live_ot/nos3/nos3.sh sync 로 시각 차를 확인한다"
+NOS3_CLOCK_SLIPPED = "The NOS3 clock is {s:.1f} s {way} the wall clock"
+NOS3_CLOCK_OFF = "During the test, the NOS3 clock was up to {s:.1f} s {way} the wall clock (requirement {tol:g} s)"
+NOS3_CLOCK_UNREAD = "The NOS3 clock cannot be measured"
+NOTE_CLOCK_OK = ("During the test, the difference between the NOS3 clock and the wall clock was at most {s:.1f} s "
+                 "(requirement {tol:g} s, {n} measurements{unread})")
+NOTE_CLOCK_UNREAD = ", {k} of which could not be measured"
+NOS3_CLOCK_HINT = "Check the clock difference with live_ot/nos3/nos3.sh sync"
 STALL_S = 10                       # 관측점 수집 파일이 이보다 오래 그대로면 시뮬레이션이 멈춘 것이다(기록 사이는 2초를 넘지 않는다)
 _LIMIT_UNITS = {"ms": 0.001, "s": 1.0, "min": 60.0, "h": 3600.0, "d": 86400.0}
-USAGE = "사용법: python3 ivv/run.py <시험 번호> [--live <실행 폴더>]"
+USAGE = "Usage: python3 ivv/run.py <test number> [--live <run folder>]"
 _state = {"cleaning": False, "signaled": False, "clear_failed": False, "claimed": False}
-_UNREAD_BOX = {"label": judge.UNKNOWN, "rows": [], "note": "아직 읽지 않았다"}
+_UNREAD_BOX = {"label": judge.UNKNOWN, "rows": [], "note": "Not read yet"}
 
 
 class RunError(Exception):
@@ -137,7 +138,7 @@ def _claim(runtime: Path, marker: dict) -> None:
         try:
             os.link(tmp, path)
         except FileExistsError:
-            raise RunError("다른 판정 시험이 실행 중이다") from None
+            raise RunError("Another judgment test is running") from None
     finally:
         try:
             os.unlink(tmp)
@@ -149,32 +150,32 @@ def _preflight(env: Env, td: testdef.TestDef) -> tuple[dict, Path | None]:
     rc, out = env.run(["pgrep", "-af", "opp_run.*live_ot"])
     # 시간 초과 문구는 명령을 되풀이하므로, 반환 코드 0과 pgrep 자신이 아닌 opp_run 줄이 함께 있어야 한다
     if rc != 0 or not any("opp_run" in ln and "pgrep" not in ln for ln in out.splitlines()):
-        raise RunError("시뮬레이션이 실행 중이 아니다")
+        raise RunError("The simulation is not running")
     if not env.follow_ok():
-        raise RunError("NOS3 따라가기가 실행 중이 아니다")
+        raise RunError("NOS3 follow is not running")
     status, marker = bundle.marker_status(env.runtime)
     if status == "stale":
         raise RunError(bundle.stale_text(marker))
     if status == "live":
-        raise RunError("다른 판정 시험이 실행 중이다")
+        raise RunError("Another judgment test is running")
     base = None
     if td.baseline:
         base = bundle.latest(env.results, td.baseline, testdef.schedule_key(td))
         if base is None:
-            raise RunError(f"기준 시험 {td.baseline}의 근거 묶음이 없다")
+            raise RunError(f"There is no evidence bundle for baseline test {td.baseline}")
     sc = _read_json(env.runtime / "scenario.json")
     if sc is None:
-        raise RunError("시나리오 파일을 읽을 수 없다")
+        raise RunError("Cannot read the scenario file")
     if "clock0_unix" not in sc:
-        raise RunError("현재 모델은 실행 중 궤도 시각 변경을 지원하지 않는다")
+        raise RunError("The current model does not support changing the orbit time during a run")
     refused = equip.relay_refuses(env.run, [p.command for p in td.schedule])
     if refused is None:
-        raise RunError(f"실행 중인 COSMOS 명령 중계의 허용 목록을 읽지 못했다. {RELAY_HINT}")
+        raise RunError(f"Could not read the allow list of the running COSMOS command relay. {RELAY_HINT}")
     if refused:
         which = ", ".join(f"#{i}" for i in refused)
-        raise RunError(f"실행 중인 COSMOS 명령 중계가 이 시험의 명령 {len(refused)}개를 수락하지 않는다({which}). {RELAY_HINT}")
+        raise RunError(f"The running COSMOS command relay does not accept {len(refused)} {'command' if len(refused) == 1 else 'commands'} of this test ({which}). {RELAY_HINT}")
     if not equip.relay_running(env.run):                 # 사본만 바뀌고 중계가 뜨지 못했으면 명령이 하나도 나가지 않는다
-        raise RunError(f"COSMOS 컨테이너에서 명령 중계 프로세스를 찾지 못했다. {RELAY_HINT}")
+        raise RunError(f"No command relay process found in the COSMOS container. {RELAY_HINT}")
     return sc, base
 
 
@@ -183,23 +184,23 @@ def _fits(env: Env, td: testdef.TestDef, geom: dict, epoch: float, clock0: float
     if env.sim_limit is not None:
         now_sim = started - clock0
         if now_sim >= env.sim_limit:
-            raise RunError(f"시뮬레이션이 시간 한도({env.sim_limit:.0f}초)에 도달했다. 시뮬레이션을 다시 시작한다")
+            raise RunError(f"The simulation reached its time limit ({env.sim_limit:.0f} s). Restart the simulation")
         end_sim = epoch + geom["los_tt"] + SETTLE_S + td.criteria.deadline_s - clock0
         if end_sim > env.sim_limit:
-            raise RunError(f"시뮬레이션 시간 한도({env.sim_limit:.0f}초)까지 {env.sim_limit - now_sim:.0f}초 남았고 "
-                           f"이 시험은 {end_sim - now_sim:.0f}초가 필요하다. 시뮬레이션을 다시 시작한다")
+            raise RunError(f"{env.sim_limit - now_sim:.0f} s remain until the simulation time limit ({env.sim_limit:.0f} s), "
+                           f"and this test needs {end_sim - now_sim:.0f} s. Restart the simulation")
     age = env.capture_age() if env.capture_age is not None else None
     if age is not None and age > STALL_S:                # 프로세스는 있지만 시뮬레이션 시각이 가지 않는다(일시 정지 따위)
-        raise RunError(f"관측점 수집 파일에 {age:.0f}초 동안 새 기록이 없다(실행 폴더 {env.run_dir.name}). "
-                       "시뮬레이션이 멈췄는지 확인한다")
+        raise RunError(f"No new record in the observation point capture files for {age:.0f} s (run folder {env.run_dir.name}). "
+                       "Check whether the simulation has stopped")
     a = td.mission.attitude if td.mission is not None else None
     if a is not None and (testdef.planned_time(a.start, geom["aos_tt"], geom["los_tt"])
                           >= testdef.planned_time(a.end, geom["aos_tt"], geom["los_tt"])):
-        raise RunError(f"자세 평가 구간의 시작({a.start})이 끝({a.end})보다 이르지 않다")
+        raise RunError(f"The start of the attitude evaluation window ({a.start}) is not earlier than its end ({a.end})")
 
 
 def _way(d: float) -> str:
-    return "뒤처졌다" if d < 0 else "앞섰다"
+    return "behind" if d < 0 else "ahead of"
 
 
 def _nos3_slip(env: Env, tol: float) -> str | None:
@@ -216,7 +217,7 @@ def _nos3_slip(env: Env, tol: float) -> str | None:
 def _not_synced(env: Env, epoch: float, tol: float) -> str | None:
     """NOS3가 이 시험의 궤도 시각으로 다시 떴고 그 시각이 벽시계와 맞으면 None, 아니면 기다리는 이유."""
     if not orbit.nos3_synced(_read_json(env.runtime / "nos3" / "time.json"), epoch):
-        return "NOS3가 새 궤도 시각에 동기화되지 않았다"
+        return "NOS3 is not synchronised to the new orbit time"
     slip = _nos3_slip(env, tol)
     return f"{slip}. {NOS3_CLOCK_HINT}" if slip else None
 
@@ -395,7 +396,7 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
             cond = {"kind": td.condition["kind"], "item": td.condition["item"], "value": value,
                     "applied_unix": None, "cleared_unix": None}
             if not equip.set_bias(env.run, value):
-                raise RunError("지향 방위 오차를 적용하지 못했다")
+                raise RunError("Could not apply the pointing azimuth error")
             cond["applied_unix"] = env.now()
 
         read_unix = env.now()
@@ -416,7 +417,7 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
             _sleep_until(env, epoch + testdef.planned_time(p.at, geom["aos_tt"], geom["los_tt"]), watching)
             ok, why = equip.send_command(env.run, env.gsw_ip, p.command)   # 실패해도 다음 명령으로 간다
             if not ok:
-                failed[p.index] = why or "응답이 없다"   # 판정에는 쓰지 않는다: 송신 여부는 관측 기록으로 정한다
+                failed[p.index] = why or "No reply"   # 판정에는 쓰지 않는다: 송신 여부는 관측 기록으로 정한다
         _sleep_until(env, epoch + geom["los_tt"] + SETTLE_S + td.criteria.deadline_s, watching)
 
         if watching:
@@ -426,8 +427,8 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
         end = getattr(link, "capture_end", None)       # 읽은 수집 파일들의 마지막 기록 시각. 기록이 없으면 0이다
         if end is not None and end < los:                # 수집이 교신 중에 끊겼다: 못 받은 것과 안 온 것을 가릴 수 없다
             if end <= 0:
-                raise RunError(f"관측점 수집 파일에 기록이 없다. 실행 폴더 {env.run_dir.name}의 수집 파일을 확인한다")
-            raise RunError(f"관측점 수집이 교신이 끝나기 {los - end:.0f}초 전에 끝났다. 시뮬레이션이 멈췄는지 확인한다")
+                raise RunError(f"No record in the observation point capture files. Check the capture files in run folder {env.run_dir.name}")
+            raise RunError(f"Observation point capture ended {los - end:.0f} s before the end of the pass. Check whether the simulation has stopped")
         cmds = link.command_chains()
         sensor = td.mission.attitude.sensor if td.mission is not None and td.mission.attitude is not None else None
         packets = {p.confirm.packet for p in td.schedule} | {td.criteria.tm_packet} | ({sensor.packet} if sensor else set())
@@ -482,7 +483,7 @@ def run_test(env: Env, td: testdef.TestDef, text: str) -> Path:
                 if _clear_bias(env):
                     uncleared = False
                     cond["cleared_unix"] = env.now()
-                    print(f"지향 방위 오차 {cond['value']:g}°: 적용 시각 {cond['applied_unix']}, 해제 시각 {cond['cleared_unix']}")
+                    print(f"Pointing azimuth error {cond['value']:g}°: applied at {cond['applied_unix']}, cleared at {cond['cleared_unix']}")
                 else:
                     print(CLEAR_FAILED_TEXT, file=sys.stderr)
                     print(CLEAR_FAILED_TEXT)
@@ -517,7 +518,7 @@ def _real_run(argv, timeout: float = DOCKER_TIMEOUT_S):
         p = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout,
                            start_new_session=True)       # 터미널의 Ctrl+C가 docker exec까지 닿지 않게
     except subprocess.TimeoutExpired:
-        return 124, "시간 초과: " + " ".join(map(str, argv[:4]))
+        return 124, "Timed out: " + " ".join(map(str, argv[:4]))
     except OSError as e:
         return 127, str(e)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
@@ -591,7 +592,7 @@ def build_env(live: Path = DEFAULT_LIVE) -> Env:
     try:
         run_dir = runs.resolve_run_dir(None, results / "LATEST")
     except SystemExit:
-        raise RunError(f"실행 폴더를 정할 수 없다: {results / 'LATEST'}를 확인한다") from None
+        raise RunError(f"Cannot determine the run folder: check {results / 'LATEST'}") from None
     ip = runs.bindings_ip(live / "simulations" / "generated" / "bindings.json")
     sot = runs.load_sot()
     flows = sot["flows"]
@@ -651,7 +652,7 @@ def _write_last(runtime: Path, test: str, finished: float, outcome: str, message
         bundle.write_last(runtime, {"test": test, "finished_unix": float(finished), "outcome": outcome,
                                     "message": message})
     except (OSError, TypeError, ValueError) as e:
-        print(f"마지막 시험 기록을 쓰지 못했다: {e}", file=sys.stderr)
+        print(f"Could not write the last test record: {e}", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -666,9 +667,9 @@ def main(argv: list[str] | None = None) -> int:
         td = testdef.load(path)
         text = path.read_text(encoding="utf-8")
     except (testdef.TestDefError, OSError) as e:
-        msg = f"시험 정의를 읽을 수 없다: {e}"
+        msg = f"Cannot read the test definition: {e}"
         print(msg, file=sys.stderr)
-        _write_last(runtime, test, time.time(), "refused", f"시작하지 않았다: {msg}")
+        _write_last(runtime, test, time.time(), "refused", f"Not started: {msg}")
         return 2
     sigs = [signal.SIGINT, signal.SIGTERM]
     if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:       # nohup으로 띄웠으면 그 뜻을 따른다
@@ -676,23 +677,23 @@ def main(argv: list[str] | None = None) -> int:
     old = {sig: signal.signal(sig, _on_signal) for sig in sigs}
     _state.update(cleaning=False, signaled=False, clear_failed=False, claimed=False)
     rc, env = 0, None
-    outcome, message = "failed", "종료 상태를 알 수 없다"
+    outcome, message = "failed", "Exit state unknown"
     try:
         env = build_env(live)
         folder = run_test(env, td, text)
         print(folder)
-        outcome, message = "ok", f"판정을 마치고 근거 묶음을 기록했다({Path(folder).parent.parent.name})"
+        outcome, message = "ok", f"Judged and recorded the evidence bundle ({Path(folder).parent.parent.name})"
     except RunError as e:
         print(str(e), file=sys.stderr)
         rc = 2
-        outcome, message = ("failed", f"중단됐다: {e}") if _state["claimed"] else ("refused", f"시작하지 않았다: {e}")
+        outcome, message = ("failed", f"Stopped: {e}") if _state["claimed"] else ("refused", f"Not started: {e}")
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else 1
-        outcome, message = "stopped", "중지 신호를 받아 종료했다"
+        outcome, message = "stopped", "Exited on a stop signal"
     except Exception as e:
         traceback.print_exc()
         rc = 1
-        outcome, message = "failed", f"예기치 않은 오류로 중단됐다({type(e).__name__}: {e})"
+        outcome, message = "failed", f"Stopped by an unexpected error ({type(e).__name__}: {e})"
     finally:
         _state["cleaning"] = True                        # 마지막 기록을 쓰는 동안 오는 신호는 끊지 않는다
         try:

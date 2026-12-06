@@ -1,4 +1,5 @@
-# PNT 지오펜싱
+# PNT geofencing
+*This page is available in Korean only.*
 
 *탑재 트리거가 NAV 위치로 계산한 지상국 앙각을 조건으로 부하를 시작한다.*
 
@@ -12,7 +13,7 @@ NAV 위치로 계산한 지상국 앙각이 8° 이상이면 탑재 부하를 �
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경
 - 대상 파일: `onboard_trigger_app.c`, `policy.h`, `onboard_trigger.cfg`
 - 입력: NOVATEL NAV 패킷
 - 증거: `evidence/telemetry/onboard_trigger.jsonl`(`research` 브랜치)
@@ -59,4 +60,4 @@ NAV 입력 → 앙각 계산 → 앙각 >= 8°
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#pnt-지오펜싱)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#pnt-geofencing)에 있다.

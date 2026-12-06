@@ -46,7 +46,7 @@ export const withToken = (path) => `${path}?token=${encodeURIComponent(TOKEN)}`;
 export const wsUrl = (path) => `ws://${location.host}${withToken(path)}`;
 
 export const pad2 = (n) => String(n).padStart(2, "0");
-export const fmtCount = (n) => n.toLocaleString("ko-KR");
+export const fmtCount = (n) => n.toLocaleString("en-US");
 
 export function fmtBytes(b) {
   if (b >= 1073741824) return `${(b / 1073741824).toFixed(2)} GB`;
@@ -71,15 +71,15 @@ export function savePref(key, value) {
 }
 
 // 클립보드에 복사하는 작은 버튼. 누르면 잠깐 "복사함"으로 바뀐다
-export function copyButton(text, label = "복사") {
-  const btn = el("button", { class: "copy", type: "button", title: "클립보드에 복사" }, label);
+export function copyButton(text, label = "Copy") {
+  const btn = el("button", { class: "copy", type: "button", title: "Copy to clipboard" }, label);
   btn.onclick = async (e) => {
     e.stopPropagation();
     try {
       await navigator.clipboard.writeText(text);
-      btn.textContent = "복사함";
+      btn.textContent = "Copied";
     } catch (_) {
-      btn.textContent = "복사 실패";   // 클립보드를 막아 둔 브라우저
+      btn.textContent = "Copy failed";   // 클립보드를 막아 둔 브라우저
     }
     setTimeout(() => (btn.textContent = label), 1400);
   };

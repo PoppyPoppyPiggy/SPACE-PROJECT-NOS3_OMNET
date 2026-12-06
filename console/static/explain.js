@@ -1,5 +1,6 @@
 // 쉬운 설명(sot/ot_target/explain.yaml → /api/model의 explain). Qtenv 툴팁과 같은 원천을 읽는다
 import { el } from "./dom.js";
+import { tr } from "./i18n.js";
 import { NOS3_APPS } from "./nos3_apps.js";                         // 콘솔 전용 사전(explain.yaml 밖). 서버 explain엔
 import { VIEWS, NOS3_COMMANDS, DB_VALUES } from "./plain_text.js";  // 이 키들이 없어 아래 EX 기본값이 남는다(setExplain은 top-level 병합)
 
@@ -48,7 +49,7 @@ export function telemetryPlain(name) {
   const keys = Object.keys(EX.nos3_apps).sort((a, b) => b.length - a.length);
   const key = keys.find((k) => packet.startsWith(k)) || keys.find((k) => target === k || target.startsWith(k));
   const app = key ? EX.nos3_apps[key] : null;
-  const kind = /DATA/.test(packet) ? "측정값" : /HK/.test(packet) ? "HK" : "";
+  const kind = /DATA/.test(packet) ? "data" : /HK/.test(packet) ? "HK" : "";
   return app ? { name: app.name, group: app.group, kind } : null;
 }
 
@@ -61,9 +62,13 @@ export function glossary() {
   return EX.glossary || [];
 }
 
-// 용어에 점선 밑줄과 풀이 말풍선. 용어집에 없으면 글자만
-export function term(word, label = word) {
-  const g = (EX.glossary || []).find((x) => String(x.term) === word || String(x.term).split(" / ").includes(word));
+// 용어에 점선 밑줄과 풀이 말풍선. 용어집에 없으면 글자만.
+// word = 용어집(explain.yaml)의 한국어 용어, label = 화면 글, en = 용어집이 영문일 때 찾을 용어(대소문자 무시)
+export function term(word, label = word, en = label) {
+  const parts = (x) => [String(x.term), ...String(x.term).split(" / ")];
+  const key = String(en).toLowerCase();
+  const list = EX.glossary || [];
+  const g = list.find((x) => parts(x).includes(word)) || list.find((x) => parts(x).some((p) => p.toLowerCase() === key));
   return g ? el("abbr", { class: "term", title: g.plain, tabindex: "0" }, label) : document.createTextNode(label);
 }
 
@@ -77,16 +82,17 @@ export function systemCard(node, zoneLevel, withExpect = false) {
   return el("section", { class: "sys-card" },
     el("div", { class: "sys-what" }, s.what),
     el("dl", {},
-      row("기능", s.does, "does"),
-      ...(lv ? [row("Purdue 수준", `${lv.name}: ${lv.about}`, "where")] : []),
-      ...(withExpect ? [row("정상 상태", s.normal, "normal"), row("이상 시 확인", s.watch, "watch")] : [])));
+      row("Function", s.does, "does"),
+      ...(lv ? [row("Purdue level", `${lv.name}: ${lv.about}`, "where")] : []),
+      ...(withExpect ? [row("Normal state", s.normal, "normal"), row("Check when abnormal", s.watch, "watch")] : [])));
 }
 
 // 용어집 서랍
 export function glossaryList(filter = "") {
   const q = filter.trim();
-  const items = glossary().filter((g) => !q || String(g.term).includes(q) || String(g.plain).includes(q));
-  if (!items.length) return [el("p", { class: "muted" }, "일치하는 용어가 없다.")];
+  const ql = q.toLowerCase();
+  const items = glossary().filter((g) => !q || String(g.term).toLowerCase().includes(ql) || String(g.plain).toLowerCase().includes(ql));
+  if (!items.length) return [el("p", { class: "muted" }, "No matching term.")];
   return items.map((g) => el("div", { class: "gl-item" }, el("dt", {}, g.term), el("dd", {}, g.plain)));
 }
 
@@ -129,7 +135,7 @@ export function spartaTech(id) {
   const sp = EX.sparta || {};
   const t = (sp.techniques || {})[id];
   if (!t) return null;
-  return { id, en: t.en, ko: t.ko, tactic: (sp.tactics || {})[id.split("-")[0]] || "" };
+  return { id, en: t.en, ko: t.ko, tactic: tr((sp.tactics || {})[id.split("-")[0]] || "") };
 }
 
 // 차단 흐름이 막는 SPARTA 기법들
@@ -148,6 +154,6 @@ export function spartaChip(id, withName = false) {
   // 하위 기법(IA-0001.02)의 SPARTA 주소는 점 대신 빗금이다(/technique/IA-0001/02/). 점 꼴은 오류 쪽을 연다(2026-11-25 확인)
   const url = String((EX.sparta || {}).url || "").replace("{id}", id.replace(".", "/"));
   return el("a", { class: "sparta-chip", href: url, target: "_blank", rel: "noopener noreferrer",
-    title: `SPARTA ${id} · ${t.tactic}\n${t.en}\n${t.ko}` },
-  el("span", { class: "sp-tac" }, t.tactic), el("b", {}, id), withName ? el("span", { class: "sp-name" }, t.ko) : "");
+    title: `SPARTA ${id} · ${t.tactic}\n${t.en}` },
+  el("span", { class: "sp-tac" }, t.tactic), el("b", {}, id), withName ? el("span", { class: "sp-name" }, t.en) : "");
 }

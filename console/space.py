@@ -113,7 +113,7 @@ def sky_path(azel: AzEl, sc: dict, t0: float, t1: float, step: float = SKY_STEP_
 
 def compass(az: float) -> str:
     """방위각 → 쉬운 방향 말(북, 북동, …)."""
-    names = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"]
+    names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
     return names[int(((az % 360) + 22.5) // 45) % 8]
 
 

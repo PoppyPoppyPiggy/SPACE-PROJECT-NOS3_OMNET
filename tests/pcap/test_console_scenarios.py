@@ -49,7 +49,7 @@ def test_measured_values_match_the_wiki_result_tables():
 def test_impact_sentences_use_numbers_from_the_tables():
     attitude, files = _blocks()[:2]
     table = (REPO / "docs" / "wiki" / "Data-Manipulation.md").read_text(encoding="utf-8")
-    assert "34.2초와 29.7초" in attitude and "| 34.2 / 29.7 |" in table
+    assert "34.2 s and 29.7 s" in attitude and "| 34.2 / 29.7 |" in table
     assert re.search(r"limit:\s*5,", attitude) and "5° 이하" in table
     attack = dict(_runs(files))["공격"]
-    assert f"평균 {sum(attack) / len(attack):.1f} %" in files, "문장의 평균은 두 회차 값의 평균이다"
+    assert f"{sum(attack) / len(attack):.1f} % on average" in files, "문장의 평균은 두 회차 값의 평균이다"

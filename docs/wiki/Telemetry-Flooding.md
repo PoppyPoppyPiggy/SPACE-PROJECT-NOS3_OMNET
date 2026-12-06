@@ -1,4 +1,5 @@
-# 텔레메트리 플러딩
+# Telemetry flooding
+*This page is available in Korean only.*
 
 *탑재 앱이 정상 형식의 HK 텔레메트리를 반복 송신해 같은 경로의 파일 데이터 수신량이 감소한다.*
 
@@ -24,7 +25,7 @@ NAV는 시험 입력이고 네트워크는 컨테이너 내부의 로컬 UDP다.
 | 수신 기록 | `udp-frames.jsonl`, `report_tm_file.py` |
 | 시험 파일 | NOS3 GNC/NAV DS 기록 119,054바이트 |
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경. 명령은 `research` 브랜치의 호스트 프로젝트 루트에서 실행한다
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경. 명령은 `research` 브랜치의 호스트 프로젝트 루트에서 실행한다
 - 전제: ATTACK·TRIGGER가 탑재된 상태에서 시작한다. 원시 파일과 기존 빌드가 준비돼 있어야 한다
 - SPARTA 기법: [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/) Flooding: Valid Commands
 - 증거(`research` 브랜치 `evidence/telemetry/`): `onboard_trigger.jsonl`(탑재 트리거), `attack_load_stats.jsonl`(부하 카운터), `tm_guard.jsonl`(TO 감시·제한), `driver.jsonl`(관측 구간), `summary.json`(결과), `execution.json`(실행 설정), `evidence/manifest.json`(원본 해시값)
@@ -160,4 +161,4 @@ TO는 MID `0x09F0`을 경로별로 감시한다. 대응 조건의 제한은 1초
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#텔레메트리-플러딩)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#telemetry-flooding)에 있다.

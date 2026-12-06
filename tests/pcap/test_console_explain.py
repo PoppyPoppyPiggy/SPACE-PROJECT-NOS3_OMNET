@@ -142,13 +142,15 @@ FLOW_CODE = re.compile(r"(?<![A-Za-z0-9])[FNOSC][0-9]{1,2}[a-e]?(?![A-Za-z0-9])"
 
 def test_impact_lines_name_roles_not_regions_or_codes():
     """영향 문구는 지역 이름(목록은 test_no_region_names.py) 대신 역할을 쓰고 흐름 번호를 내지 않는다.
-    역할 낱말은 화면의 다른 글(까닭·원칙·셸 자리)과 같게 쓴다: 제조기관(시험기관 아님), 업무망 PC(사무망 PC 아님).
+    역할 낱말은 화면의 다른 글(까닭·원칙·셸 자리)과 같게 쓴다: manufacturing and test organisation(test organisation만 쓰지 않음),
+    business network PC(office network PC 아님).
     수신 서버가 자리표시자인 두 경로(N15·N16)는 연결 여부만 확인한다고 밝힌다."""
     lines = {fid: e["impact"] for fid, e in EX["flows"].items() if "impact" in e}
     assert [fid for fid, t in lines.items() if REGIONS.search(t)] == []
     assert [fid for fid, t in lines.items() if FLOW_CODE.search(t)] == []
-    assert [fid for fid, t in lines.items() if "시험기관" in t or "사무망" in t] == []
-    assert [fid for fid in ("N15", "N16") if "연결 여부만" not in lines[fid]] == []
+    other_words = re.compile(r"(?<!manufacturing and )test organi[sz]ation|office network", re.I)
+    assert [fid for fid, t in lines.items() if other_words.search(t)] == []
+    assert [fid for fid in ("N15", "N16") if "checks only whether the connection is made" not in lines[fid]] == []
 
 
 def test_policy_section_principles_show_no_flow_codes():

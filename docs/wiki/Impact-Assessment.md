@@ -1,40 +1,40 @@
-# 영향성 평가
+# Impact assessment
 
-*공격 시나리오가 성립했을 때 임무 운용에 생기는 변화를 운용 관측과 임무 성능으로 평가한다.*
+*Assesses the changes in mission operations when an attack scenario succeeds, through operational observation and mission performance.*
 
-[위키](Home.md) > 영향성 평가
+[Wiki](Home.md) > Impact assessment
 
-[공격 시나리오](Attack-Scenarios.md)의 문서는 절차만 다룬다. 그 결과는 이 묶음에서 따로 평가한다. 평가 항목은 운용자가 확보하는 값의 변화(운용 관측)와, 임무 성능을 운용 요구조건과 대조한 결과다. 평가는 [시험 흐름](IVV-View.md#시험-흐름)을 따른다.
+The [Attack scenarios](Attack-Scenarios.md) pages cover only the procedures. Their results are assessed separately in this group. The assessment items are the change in the values the operator obtains (operational observation) and the result of comparing mission performance with the operational requirements. The assessment follows the [Test flow](IVV-View.md#test-flow).
 
-## 평가 항목
+## Assessment items
 
-| 항목 | 내용 | 문서 |
+| Item | Description | Page |
 | --- | --- | --- |
-| 운용 관측 | 교신 전 확인, 교신 중 명령과 위성 보고, 교신 후 판정에서 운용자가 확보하는 값의 변화 | [시나리오별 영향](Impact-By-Scenario.md) |
-| 임무 성능 | 자세오차와 파일 수신율을 운용 요구조건과 대조한 결과 | [임무 성능과 운용 요구조건](Basic-Operations.md#임무-성능과-운용-요구조건) |
-| 근거 | 값의 출처와 대조 지점 A·B, 판정 | [IV&V 관점](IVV-View.md) |
+| Operational observation | Change in the values the operator obtains in the pre-pass check, in commands and satellite reports during the pass, and in the post-pass verdict | [Impact by scenario](Impact-By-Scenario.md) |
+| Mission performance | Result of comparing attitude error and file reception with the operational requirements | [Mission performance and operational requirements](Basic-Operations.md#mission-performance-and-operational-requirements) |
+| Evidence | Sources of values, check points A and B, verdicts | [IV&V view](IVV-View.md) |
 
-## 운용 경로 시나리오의 관측
+## Observation of the operations-path scenarios
 
-운용 경로 시나리오가 운용(OT&E) 흐름에서 관측되는 방식이다. 운용 단계는 [기본 운용](Basic-Operations.md#운용-단계)에 있다.
+How the operations-path scenarios are observed in the operational (OT&E) flow. The operational stages are in [Basic operations](Basic-Operations.md#operations-steps).
 
-| 전술 | 시나리오 | 운용 관측(OT&E) |
+| Tactic | Scenario | Operational observation (OT&E) |
 | --- | --- | --- |
-| 정찰 | [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md) | 없음. 수집은 패킷을 송신하지 않으며 지상 관측과 위성 보고에 변화가 없다. |
-| 초기 접근 | [계획에 없는 명령 송신](Unplanned-Commanding.md) | 교신 중 NOS3 탭의 명령별 진행(지상 관측)과 대상 앱의 명령 카운터(위성 보고)로 관측된다. 형식과 경로가 운용자의 명령과 같아 명령 일정과 대조해야 식별된다. |
-| 방어 회피 | [텔레메트리 송신 중단](Telemetry-Output-Stop.md) | 교신 중 지상국 수신 프레임과 COSMOS 수신 텔레메트리가 증가하지 않는다(지상 관측). 위성 보고가 도달하지 않으므로 운용자는 송신 일시 중지, 우주 링크 단절, 위성 이상을 구별하지 못한다. |
-| 영향 | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) | 교신 전 확인에서 B의 판정이 불일치로 표시된다(지상 관측). 확인하지 않으면 교신 중 안테나의 지향 오차와 프레임 미수신으로 관측된다. |
+| Reconnaissance | [Command and telemetry eavesdropping](Command-Telemetry-Eavesdropping.md) | None. Collection sends no packets, and ground observation and satellite reports do not change. |
+| Initial access | [Unplanned commanding](Unplanned-Commanding.md) | Observed during the pass through the per-command progress on the NOS3 tab (ground observation) and the command counter of the target app (satellite report). Format and path are the same as the operator's commands, so it is identified only by comparison with the command schedule. |
+| Defense evasion | [Telemetry output stop](Telemetry-Output-Stop.md) | During the pass, frames received at the ground station and telemetry received at COSMOS do not increase (ground observation). Because no satellite reports arrive, the operator cannot tell an output pause from a space link loss or a satellite anomaly. |
+| Impact | [Pre-pass pointing setting change](Pointing-Setting-Change.md) | In the pre-pass check, the verdict at B shows mismatch (ground observation). Without the check, it is observed during the pass as antenna pointing error and frames not received. |
 
-- 교신 전에 식별되는 것은 교신 전 지향 설정 변경 하나다. 나머지는 교신 중의 지상 관측과 위성 보고로 관측되거나 관측되지 않는다.
-- 운용 경로 시나리오의 관측 항목은 코드와 손 실습 문서에서 확인한 동작이다. 2026-12-02 기준으로 실행 기록에서 측정한 값은 없다.
-- 시나리오별 대조 지점과 근거는 [시나리오별 영향](Impact-By-Scenario.md)에 있다.
+- Only the pre-pass pointing setting change is identified before the pass. The others are either observed through ground observation and satellite reports during the pass, or not observed.
+- The observation items of the operations-path scenarios are behaviour confirmed from the code and the hands-on exercise documents. As of 2026-12-02, there are no values measured from run records.
+- Check points and evidence per scenario are in [Impact by scenario](Impact-By-Scenario.md).
 
-## 측정 기록
+## Measured records
 
-비행 소프트웨어 시나리오는 `research` 브랜치의 NOS3 부분 통합 시험에서 측정한 기록이며 이 실행의 관측이 아니다. 결과 표는 [데이터 조작](Data-Manipulation.md)과 [자원 경합](Resource-Contention.md)에 있다. 콘솔은 측정값이 있는 시나리오의 조건별 값을 [시나리오별 영향](Impact-By-Scenario.md)의 해당 시나리오 아래에 표시한다.
+The flight software scenarios are records measured in the NOS3 partial integration test on the `research` branch, not observations from this run. The result tables are in [Data manipulation](Data-Manipulation.md) and [Resource contention](Resource-Contention.md). The console shows the per-condition values of the scenarios that have measured values under the corresponding scenario in [Impact by scenario](Impact-By-Scenario.md).
 
-## 관련 문서
+## Related pages
 
-- [공격 시나리오](Attack-Scenarios.md): 전술별 색인과 시나리오의 절차
-- [기본 운용](Basic-Operations.md#판정-시험): 판정 시험의 실행
-- [IV&V 관점](IVV-View.md): 운용 관측과 근거의 출처, 대조 지점 A·B, 판정
+- [Attack scenarios](Attack-Scenarios.md): index by tactic and the scenario procedures
+- [Basic operations](Basic-Operations.md#judgment-tests): running the judgment tests
+- [IV&V view](IVV-View.md): operational observation and sources of evidence, check points A and B, verdicts

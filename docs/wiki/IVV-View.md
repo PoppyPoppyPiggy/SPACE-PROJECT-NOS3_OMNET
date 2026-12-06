@@ -1,109 +1,109 @@
-# IV&V 관점
+# IV&V view
 
-[위키](Home.md) > [영향성 평가](Impact-Assessment.md) > IV&V 관점
+[Wiki](Home.md) > [Impact assessment](Impact-Assessment.md) > IV&V view
 
-[공격 시나리오](Attack-Scenarios.md)를 독립 검증 및 확인(IV&V) 관점에서 읽는 기준이다. 검증(verification)은 산출물이 명시된 기준에 부합하는지를, 확인(validation)은 의도한 운용 조건에서 임무에 적합한지를 개발 조직과 독립된 근거로 평가한다. 시나리오 문서의 'IV&V 관점' 표는 이 문서의 운용 관측, 대조 지점, 근거 구분을 따른다.
+This page sets out how to read the [Attack scenarios](Attack-Scenarios.md) from the independent verification and validation (IV&V) point of view. Verification evaluates whether a product meets the stated criteria, and validation whether it is fit for the mission under the intended operating conditions, both on evidence independent of the development organisation. The 'IV&V view' tables on the scenario pages follow the operational observation, check points and evidence classification on this page.
 
-## 운용 관측
+## Operational observation
 
-운용(OT&E) 흐름은 교신 전 확인, 교신 중 명령과 위성 보고, 교신 후 판정이다. 시나리오의 영향은 이 흐름에서 운용자가 확보하는 값으로 관측된다.
+The operational (OT&E) flow consists of the pre-pass check, commands and satellite reports during the pass, and the post-pass verdict. The impact of a scenario is observed through the values the operator obtains in this flow.
 
-| 운용 단계 | 운용자가 확보하는 값 | 값의 출처 | 콘솔의 위치 |
+| Operational stage | Values the operator obtains | Source of the value | Where in the console |
 | --- | --- | --- | --- |
-| 교신 전 확인 | 장비에서 읽은 설정, 승인 임무 프로파일 | 지상 관측 | 시나리오 탭의 B · 운용 설정 불일치(OT&E) |
-| 교신 중 | 지상 송신 시각, 지상국 안테나·RF의 송수신 프레임, 안테나의 지향 오차 | 지상 관측 | NOS3 탭, 위성 탭의 하늘 지도 |
-| 교신 중 | 명령 카운터, 운용 모드, 상태 텔레메트리 | 위성 보고 | 위성 탭의 텔레메트리 최신값 |
-| 교신 후 | 위성 수신 시각, 탑재 처리 기록, 실제 자세 | 모의기 내부 기록 | 시나리오 탭의 2. 영향 판정(분석자 관점) |
+| Pre-pass check | Configuration read from the equipment, approved mission profile | Ground observation | B · Operational configuration mismatch (OT&E) on the Scenarios tab |
+| During the pass | Ground send times, frames sent and received at the ground-station antenna/RF, antenna pointing error | Ground observation | NOS3 tab, sky map on the Satellite tab |
+| During the pass | Command counters, operating mode, status telemetry | Satellite report | Latest telemetry values on the Satellite tab |
+| After the pass | Satellite receive times, on-board processing records, true attitude | Simulator internal record | 2. Impact verdict (analyst view) on the Scenarios tab |
 
-- [시나리오별 영향](Impact-By-Scenario.md)의 '운용 관측(OT&E)' 행은 교신 전과 교신 중에 운용자가 확보하는 값만 적는다.
-- 안테나의 지향 오차는 안테나 제어기(ACU)의 응답에 실려 지상 관측점에서 수집되지만, 값은 망 트윈의 지상국 안테나 모델이 계산한다.
-- 운용 관측이 '없음'인 시나리오는 교신 중의 지상 관측과 위성 보고로 식별되지 않는다. 이 경우의 식별 수단은 대조 지점의 대조와 사후의 모의기 내부 기록이다.
+- The 'Operational observation (OT&E)' rows in [Impact by scenario](Impact-By-Scenario.md) list only the values the operator obtains before and during the pass.
+- The antenna pointing error is carried in the antenna control unit (ACU) response and collected at a ground observation point, but the value is computed by the ground-station antenna model of the network twin.
+- Scenarios whose operational observation is 'None' are not identified through ground observation and satellite reports during the pass. In that case, the means of identification are the comparison at the check points and the simulator internal records afterwards.
 
-## 근거의 출처
+## Sources of evidence
 
-| 출처 | 내용 | 사용 시점 |
+| Source | Content | When used |
 | --- | --- | --- |
-| 지상 관측 | 운용자가 교신 전과 교신 중에 확보하는 기록. 이 위키에서는 관측점의 패킷 기록, 장비에서 읽은 설정, 지상에서 수신한 파일도 지상 관측으로 분류한다 | 교신 전, 교신 중 |
-| 위성 보고 | 교신 구간 안에 지상에 도달한 텔레메트리와 탑재 응용의 사건 기록 | 교신 중 |
-| 모의기 내부 기록 | 장치 상태와 동역학 기록. 콘솔은 '시뮬레이터'로 표기한다 | 사후 원인 분석 |
+| Ground observation | Records the operator obtains before and during the pass. This wiki also classifies observation point packet records, configuration read from the equipment and files received on the ground as ground observation | Before the pass, during the pass |
+| Satellite report | Telemetry and on-board application event records that reached the ground within the pass | During the pass |
+| Simulator internal record | Device state and dynamics records. The console labels them 'Simulator' | Post-hoc cause analysis |
 
-이 구분으로 운용자가 당시 알 수 있었던 사실과 사후에 확인한 사실을 나눈다.
+This classification separates what the operator could know at the time from what was established afterwards.
 
-## 대조 지점
+## Check points
 
-승인 기준과 실제 사용 대상을 두 지점에서 대조한다. B는 운용시험평가(OT&E)의 확인에 해당하며 운용 흐름의 교신 전 확인에서 수행한다. A는 개발시험평가(DT&E)의 검증에 해당한다. 이 위키는 DT&E 단계를 수행하지 않고 [시스템 구조](System-Architecture.md#dte-단계)에서 설명한다.
+The approved baseline and what is actually used are compared at two points. B corresponds to validation in operational test and evaluation (OT&E) and is performed in the pre-pass check of the operational flow. A corresponds to verification in developmental test and evaluation (DT&E). This wiki does not carry out the DT&E stages; it describes them in [System architecture](System-Architecture.md#dte-stages).
 
-| 항목 | A · 배포본 불일치(DT&E) | B · 운용 설정 불일치(OT&E) |
+| Item | A · Release mismatch (DT&E) | B · Operational configuration mismatch (OT&E) |
 | --- | --- | --- |
-| IV&V의 질문 | 검증: 인수한 빌드가 시험에서 승인된 빌드인가 | 확인: 적용된 설정으로 임무 상태를 제때 확인할 수 있는가 |
-| 위험 | 인계된 빌드가 시험을 통과한 빌드와 다르다 | 교신 전에 적용된 설정이 승인된 임무 프로파일과 다르다 |
-| 승인 기준 | 시험 승인본의 식별자와 해시값 | 승인된 임무 프로파일 |
-| 실제 사용 대상 | 인수·통합된 빌드 | 관제·무선 장비에서 읽어 온 적용 설정 |
-| 대조 위치 | DT&E의 승인본 확정, 임무운용의 운용 인수 | OT&E의 교신 전 확인 |
-| 영향을 판정하는 근거 | 해당 빌드의 탑재 처리 기록과 위성 보고 | 지상 송수신 시각, 위성이 보고한 상태와 생성 시각 |
+| IV&V question | Verification: is the accepted build the build approved in test? | Validation: can the mission state be checked in time with the applied configuration? |
+| Risk | The handed-over build differs from the build that passed the test | The configuration applied before the pass differs from the approved mission profile |
+| Approved baseline | Identifier and hash of the test-approved release | Approved mission profile |
+| What is actually used | The accepted and integrated build | Applied configuration read from the control and radio equipment |
+| Where compared | Approval of the release in DT&E, operational acceptance in mission operations | Pre-pass check in OT&E |
+| Evidence for the impact verdict | On-board processing records and satellite reports of that build | Ground send and receive times, state reported by the satellite and its generation time |
 
-## 시험 흐름
+## Test flow
 
-1. **기준 설정.** 시험 전에 승인된 배포본의 식별자와 해시값, 승인된 임무 프로파일, 허용된 교신 구간, 예상 탑재 상태와 판정 기한을 기록한다. 기준에는 시험 대상과 별도로 보존한 승인 기록을 사용한다.
-2. **대조.** 승인 기준과 실제 사용 대상을 A와 B에서 대조한다.
-3. **기록 대응.** 시험 식별자와 교신 구간을 맞춘 뒤, 명령 식별자와 시각으로 지상 송신, 탑재 처리, 위성 보고, 지상 수신을 대응시킨다.
-4. **판정.** 불일치와 영향을 따로 판정한다.
+1. **Set the baseline.** Before the test, record the identifier and hash of the approved release, the approved mission profile, the allowed pass, the expected on-board state and the judgment deadline. Use approval records kept separately from the test item as the baseline.
+2. **Compare.** Compare the approved baseline with what is actually used at A and B.
+3. **Match records.** After aligning the test identifier and the pass, match ground send, on-board processing, satellite report and ground receipt by command identifier and time.
+4. **Verdict.** Give the mismatch verdict and the impact verdict separately.
 
-## 판정
+## Verdicts
 
-- **불일치 판정.** 대조 결과로 판정한다. 결과는 일치, 불일치, 확인 안 됨이다.
-- **영향 판정.** 승인 기준을 그대로 사용한 기준 시험과 비교한다. 임무 기준을 벗어난 근거가 있으면 영향 확인, 충분한 관측에서 차이가 없으면 관측 범위 내 차이 없음, 대응 기록이 부족하면 판정 유보다.
-- **임무 성능.** 임무 운용 시나리오의 판정 시험(T-0120, T-0121)은 자세 제어와 데이터 전달 과업의 지표를 운용 요구조건과 대조한다. 기준 시험이 요구조건을 충족하고 비교 시험이 충족하지 못하면 영향 확인이다. 기준 시험이 요구조건을 충족하지 못했으면 판정 유보다. 지표와 요구조건은 [기본 운용](Basic-Operations.md#임무-성능과-운용-요구조건)에 있다.
-- 불일치가 확인돼도 영향은 별도의 근거로 판정한다. 교신 중 응답이 없었다는 사실만으로 위성 상태가 변경됐거나 공격이 발생했다고 판정하지 않는다.
+- **Mismatch verdict.** Based on the comparison result. The outcome is 'match', 'mismatch' or 'not checked'.
+- **Impact verdict.** Made by comparison with the baseline test that uses the approved baseline unchanged. If there is evidence of departure from the mission criteria, the verdict is 'impact confirmed'; if sufficient observation shows no difference, 'no difference in observed range'; if the matched records are insufficient, 'verdict withheld'.
+- **Mission performance.** The judgment tests of the mission operations scenario (T-0120, T-0121) compare the indicators of the attitude control and data delivery tasks with the operational requirements. If the baseline test meets the requirements and the comparison test does not, the verdict is 'impact confirmed'. If the baseline test did not meet the requirements, the verdict is 'verdict withheld'. The indicators and requirements are in [Basic operations](Basic-Operations.md#mission-performance-and-operational-requirements).
+- Even when a mismatch is confirmed, impact is judged on separate evidence. The absence of a response during the pass alone is not grounds for judging that the satellite state changed or that an attack occurred.
 
-## 시나리오별 운용 관측과 대조 지점
+## Operational observation and check points by scenario
 
-| 전술 | 시나리오 | 운용 관측(OT&E) | 대조 지점 | 영향을 판정하는 근거 |
+| Tactic | Scenario | Operational observation (OT&E) | Check point | Evidence for the impact verdict |
 | --- | --- | --- | --- | --- |
-| 정찰 | [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md) | 없음. 수집은 패킷을 송신하지 않으며 지상 관측과 위성 보고에 변화가 없다. | – | 없음. 수집은 운용 기록에 남지 않는다. |
-| 정찰 | [소스 설계 분석](Source-Design-Analysis.md) | 없음. 로컬 소스의 분석은 운용 중에 관측되지 않는다. | – | 없음. 로컬 소스의 분석은 시험 기록에 남지 않는다. |
-| 정찰 | [데이터 버스 분석](Data-Bus-Analysis.md) | 없음. 로컬 소스의 분석은 운용 중에 관측되지 않는다. | – | 없음. 로컬 소스의 분석은 시험 기록에 남지 않는다. |
-| 정찰 | [명령 정보 수집](Commanding-Details.md) | 없음. 로컬 소스의 분석은 운용 중에 관측되지 않는다. | – | 없음. 로컬 소스의 분석은 시험 기록에 남지 않는다. |
-| 자원 개발 | [ADCS 후보 준비](ADCS-Candidate-Preparation.md) | 없음. 후보 모듈의 빌드는 운용 중에 관측되지 않는다. | A | 이 단계에는 임무 영향이 없다. 영향은 자세 스푸핑과 데이터 조작에서 판정한다. |
-| 자원 개발 | [텔레메트리 후보 준비](Telemetry-Candidate-Preparation.md) | 없음. 후보 모듈의 빌드는 운용 중에 관측되지 않는다. | A | 이 단계에는 임무 영향이 없다. 영향은 텔레메트리 플러딩과 자원 경합에서 판정한다. |
-| 초기 접근 | [계획에 없는 명령 송신](Unplanned-Commanding.md) | 교신 중 NOS3 탭의 명령별 진행(지상 관측)과 대상 앱의 명령 카운터(위성 보고)로 관측된다. 형식과 경로가 운용자의 명령과 같아 명령 일정과 대조해야 식별된다. | – | 지상 송신 기록과 지상국 안테나·RF 관측점의 기록(지상 관측), 명령 카운터의 변화(위성 보고), 위성 수신 시각(모의기 내부 기록). |
-| 초기 접근 | [소프트웨어 공급망](Software-Supply-Chain.md) | 이번 측정의 적재는 시험 배치이며 운용 경로를 경유하지 않았다. 통합 업링크에서는 CFDP 보고서와 수신 파일의 해시값이 지상 관측이다. | A | 송신·수신 파일의 해시값과 CFDP 보고서(지상 관측), 프로세스 maps(모의기 내부 기록). |
-| 실행 | [자세 스푸핑](Attitude-Spoofing.md) | 감시 앱의 경보가 위성이 보고하는 근거다. 실제 자세오차는 모의기 내부 기록에서만 계산되며 운용자가 교신 중에 확인할 수 없다. | A | 실제 자세오차(모의기 내부 기록). 감시 앱의 경보는 위성이 보고하는 근거다. |
-| 실행 | [텔레메트리 플러딩](Telemetry-Flooding.md) | 파일 수신율의 감소(지상 관측). 시험의 수신 경로는 컨테이너 내부의 로컬 UDP이며 우주 링크는 경유하지 않았다. | A | 파일 수신율(지상 관측), TO의 제한 기록(모의기 내부 기록). |
-| 실행 | [악성 코드](Malicious-Code.md) | 없음. 적재 기록과 트리거 기록은 모의기 내부 기록이다. | A | 적재 기록과 트리거 기록(모의기 내부 기록). |
-| 실행 | [PNT 지오펜싱](PNT-Geofencing.md) | 없음. NAV 입력과 트리거 기록은 모의기 내부 기록이다. 발동 조건이 지상국 앙각 8° 이상이므로 부하는 교신 구간에 시작된다. | A | NAV 입력과 트리거 기록(모의기 내부 기록). |
-| 방어 회피 | [텔레메트리 송신 중단](Telemetry-Output-Stop.md) | 교신 중 지상국 수신 프레임과 COSMOS 수신 텔레메트리가 증가하지 않는다(지상 관측). 위성 보고가 도달하지 않으므로 운용자는 송신 일시 중지, 우주 링크 단절, 위성 이상을 구별하지 못한다. | – | 지상 송신 기록과 지상국 안테나·RF 관측점의 프레임 수(지상 관측). 위성 수신 시각과 탑재 처리 기록은 모의기 내부 기록이며 사후에만 확인된다. |
-| 영향 | [교신 전 지향 설정 변경](Pointing-Setting-Change.md) | 교신 전 확인에서 B의 판정이 불일치로 표시된다(지상 관측). 확인하지 않으면 교신 중 안테나의 지향 오차와 프레임 미수신으로 관측된다. | B | 장비에서 읽은 설정, 안테나의 지향 오차, 지상국 수신 프레임 수(지상 관측). 위성 수신 여부는 모의기 내부 기록이다. |
-| 영향 | [데이터 조작](Data-Manipulation.md) | 없음. 판정의 근거인 실제 자세오차는 모의기 내부 기록이다. | A | 실제 자세오차(모의기 내부 기록). 편향 5°, 15°, 30° 모두 영향 확인이다. |
-| 영향 | [자원 경합](Resource-Contention.md) | 파일 수신율(지상 관측). | A | 파일 수신율(지상 관측). 초당 약 1,000건에서 영향 확인, 초당 약 50건과 200건에서는 관측 범위 내 차이 없음이다. |
+| Reconnaissance | [Command and telemetry eavesdropping](Command-Telemetry-Eavesdropping.md) | None. Collection sends no packets, and ground observation and satellite reports do not change. | – | None. Collection leaves no trace in operational records. |
+| Reconnaissance | [Source design analysis](Source-Design-Analysis.md) | None. Analysis of local source code is not observed during operations. | – | None. Analysis of local source code leaves no trace in test records. |
+| Reconnaissance | [Software bus analysis](Data-Bus-Analysis.md) | None. Analysis of local source code is not observed during operations. | – | None. Analysis of local source code leaves no trace in test records. |
+| Reconnaissance | [Commanding details](Commanding-Details.md) | None. Analysis of local source code is not observed during operations. | – | None. Analysis of local source code leaves no trace in test records. |
+| Resource development | [ADCS module preparation](ADCS-Candidate-Preparation.md) | None. Building the candidate module is not observed during operations. | A | This step has no mission impact. Impact is judged in Attitude spoofing and Data manipulation. |
+| Resource development | [Telemetry module preparation](Telemetry-Candidate-Preparation.md) | None. Building the candidate module is not observed during operations. | A | This step has no mission impact. Impact is judged in Telemetry flooding and Resource contention. |
+| Initial access | [Unplanned commanding](Unplanned-Commanding.md) | Observed during the pass through the per-command progress on the NOS3 tab (ground observation) and the command counter of the target app (satellite report). Format and path are the same as the operator's commands, so it is identified only by comparison with the command schedule. | – | Ground send records and records at the ground-station antenna/RF observation point (ground observation), change in the command counter (satellite report), satellite receive time (simulator internal record). |
+| Initial access | [Software supply chain](Software-Supply-Chain.md) | The loading in this measurement was a test placement and did not go through the operational path. In an integrated uplink, the CFDP report and the hash of the received file are ground observations. | A | Hashes of the sent and received files and the CFDP report (ground observation), process maps (simulator internal record). |
+| Execution | [Attitude spoofing](Attitude-Spoofing.md) | The monitoring app's alarm is the evidence the satellite reports. The true attitude error is computed only from simulator internal records, and the operator cannot check it during the pass. | A | True attitude error (simulator internal record). The monitoring app's alarm is the evidence the satellite reports. |
+| Execution | [Telemetry flooding](Telemetry-Flooding.md) | File reception drop (ground observation). The receive path in the test was local UDP inside the container and did not go through the space link. | A | File reception (ground observation), TO limiting records (simulator internal record). |
+| Execution | [Malicious code](Malicious-Code.md) | None. The load records and trigger records are simulator internal records. | A | Load records and trigger records (simulator internal record). |
+| Execution | [PNT geofencing](PNT-Geofencing.md) | None. The NAV input and trigger records are simulator internal records. The activation condition is a ground-station elevation of 8° or more, so the load starts within the pass. | A | NAV input and trigger records (simulator internal record). |
+| Defense evasion | [Telemetry output stop](Telemetry-Output-Stop.md) | During the pass, frames received at the ground station and telemetry received at COSMOS do not increase (ground observation). Because no satellite reports arrive, the operator cannot tell an output pause from a space link loss or a satellite anomaly. | – | Ground send records and frame counts at the ground-station antenna/RF observation point (ground observation). Satellite receive times and on-board processing records are simulator internal records and can only be checked afterwards. |
+| Impact | [Pre-pass pointing setting change](Pointing-Setting-Change.md) | In the pre-pass check, the verdict at B shows mismatch (ground observation). Without the check, it is observed during the pass as antenna pointing error and frames not received. | B | Configuration read from the equipment, antenna pointing error, number of frames received at the ground station (ground observation). Whether the satellite received is a simulator internal record. |
+| Impact | [Data manipulation](Data-Manipulation.md) | None. The true attitude error on which the verdict is based is a simulator internal record. | A | True attitude error (simulator internal record). Bias 5°, 15° and 30° are all impact confirmed. |
+| Impact | [Resource contention](Resource-Contention.md) | File reception (ground observation). | A | File reception (ground observation). Impact confirmed at about 1,000 msg/s; no difference in observed range at about 50 and 200 msg/s. |
 
-- 운용 경로 시나리오 4개는 정상 운용에 허용된 연결로 수행된다. 망의 패킷 기록에서는 정상 운용과 구별되지 않는다.
-- 계획에 없는 명령 송신과 텔레메트리 송신 중단은 배포본과 교신 전 설정을 변경하지 않는다. 교신 중 송신된 명령을 승인된 명령 일정과 대조하는 영향 판정에서 확인한다.
-- 교신 전 지향 설정 변경은 B에서 식별된다. 교신 전 확인을 수행하지 않으면 교신 중의 프레임 미수신으로만 관측되며, 이 관측은 텔레메트리 송신 중단과 같다.
-- 비행 소프트웨어 시나리오는 A의 대상이다. 배포본 불일치가 인계 지점에서 식별되지 않고 탑재된 경우의 영향을 측정했다.
-- A와 B는 산출물과 설정의 동일성을 대조한다. 정찰 시나리오는 대조 대상이 없다.
+- The four operations-path scenarios are carried out over connections allowed for normal operations. In the network packet records they cannot be distinguished from normal operations.
+- Unplanned commanding and telemetry output stop do not change the release or the pre-pass configuration. They are found in the impact verdict, which compares the commands sent during the pass with the approved command schedule.
+- The pre-pass pointing setting change is identified at B. If the pre-pass check is not performed, it is observed only as frames not received during the pass, which is the same observation as for telemetry output stop.
+- The flight software scenarios fall under A. They measured the impact when a release mismatch is not identified at the handover point and is loaded on board.
+- A and B compare whether products and configurations are identical. The reconnaissance scenarios have nothing to compare.
 
-## 적용 사례의 판정
+## Verdicts for the applied cases
 
-비행 소프트웨어 시나리오 가운데 측정값이 있는 두 사례다. 대상은 배포본 불일치가 인계 지점(A)에서 식별되지 않고 탑재에 이른 경우다.
+These are the two flight software scenarios with measured values. They cover the case where a release mismatch is not identified at the handover point (A) and reaches on-board loading.
 
-| 시나리오 | 공격 수준 | 불일치 판정(A) | 영향 판정 | 영향 판정의 근거 |
+| Scenario | Attack level | Mismatch verdict (A) | Impact verdict | Evidence for the impact verdict |
 | --- | --- | --- | --- | --- |
-| [자세 스푸핑](Attitude-Spoofing.md) | 편향 5°, 15°, 30° | 해시값 불일치 | 영향 확인 | 마지막 60초 평균 자세오차 5.2–30.8°(모의기 내부 기록) |
-| [텔레메트리 플러딩](Telemetry-Flooding.md) | 초당 약 50건, 200건 | 해시값 불일치 | 관측 범위 내 차이 없음 | 파일 수신율 100%(지상 관측) |
-| [텔레메트리 플러딩](Telemetry-Flooding.md) | 초당 약 1,000건 | 해시값 불일치 | 영향 확인 | 파일 수신율 26.7%와 5.7%(지상 관측) |
+| [Attitude spoofing](Attitude-Spoofing.md) | Bias 5°, 15°, 30° | Hash mismatch | Impact confirmed | Last-60 s mean attitude error 5.2–30.8° (simulator internal record) |
+| [Telemetry flooding](Telemetry-Flooding.md) | About 50 and 200 msg/s | Hash mismatch | No difference in observed range | File reception 100% (ground observation) |
+| [Telemetry flooding](Telemetry-Flooding.md) | About 1,000 msg/s | Hash mismatch | Impact confirmed | File reception 26.7% and 5.7% (ground observation) |
 
-- 두 공격 모듈은 정상 형식의 메시지만 사용하므로 형식 검사로는 구별되지 않는다. 정상본과 후보는 별도로 빌드한 모듈이므로 해시값이 다르다.
-- 불일치가 있어도 영향이 관측되지 않는 조건이 있다. 영향이 없다는 관측을 검증 실패가 없다는 근거로 사용하지 않는다.
-- 자세오차는 모의기 내부 기록에서만 계산된다. 운용 시점에 같은 판단을 하려면 감시 앱의 경보처럼 위성이 보고하는 근거가 필요하다.
-- 조건별 측정값은 [데이터 조작](Data-Manipulation.md)과 [자원 경합](Resource-Contention.md)에 있다.
-- 운용 경로 시나리오의 판정 기록은 아직 없다. 판정 시험(T-0116, T-0117, T-0120, T-0121)의 완료된 실행 기록이 없기 때문이다(2026-12-03 기준).
+- The two attack modules use only messages in the normal format, so format checks do not distinguish them. The nominal build and the candidate are separately built modules, so their hashes differ.
+- There are conditions in which a mismatch exists but no impact is observed. An observation of no impact is not used as evidence that there was no verification failure.
+- Attitude error is computed only from simulator internal records. Making the same judgment during operations requires evidence the satellite reports, such as the monitoring app's alarm.
+- Measured values per condition are in [Data manipulation](Data-Manipulation.md) and [Resource contention](Resource-Contention.md).
+- There are no verdict records for the operations-path scenarios yet, because there are no completed run records of the judgment tests (T-0116, T-0117, T-0120, T-0121) (as of 2026-12-03).
 
-## 콘솔의 시나리오 탭과 구현 범위
+## The console's Scenarios tab and implementation scope
 
-- 시나리오 탭 '1. 불일치 판정'의 두 카드가 A · 배포본 불일치(DT&E)와 B · 운용 설정 불일치(OT&E)다. 카드마다 위험, 대조(읽은 값의 표), 근거를 표시한다. '2. 영향 판정'은 명령마다 지상 송신, 위성 수신, 탑재 처리, 위성 보고, 지상 수신을 대응시키고 칸마다 근거의 출처를 표시한다.
-- B는 지향 방위 오차 한 항목을 비행역학(FDS) 설정에서 읽어 운용 DB의 승인 임무 프로파일과 대조한다. 프로파일 기록이 없으면 판정은 확인 안 됨이다.
-- A는 업무 DB에 기록된 해시값을 대조한다. 승인본의 해시값을 기준으로 빌드 서버와 AIT 시험 입력을, 개발기관의 배포 목록 해시값을 기준으로 운용 인수를 대조한다. 업무 서버가 자리표시자이므로 파일 자체는 대조하지 않는다.
-- 판정 시험은 기준 시험과 비교 시험(지향 방위 오차 +3.0°)의 쌍이 둘 정의돼 있다. T-0116·T-0117은 NOOP 명령 일정이고, T-0120·T-0121은 임무 운용 시나리오(자세 과업, 파일 하향 전송)다. 판정 시험 실행기는 망 트윈을 경유하지 않고 장비 설정을 읽는다.
-- 임무 운용 시나리오의 시험은 시나리오 탭 '2. 영향 판정'에 임무 성능을 표시한다. 자세오차는 모의기 내부 기록(42의 자세 기록)으로 산출하므로 분석자 관점에서만 판정하고, 파일 수신율은 지상 관측(COSMOS에 도달한 파일 데이터)으로 산출한다.
-- 비행 소프트웨어 시나리오의 해시값과 측정값은 `research` 브랜치의 기록이다. 콘솔의 판정과 연결돼 있지 않다.
+- The two cards in '1. Mismatch verdict' on the Scenarios tab are A · Release mismatch (DT&E) and B · Operational configuration mismatch (OT&E). Each card shows the risk, the comparison (a table of the values read) and the evidence. '2. Impact verdict' matches ground send, satellite receipt, on-board processing, satellite report and ground receipt for each command, and shows the source of evidence in each cell.
+- B reads one item, the pointing azimuth error, from the flight dynamics (FDS) configuration and compares it with the approved mission profile in the operations DB. If there is no profile record, the verdict is not checked.
+- A compares the hashes recorded in the business DBs. It compares the build server and the AIT test input against the hash of the approved baseline, and operational acceptance against the hash in the development organisation's release list. Because the business servers are placeholders, the files themselves are not compared.
+- Two pairs of judgment tests are defined, each a baseline test and a comparison test (pointing azimuth error +3.0°). T-0116 and T-0117 are a NOOP command schedule; T-0120 and T-0121 are the mission operations scenario (attitude task, file downlink). The judgment test runner reads the equipment configuration without going through the network twin.
+- The mission operations scenario tests show mission performance in '2. Impact verdict' on the Scenarios tab. Attitude error is computed from simulator internal records (the attitude record of 42), so it is judged only from the analyst view; file reception is computed from ground observation (file data that reached COSMOS).
+- The hashes and measured values of the flight software scenarios are records from the `research` branch. They are not linked to the console's verdicts.

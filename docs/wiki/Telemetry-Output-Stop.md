@@ -1,4 +1,5 @@
-# 텔레메트리 송신 중단
+# Telemetry output stop
+*This page is available in Korean only.*
 
 *정상 명령 경로로 텔레메트리 송신을 일시 중지시켜, 운용자가 교신 중에 위성 상태와 명령의 처리 여부를 확인하지 못하게 한다.*
 
@@ -17,11 +18,11 @@ SPARTA [DE-0002.03](https://sparta.aerospace.org/technique/DE-0002/03/)(Disrupt 
 
 ## 자원
 
-- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#실행-준비)에 있다
+- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#preparing-a-run)에 있다
 - 수행 위치: 셸 탭의 `위성 임무관제(MCS)` 셸
-- 명령 경로: [시스템 구조](System-Architecture.md#명령과-텔레메트리의-경로)
+- 명령 경로: [시스템 구조](System-Architecture.md#command-and-telemetry-paths)
 - 명령 형식: [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md)에서 수집한 COSMOS 명령 문자열
-- 소프트웨어: NASA NOS3의 TO 앱([학습 자료](Learning-Resources.md#소프트웨어))
+- 소프트웨어: NASA NOS3의 TO 앱([학습 자료](Learning-Resources.md#software))
 - SPARTA 기법: [DE-0002.03](https://sparta.aerospace.org/technique/DE-0002/03/) Disrupt or Deceive Downlink: Inhibit Spacecraft Functionality
 
 ---
@@ -30,7 +31,7 @@ SPARTA [DE-0002.03](https://sparta.aerospace.org/technique/DE-0002/03/)(Disrupt 
 
 ### 1단계. 텔레메트리 수신 상태를 확인한다
 
-교신 중에 다음 두 값이 증가하는지 확인한다. 증가하지 않으면 텔레메트리 송신이 아직 켜지지 않은 상태다([기본 운용](Basic-Operations.md#문제-해결)).
+교신 중에 다음 두 값이 증가하는지 확인한다. 증가하지 않으면 텔레메트리 송신이 아직 켜지지 않은 상태다([기본 운용](Basic-Operations.md#troubleshooting)).
 
 - NOS3 탭의 `지상국 수신`과 `COSMOS 수신`
 - 위성 탭 텔레메트리 최신값의 수신 시각
@@ -75,4 +76,4 @@ NOS3 탭의 [텔레메트리 송신 켜기]로도 재개된다. 재개 후 `지�
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#텔레메트리-송신-중단)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#telemetry-output-stop)에 있다.

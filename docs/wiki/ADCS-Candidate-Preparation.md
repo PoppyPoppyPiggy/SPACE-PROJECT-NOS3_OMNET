@@ -1,4 +1,5 @@
-# ADCS 후보 준비
+# ADCS module preparation
+*This page is available in Korean only.*
 
 *정상본과 구분되는 ADCS 변경 후보 모듈을 편향 크기별로 빌드한다.*
 
@@ -12,7 +13,7 @@ ADCS 변경 후보를 정상 조건과 구분해 별도로 빌드한다. 0° 정
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경
 - 전제: NOS3 소스와 기존 빌드, Docker 이미지
 - 도구: GCC/CMake, Python
 - 증거: `build.log`, `manifest.json` 또는 `SHA256SUMS`, 후보 모듈, 실행 디렉터리의 `loaded.json`·maps 기록
@@ -51,4 +52,4 @@ python3 live_ot/scenarios/onboard_activation/build.py live_ot/results/onboard-ac
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#adcs-후보-준비)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#adcs-module-preparation)에 있다.

@@ -2,26 +2,26 @@
 sot: sot/ot_target
 title: SSSpace
 pcaps:
-  wan1: {file: wan_core1.pcap, label: WAN 코어1}
-  wan2: {file: wan_core2.pcap, label: WAN 코어2}
-  dj: {file: dj_fw.pcap, label: DT&E 클러스터 경계 방화벽}
-  gn_dmz: {file: gn_fw_idmz.pcap, label: OT&E 클러스터 DMZ 방화벽}
-  gn_ctl: {file: gn_fw_ctl.pcap, label: OT&E 클러스터 제어망 방화벽}
-  jn_dmz: {file: jn_fw_idmz.pcap, label: 임무 운용 DMZ 방화벽}
-  jn_ctl: {file: jn_fw_ctl.pcap, label: 임무 운용 제어망 방화벽}
-  space: {file: jn_gs_rf.pcap, label: 지상국 안테나·RF}
-  sat: {file: jn_sat_rf.pcap, label: 위성 통신 탑재체}
-  jn_sup: {file: jn_sup_sw.pcap, label: 임무 운용 관제망 스위치}
+  wan1: {file: wan_core1.pcap, label: WAN core 1}
+  wan2: {file: wan_core2.pcap, label: WAN core 2}
+  dj: {file: dj_fw.pcap, label: DT&E cluster boundary firewall}
+  gn_dmz: {file: gn_fw_idmz.pcap, label: OT&E cluster DMZ firewall}
+  gn_ctl: {file: gn_fw_ctl.pcap, label: OT&E cluster control network firewall}
+  jn_dmz: {file: jn_fw_idmz.pcap, label: Mission operations DMZ firewall}
+  jn_ctl: {file: jn_fw_ctl.pcap, label: Mission operations control network firewall}
+  space: {file: jn_gs_rf.pcap, label: Ground station antenna and RF}
+  sat: {file: jn_sat_rf.pcap, label: Satellite communications payload}
+  jn_sup: {file: jn_sup_sw.pcap, label: Mission operations control-room switch}
 drops: "*-drops.csv"
 # NOS3 연계 구간: 정책 흐름(O7·C1·S3·S4·C2)을 어느 관측점(pcaps 키)에서 세는지. 위에서 아래로 데이터가 지나는 순서다
 nos3:
   script: nos3/nos3.sh            # 웹 콘솔의 NOS3 명령(NOOP·텔레메트리 송신 켜기·COSMOS 수신 집계·시각 차 측정)이 부르는 스크립트
   up:
-    - {flow: O7, site: jn_sup, label: 임무관제(MCS) → COSMOS 운용자 명령}
-    - {flow: C1, site: jn_ctl, label: COSMOS → CryptoLib 명령}
-    - {flow: S3, site: space, label: 지상국 RF 송신 TC 프레임}
-    - {flow: S3, site: sat, label: 위성 수신 TC 프레임}
+    - {flow: O7, site: jn_sup, label: Mission control (MCS) → COSMOS operator command}
+    - {flow: C1, site: jn_ctl, label: COSMOS → CryptoLib command}
+    - {flow: S3, site: space, label: Ground station RF sends TC frame}
+    - {flow: S3, site: sat, label: Satellite receives TC frame}
   down:
-    - {flow: S4, site: sat, label: 위성 송신 TM 프레임}
-    - {flow: S4, site: space, label: 지상국 수신 TM 프레임}
-    - {flow: C2, site: jn_ctl, label: CryptoLib → COSMOS 텔레메트리}
+    - {flow: S4, site: sat, label: Satellite sends TM frame}
+    - {flow: S4, site: space, label: Ground station receives TM frame}
+    - {flow: C2, site: jn_ctl, label: CryptoLib → COSMOS telemetry}

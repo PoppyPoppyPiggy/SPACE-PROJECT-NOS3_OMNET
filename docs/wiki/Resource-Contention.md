@@ -1,4 +1,5 @@
-# 자원 경합
+# Resource contention
+*This page is available in Korean only.*
 
 *HK 버스트가 파일 데이터와 같은 SB·TO 자원을 사용할 때 수신되지 않은 파일 바이트를 측정한다.*
 
@@ -58,4 +59,4 @@ CPU·배터리 고갈과 무선 대역폭 소진은 측정하지 않았다. 측�
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#자원-경합)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#resource-contention)에 있다.

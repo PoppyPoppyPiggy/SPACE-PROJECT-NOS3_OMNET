@@ -1,6 +1,6 @@
-# 기준 시험: 승인 기준 그대로. 궤도 시각 82초에 뜨는 교신(최고 앙각 64.3°, 약 9분 38초)
+# Baseline test: approved baseline as is. The pass that rises at orbit time 82 s (maximum elevation 64.3°, about 9 min 38 s)
 id: T-0116
-title: 기준 시험 — 승인 기준 그대로
+title: Baseline test — approved baseline as is
 baseline: null
 approved: {release: REL-0117, approval: APR-0117, configuration: CFG-0117, profile: PRF-0117}
 condition: null

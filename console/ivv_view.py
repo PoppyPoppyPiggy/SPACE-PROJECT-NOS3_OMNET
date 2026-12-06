@@ -13,12 +13,13 @@ from ivv import bundle, chain, collect, equip, judge, mission, testdef
 HOP_KEYS = {"rf": "S3@space", "sat": "S3@sat"}
 _HIDDEN_FOR_OPERATOR = ["sat_rx", "proc"]
 _EMPTY_VERDICTS = {"commands": [], "state": None}
-_UNREAD = {"label": "확인 안 됨", "rows": [], "note": "아직 읽지 않았다"}
-_UNREAD_OT = {"label": "확인 안 됨", "rows": [], "note": "교신 전 설정을 아직 읽지 않았다"}
-_PROFILE_UNREAD = "승인 임무 프로파일을 아직 읽지 않았다"
+_UNREAD = {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}
+_UNREAD_OT = {"label": "확인 안 됨", "rows": [], "note": "Pre-pass settings not read yet"}
+_PROFILE_UNREAD = "Approved mission profile not read yet"
 _ATTITUDE_FOR_OPERATOR = ("w0", "w1", "limit_deg", "pending")   # 운용자에게 남기는 자세 과업 칸: 평가 구간과 허용 기준
-_REDEFINED = "이 근거 묶음을 기록한 뒤에 시험 정의가 바뀌었다."
-_REBASED = "기준 시험 {test}의 근거 묶음이 이 판정 뒤에 다시 기록됐다. 기준 시험 칸은 판정에 쓴 기록이 아니다."
+_REDEFINED = "The test definition changed after this evidence bundle was recorded."
+_REBASED = ("The evidence bundle of baseline test {test} was recorded again after this verdict. "
+            "The baseline test column is not the record used for the verdict.")
 
 
 def filter_chains(chains: list[chain.Chain], view: str) -> list[dict]:
@@ -174,7 +175,7 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
     진행 중인 시험과 지난 시험의 묶음은 그 시험이 기록한 표를 그대로 보인다.
     ledger_read가 거짓이면 업무 DB를 아직 읽기 전이다: 승인 프로파일이 없다고 말하지 않는다."""
     if view not in judge.VIEWS:
-        raise ValueError(f"모르는 관점: {view}")
+        raise ValueError(f"Unknown view: {view}")
     record = (data or {}).get("record") if source in ("live", "bundle") else None
     record = record or {"chains": [], "tm": None}
     chains = record.get("chains") or []
@@ -205,7 +206,7 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
         verdicts = data["verdicts"].get(view) or dict(_EMPTY_VERDICTS)
         said = []
         if run is not None and manifest.get("run") != run:
-            said.append(f"이전 실행 {manifest.get('run')}의 결과다.")
+            said.append(f"Result of the earlier run {manifest.get('run')}.")
         recorded = manifest.get("schedule_key")           # 실행기가 쓴 묶음에는 늘 있다. 없으면 바뀌었다고 말하지 않는다
         if recorded is not None and recorded != testdef.schedule_key(td):
             said.append(_REDEFINED)                    # 화면의 승인 기준·명령 일정은 지금의 정의다
@@ -224,9 +225,9 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
             mismatch = {**mismatch, "ot": reading}
         if dt is not None:        # 그리고 업무 DB에서 마지막으로 읽은 해시값 대조로 채운다
             mismatch = {**mismatch, "dt": dt}
-        message = "이 실행에는 판정한 시험이 없다."
+        message = "No test has been judged in this run."
         if td.baseline is not None and base is None:
-            message += f" 기준 시험 {td.baseline}부터 돌린다."
+            message += f" Run the baseline test {td.baseline} first."
 
     baseline = None
     if td.baseline is not None:

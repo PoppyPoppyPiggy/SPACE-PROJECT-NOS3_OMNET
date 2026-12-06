@@ -11,7 +11,7 @@ spec = importlib.util.spec_from_file_location("ot_sim", REPO / "live_ot" / "serv
 ot_sim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ot_sim)
 
-SC = {"epoch": 1_000_000.0, "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
+SC = {"epoch": 1_000_000.0, "site": {"name": "Ground station", "latitude_deg": 34.43, "longitude_deg": 127.53},
       "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12},
       "horizon_mask_deg": 5}
 
@@ -137,7 +137,7 @@ def test_no_far_track_when_no_pass_within_36_hours():
 def test_site_label_prefers_the_current_space_yaml_over_the_runs_copy():
     """실행을 시작할 때 만든 scenario.json에는 그때의 이름이 남는다. 화면 이름은 원본(space.yaml)을 따른다."""
     sc = {"site": {"name": "옛 이름 지상국", "latitude_deg": 34.43, "longitude_deg": 127.53}}
-    assert space.site_label({"site": {"name": "지상국(가정 위치)"}}, sc) == "지상국(가정 위치)"
+    assert space.site_label({"site": {"name": "Ground station (assumed location)"}}, sc) == "Ground station (assumed location)"
     for cfg in (None, {}, {"site": {}}, {"site": {"name": "  "}}, {"site": "x"}):
         assert space.site_label(cfg, sc) == "옛 이름 지상국"
     assert space.site_label(None, {"site": {}}) == ""

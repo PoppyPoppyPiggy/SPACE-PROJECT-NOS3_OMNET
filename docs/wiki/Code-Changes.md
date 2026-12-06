@@ -1,4 +1,5 @@
-# 코드 변경·검증
+# Code changes
+*This page is available in Korean only.*
 
 [위키](Home.md) > 코드 변경·검증
 

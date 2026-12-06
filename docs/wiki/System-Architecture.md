@@ -1,109 +1,109 @@
-# 시스템 구조
+# System architecture
 
-[위키](Home.md) > 시스템 구조
+[Wiki](Home.md) > System architecture
 
-테스트베드의 구성 요소, 명령과 텔레메트리의 경로, 관측점을 정리한다. 운용 순서는 [기본 운용](Basic-Operations.md)에 있다.
+This page describes the components of the testbed, the paths of commands and telemetry, and the observation points. The operating sequence is in [Basic operations](Basic-Operations.md).
 
-## 구성 요소
+## Components
 
-| 구성 요소 | 구현 | 역할 |
+| Component | Implementation | Role |
 | --- | --- | --- |
-| 망 트윈 | OMNeT++/INET | 세 기관의 구역, 방화벽, 사업자 WAN, 우주 링크. 컨테이너의 실제 패킷이 경유한다 |
-| 업무 서버 · DB | 실제 컨테이너(자리표시자 HTTP 서버, PostgreSQL) | 개발·시험·운용의 업무 기록 |
-| OT 장비 모의기 | 실제 컨테이너(`ot_sim.py`) | 위성 임무관제(MCS), 비행역학(FDS), 지상국 전단처리기(FEP), 안테나 제어기(ACU), 시험 장비 |
-| 지상 소프트웨어 | COSMOS, CryptoLib(NOS3 이미지) | 명령 생성, 링크 보안 처리, 텔레메트리 수신 |
-| 위성 | NOS3: cFS 비행 소프트웨어, 42 동역학, radio-sim | 명령 처리, 텔레메트리 송신, 궤도·자세 계산 |
-| 웹 콘솔 | `console/` | 패킷, 시나리오, 노드, 위성, NOS3, 데이터, 셸, 위키 탭 |
+| Network twin | OMNeT++/INET | Zones, firewalls, carrier WAN and space link of the three organisations. The containers' real packets pass through it |
+| Business servers · DBs | Real containers (placeholder HTTP servers, PostgreSQL) | Business records of development, test and operations |
+| OT equipment emulators | Real containers (`ot_sim.py`) | Satellite mission control (MCS), flight dynamics (FDS), ground-station front-end processor (FEP), antenna control unit (ACU), test equipment |
+| Ground software | COSMOS, CryptoLib (NOS3 image) | Command generation, link security processing, telemetry reception |
+| Satellite | NOS3: cFS flight software, 42 dynamics, radio-sim | Command processing, telemetry sending, orbit and attitude calculation |
+| Web console | `console/` | Packets, Scenarios, Nodes, Satellite, NOS3, Data, Shell and Wiki tabs |
 
-## 기관과 구역
+## Organisations and zones
 
-- 기관은 셋이다: 개발기관(DT&E 클러스터), 제조·시험기관(OT&E 클러스터), 운용기관(임무 운용). 여기에 우주 구간(저궤도 위성과 S밴드 링크)이 더해진다.
-- 규모: 노드 56개, 링크 61개, 구역 13개, 상태 기반 방화벽 7대, 관측점 10곳, 정책 흐름 47개.
-- 운용 경로 시나리오의 수행 위치는 임무 운용의 감시·제어망(L2)과 기본 제어망(L1), 우주 구간(L0)이다.
-- 콘솔의 구역 이름 'OT&E 클러스터'는 제조·시험기관의 망이다. 이 위키의 운용(OT&E) 흐름은 임무 운용 구역에서 수행하는 교신 전 확인과 교신 중 관측을 가리킨다.
+- There are three organisations: the development organisation (DT&E cluster), the manufacturing and test (AIT) organisation (OT&E cluster) and the operations organisation (mission operations). The space segment (a low Earth orbit satellite and the S-band link) is added to these.
+- Size: 56 nodes, 61 links, 13 zones, 7 stateful firewalls, 10 observation points, 47 policy flows.
+- The operations-path scenarios take place in the supervisory control network (L2) and the basic control network (L1) of mission operations, and in the space segment (L0).
+- The console zone name 'OT&E cluster' is the network of the manufacturing and test organisation. The operational (OT&E) flow in this wiki refers to the pre-pass check and the observation during the pass carried out in the mission operations zones.
 
-## 명령과 텔레메트리의 경로
+## Command and telemetry paths
 
 ```text
-상향  위성 임무관제(MCS) ─TCP 7701─▶ COSMOS 명령 중계 ─▶ COSMOS ─UDP 6010─▶ CryptoLib ─UDP 8010─▶ 지상국 안테나·RF
-        ⟿ 우주 링크 ⟿ 위성 통신 탑재체 ─▶ NOS3 위성 무선(radio-sim) ─▶ cFS
-하향  cFS ─▶ NOS3 위성 무선(radio-sim) ─▶ 위성 통신 탑재체 ⟿ 우주 링크 ⟿ 지상국 안테나·RF
-        ─UDP 8011─▶ CryptoLib ─UDP 6011─▶ COSMOS
+Uplink    Satellite mission control (MCS) ─TCP 7701─▶ COSMOS command relay ─▶ COSMOS ─UDP 6010─▶ CryptoLib ─UDP 8010─▶ ground-station antenna/RF
+          ⟿ space link ⟿ satellite communication payload ─▶ NOS3 satellite radio (radio-sim) ─▶ cFS
+Downlink  cFS ─▶ NOS3 satellite radio (radio-sim) ─▶ satellite communication payload ⟿ space link ⟿ ground-station antenna/RF
+          ─UDP 8011─▶ CryptoLib ─UDP 6011─▶ COSMOS
 ```
 
-| 구간 | 전달되는 것 | 관측점 | 값의 출처 |
+| Leg | What is carried | Observation point | Source of the value |
 | --- | --- | --- | --- |
-| 위성 임무관제(MCS) → COSMOS 명령 중계 | COSMOS 명령 문자열 한 줄 | 임무 운용 관제망 스위치 | 지상국 |
-| COSMOS → CryptoLib | cFS 명령 우주 패킷(TC) | 임무 운용 제어망 방화벽 | 지상국 |
-| CryptoLib → 지상국 안테나·RF | TC 전송 프레임 | 지상국 안테나·RF | 지상국 |
-| 우주 링크 → 위성 | TC 전송 프레임 | 위성 통신 탑재체 | 시뮬레이터 |
-| 위성 → 우주 링크 | TM 전송 프레임 | 위성 통신 탑재체 | 시뮬레이터 |
-| 지상국 안테나·RF → CryptoLib → COSMOS | TM 전송 프레임, cFS 텔레메트리 우주 패킷(TM) | 지상국 안테나·RF, 임무 운용 제어망 방화벽 | 지상국 |
+| Satellite mission control (MCS) → COSMOS command relay | One line of COSMOS command string | Mission operations supervisory network switch | Ground station |
+| COSMOS → CryptoLib | cFS command space packet (TC) | Mission operations control network firewall | Ground station |
+| CryptoLib → ground-station antenna/RF | TC transfer frame | Ground-station antenna/RF | Ground station |
+| Space link → satellite | TC transfer frame | Satellite communication payload | Simulator |
+| Satellite → space link | TM transfer frame | Satellite communication payload | Simulator |
+| Ground-station antenna/RF → CryptoLib → COSMOS | TM transfer frame, cFS telemetry space packet (TM) | Ground-station antenna/RF, mission operations control network firewall | Ground station |
 
-- 우주 링크는 위성의 앙각이 차폐각 5° 이상이고 지상국 안테나가 위성을 지향할 때만 연결된다. 궤도는 고도 550 km 원궤도다.
-- NOS3 CryptoLib의 기본 보안 연계는 평문이며 인증을 적용하지 않는다. TC·TM 전송 프레임에 SDLS 보안 헤더(SPI, IV)가 붙지만 명령과 텔레메트리는 평문으로 전달된다([`console/nos3_link.py`](../../console/nos3_link.py)).
-- TM 전송 프레임의 대부분은 송신할 텔레메트리가 없는 유휴 프레임이다. 텔레메트리 송신이 켜진 뒤에는 위성이 교신 구간 밖에서도 프레임을 송신한다. 송신이 꺼져 있거나 일시 중지된 동안에는 유휴 프레임도 송신하지 않는다.
-- 대역 외 관리 경로(`docker exec`, `nos3.sh cmd`)는 망 트윈을 경유하지 않는다. 시나리오는 대역 내 명령 경로만 사용한다.
+- The space link is up only when the satellite's elevation is at or above the 5° mask angle and the ground-station antenna points at the satellite. The orbit is circular at 550 km altitude.
+- The default security association of NOS3 CryptoLib is plaintext and applies no authentication. TC and TM transfer frames carry an SDLS security header (SPI, IV), but commands and telemetry are carried in plaintext ([`console/nos3_link.py`](../../console/nos3_link.py)).
+- Most TM transfer frames are idle frames with no telemetry to send. Once telemetry output is turned on, the satellite sends frames even outside the pass. While output is off or paused, it does not send idle frames either.
+- The out-of-band management path (`docker exec`, `nos3.sh cmd`) does not go through the network twin. Scenarios use only the in-band command path.
 
-## DT&E 단계
+## DT&E stages
 
-개발시험평가(DT&E) 단계는 시나리오에서 수행하지 않는다. 운용에서 관측되는 영향의 원인을 설명하는 데 필요한 내용만 정리한다.
+The developmental test and evaluation (DT&E) stages are not carried out in the scenarios. This section covers only what is needed to explain the cause of impacts observed in operations.
 
-| 단계 | 내용 |
+| Stage | Description |
 | --- | --- |
-| 개발 | 개발기관이 비행·지상 소프트웨어를 개발하고 배포본을 승인한다 |
-| 시험 입고 | 승인 전 배포본을 시험 DMZ로 전달하고 시험 업무 서버가 DMZ에서 가져온다 |
-| 지상 시험 | 위성 시험 관제(CCS)가 시험장비(EGSE)로 시험 대상 위성에 명령하고 열진공 챔버를 운전한다 |
-| 배포 | 승인된 배포본을 릴리스 DMZ로 전달하고 운용 업무 서버가 가져와 인수한다 |
+| Development | The development organisation develops the flight and ground software and approves the release |
+| Test intake | The release before approval is passed to the test DMZ, and the test business server fetches it from the DMZ |
+| Ground test | Satellite test control (CCS) commands the satellite under test through the test equipment (EGSE) and operates the thermal vacuum chamber |
+| Deployment | The approved release is passed to the release DMZ, and the operations business server fetches and accepts it |
 
-- 대조 지점 A · 배포본 불일치(DT&E)는 인계 지점에서 배포본의 식별자와 해시값을 승인본과 대조한다. 대조 위치는 시험 입고와 운용 인수다.
-- 콘솔은 업무 DB에 기록된 해시값을 대조한다. 업무 서버가 자리표시자이므로 파일 자체는 전달하지 않는다. 결과는 시나리오 탭의 A · 배포본 불일치(DT&E)와 데이터 탭의 공정 흐름에 표시된다.
-- 승인본과 다른 배포본이 대조에서 식별되지 않고 탑재된 뒤의 영향은 비행 소프트웨어 시나리오가 측정한다([자세 스푸핑](Attitude-Spoofing.md), [텔레메트리 플러딩](Telemetry-Flooding.md)).
+- Check point A · Release mismatch (DT&E) compares the identifier and hash of the release with the approved baseline at the handover points. The comparisons are made at test intake and operational acceptance.
+- The console compares the hashes recorded in the business DBs. Because the business servers are placeholders, the files themselves are not transferred. The result is shown in A · Release mismatch (DT&E) on the Scenarios tab and in the process flow on the Data tab.
+- The impact after a release that differs from the approved baseline is loaded on board without being identified in the comparison is measured by the flight software scenarios ([Attitude spoofing](Attitude-Spoofing.md), [Telemetry flooding](Telemetry-Flooding.md)).
 
-## 비행 소프트웨어 시험 환경
+## Flight software test environment
 
-비행 소프트웨어 시나리오는 `research` 브랜치의 NOS3 호스트에서 망 트윈과 분리해 수행했다.
+The flight software scenarios were carried out on the NOS3 host of the `research` branch, separate from the network twin.
 
-| 항목 | 구성 |
+| Item | Setup |
 | --- | --- |
-| 대상 | NOS3의 cFS 기반 비행 소프트웨어 `generic_adcs`, ATTACK, CF, TO, MGR, SC |
-| 개발 셸 | Ubuntu 호스트 `/home/nos3/SPACE-PROJECT-NOS3_OMNET` |
-| 외부 소스 | `/home/nos3/nos3`. 42는 `/home/nos3/.nos3/42` |
-| 도구 | Bash, Python 3, GCC/CMake, Docker, cFE ES/SB, SHA-256 |
-| 실행 이미지 | `ivvitc/nos3-64:20251107` |
-| 위협 전제 | 개발·릴리스 권한 또는 변경 모듈의 사전 탑재 권한을 이미 보유 |
-| 전제에서 제외한 것 | 계정 탈취, 인증 우회, CFDP 취약점 악용 |
-| 웹 셸 | `jn-mcs`의 관제 명령 경로. 개발 호스트 셸과 파일 접근 권한이 같다고 보지 않는다 |
+| Target | NOS3 cFS-based flight software `generic_adcs`, ATTACK, CF, TO, MGR, SC |
+| Development shell | Ubuntu host `/home/nos3/SPACE-PROJECT-NOS3_OMNET` |
+| External sources | `/home/nos3/nos3`. 42 is in `/home/nos3/.nos3/42` |
+| Tools | Bash, Python 3, GCC/CMake, Docker, cFE ES/SB, SHA-256 |
+| Runtime image | `ivvitc/nos3-64:20251107` |
+| Threat premise | Already holds development and release authority, or authority to pre-load a modified module |
+| Excluded from the premise | Account takeover, authentication bypass, exploitation of CFDP vulnerabilities |
+| Web shell | The control command path of `jn-mcs`. It is not treated as having the same file access as the development host shell |
 
-### 명령 실행 위치
+### Where commands are run
 
-build/run 명령은 호스트의 프로젝트 루트에서 실행한다.
+Build and run commands are run from the project root on the host.
 
 ```bash
 cd /home/nos3/SPACE-PROJECT-NOS3_OMNET
 ```
 
-웹 콘솔의 `jn-mcs` 셸에서 정상 관제 경로로 송신하는 NOOP 명령의 형식은 다음과 같다. 웹 셸에서는 소스를 변경하거나 빌드하지 않았다.
+The format of a NOOP command sent over the normal control path from the `jn-mcs` shell in the web console is as follows. No source was changed or built in the web shell.
 
 ```bash
 python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'
 ```
 
-### 시험 범위
+### Test scope
 
-- ADCS 시험은 실제 센서·제어기·구동기와 42 동역학으로 구성한 폐루프다. 시작 조건은 시험 드라이버가 실제 MGR/SC에 명령해 설정한다.
-- 텔레메트리 시험은 탑재 TRIGGER·ATTACK·CF·TO를 실제로 실행하고, NAV 입력만 통제한 시험 패킷을 사용한다.
-- 두 시험은 Docker `--network none`으로 격리해 실행한다. 망 트윈의 무선 경로는 경유하지 않는다.
-- 소스 분석은 제공된 로컬 환경에서 수행했다. 개발·탑재 권한은 시험 전제로 두었다.
+- The ADCS test is a closed loop of real sensors, controllers and actuators with 42 dynamics. The test driver sets the starting conditions by commanding the real MGR/SC.
+- The telemetry test actually runs the on-board TRIGGER, ATTACK, CF and TO, and uses test packets in which only the NAV input is controlled.
+- Both tests run isolated with Docker `--network none`. They do not go through the radio path of the network twin.
+- Source analysis was done in the provided local environment. Development and on-board loading authority were taken as a test premise.
 
-### 기록 위치
+### Where records are kept
 
-- 로그와 증거 파일은 `research` 브랜치의 결과 디렉터리에 있다. 이 저장소에는 포함하지 않았다.
-- 시나리오 문서의 로그는 완료된 대표 실행에서 그대로 복사했다.
-- 변경 범위와 검증 구조는 [코드 변경·검증](Code-Changes.md)에 있다.
+- Logs and evidence files are in the results directory of the `research` branch. They are not included in this repository.
+- The logs on the scenario pages were copied unchanged from completed representative runs.
+- The scope of changes and the verification structure are in [Code changes](Code-Changes.md).
 
-## 시나리오의 대상이 아닌 것
+## Not targeted by the scenarios
 
-- 망 트윈 실행기(OMNeT++ 프로세스), 컨테이너 런타임, 콘솔 서버
-- 대역 외 관리 경로. 실험 관리에만 사용한다
-- 업무 서버의 응용 기능. 업무 서버는 자리표시자다
+- The network twin runner (OMNeT++ process), the container runtime, the console server
+- The out-of-band management path. It is used only for experiment management
+- Application functions of the business servers. The business servers are placeholders

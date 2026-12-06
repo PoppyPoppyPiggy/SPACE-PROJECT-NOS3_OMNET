@@ -1,4 +1,5 @@
-# 교신 전 지향 설정 변경
+# Pre-pass pointing setting change
+*This page is available in Korean only.*
 
 *교신 전에 비행역학(FDS)의 지향 설정을 승인값과 다르게 변경해, 교신 구간에 우주 링크가 연결되지 않게 한다.*
 
@@ -17,11 +18,11 @@ SPARTA에서는 [IMP-0009](https://sparta.aerospace.org/technique/IMP-0009/)(Con
 
 ## 자원
 
-- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#실행-준비)에 있다
+- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#preparing-a-run)에 있다
 - 수행 위치: 셸 탭의 `비행역학(FDS)` 셸
 - 교신 전 확인: 셸 탭 `위성 임무관제(MCS)`의 운용자 자리 카드에 있는 [설정 읽기]
-- 안테나와 우주 링크: [기본 운용](Basic-Operations.md#대역-내-명령-경로)
-- 판정 시험: [`ivv/tests/T-0117.yaml`](../../ivv/tests/T-0117.yaml). 같은 조건의 임무 성능(자세오차, 파일 수신율)은 [`ivv/tests/T-0121.yaml`](../../ivv/tests/T-0121.yaml)이 [운용 요구조건](Basic-Operations.md#임무-성능과-운용-요구조건)과 대조한다
+- 안테나와 우주 링크: [기본 운용](Basic-Operations.md#in-band-command-path)
+- 판정 시험: [`ivv/tests/T-0117.yaml`](../../ivv/tests/T-0117.yaml). 같은 조건의 임무 성능(자세오차, 파일 수신율)은 [`ivv/tests/T-0121.yaml`](../../ivv/tests/T-0121.yaml)이 [운용 요구조건](Basic-Operations.md#mission-performance-and-operational-requirements)과 대조한다
 - SPARTA 기법: [IMP-0009](https://sparta.aerospace.org/technique/IMP-0009/) Configuration Manipulation, [DE-0002](https://sparta.aerospace.org/technique/DE-0002/) Disrupt or Deceive Downlink
 
 ---
@@ -95,4 +96,4 @@ FDS 지향 오차 끔
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#교신-전-지향-설정-변경)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#pre-pass-pointing-setting-change)에 있다.

@@ -33,7 +33,7 @@ def _dump(obj) -> str:
     def default(o):
         if dataclasses.is_dataclass(o) and not isinstance(o, type):
             return dataclasses.asdict(o)
-        raise TypeError(f"JSON으로 쓸 수 없는 값: {type(o).__name__}")
+        raise TypeError(f"Value cannot be written as JSON: {type(o).__name__}")
     return json.dumps(obj, ensure_ascii=False, indent=2, default=default)
 
 
@@ -50,7 +50,7 @@ def write(run_dir: Path, td: TestDef, testdef_text: str, record: dict, verdicts:
     folder = Path(run_dir) / "evidence" / td.id
     for name in extra or {}:
         if not _EXTRA_NAME.fullmatch(name) or name in RESERVED:
-            raise ValueError(f"근거 묶음에 쓸 수 없는 파일 이름: {name}")
+            raise ValueError(f"File name not allowed in an evidence bundle: {name}")
     manifest = {**manifest, "test": td.id, "schedule_key": schedule_key(td), "run": Path(run_dir).name}
     files = {**(extra or {}), "testdef.yaml": testdef_text, "record.json": _dump(record),
              "verdicts.json": _dump(verdicts)}
@@ -141,8 +141,8 @@ def read_last(runtime: Path) -> dict | None:
     return v if isinstance(v, dict) else None
 
 
-STALE_TEXT = ("이전 판정 시험 {test}이 정리되지 않은 채 중단됐다. 비행역학(FDS)의 지향 방위 오차가 0인지 확인한 뒤 "
-              "진행 표시(runtime/ivv/active.json)를 삭제한다")
+STALE_TEXT = ("The earlier judgment test {test} stopped without cleaning up. Check that the pointing azimuth error of "
+              "flight dynamics (FDS) is 0, then delete the progress marker (runtime/ivv/active.json)")
 
 
 def alive(pid) -> bool:
@@ -175,7 +175,7 @@ def marker_status(runtime: Path) -> tuple[str, dict | None]:
 
 
 def stale_text(marker: dict | None) -> str:
-    return STALE_TEXT.format(test=(marker or {}).get("test", "알 수 없음"))
+    return STALE_TEXT.format(test=(marker or {}).get("test", "unknown"))
 
 
 def clear_active(runtime: Path) -> None:

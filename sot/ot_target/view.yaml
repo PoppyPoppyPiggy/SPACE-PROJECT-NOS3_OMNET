@@ -2,8 +2,8 @@
 # coords: uv — 등각 축 좌표. u가 커지면 화면 오른쪽 아래, v가 커지면 왼쪽 아래로 간다.
 # 구역 하나를 v 축을 따라 한 줄(계단 한 칸)로 놓고, 수준이 내려갈수록 u를 늘려 아래 계단에 둔다.
 # rows: 스위치에 붙은 단말을 start 위치부터 step 간격으로 한 줄로 놓는다(링크 순서).
-title: 위성산업 네트워크 디지털 트윈 · OT/ICS 목표 구조 v0
-page_name: OT 목표 구조 (v0, 제안)
+title: Space industry network digital twin · OT/ICS target structure v0
+page_name: OT target structure (v0, proposal)
 coords: uv
 grid: [95, 55]
 plate_margin: 0.55
@@ -68,15 +68,15 @@ site_labels:
   gn: [1.0, 7.2]
   jn: [0.2, -8.6]
 site_roles:
-  dj: "DT&E 클러스터 · 개발기관 (IT 업무망)"
-  gn: "OT&E 클러스터 · 제조·시험 AIT기관"
-  jn: "임무 운용 · 운용기관·지상국"
+  dj: "DT&E cluster · development organisation (IT business network)"
+  gn: "OT&E cluster · manufacturing and test (AIT) organisation"
+  jn: "Mission operations · operations organisation, ground station"
 
 context:
-  - {id: wan-cloud, shape: mxgraph.citrix.cloud, label: "사업자 WAN<br>(전용 회선 가정)", at: [-1.3, -3.6], size: [110, 72]}
-  - {id: dut, shape: mxgraph.networks.satellite, label: "L0 위성 본체(시험 대상)<br>EGSE 연결 · 모델 밖", at: [10.6, -0.6], size: [56, 56], attach: gn-egse}
-  - {id: chamber, shape: mxgraph.networks.server_storage, label: "L0 열진공 챔버 센서·구동기<br>모델 밖", at: [11.3, 0.9], size: [46, 56], attach: gn-tvac-plc}
-note: "구조·정책은 sot/ot_target에서 생성했다. 실제 트래픽은 파일럿 A·B(02 구조)를 끝내고 이 구조로 옮긴 뒤 관측한다. 지상국·AIT를 Purdue 수준에 대응시킨 것은 이 프로젝트의 해석이다(설계 03 §1)."
+  - {id: wan-cloud, shape: mxgraph.citrix.cloud, label: "Carrier WAN<br>(leased lines assumed)", at: [-1.3, -3.6], size: [110, 72]}
+  - {id: dut, shape: mxgraph.networks.satellite, label: "L0 satellite bus (under test)<br>EGSE connection · outside the model", at: [10.6, -0.6], size: [56, 56], attach: gn-egse}
+  - {id: chamber, shape: mxgraph.networks.server_storage, label: "L0 thermal vacuum chamber sensors and actuators<br>outside the model", at: [11.3, 0.9], size: [46, 56], attach: gn-tvac-plc}
+note: "Structure and policy are generated from sot/ot_target. Real traffic is observed after pilots A and B (02 structure) are finished and moved to this structure. Mapping the ground station and AIT to Purdue levels is the interpretation of this project (design 03 §1)."
 plate_label:
   gn-sup: left
   jn-sup: left
@@ -84,7 +84,7 @@ plate_label:
   gn-ent: left
 # Qtenv 캔버스 범례(색은 live_ot/simulations/omnetpp.ini의 시각화 설정과 맞춘다)
 omnet_legend:
-  - ["#1F6FEB", "파랑: HTTP 443 업무 요청 · 초록: PostgreSQL 5432 · 보라: 우주·OT 프로토콜(CCSDS 5001·5100, Modbus 502, 안테나 5200)"]
-  - ["#CF222E", "빨강 표시: 방화벽이 막은 패킷 · 방화벽 아이콘 위 '허용·차단·연결' 수는 실시간 집계"]
-  - ["#1A7F37", "초록 글씨와 점: 실제 Docker 컨테이너(업무 12 + 우주·OT 장비 8 + 위성 본체 1) · 구역 판 색은 Purdue 수준(L4~L0, DMZ)"]
-  - ["#E16F24", "주황: 지상국↔위성 S밴드 무선. 위성 글자는 앙각·방위·거리, 지상국 글자는 안테나 지향각과 위성 방향 오차(빨강 = 빔 밖)"]
+  - ["#1F6FEB", "Blue: HTTP 443 business requests · green: PostgreSQL 5432 · purple: space and OT protocols (CCSDS 5001·5100, Modbus 502, antenna 5200)"]
+  - ["#CF222E", "Red mark: packet dropped by a firewall · the 'allowed · dropped · connections' counts above a firewall icon are live totals"]
+  - ["#1A7F37", "Green text and dot: real Docker containers (12 business + 8 space and OT devices + 1 satellite bus) · zone plate colour is the Purdue level (L4–L0, DMZ)"]
+  - ["#E16F24", "Orange: ground station↔satellite S-band radio. Satellite text = elevation, azimuth, range; ground station text = antenna pointing angle and error to the satellite direction (red = outside the beam)"]

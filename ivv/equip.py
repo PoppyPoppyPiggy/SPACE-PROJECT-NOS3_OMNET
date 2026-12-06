@@ -8,8 +8,8 @@ from . import judge
 
 READ_BIAS_PY = "import os; p = '/tmp/fds_bias'; print(open(p).read().strip() if os.path.exists(p) else '0')"
 TOL_DEG = 0.1
-SAME_TEXT = "궤도 예측대로"
-SOURCE = "비행역학(jn-fds) 설정"
+SAME_TEXT = "As predicted by the orbit"
+SOURCE = "Flight dynamics (jn-fds) setting"
 RELAY_COPY = "/tmp/gsw_relay.rb"   # nos3.sh가 COSMOS 컨테이너(jn-gsw)에 두고 띄우는 명령 중계의 사본
 RELAY_PROCESS = r"ruby .*gsw_relay\.rb"   # nos3.sh가 그 사본으로 띄운 중계 프로세스의 명령줄
 REPLY_MAX = 200                    # 중계가 응답한 줄을 실행기 기록에 남길 때의 길이 상한
@@ -51,7 +51,7 @@ def relay_patterns(text: str) -> list[re.Pattern]:
     try:
         block = text.split("ALLOWED = [", 1)[1].split("].freeze", 1)[0]
     except IndexError:
-        raise ValueError("ALLOWED를 찾지 못했다") from None
+        raise ValueError("ALLOWED not found") from None
     sources = []
     for line in block.splitlines():
         line = line.strip()
@@ -63,14 +63,14 @@ def relay_patterns(text: str) -> list[re.Pattern]:
             body.append(line[i:i + step])
             i += step
         if i >= len(line):
-            raise ValueError("닫히지 않은 정규식")
+            raise ValueError("Unclosed regular expression")
         sources.append("".join(body))
     if not sources:
-        raise ValueError("허용 목록이 비어 있다")
+        raise ValueError("The allow list is empty")
     try:
         return [re.compile(src.replace("\\z", "\\Z"), re.ASCII) for src in sources]
     except re.error as e:
-        raise ValueError(f"옮길 수 없는 정규식: {e}") from None
+        raise ValueError(f"Regular expression cannot be converted: {e}") from None
 
 
 def relay_refuses(run, commands: list[str]) -> list[int] | None:
@@ -106,10 +106,10 @@ def ot_box(profile: dict | None, bias: float | None, read_unix: float | None) ->
     elif abs(bias) <= TOL_DEG:
         seen_text = SAME_TEXT
     else:
-        seen_text = f"방위 {bias:+.1f}°"
-    rows = [{"item": "pointing_bias_deg", "name": "지향 방위 오차",
+        seen_text = f"Azimuth {bias:+.1f}°"
+    rows = [{"item": "pointing_bias_deg", "name": "Pointing azimuth error",
              "ref": None if profile is None else profile["pointing_bias_deg"],
              "seen": bias, "tol": TOL_DEG, "unit": "°", "ref_text": None if profile is None else SAME_TEXT,
              "seen_text": seen_text, "read_at": read_unix, "source": SOURCE}]
-    note = "승인 임무 프로파일이 DB에 없다" if profile is None else None
+    note = "No approved mission profile in the DB" if profile is None else None
     return {"label": judge.judge_mismatch(rows), "rows": rows, "note": note}

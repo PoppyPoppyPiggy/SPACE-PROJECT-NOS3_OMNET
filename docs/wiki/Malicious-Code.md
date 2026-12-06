@@ -1,4 +1,5 @@
-# 악성 코드
+# Malicious code
+*This page is available in Korean only.*
 
 *탑재 소프트웨어에 조건부 동작을 추가하고, 그 코드가 비행 프로세스에서 실행됐는지 확인한다.*
 
@@ -12,7 +13,7 @@
 
 ## 자원
 
-- 수행 환경: [시스템 구조](System-Architecture.md#비행-소프트웨어-시험-환경)의 비행 소프트웨어 시험 환경
+- 수행 환경: [시스템 구조](System-Architecture.md#flight-software-test-environment)의 비행 소프트웨어 시험 환경
 - 도구: cFE ES, `onboard_activation/build.py`, `closed_loop/run.py`, `run_tm_file.py`
 - 증거 파일(`research` 브랜치): `evidence/adcs/loaded.json`, `evidence/telemetry/onboard_trigger.jsonl`, `evidence/telemetry/attack_load_stats.jsonl`
 - SPARTA 기법: [EX-0010](https://sparta.aerospace.org/technique/EX-0010/) Malicious Code
@@ -40,4 +41,4 @@
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#악성-코드)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#malicious-code)에 있다.

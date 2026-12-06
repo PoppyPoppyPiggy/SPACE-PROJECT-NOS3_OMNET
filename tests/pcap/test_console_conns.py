@@ -232,7 +232,7 @@ def test_node_state_lists_the_connections_the_node_sent(tmp_path):
 def test_network_checks_name_no_peer_the_policy_blocks(tmp_path):
     cmds = body(asyncio.run(cmd_app(tmp_path, [DENY, ALLOW]).node_commands(Req("atk-it"))))["commands"]
     net = " ".join(c["cmd"] + " " + c["why"] for c in cmds if c["kind"] == "net")
-    assert net and FEP not in net and "차단 대상" not in net
+    assert net and FEP not in net and "blocked by policy" not in net
     assert WEB in net
     assert [c["kind"] for c in cmds[:2]] == ["flow", "tool"]   # 안내문 쪽 명령은 그대로 앞에 온다
 

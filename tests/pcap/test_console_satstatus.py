@@ -34,33 +34,33 @@ def reading(groups, group, label):
 
 def test_power_uses_cosmos_conversions():
     s = build()
-    assert reading(s["groups"], "power", "배터리 전압")["value"] == "25.2 V"
-    assert reading(s["groups"], "power", "배터리 온도")["value"] == "30.0 °C"
-    assert reading(s["groups"], "power", "태양전지 전압")["value"] == "31.0 V"
-    rail = reading(s["groups"], "power", "3.3 V 버스")
+    assert reading(s["groups"], "power", "Battery voltage")["value"] == "25.2 V"
+    assert reading(s["groups"], "power", "Battery temperature")["value"] == "30.0 °C"
+    assert reading(s["groups"], "power", "Solar array voltage")["value"] == "31.0 V"
+    rail = reading(s["groups"], "power", "3.3 V bus")
     assert rail["value"] == "3.30 V" and rail["state"] == "ok"
 
 
 def test_mode_is_named_in_plain_words():
-    m = reading(build()["groups"], "mode", "운용 모드")
-    assert m["value"] == "임무 수행" and m["state"] == "ok"
-    assert reading(build()["groups"], "mode", "비정상 재부팅")["value"] == "1회"
+    m = reading(build()["groups"], "mode", "Operating mode")
+    assert m["value"] == "Mission mode" and m["state"] == "ok"
+    assert reading(build()["groups"], "mode", "Anomalous reboots")["value"] == "1"
 
 
 def test_gps_position_and_speed():
     s = build()
     assert s["gps"] == {"lat": 19.55, "lon": 127.25, "alt_km": 550.1, "age": 1.0}
-    assert reading(s["groups"], "position", "속도")["value"] == "7.67 km/s"
+    assert reading(s["groups"], "position", "Speed")["value"] == "7.67 km/s"
 
 
 def test_attitude_rate_in_degrees_per_second_and_sunlight():
     g = build()["groups"]
-    assert reading(g, "attitude", "각속도")["value"] == "0.74 °/s"
-    assert reading(g, "attitude", "태양 센서")["value"] == "일조"
+    assert reading(g, "attitude", "Angular rate")["value"] == "0.74 °/s"
+    assert reading(g, "attitude", "Sun sensor")["value"] == "Sunlight"
 
 
 def test_clock_is_human_duration():
-    assert reading(build()["groups"], "computer", "임무 경과 시간(MET)")["value"] == "1시간 2분 5초"
+    assert reading(build()["groups"], "computer", "Mission elapsed time (MET)")["value"] == "1 h 2 min 5 s"
 
 
 def test_nothing_received_gives_empty_groups_with_hint():
@@ -71,15 +71,15 @@ def test_nothing_received_gives_empty_groups_with_hint():
 
 def test_safe_mode_is_a_warning():
     latest = {**LATEST, 0x08F8: {"name": "MGR MGR_HK_TLM", "age": 5.0, "fields": dict(MGR, SPACECRAFT_MODE="1")}}
-    m = reading(build(latest)["groups"], "mode", "운용 모드")
-    assert m["value"] == "안전 모드" and m["state"] == "warn"
+    m = reading(build(latest)["groups"], "mode", "Operating mode")
+    assert m["value"] == "Safe mode" and m["state"] == "warn"
 
 
 def test_mode_summary_for_the_headline():
     m = build()["mode"]
-    assert (m["name"], m["state"], m["boots"], m["anom"], m["age"]) == ("임무 수행", "ok", 19, 1, 5.0)
+    assert (m["name"], m["state"], m["boots"], m["anom"], m["age"]) == ("Mission mode", "ok", 19, 1, 5.0)
     safe = build({**LATEST, 0x08F8: dict(LATEST[0x08F8], fields=dict(MGR, SPACECRAFT_MODE="2"))})["mode"]
-    assert (safe["name"], safe["state"]) == ("안전 모드(재부팅 후)", "warn")
+    assert (safe["name"], safe["state"]) == ("Safe mode (after reboot)", "warn")
     assert satstatus.build({}, lambda mid, data: {})["mode"] is None
 
 
@@ -98,9 +98,9 @@ def test_rejected_commands_add_every_app():
               0x08F8: dict(LATEST[0x08F8], fields=dict(MGR, CMD_COUNT="1", CMD_ERR_COUNT="1")),
               0x0990: {"name": "GENERIC_ADCS GENERIC_ADCS_HK_TLM", "age": 1.0, "fields": {"CMD_COUNT": "227", "CMD_ERR_COUNT": "0"}}}
     g = build(latest)["groups"]
-    bad = reading(g, "comms", "거부된 명령")
-    assert bad["value"] == "1건" and bad["state"] == "warn"
-    assert all(r["label"] != "받아들인 명령" for r in next(x for x in g if x["key"] == "comms")["readings"])
+    bad = reading(g, "comms", "Rejected commands")
+    assert bad["value"] == "1" and bad["state"] == "warn"
+    assert all(r["label"] != "Accepted commands" for r in next(x for x in g if x["key"] == "comms")["readings"])
 
 
 # ---------------------------------------------------------------- 추이: 패스 동안 들어온 값을 시간 순으로
@@ -141,7 +141,7 @@ def test_trends_power_and_temperature_use_cosmos_conversions():
     tr = trends(link)
     power, temp = chart(tr, "power"), chart(tr, "temp")
     assert (power["unit"], temp["unit"]) == ("V", "°C")
-    assert [line["label"] for line in power["lines"]] == ["배터리", "태양전지"]
+    assert [line["label"] for line in power["lines"]] == ["Battery", "Solar array"]
     assert power["lines"][0]["points"] == [[10.0, 25.199], [12.0, 25.1]]
     assert temp["lines"][1]["points"] == [[10.0, 60.0], [12.0, 65.0]]
 
@@ -171,7 +171,7 @@ def test_trends_count_commands_reaching_the_satellite_and_rejections():
     tm(link, 5.0, TO_ID, {"CMDCOUNTER": "0", "ERRCOUNTER": "0"})             # 다시 켜짐
     tm(link, 6.0, TO_ID, {"CMDCOUNTER": "0", "ERRCOUNTER": "1"})             # 거절 하나
     reached, rejected = (line for line in chart(trends(link), "cmd")["lines"])
-    assert (reached["label"], rejected["label"]) == ("위성 수신 명령", "거부된 명령")
+    assert (reached["label"], rejected["label"]) == ("Commands received by the satellite", "Rejected commands")
     assert reached["points"] == [[3.0, 1], [3.5, 2]]
     assert rejected["points"] == [[4.0, 1], [6.0, 2]]
 

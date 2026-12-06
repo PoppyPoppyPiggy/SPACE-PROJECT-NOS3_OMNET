@@ -9,7 +9,11 @@ import re
 from pathlib import Path
 
 INDEX, HOME = "Attack-Scenarios", "Home"   # 전술별 색인과 시작 문서
-GUIDE, OTHER = "안내", "기타"                # 색인을 거치지 않는 문서 묶음, 경로 줄이 없는 문서 묶음
+GUIDE, OTHER = "Guide", "Other"                # 색인을 거치지 않는 문서 묶음, 경로 줄이 없는 문서 묶음
+# 한국어 본문을 그대로 둔 문서의 경로 줄·색인 표 머리에 남은 전술·묶음 이름 → 화면 이름(영문 색인 표 머리와 같다).
+# 영문 이름은 그대로 지난다. 묶음이 색인의 전술 이름과 맞아야 순서와 셸 자리의 전술 목록이 맞는다
+GROUP_EN = {"정찰": "Reconnaissance", "자원 개발": "Resource development", "초기 접근": "Initial access", "실행": "Execution",
+            "방어 회피": "Defense evasion", "영향": "Impact", "영향성 평가": "Impact assessment", "공격 시나리오": "Attack scenarios"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+")
 RE_CRUMB = re.compile(r"^\[[^\]]*\]\(Home\.md\)\s*>\s*(.+)$")
 RE_VIA = re.compile(r"\[([^\]]+)\]\([A-Za-z0-9._-]+\.md\)")
@@ -19,7 +23,7 @@ SIDEBAR = "_Sidebar"   # 문서 목록 나무(GitHub 위키의 옆 목록과 같
 RE_NAV = re.compile(r"^(\s*)[-*]\s+(?:\[([^\]]+)\]\(([A-Za-z0-9._-]+)\.md(?:#([^)\s]+))?\)|(.+?))\s*$")
 IMPACT = "Impact-By-Scenario"   # 시나리오별 영향: 시나리오 제목(### [제목](문서.md)) 아래 표에 '대조 지점' 행이 있다
 RE_SCEN = re.compile(r"^###\s+\[[^\]]+\]\(([A-Za-z0-9._-]+)\.md\)")
-RE_POINT = re.compile(r"^\|\s*대조 지점\s*\|\s*([AB])\b")
+RE_POINT = re.compile(r"^\|\s*(?:대조 지점|Check point)\s*\|\s*([AB])\b")   # 영문 위키 표도 읽는다
 
 
 def group_of(name: str, text: str = "") -> str:
@@ -33,9 +37,9 @@ def group_of(name: str, text: str = "") -> str:
             continue
         parts = [p.strip() for p in m.group(1).split(" > ")]
         if len(parts) >= 3 and parts[0].endswith(f"({INDEX}.md)") and parts[1]:
-            return parts[1]
+            return GROUP_EN.get(parts[1], parts[1])
         via = RE_VIA.fullmatch(parts[0]) if len(parts) >= 2 else None   # 예: [영향성 평가](Impact-Assessment.md) > 시나리오별 영향
-        return via.group(1) if via else GUIDE
+        return GROUP_EN.get(via.group(1), via.group(1)) if via else GUIDE
     return OTHER
 
 
@@ -56,7 +60,7 @@ def index_order(text: str) -> tuple[list[str], dict[str, int]]:
         table.append(_cells(ln))
     if len(table) < 2:
         return [], {}
-    header, body, order = table[0], table[2:], {}
+    header, body, order = [GROUP_EN.get(h, h) for h in table[0]], table[2:], {}
     for col in range(len(header)):
         for row in body:
             m = RE_LINK.search(row[col]) if col < len(row) else None

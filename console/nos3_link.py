@@ -286,7 +286,7 @@ def _render_array(item: Item, data: bytes) -> str:
     values = [_render(Item(name=item.name, offset=item.offset + k * item.item_bits, bits=item.item_bits,
                            type=item.type, endian=item.endian), data) for k in range(min(count, ARRAY_SHOWN))]
     more = ", …" if count > ARRAY_SHOWN else ""
-    return f"[{', '.join(values)}{more}] ({count}개)"
+    return f"[{', '.join(values)}{more}] ({count} items)"
 
 
 def _render(item: Item, data: bytes) -> str:
@@ -342,7 +342,7 @@ class Dictionary:
 
     def cmd_name(self, mid: int, fc: int | None) -> str:
         d = self.cmd.get((mid, fc))
-        return d.full_name if d else f"MID 0x{mid:04x} 기능 {fc}"
+        return d.full_name if d else f"MID 0x{mid:04x} function {fc}"
 
     def decode(self, d: PacketDef, data: bytes) -> list[tuple[str, str]]:
         """패킷 바이트 → (필드, 값). CCSDS 머리 필드는 뺀다. 위치를 모르거나 데이터가 모자라면 거기서 멈춘다."""
@@ -359,7 +359,7 @@ class Dictionary:
             if item.offset + item.bits > len(data) * 8:
                 break
             if len(fields) >= MAX_FIELDS:
-                fields.append(("…", "필드가 더 있다"))
+                fields.append(("…", "more fields"))
                 break
             fields.append((item.name, _render(item, data)))
         return fields
@@ -393,13 +393,13 @@ def _packet(pkt: SpacePacket, detail: bool) -> tuple[dict, dict]:
     is_cmd = pkt.kind == "TC"
     name = d.cmd_name(pkt.mid, pkt.fc) if is_cmd else d.tlm_name(pkt.mid)
     defn = d.cmd.get((pkt.mid, pkt.fc)) if is_cmd else d.tlm.get(pkt.mid)
-    fields = [("MID", f"0x{pkt.mid:04x} (APID 0x{pkt.apid:03x})"), ("순서", pkt.seq), ("데이터 길이", f"{pkt.length} B")]
+    fields = [("MID", f"0x{pkt.mid:04x} (APID 0x{pkt.apid:03x})"), ("Sequence", pkt.seq), ("Data length", f"{pkt.length} B")]
     if is_cmd:
-        fields.append(("기능 코드", pkt.fc))
+        fields.append(("Function code", pkt.fc))
     elif pkt.time is not None:
-        fields.append(("우주선 시각", f"{pkt.time:.3f} s"))
+        fields.append(("Spacecraft time", f"{pkt.time:.3f} s"))
     if pkt.truncated:
-        fields.append(("잘림", "나머지는 다음 IP 단편에 있다"))
+        fields.append(("Truncated", "The rest is in the next IP fragment"))
     params = ""
     if defn and (is_cmd or detail):   # 명령은 드물어 늘 풀고, 텔레메트리는 상세를 볼 때만 푼다
         decoded = d.decode(defn, pkt.data)
@@ -409,7 +409,7 @@ def _packet(pkt: SpacePacket, detail: bool) -> tuple[dict, dict]:
     info = {"mid": pkt.mid, "fc": pkt.fc, "seq": pkt.seq, "name": name, "kind": pkt.kind, "params": params}
     if not is_cmd and not pkt.truncated:
         info["data"] = pkt.data   # 위성 상태(satstatus)가 마지막 값을 풀 때 쓴다. 화면 JSON에는 넣지 않는다
-    layer = {"name": f"cFS {'명령' if is_cmd else '텔레메트리'}: {name}", "fields": fields, "summary": name}
+    layer = {"name": f"cFS {'command' if is_cmd else 'telemetry'}: {name}", "fields": fields, "summary": name}
     return layer, info
 
 
@@ -419,8 +419,8 @@ def _short(name: str) -> str:
 
 
 def _sdls_layer(spi: int, iv: bytes) -> dict:
-    iv_text = "모두 0(평문 보안 연계)" if not any(iv) else iv.hex()
-    return {"name": "SDLS 보안 헤더(CryptoLib)", "fields": [("SPI", spi), (f"IV {len(iv)} B", iv_text)],
+    iv_text = "All zero (plaintext security association)" if not any(iv) else iv.hex()
+    return {"name": "SDLS security header (CryptoLib)", "fields": [("SPI", spi), (f"IV {len(iv)} B", iv_text)],
             "summary": f"SPI {spi}"}
 
 
@@ -431,11 +431,11 @@ def _space_packets_app(payload: bytes, kind: str, detail: bool) -> dict | None:
     layers, infos = zip(*(_packet(p, detail) for p in packets))
     head = infos[0]
     if kind == "cmd":
-        summary = f"명령 {_short(head['name'])}" + (f" · {head['params']}" if head["params"] else "")
-        title = "COSMOS → CryptoLib 명령"
+        summary = f"Command {_short(head['name'])}" + (f" · {head['params']}" if head["params"] else "")
+        title = "COSMOS → CryptoLib command"
     else:
-        summary = f"텔레메트리 {_short(head['name'])} seq {head['seq']}"
-        title = "CryptoLib → COSMOS 텔레메트리"
+        summary = f"Telemetry {_short(head['name'])} seq {head['seq']}"
+        title = "CryptoLib → COSMOS telemetry"
     first = dict(layers[0], name=f"{title} · {layers[0]['name']}")
     return {**first, "summary": summary, "more": list(layers[1:]),
             "nos3": {"kind": kind, "packets": list(infos), "frame": {}}}
@@ -443,21 +443,21 @@ def _space_packets_app(payload: bytes, kind: str, detail: bool) -> dict | None:
 
 def _tc_frame_app(f: TcFrame, detail: bool) -> dict:
     layers, infos = zip(*(_packet(p, detail) for p in f.packets))
-    frame = {"name": "CCSDS TC 전송 프레임(상향)", "fields": [
-        ("우주선 ID", f.scid), ("가상 채널", f.vcid), ("우회·제어", f"{'우회(BD)' if f.bypass else '순차(AD)'}"
-                                                   f"{' · 제어 프레임' if f.control else ''}"),
-        ("프레임 길이", f"{f.length} B"), ("프레임 순서", f.seq),
-        ("세그먼트", f"순서 플래그 {f.segment_flags} · MAP {f.map_id}")]}
-    summary = f"TC 프레임 VC{f.vcid} #{f.seq} · 명령 {_short(infos[0]['name'])}"
+    frame = {"name": "CCSDS TC transfer frame (uplink)", "fields": [
+        ("Spacecraft ID", f.scid), ("Virtual channel", f.vcid), ("Bypass and control", f"{'bypass (BD)' if f.bypass else 'sequence-controlled (AD)'}"
+                                                   f"{' · control frame' if f.control else ''}"),
+        ("Frame length", f"{f.length} B"), ("Frame sequence", f.seq),
+        ("Segment", f"sequence flags {f.segment_flags} · MAP {f.map_id}")]}
+    summary = f"TC frame VC{f.vcid} #{f.seq} · command {_short(infos[0]['name'])}"
     return {**frame, "summary": summary, "more": [_sdls_layer(f.spi, f.iv), *layers],
             "nos3": {"kind": "tc_frame", "packets": list(infos), "frame": {"vcid": f.vcid, "seq": f.seq}}}
 
 
 def _first_header_text(fhp: int) -> str:
     if fhp == NO_PACKET_START:
-        return f"{fhp}: 이 프레임에서 시작하는 패킷 없음(앞 프레임에서 이어짐)"
+        return f"{fhp}: no packet starts in this frame (continued from the previous frame)"
     if fhp == NO_PACKET_START - 1:
-        return f"{fhp}: 유휴 데이터만 있다(송신할 텔레메트리가 없었다)"
+        return f"{fhp}: idle data only (there was no telemetry to send)"
     return f"{fhp} B"
 
 
@@ -465,16 +465,16 @@ def _tm_frame_app(f: TmFrame, detail: bool) -> dict:
     pairs = [_packet(p, detail) for p in f.packets]
     layers = [layer for layer, _ in pairs]
     infos = [info for _, info in pairs]
-    fields = [("우주선 ID", f.scid), ("가상 채널", f.vcid), ("마스터 채널 프레임 카운트", f.mc_count),
-              ("가상 채널 프레임 카운트", f.vc_count), ("첫 헤더 포인터(FHP)", _first_header_text(f.first_header)),
-              ("OCF", "있음" if f.ocf else "없음")]
+    fields = [("Spacecraft ID", f.scid), ("Virtual channel", f.vcid), ("Master channel frame count", f.mc_count),
+              ("Virtual channel frame count", f.vc_count), ("First header pointer (FHP)", _first_header_text(f.first_header)),
+              ("OCF", "present" if f.ocf else "absent")]
     if f.idle_bytes:
-        fields.append(("유휴 패킷", f"{f.idle_bytes} B"))
+        fields.append(("Idle packet", f"{f.idle_bytes} B"))
     if f.truncated:
-        fields.append(("잘림", "프레임 뒷부분은 다음 IP 단편에 있다"))
-    frame = {"name": "CCSDS TM 전송 프레임(하향, ASM 1ACFFC1D)", "fields": fields}
-    what = f"{_short(infos[0]['name'])} seq {infos[0]['seq']}" if infos else "유휴 프레임(텔레메트리 없음)"
-    summary = f"TM 프레임 VC{f.vcid} #{f.vc_count} · {what}"
+        fields.append(("Truncated", "The rest of the frame is in the next IP fragment"))
+    frame = {"name": "CCSDS TM transfer frame (downlink, ASM 1ACFFC1D)", "fields": fields}
+    what = f"{_short(infos[0]['name'])} seq {infos[0]['seq']}" if infos else "Idle frame (no telemetry)"
+    summary = f"TM frame VC{f.vcid} #{f.vc_count} · {what}"
     return {**frame, "summary": summary, "more": [_sdls_layer(f.spi, f.iv), *layers],
             "nos3": {"kind": "tm_frame", "packets": infos,
                      "frame": {"vcid": f.vcid, "vc_count": f.vc_count, "mc_count": f.mc_count}}}

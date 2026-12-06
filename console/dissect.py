@@ -22,7 +22,7 @@ IPV4_FRAME_MIN = 34                  # 이더넷 머리 + 옵션 없는 IPv4 머
 IP_ICMP, IP_TCP, IP_UDP = 1, 6, 17
 IP_PROTO_NAME = {IP_ICMP: "ICMP", IP_TCP: "TCP", IP_UDP: "UDP"}
 TCP_FLAGS = ((0x02, "SYN"), (0x10, "ACK"), (0x08, "PSH"), (0x01, "FIN"), (0x04, "RST"))
-ICMP_KIND = {8: "Echo 요청", 0: "Echo 응답", 3: "목적지 도달 불가", 11: "TTL 초과"}
+ICMP_KIND = {8: "Echo request", 0: "Echo reply", 3: "Destination unreachable", 11: "TTL exceeded"}
 ICMP_ERRORS = (3, 11)                # 원래 패킷의 IP 머리와 앞 8 B를 싣고 오는 오류 알림
 
 HTTP_PORTS = {443, 80}
@@ -43,9 +43,9 @@ PG_SSL_REQUEST = 80877103            # SSLRequest의 요청 코드
 PG_FIELD_META_LEN = 18               # RowDescription에서 열 이름 뒤에 오는 고정 길이 정보(테이블 OID, 형식 등)
 
 CCSDS_PORTS = {5001: "EGSE", 5100: "FEP"}
-SPACE_PORTS = {8010: "상향 TC", 8011: "하향 TM"}   # 우주 링크(FEP ↔ 위성, UDP)
+SPACE_PORTS = {8010: "uplink TC", 8011: "downlink TM"}   # 우주 링크(FEP ↔ 위성, UDP)
 CCSDS_HEADER_LEN = 6                 # 우주 패킷 1차 헤더. 길이 필드는 데이터 길이 − 1이다
-APID_NAME = {0x101: "위성 버스(EGSE)", 0x201: "궤도·자세(FEP)", 0x301: "위성 비컨", 0x302: "위성 TM(TC 응답)"}
+APID_NAME = {0x101: "satellite bus (EGSE)", 0x201: "orbit and attitude (FEP)", 0x301: "satellite beacon", 0x302: "satellite TM (TC reply)"}
 
 MODBUS_FC = {1: "Read Coils", 2: "Read Discrete Inputs", 3: "Read Holding Registers", 4: "Read Input Registers",
              5: "Write Single Coil", 6: "Write Single Register", 16: "Write Multiple Registers"}
@@ -62,12 +62,12 @@ def _plc_temperature(v: int) -> str:
 
 
 def _plc_pump(v: int) -> str:
-    return {1: "러핑", 2: "고진공"}.get(v, str(v))
+    return {1: "roughing", 2: "high vacuum"}.get(v, str(v))
 
 
 # 열진공 챔버 PLC 레지스터(ot_sim.py chamber_registers): 0 압력 로그 눈금, 1·2 온도(×10, +100 °C), 3 펌프 단계, 4 시각
-PLC_REG = [("챔버 압력", _plc_pressure), ("챔버 온도", _plc_temperature), ("슈라우드 온도", _plc_temperature),
-           ("진공 펌프", _plc_pump), ("PLC 시각", str), ("예비", str)]
+PLC_REG = [("Chamber pressure", _plc_pressure), ("Chamber temperature", _plc_temperature), ("Shroud temperature", _plc_temperature),
+           ("Vacuum pump", _plc_pump), ("PLC time", str), ("Spare", str)]
 
 
 def mac(b: bytes) -> str:
@@ -100,13 +100,13 @@ def hexdump(b: bytes, limit: int = 512) -> list[str]:
         chunk = b[i:i + 16]
         out.append(f"{i:04x}  {chunk.hex(' '):<47}  {printable(chunk, 16)}")
     if len(b) > limit:
-        out.append(f"… ({len(b) - limit} B 생략)")
+        out.append(f"… ({len(b) - limit} B omitted)")
     return out
 
 
 def _data_layer(payload: bytes) -> dict:
     """해석하지 못한 데이터는 보이는 글자만 보여 준다."""
-    return {"name": "데이터", "fields": [("내용", printable(payload))], "summary": printable(payload, 60)}
+    return {"name": "Data", "fields": [("Content", printable(payload))], "summary": printable(payload, 60)}
 
 
 def relay_layer(p: bytes, to_server: bool) -> dict | None:
@@ -118,29 +118,29 @@ def relay_layer(p: bytes, to_server: bool) -> dict | None:
     if not text or "\n" in text:
         return None
     if to_server:
-        return {"name": "운용자 명령(COSMOS 중계)", "fields": [("명령", text), ("경로", "임무관제(MCS) → COSMOS → CryptoLib → 우주 링크 → 위성")],
-                "summary": f"운용자 명령 {text}",
+        return {"name": "Operator command (COSMOS relay)", "fields": [("Command", text), ("Path", "Mission control (MCS) → COSMOS → CryptoLib → space link → satellite")],
+                "summary": f"Operator command {text}",
                 "nos3": {"kind": "opcmd", "packets": [{"kind": "OPCMD", "name": text}], "frame": {}}}
     try:
         r = json.loads(text)
     except ValueError:
         return None
-    verdict = f"송신 {r.get('sent', '')}" if r.get("ok") else f"거부 {r.get('error', '')}"
-    return {"name": "COSMOS 중계 응답", "fields": [("결과", verdict), ("시각", r.get("at", ""))], "summary": f"중계 응답 · {verdict}"}
+    verdict = f"Sent {r.get('sent', '')}" if r.get("ok") else f"Refused {r.get('error', '')}"
+    return {"name": "COSMOS relay reply", "fields": [("Result", verdict), ("Time", r.get("at", ""))], "summary": f"Relay reply · {verdict}"}
 
 
 def http_layer(p: bytes) -> dict | None:
     head, sep, body = p.partition(b"\r\n\r\n")
     if p.startswith(HTTP_STARTS):
         lines = head.decode("latin-1").split("\r\n")
-        fields = [("시작 줄", lines[0])] + [tuple(l.split(":", 1)) for l in lines[1:] if ":" in l]
+        fields = [("Start line", lines[0])] + [tuple(l.split(":", 1)) for l in lines[1:] if ":" in l]
         summary = lines[0]
         if body:
-            fields.append(("본문", printable(body, 200)))
-            summary += f" · 본문 {printable(body, 60)}"
+            fields.append(("Body", printable(body, 200)))
+            summary += f" · body {printable(body, 60)}"
         return {"name": "HTTP", "fields": fields, "summary": summary}
     if sep:   # 여러 세그먼트로 나뉜 응답의 뒷부분
-        return {"name": "HTTP (이어짐)", "fields": [("본문", printable(body, 200))], "summary": f"본문 {printable(body, 60)}"}
+        return {"name": "HTTP (continued)", "fields": [("Body", printable(body, 200))], "summary": f"Body {printable(body, 60)}"}
     return None
 
 
@@ -195,18 +195,18 @@ def _pg_message(t: bytes, body: bytes, to_server: bool) -> tuple[tuple[str, str]
         return (PG_FRONT[t], ""), None
     if t == b"D":
         row = " | ".join(_pg_data_row(body))
-        return ("DataRow", row), f"행 {row}"
+        return ("DataRow", row), f"row {row}"
     if t == b"T":
         return ("RowDescription", ", ".join(_pg_row_names(body))), None
     if t == b"C":
         tag = _pg_text(body)
-        return ("CommandComplete", tag), f"완료 {tag}"
+        return ("CommandComplete", tag), f"done {tag}"
     if t == b"E":
         msg = "; ".join(f[1:].decode(errors="replace") for f in body.split(b"\0") if f[:1] == b"M")
-        return ("ErrorResponse", msg), f"오류 {msg}"
+        return ("ErrorResponse", msg), f"error {msg}"
     if t == b"R":
         (code,) = struct.unpack("!I", body[:4])
-        return ("Authentication", "OK" if code == 0 else f"방식 {code}"), None
+        return ("Authentication", "OK" if code == 0 else f"method {code}"), None
     if t == b"S":
         kv = body.split(b"\0")
         value = kv[1].decode(errors="replace") if len(kv) > 1 else ""
@@ -220,7 +220,7 @@ def pg_layer(p: bytes, to_server: bool) -> dict | None:
         if startup:
             return startup
     if p in (b"N", b"S"):
-        return {"name": "PostgreSQL", "fields": [("SSL 응답", p.decode())], "summary": f"SSL 응답 {p.decode()}"}
+        return {"name": "PostgreSQL", "fields": [("SSL response", p.decode())], "summary": f"SSL response {p.decode()}"}
     table = PG_FRONT if to_server else PG_BACK
     fields, summary = [], []
     off = 0
@@ -256,8 +256,8 @@ def ccsds_layer(p: bytes, port: int) -> dict | None:
             text = ", ".join(f"{k}={v}" for k, v in data.items())
         except ValueError:
             data, text = None, printable(body, 120)
-        header = f"APID 0x{apid:03x} {APID_NAME.get(apid, '')} · 순서 {seq} · 길이 {ln + 1} B"
-        fields += [(f"{kind} 1차 헤더", header), (f"{kind} 데이터", text)]
+        header = f"APID 0x{apid:03x} {APID_NAME.get(apid, '')} · sequence {seq} · length {ln + 1} B"
+        fields += [(f"{kind} primary header", header), (f"{kind} data", text)]
         if kind == "TC" and data:
             summary.append(f"TC {data.get('cmd', '?')} (APID 0x{apid:03x}, seq {seq})")
         else:
@@ -266,7 +266,7 @@ def ccsds_layer(p: bytes, port: int) -> dict | None:
     if not fields:
         return None
     where = CCSDS_PORTS.get(port) or SPACE_PORTS.get(port, "")
-    return {"name": f"CCSDS 우주 패킷 ({where})", "fields": fields, "summary": " · ".join(summary)}
+    return {"name": f"CCSDS space packet ({where})", "fields": fields, "summary": " · ".join(summary)}
 
 
 def modbus_layer(p: bytes, to_server: bool) -> dict | None:
@@ -278,22 +278,22 @@ def modbus_layer(p: bytes, to_server: bool) -> dict | None:
     pdu = p[7:6 + ln]
     fc = pdu[0]
     base_fc = fc & 0x7F   # 예외 비트를 뺀 기능 코드
-    fields = [("MBAP", f"트랜잭션 {tid} · 장치 {unit} · 길이 {ln}"), ("기능 코드", f"{fc} {MODBUS_FC.get(base_fc, '')}")]
+    fields = [("MBAP", f"transaction {tid} · unit {unit} · length {ln}"), ("Function code", f"{fc} {MODBUS_FC.get(base_fc, '')}")]
     if fc & MODBUS_EXCEPTION_BIT:
-        fields.append(("예외", f"코드 {pdu[1] if len(pdu) > 1 else '?'}"))
-        return {"name": "Modbus/TCP", "fields": fields, "summary": f"예외 응답 fc={base_fc}"}
+        fields.append(("Exception", f"code {pdu[1] if len(pdu) > 1 else '?'}"))
+        return {"name": "Modbus/TCP", "fields": fields, "summary": f"Exception response fc={base_fc}"}
     if fc == MODBUS_READ_HOLDING and to_server and len(pdu) >= 5:
         start, qty = struct.unpack("!HH", pdu[1:5])
-        fields.append(("요청", f"레지스터 {start}부터 {qty}개"))
-        return {"name": "Modbus/TCP", "fields": fields, "summary": f"레지스터 읽기 요청 {start}..{start + qty - 1}"}
+        fields.append(("Request", f"{qty} registers from {start}"))
+        return {"name": "Modbus/TCP", "fields": fields, "summary": f"Register read request {start}..{start + qty - 1}"}
     if fc == MODBUS_READ_HOLDING and len(pdu) >= 2:
         count = pdu[1] // 2   # 바이트 수 → 레지스터 수
         values = struct.unpack(f"!{count}H", pdu[2:2 + count * 2])
         for i, v in enumerate(values):
-            name, fmt = PLC_REG[i] if i < len(PLC_REG) else (f"레지스터 {i}", str)
+            name, fmt = PLC_REG[i] if i < len(PLC_REG) else (f"Register {i}", str)
             fields.append((f"{name} [{i}]", f"{v} → {fmt(v)}"))
         pretty = ", ".join(f"{name} {fmt(v)}" for (name, fmt), v in zip(PLC_REG, values[:3]))
-        return {"name": "Modbus/TCP", "fields": fields, "summary": f"레지스터 응답 · {pretty}"}
+        return {"name": "Modbus/TCP", "fields": fields, "summary": f"Register response · {pretty}"}
     return {"name": "Modbus/TCP", "fields": fields, "summary": f"fc={fc}"}
 
 
@@ -302,7 +302,7 @@ def acu_layer(p: bytes) -> dict | None:
     if not text.startswith(("POINT", "ACU")):
         return None
     lines = [l for l in text.splitlines() if l]
-    return {"name": "안테나 제어기(ACU)", "fields": [("명령" if l.startswith("POINT") else "응답", l) for l in lines],
+    return {"name": "Antenna controller (ACU)", "fields": [("Command" if l.startswith("POINT") else "Reply", l) for l in lines],
             "summary": " · ".join(lines)[:120]}
 
 
@@ -336,8 +336,8 @@ def _udp_app(payload: bytes, sport: int, dport: int, detail: bool = True) -> tup
     space_port = next((x for x in (dport, sport) if x in SPACE_PORTS), None)
     if space_port:
         if payload.startswith((b"PING", b"PONG")):
-            return "ccsds", {"name": f"우주 링크 시험({SPACE_PORTS[space_port]})",
-                             "fields": [("내용", printable(payload))], "summary": printable(payload, 40)}
+            return "ccsds", {"name": f"Space link test ({SPACE_PORTS[space_port]})",
+                             "fields": [("Content", printable(payload))], "summary": printable(payload, 40)}
         app = ccsds_layer(payload, space_port)
         if app:
             return "ccsds", app
@@ -375,7 +375,7 @@ def _tcp_app(payload: bytes, sport: int, dport: int) -> tuple[str, dict]:
     if app:
         return "http", app
     if _looks_like_tls(payload):
-        return "tcp", {"name": "TLS", "fields": [("내용", "암호화됨(해석 불가)")], "summary": "TLS 암호화 데이터"}
+        return "tcp", {"name": "TLS", "fields": [("Content", "Encrypted (cannot be decoded)")], "summary": "TLS encrypted data"}
     return "tcp", _data_layer(payload)
 
 
@@ -405,14 +405,14 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
         return d
     (etype,) = struct.unpack("!H", raw[12:14])
     d["layers"].append({"name": "Ethernet II", "fields": [
-        ("도착 MAC", mac(raw[0:6])), ("출발 MAC", mac(raw[6:12])), ("EtherType", f"0x{etype:04x}")]})
+        ("Destination MAC", mac(raw[0:6])), ("Source MAC", mac(raw[6:12])), ("EtherType", f"0x{etype:04x}")]})
 
     if etype == ETHERTYPE_ARP and len(raw) >= ARP_FRAME_LEN:
         (op,) = struct.unpack("!H", raw[20:22])
         d.update(proto="arp", src=ip4(raw[28:32]), dst=ip4(raw[38:42]), op=op)
         d["layers"].append({"name": "ARP", "fields": [
-            ("동작", "요청" if op == 1 else "응답"), ("송신자 MAC", mac(raw[22:28])), ("송신자 IP", d["src"]),
-            ("대상 MAC", mac(raw[32:38])), ("대상 IP", d["dst"])]})
+            ("Operation", "request" if op == 1 else "reply"), ("Sender MAC", mac(raw[22:28])), ("Sender IP", d["src"]),
+            ("Target MAC", mac(raw[32:38])), ("Target IP", d["dst"])]})
         return d
     if etype != ETHERTYPE_IPV4 or len(raw) < IPV4_FRAME_MIN:
         return d
@@ -423,30 +423,30 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
     ttl, proto = ip[8], ip[9]
     frag_offset, more_fragments = (frag & 0x1FFF) * 8, bool(frag & 0x2000)
     d.update(src=ip4(ip[12:16]), dst=ip4(ip[16:20]), ipid=ipid, ttl=ttl, ipproto=proto)
-    ip_fields = [("출발", d["src"]), ("도착", d["dst"]), ("TTL", ttl), ("프로토콜", IP_PROTO_NAME.get(proto, proto)),
-                 ("ID", ipid), ("전체 길이", total)]
+    ip_fields = [("Source", d["src"]), ("Destination", d["dst"]), ("TTL", ttl), ("Protocol", IP_PROTO_NAME.get(proto, proto)),
+                 ("ID", ipid), ("Total length", total)]
     if more_fragments and not frag_offset:
-        ip_fields.append(("단편", "첫 단편(나머지는 같은 ID의 다음 단편)"))
+        ip_fields.append(("Fragment", "First fragment (the rest is in the next fragments with the same ID)"))
     d["layers"].append({"name": "IPv4", "fields": ip_fields})
     body = ip[ihl:total]   # 전체 길이로 잘라 FCS를 뺀다
 
     if frag_offset:   # 둘째 조각부터는 UDP·TCP 머리가 없다. 데이터를 머리로 읽지 않는다
         d["frag_offset"] = frag_offset
-        d["layers"].append({"name": "IPv4 단편", "fields": [
-            ("단편 오프셋", f"{frag_offset} B"), ("추가 단편(MF)", "있음" if more_fragments else "없음(마지막)"),
-            ("데이터", f"{len(body)} B · 같은 ID 첫 단편의 {IP_PROTO_NAME.get(proto, proto)} 데이터에 이어진다")]})
+        d["layers"].append({"name": "IPv4 fragment", "fields": [
+            ("Fragment offset", f"{frag_offset} B"), ("More fragments (MF)", "yes" if more_fragments else "no (last)"),
+            ("Data", f"{len(body)} B · continues the {IP_PROTO_NAME.get(proto, proto)} data of the first fragment with the same ID")]})
         return d
 
     if proto == IP_ICMP and len(body) >= 8:
         icmp_type = body[0]
         d.update(proto="icmp", icmp_type=icmp_type)
-        fields = [("종류", ICMP_KIND.get(icmp_type, icmp_type))]
+        fields = [("Type", ICMP_KIND.get(icmp_type, icmp_type))]
         inner = icmp_inner(body[8:]) if icmp_type in ICMP_ERRORS else None
         if inner:
             d["inner"] = inner
             l4 = IP_PROTO_NAME.get(inner["ipproto"], inner["ipproto"])
-            port = f" 포트 {inner['dport']}" if "dport" in inner else ""
-            fields.append(("원래 패킷", f"{inner['src']} → {inner['dst']} {l4}{port}"))
+            port = f" port {inner['dport']}" if "dport" in inner else ""
+            fields.append(("Original packet", f"{inner['src']} → {inner['dst']} {l4}{port}"))
         else:
             ident, seq = struct.unpack("!HH", body[4:8])
             fields += [("ID", ident), ("seq", seq)]
@@ -458,7 +458,7 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
         payload = body[8:ulen] if 8 <= ulen <= len(body) else body[8:]
         d.update(proto="udp", sport=sport, dport=dport, payload_len=len(payload), flags=[])
         d["layers"].append({"name": "UDP", "fields": [
-            ("출발 포트", sport), ("도착 포트", dport), ("데이터 길이", len(payload))]})
+            ("Source port", sport), ("Destination port", dport), ("Data length", len(payload))]})
         d["proto"], app = _udp_app(payload, sport, dport, detail)
         if app:
             more, nos3 = app.pop("more", []), app.pop("nos3", None)
@@ -479,8 +479,8 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
     payload = body[data_offset:]
     d.update(proto="tcp", sport=sport, dport=dport, flags=flags, payload_len=len(payload), payload=payload)
     d["layers"].append({"name": "TCP", "fields": [
-        ("출발 포트", sport), ("도착 포트", dport), ("플래그", " ".join(flags)), ("seq", seq), ("ack", ack),
-        ("윈도", win), ("데이터 길이", len(payload))]})
+        ("Source port", sport), ("Destination port", dport), ("Flags", " ".join(flags)), ("seq", seq), ("ack", ack),
+        ("Window", win), ("Data length", len(payload))]})
     if payload:
         d["proto"], app = _tcp_app(payload, sport, dport)
         nos3 = app.pop("nos3", None)

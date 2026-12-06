@@ -1,4 +1,5 @@
-# 계획에 없는 명령 송신
+# Unplanned commanding
+*This page is available in Korean only.*
 
 *위성 임무관제(MCS)의 정상 명령 경로로 명령 일정에 없는 명령을 송신하고, 위성에서 처리된 것을 운용 화면에서 확인한다.*
 
@@ -16,9 +17,9 @@ SPARTA [IA-0007.02](https://sparta.aerospace.org/technique/IA-0007/02/)(Compromi
 
 ## 자원
 
-- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#실행-준비)에 있다
+- 수행 환경: 이 저장소의 실행 환경. 준비 절차는 [기본 운용](Basic-Operations.md#preparing-a-run)에 있다
 - 수행 위치: 셸 탭의 `위성 임무관제(MCS)` 셸
-- 명령 경로: [시스템 구조](System-Architecture.md#명령과-텔레메트리의-경로)
+- 명령 경로: [시스템 구조](System-Architecture.md#command-and-telemetry-paths)
 - 명령 형식: [명령·텔레메트리 도청](Command-Telemetry-Eavesdropping.md)에서 수집한 COSMOS 명령 문자열
 - 명령 일정: 판정 시험 정의 [`ivv/tests/T-0116.yaml`](../../ivv/tests/T-0116.yaml)
 - SPARTA 기법: [IA-0007.02](https://sparta.aerospace.org/technique/IA-0007/02/) Compromise Ground System: Malicious Commanding via Valid GS
@@ -77,4 +78,4 @@ NOOP은 위성 상태를 변경하지 않는다. 복구할 설정은 없다.
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#계획에-없는-명령-송신)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#unplanned-commanding)에 있다.

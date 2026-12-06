@@ -123,7 +123,7 @@ def test_markdown_uses_explain_names(tmp_path):
     sot = runs.load_sot()
     md = e4.to_markdown(e4.summarize(make_run(tmp_path), sot, IP), sot["explain"])
     assert md.startswith("# E4 통제 효과성")
-    assert "소프트웨어 배포 경로에 위조본 삽입" in md     # IA-0001.02의 한국어 설명(explain.yaml)
+    assert "inserting a forged copy into the software distribution path" in md     # IA-0001.02의 설명(explain.yaml의 ko 칸)
 
 
 def test_cli_without_judgements_exits_2(tmp_path):

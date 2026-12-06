@@ -129,14 +129,14 @@ _ID = re.compile(r"T-[0-9]{4}")          # 시험 번호. 근거 묶음 폴더 �
 def planned_time(at: str, aos: float, los: float) -> float:
     m = _AT.match(at) if isinstance(at, str) else None
     if not m:
-        raise TestDefError(f"시각 '{at}'을 읽을 수 없다(AOS+초s 또는 LOS-초s)")
+        raise TestDefError(f"Cannot read the time '{at}' (AOS+<seconds>s or LOS-<seconds>s)")
     base = aos if m.group(1) == "AOS" else los
     off = float(m.group(3))
     return base + off if m.group(2) == "+" else base - off
 
 
 def _bad(what: str) -> TestDefError:
-    return TestDefError(f"{what} 칸이 없거나 형식이 틀렸다")
+    return TestDefError(f"{what} is missing or malformed")
 
 
 def _num(v, what: str) -> float:
@@ -173,12 +173,12 @@ def _confirm(d, n: int) -> Confirm:
     w = f"schedule #{n} confirm."
     change, equals = _opt_int(d, "change", w + "change"), _opt_int(d, "equals", w + "equals")
     if change is not None and equals is not None:
-        raise TestDefError(f"#{n} 확인 방법은 change와 equals 가운데 하나만 쓴다")
+        raise TestDefError(f"#{n}: use only one confirmation method, change or equals")
     field, reject = d.get("field"), d.get("reject_field")
     if change is None and equals is None:
         # 지상 보고로 처리를 확인할 수 없는 명령. 확인할 값이 없으므로 칸 이름도 받지 않는다: change를 빠뜨린 것과 구분한다
         if field is not None or reject is not None:
-            raise TestDefError(f"#{n} 확인 방법(change 또는 equals)이 없으면 field와 reject_field도 쓰지 않는다")
+            raise TestDefError(f"#{n}: without a confirmation method (change or equals), field and reject_field are not written either")
     else:
         field = _text(field, w + "field")
         if reject is not None:
@@ -192,7 +192,7 @@ def _planned(d, n: int) -> Planned:
         raise _bad(f"schedule #{n}")
     at = _text(d.get("at"), f"schedule #{n} at")
     if not _AT.match(at):
-        raise TestDefError(f"#{n} 시각 '{at}'을 읽을 수 없다(AOS+초s 또는 LOS-초s)")
+        raise TestDefError(f"#{n}: cannot read the time '{at}' (AOS+<seconds>s or LOS-<seconds>s)")
     command = _text(d.get("command"), f"schedule #{n} command")
     if len(command.split()) < 2:
         raise _bad(f"schedule #{n} command")
@@ -227,7 +227,7 @@ def _attitude(d, n_commands: int) -> AttitudeTask:
         raise _bad("mission.attitude.commands")
     for c in commands:
         if isinstance(c, bool) or not isinstance(c, int) or not 1 <= c <= n_commands:
-            raise TestDefError(f"mission.attitude.commands {c!r}은 일정에 없는 명령 번호다(1~{n_commands})")
+            raise TestDefError(f"mission.attitude.commands {c!r} is not a command number in the schedule (1–{n_commands})")
     q = d["target_q"]
     if not isinstance(q, list) or len(q) != 4:
         raise _bad("mission.attitude.target_q")
@@ -236,7 +236,7 @@ def _attitude(d, n_commands: int) -> AttitudeTask:
         raise _bad("mission.attitude.target_q")
     for key in ("from", "to"):
         if not isinstance(d[key], str) or not _AT.match(d[key]):
-            raise TestDefError(f"mission.attitude.{key} 시각 '{d[key]}'을 읽을 수 없다(AOS+초s 또는 LOS-초s)")
+            raise TestDefError(f"mission.attitude.{key}: cannot read the time '{d[key]}' (AOS+<seconds>s or LOS-<seconds>s)")
     sensor = None
     if "sensor" in d:
         v = d["sensor"]
@@ -245,7 +245,7 @@ def _attitude(d, n_commands: int) -> AttitudeTask:
         on = v.get("commands", [])
         if (not isinstance(on, list) or len(set(map(repr, on))) != len(on)
                 or any(isinstance(c, bool) or not isinstance(c, int) or c not in commands[:-1] for c in on)):
-            raise TestDefError("mission.attitude.sensor.commands는 자세 과업의 명령 가운데 마지막 명령을 뺀 번호여야 한다")
+            raise TestDefError("mission.attitude.sensor.commands must be numbers of the attitude task commands other than the last one")
         sensor = Sensor(_text(v["packet"], "mission.attitude.sensor.packet"), _text(v["field"], "mission.attitude.sensor.field"),
                         tuple(on))
     return AttitudeTask(tuple(commands), q, d["from"], d["to"], _finite(d["limit_deg"], "mission.attitude.limit_deg", True),
@@ -264,7 +264,7 @@ def _check_target(task: AttitudeTask, schedule: tuple[Planned, ...]) -> None:
         except ValueError:
             commanded = None
         if commanded != task.target_q:
-            raise TestDefError(f"#{p.index} 명령의 목표 쿼터니언이 mission.attitude.target_q와 다르다")
+            raise TestDefError(f"#{p.index}: the target quaternion of the command differs from mission.attitude.target_q")
 
 
 def _file(d, n_commands: int) -> FileTask:
@@ -272,7 +272,7 @@ def _file(d, n_commands: int) -> FileTask:
         raise _bad("mission.file")
     command, size = d["command"], d["size_bytes"]
     if isinstance(command, bool) or not isinstance(command, int) or not 1 <= command <= n_commands:
-        raise TestDefError(f"mission.file.command {command!r}은 일정에 없는 명령 번호다(1~{n_commands})")
+        raise TestDefError(f"mission.file.command {command!r} is not a command number in the schedule (1–{n_commands})")
     if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
         raise _bad("mission.file.size_bytes")
     min_pct = _finite(d["min_pct"], "mission.file.min_pct", True)
@@ -290,7 +290,7 @@ def _mission(d, n_commands: int) -> Mission:
 
 def _build(raw) -> TestDef:
     if not isinstance(raw, dict):
-        raise _bad("최상위")
+        raise _bad("top level")
     baseline = raw.get("baseline")
     if baseline is not None:
         baseline = _text(baseline, "baseline")
@@ -305,12 +305,12 @@ def _build(raw) -> TestDef:
             raise _bad("condition")
         kind, item = condition["kind"], condition["item"]
         if (kind, item) != ("ot", "pointing_bias_deg"):
-            raise TestDefError(f"바꾼 조건 '{kind}/{item}'은 아직 걸 수 없다(첫판은 ot/pointing_bias_deg)")
+            raise TestDefError(f"The changed condition '{kind}/{item}' cannot be applied yet (the first version supports ot/pointing_bias_deg)")
         _num(condition.get("value"), "condition.value")
     elif baseline is not None:
-        raise TestDefError("비교 시험인데 바꾼 조건이 없다(기준 시험이면 baseline을 비운다)")
+        raise TestDefError("A comparison test needs a changed condition (for a baseline test, leave baseline empty)")
     if condition is not None and baseline is None:
-        raise TestDefError("기준 시험에는 바꾼 조건을 두지 않는다(비교 시험이면 baseline을 쓴다)")
+        raise TestDefError("A baseline test has no changed condition (for a comparison test, set baseline)")
     pas = raw.get("pass")
     if not isinstance(pas, dict):
         raise _bad("pass")
@@ -321,8 +321,8 @@ def _build(raw) -> TestDef:
     criteria = _criteria(raw.get("criteria", {}))
     for p in schedule:
         if criteria.deadline_s < p.confirm.period_s + 2:
-            raise TestDefError(f"#{p.index} 판정 시한 {criteria.deadline_s:g}초가 보고 주기 "
-                               f"{p.confirm.period_s:g}초 + 2초보다 짧아 확인할 수 없다")
+            raise TestDefError(f"#{p.index}: the verdict deadline {criteria.deadline_s:g} s is shorter than the report period "
+                               f"{p.confirm.period_s:g} s + 2 s, so the command cannot be confirmed")
     test_id = raw.get("id")
     if not isinstance(test_id, str) or not _ID.fullmatch(test_id):
         raise _bad("id")
@@ -340,7 +340,7 @@ def load(path: Path) -> TestDef:
     except TestDefError as e:
         raise TestDefError(f"{path.name}: {e}") from None
     except (yaml.YAMLError, OSError, UnicodeDecodeError) as e:
-        raise TestDefError(f"{path.name}: 읽을 수 없다({e})") from None
+        raise TestDefError(f"{path.name}: cannot read ({e})") from None
 
 
 def schedule_key(td: TestDef) -> str:
@@ -358,7 +358,7 @@ def load_all(folder: Path) -> dict[str, TestDef]:
     for p in sorted(Path(folder).glob("*.yaml")):
         td = load(p)
         if td.id in out:
-            raise TestDefError(f"시험 번호 {td.id}가 {files[td.id]}과 {p.name}에 겹친다")
+            raise TestDefError(f"Test number {td.id} appears in both {files[td.id]} and {p.name}")
         files[td.id] = p.name
         out[td.id] = td
     for td in out.values():
@@ -366,7 +366,7 @@ def load_all(folder: Path) -> dict[str, TestDef]:
             continue
         base = out.get(td.baseline)
         if base is None:
-            raise TestDefError(f"{td.id}의 기준 시험 {td.baseline}이 없다")
+            raise TestDefError(f"Baseline test {td.baseline} of {td.id} does not exist")
         if schedule_key(td) != schedule_key(base):
-            raise TestDefError(f"{td.id}와 기준 시험 {td.baseline}의 승인 기준·교신 구간·명령 일정이 다르다")
+            raise TestDefError(f"{td.id} and its baseline test {td.baseline} differ in approved baseline, pass or command schedule")
     return out

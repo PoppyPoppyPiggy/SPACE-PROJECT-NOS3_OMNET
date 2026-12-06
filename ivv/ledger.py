@@ -12,8 +12,8 @@ from . import judge
 
 Query = Callable[[str, str], "list | None"]
 
-NOTE = "업무 서버가 자리표시자라 파일 대신 DB에 기록된 해시값을 대조한다"
-NOTE_NO_POINTS = "인수 점검 항목이 정의되지 않았다"
+NOTE = "The business servers are placeholders, so the hashes recorded in the DB are compared instead of the files"   # console/static/judge.js DT_NOTE와 같다(두 번 적지 않는다)
+NOTE_NO_POINTS = "No acceptance check items are defined"
 ONE = "select coalesce(json_agg(v), '[]'::json) from ({sql} limit 1) t(v)"
 PROFILE_SQL = ("select coalesce(json_agg(json_build_array(item, approved_value) order by item), '[]'::json) "
                "from mission_profiles where profile_id = {id}")
@@ -67,10 +67,10 @@ def dt_box(check: Callable, points: list[dict], read: Callable[[str], str | None
         return {"label": judge.UNKNOWN, "rows": [], "note": NOTE_NO_POINTS}
     approved = read(APPROVAL)
     rows = [
-        {"point": "approval", "what": "승인한 파일", "ref": approved, "seen": None, "role": "baseline"},
-        {"point": "build", "what": "등록한 패키지", "ref": approved, "seen": intake["left"]},
-        {"point": "ait", "what": "시험 입력 파일", "ref": approved, "seen": intake["right"]},
-        {"point": "ops", "what": "배포 목록", "ref": handoff["left"], "seen": handoff["right"]},
+        {"point": "approval", "what": "Approved file", "ref": approved, "seen": None, "role": "baseline"},
+        {"point": "build", "what": "Registered package", "ref": approved, "seen": intake["left"]},
+        {"point": "ait", "what": "Test input file", "ref": approved, "seen": intake["right"]},
+        {"point": "ops", "what": "Release manifest", "ref": handoff["left"], "seen": handoff["right"]},
     ]
     return {"label": judge.judge_mismatch(rows[1:]), "rows": rows, "note": NOTE}
 

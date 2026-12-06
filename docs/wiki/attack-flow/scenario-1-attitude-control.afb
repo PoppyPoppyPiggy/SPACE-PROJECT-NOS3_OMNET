@@ -7,11 +7,11 @@
    "properties": [
     [
      "name",
-     "시나리오 1: 자세 제어"
+     "Scenario 1: attitude control"
     ],
     [
      "description",
-     "승인본과 다른 ADCS 모듈이 공급망으로 비행 소프트웨어에 들어가 과학모드에서 제어용 자세값에 편향을 넣는 시나리오다. 영향성 지표는 자세오차다. 전술과 기법 번호는 SPARTA이고, 행위의 이름과 설명은 docs/wiki의 시나리오 문서와 같다."
+     "A modified ADCS module enters the flight software through the supply chain and biases the attitude value used for control in science mode. The impact indicator is the attitude error. Tactic and technique identifiers are SPARTA."
     ],
     [
      "tags",
@@ -22,7 +22,7 @@
      [
       [
        "name",
-       "SSSpace 테스트베드"
+       "SOS testbed"
       ],
       [
        "identity_class",
@@ -88,7 +88,7 @@
         ],
         [
          "description",
-         "이 테스트베드의 공격 시나리오 문서"
+         "Scenario documents of this testbed"
         ],
         [
          "url",
@@ -142,14 +142,14 @@
    "properties": [
     [
      "name",
-     "소스 설계 분석"
+     "Source design analysis"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0001 정찰"
+       "ST0001 Reconnaissance"
       ],
       [
        "technique",
@@ -159,7 +159,7 @@
     ],
     [
      "description",
-     "비행 소프트웨어 소스에서 ADCS의 변경 후보 지점과 모드 전환 조건을 확인한다."
+     "Identify the change points and mode-transition conditions of the ADCS application from the flight software source."
     ],
     [
      "confidence",
@@ -199,14 +199,14 @@
    "properties": [
     [
      "name",
-     "ADCS 후보 준비"
+     "ADCS module preparation"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0002 자원 개발"
+       "ST0002 Resource Development"
       ],
       [
        "technique",
@@ -216,7 +216,7 @@
     ],
     [
      "description",
-     "정상본과 구분되는 ADCS 변경 후보 모듈을 편향 크기별로 빌드한다."
+     "Build modified ADCS modules that bias the attitude value by 5, 15 and 30 degrees."
     ],
     [
      "confidence",
@@ -256,14 +256,14 @@
    "properties": [
     [
      "name",
-     "소프트웨어 공급망"
+     "Software supply chain"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0003 초기 접근"
+       "ST0003 Initial Access"
       ],
       [
        "technique",
@@ -273,7 +273,7 @@
     ],
     [
      "description",
-     "개발·릴리스 권한을 보유했다는 전제에서 변경 모듈이 탑재되는 경로와 시험 범위를 구분한다."
+     "With development and release privileges, the modified module is placed in the release that is handed over."
     ],
     [
      "confidence",
@@ -313,7 +313,7 @@
    "properties": [
     [
      "description",
-     "승인본과 다른 모듈이 인계 지점을 통과해 비행 소프트웨어에 탑재된다"
+     "Modified module loaded without comparison against the approved baseline"
     ],
     [
      "orientation",
@@ -360,14 +360,14 @@
    "properties": [
     [
      "name",
-     "악성 코드"
+     "Malicious code"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0004 실행"
+       "ST0004 Execution"
       ],
       [
        "technique",
@@ -377,7 +377,7 @@
     ],
     [
      "description",
-     "탑재 소프트웨어에 조건부 동작을 추가하고, 그 코드가 비행 프로세스에서 실행됐는지 확인한다."
+     "The modified code runs in the flight process and waits for its trigger condition."
     ],
     [
      "confidence",
@@ -417,7 +417,7 @@
    "properties": [
     [
      "description",
-     "위성이 과학모드에 있다"
+     "Spacecraft in science mode"
     ],
     [
      "orientation",
@@ -464,14 +464,14 @@
    "properties": [
     [
      "name",
-     "자세 스푸핑"
+     "Attitude spoofing"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0004 실행"
+       "ST0004 Execution"
       ],
       [
        "technique",
@@ -481,7 +481,7 @@
     ],
     [
      "description",
-     "변경된 ADCS 코드가 제어용 자세값에 편향을 넣어 실제 몸체 자세가 목표에서 벗어난다."
+     "The modified ADCS code adds a bias to the attitude value used for control."
     ],
     [
      "confidence",
@@ -521,14 +521,14 @@
    "properties": [
     [
      "name",
-     "데이터 조작"
+     "Data manipulation"
     ],
     [
      "ttp",
      [
       [
        "tactic",
-       "ST0009 영향"
+       "ST0009 Impact"
       ],
       [
        "technique",
@@ -538,7 +538,7 @@
     ],
     [
      "description",
-     "변경된 ADCS가 제어용 자세값을 변경한 영향을 실제 몸체의 자세오차로 측정한다."
+     "The body attitude departs from the target by the bias. The impact is measured as the attitude error."
     ],
     [
      "confidence",
@@ -578,7 +578,7 @@
    "properties": [
     [
      "description",
-     "자세오차가 허용 기준 5°를 넘은 상태로 유지된다(30° 편향에서 마지막 60초 평균 30.8°, 30.0°)"
+     "Attitude error above 5° (last-60 s mean 30.8° and 30.0° at 30° bias)"
     ],
     [
      "orientation",
@@ -625,11 +625,11 @@
    "properties": [
     [
      "name",
-     "배포본"
+     "Flight software release"
     ],
     [
      "description",
-     "개발기관이 시험과 운용에 인계하는 비행 소프트웨어 배포본"
+     "Release handed over from development to test and operations"
     ],
     [
      "tags",
@@ -657,7 +657,7 @@
    "properties": [
     [
      "name",
-     "대조 지점 A · 배포본 불일치(DT&E)"
+     "Check point A: release mismatch (DT&E)"
     ],
     [
      "detection_id",
@@ -665,11 +665,11 @@
     ],
     [
      "description",
-     "빌드의 식별자와 해시값을 승인본과 대조한다"
+     "Compare the build identifier and hash with the approved baseline"
     ],
     [
      "system",
-     "빌드 서버, AIT 시험 입력, 운용 인수"
+     "Integration test: build server, AIT test input, release acceptance"
     ],
     [
      "log_sources",
@@ -701,11 +701,11 @@
    "properties": [
     [
      "name",
-     "비행 소프트웨어(cFS)"
+     "Flight software (cFS)"
     ],
     [
      "description",
-     "NOS3 위성에서 실행되는 탑재 소프트웨어"
+     "On-board software running on the NOS3 spacecraft"
     ],
     [
      "tags",
@@ -733,11 +733,11 @@
    "properties": [
     [
      "name",
-     "제어용 자세값"
+     "Attitude value used for control"
     ],
     [
      "description",
-     "ADCS 응용이 센서값에서 계산해 제어기에 전달하는 자세값"
+     "Attitude computed from sensor data and passed to the controller"
     ],
     [
      "tags",
@@ -765,7 +765,7 @@
    "properties": [
     [
      "name",
-     "임무 영향 평가(OT&E)"
+     "Mission impact assessment (OT&E)"
     ],
     [
      "detection_id",
@@ -773,11 +773,11 @@
     ],
     [
      "description",
-     "자세오차를 운용 요구조건(5° 이하)과 비교한다"
+     "Compare the attitude error with the operational requirement (5 degrees or less)"
     ],
     [
      "system",
-     "시뮬레이터 내부 기록의 실제 몸체 자세"
+     "Actual body attitude recorded by the simulator"
     ],
     [
      "log_sources",

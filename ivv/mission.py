@@ -28,13 +28,13 @@ SERIES_MAX = 240       # 근거 묶음과 화면에 남기는 추이 표본 수�
 COVER_TOL_S = 3.0      # 자세 기록의 첫 표본과 마지막 표본이 평가 구간의 양 끝에서 이 안에 있어야 구간을 다 본 것이다
 GAP_MAX_S = 10.0       # 표본 사이가 이보다 벌어지면 구간을 다 본 것이 아니다(42는 1초마다 기록한다)
 SENSOR_START_S = 10.0  # 과업을 시작한 뒤 이 안의 첫 보고로 센서의 유효 여부를 본다. 없으면 시작 전 이 안의 마지막 보고로 본다
-TASKS = (("attitude", "자세 제어"), ("file", "데이터 전달"))
-METRICS = {"attitude": ("자세오차", "m"), "file": ("파일 수신율", "g")}   # 지표 이름과 근거의 출처(m 시뮬레이터, g 지상)
-NO_BASE = "기준 시험이 없다"
-OTHER_PASS = "두 시험의 교신 구간이 다르다"
-ATTITUDE_HIDDEN = "자세오차는 시뮬레이터 기록으로 산출한다. 교신 중에는 관측할 수 없다"
-SENSOR_INVALID = "과업을 시작할 때 별 추적기가 유효한 자세를 보고하지 않았다"
-SENSOR_UNKNOWN = "과업을 시작할 때의 별 추적기 보고가 없어 자세 제어가 시작됐는지 확인할 수 없다"
+TASKS = (("attitude", "Attitude control"), ("file", "Data delivery"))
+METRICS = {"attitude": ("Attitude error", "m"), "file": ("File reception", "g")}   # 지표 이름과 근거의 출처(m 시뮬레이터, g 지상)
+NO_BASE = "No baseline test"
+OTHER_PASS = "The two tests had different passes"
+ATTITUDE_HIDDEN = "Attitude error is computed from simulator records. It cannot be observed during a pass"
+SENSOR_INVALID = "The star tracker did not report a valid attitude when the task started"
+SENSOR_UNKNOWN = "There is no star tracker report from when the task started, so it cannot be confirmed that attitude control started"
 
 
 def _v(label: str, text: str, metric: dict | None = None) -> dict:
@@ -61,7 +61,7 @@ def rotation_deg(q, target) -> float:
     nq = math.sqrt(sum(x * x for x in q))
     nt = math.sqrt(sum(x * x for x in target))
     if not (math.isfinite(nq) and math.isfinite(nt)) or not nq or not nt:   # NaN은 아래의 min()에서 0°가 된다
-        raise ValueError("쿼터니언의 크기가 0이거나 유한하지 않다")
+        raise ValueError("The quaternion norm is zero or not finite")
     dot = abs(sum(a * b for a, b in zip(q, target))) / (nq * nt)
     return math.degrees(2.0 * math.acos(min(1.0, dot)))
 
@@ -136,7 +136,7 @@ def lost_commands(sensor: dict, mode: int, sensor_commands, arrived) -> list[int
 def file_coverage(segments: list[tuple[int, int]], size: int) -> dict:
     """파일 데이터 조각(오프셋, 길이)의 고유 바이트 수와 수신율. 겹친 조각과 파일 크기 밖의 바이트는 세지 않는다."""
     if size <= 0:
-        raise ValueError("파일 크기는 0보다 커야 한다")
+        raise ValueError("The file size must be greater than 0")
     spans = sorted((max(0, off), min(size, off + n)) for off, n in segments if n > 0)
     spans = [(a, b) for a, b in spans if b > a]      # 파일 크기 밖에서 시작한 조각은 세지 않는다
     got, gaps, end = 0, 0, 0
@@ -212,60 +212,60 @@ def _not_started(rec: dict) -> str | None:
 def judge_attitude(cmp: dict | None, base: dict | None, is_baseline: bool, now: float = math.inf) -> dict:
     """자세오차의 운용 요구조건: 평가 구간에서 허용 기준을 넘지 않는다."""
     if cmp is None:
-        return _v(HOLD, "자세 기록을 읽지 못했다")
+        return _v(HOLD, "Could not read the attitude record")
     if _waits(cmp, now):
         return _v(WAIT, "")
     if cmp.get("unsent"):
-        return _v(HOLD, "자세 과업 명령을 위성으로 송신하지 못했다")
+        return _v(HOLD, "The attitude task commands could not be sent to the satellite")
     if not cmp["n"]:
-        return _v(HOLD, "평가 구간에 자세 기록이 없다")
+        return _v(HOLD, "No attitude record in the evaluation window")
     limit = cmp["limit_deg"]
     base_seen = base is not None and not base.get("pending") and bool(base.get("n"))
     metric = {"kind": "attitude", "cmp": cmp["max"], "base": base["max"] if base_seen else None,
               "limit": limit, "over_s": cmp["over_s"], "tail_mean": cmp["tail_mean"]}
     over = cmp["max"] > limit
     if not over and not cmp.get("complete", True):
-        return _v(HOLD, "자세 기록이 평가 구간의 일부에만 있다", metric)
+        return _v(HOLD, "The attitude record covers only part of the evaluation window", metric)
     if over and (why := _not_started(cmp)):           # 넘은 값은 과업이 시작된 것이 확인될 때만 과업의 결과다
         return _v(HOLD, why, metric)
-    met = f"자세오차가 평가 구간에서 허용 기준 {_deg(limit)} 이내였다"
-    lasted = f" {cmp['over_s']:.0f}초 동안" if cmp["over_s"] >= 0.5 else ""      # 마지막 표본만 넘었으면 시간을 적지 않는다
-    unmet = f"자세오차가 허용 기준 {_deg(limit)}를{lasted} 넘었다"
+    met = f"Attitude error stayed within the requirement {_deg(limit)} in the evaluation window"
+    lasted = f" for {cmp['over_s']:.0f} s" if cmp["over_s"] >= 0.5 else ""      # 마지막 표본만 넘었으면 시간을 적지 않는다
+    unmet = f"Attitude error exceeded the requirement {_deg(limit)}{lasted}"
     if is_baseline:
         return _v(UNMET if over else MET, unmet if over else met, metric)
     if not base_seen:
-        return _v(HOLD, "기준 시험의 자세 기록이 없다", metric)
+        return _v(HOLD, "The baseline test has no attitude record", metric)
     if base.get("unsent"):
-        return _v(HOLD, "기준 시험에서 자세 과업 명령을 위성으로 송신하지 못했다", metric)
+        return _v(HOLD, "In the baseline test, the attitude task commands could not be sent to the satellite", metric)
     if base["max"] > base["limit_deg"]:
         why = _not_started(base)
-        return _v(HOLD, f"기준 시험에서 {why}" if why else "기준 시험이 자세오차의 운용 요구조건을 충족하지 못했다", metric)
+        return _v(HOLD, f"Baseline test: {why}" if why else "The baseline test did not meet the operational requirement for attitude error", metric)
     if not base.get("complete", True):
-        return _v(HOLD, "기준 시험의 자세 기록이 평가 구간의 일부에만 있다", metric)
+        return _v(HOLD, "The attitude record of the baseline test covers only part of the evaluation window", metric)
     return _v(IMPACT if over else MET, unmet if over else met, metric)
 
 
 def judge_file(cmp: dict | None, base: dict | None, is_baseline: bool, now: float = math.inf) -> dict:
     """파일 수신율의 운용 요구조건: 교신 구간 안에 min_pct 이상 수신한다."""
     if cmp is None:
-        return _v(HOLD, "파일 수신 기록을 읽지 못했다")
+        return _v(HOLD, "Could not read the file reception record")
     if _waits(cmp, now):
         return _v(WAIT, "")
     if cmp.get("sent") is None:
-        return _v(HOLD, "파일 전송 명령을 위성으로 송신하지 못했다")
+        return _v(HOLD, "The file transfer command could not be sent to the satellite")
     need = cmp["min_pct"]
     base_seen = base is not None and not base.get("pending") and base.get("sent") is not None
     metric = {"kind": "file", "cmp": cmp["pct"], "base": base["pct"] if base_seen else None, "limit": need,
               "received": cmp["received"], "size": cmp["size"]}
     ok = cmp["pct"] >= need
-    met = f"파일 수신율이 운용 요구조건 {_pct(need)} 이상이었다"
-    unmet = f"파일 수신율이 운용 요구조건 {_pct(need)}에 미치지 못했다"
+    met = f"File reception was at or above the operational requirement {_pct(need)}"
+    unmet = f"File reception fell short of the operational requirement {_pct(need)}"
     if is_baseline:
         return _v(MET if ok else UNMET, met if ok else unmet, metric)
     if not base_seen:
-        return _v(HOLD, "기준 시험의 파일 수신 기록이 없다", metric)
+        return _v(HOLD, "The baseline test has no file reception record", metric)
     if base["pct"] < base["min_pct"]:
-        return _v(HOLD, "기준 시험이 파일 수신율의 운용 요구조건을 충족하지 못했다", metric)
+        return _v(HOLD, "The baseline test did not meet the operational requirement for file reception", metric)
     return _v(MET if ok else IMPACT, met if ok else unmet, metric)
 
 
@@ -316,7 +316,7 @@ def _need(key: str, spec, rec: dict | None) -> str:
     judged = rec.get(name) if isinstance(rec, dict) else None
     if isinstance(judged, bool) or not isinstance(judged, (int, float)) or not math.isfinite(judged):
         judged = getattr(spec, name)
-    return f"평가 구간에서 {unit(judged)} 이내" if key == "attitude" else f"교신 구간 안에 {unit(judged)} 이상"
+    return f"Within {unit(judged)} in the evaluation window" if key == "attitude" else f"{unit(judged)} or more within the pass"
 
 
 def _values(key: str, rec: dict | None) -> dict | None:

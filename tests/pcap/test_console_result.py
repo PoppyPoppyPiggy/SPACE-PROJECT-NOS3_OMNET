@@ -44,10 +44,10 @@ def test_no_matching_flow_shows_endpoints_and_no_meaning():
 def test_pass_evidence_names_capture_points_by_label():
     row = {"dst_ip": "10.30.30.10", "l4": "tcp", "port": 443, "result": "connected",
            "fw": None, "reason": None, "sites": ["jn_sup", "jn_ctl"]}
-    labels = {"fw": {}, "ip": {}, "site": {"jn_sup": "관제망 스위치"}}
+    labels = {"fw": {}, "ip": {}, "site": {"jn_sup": "Mission operations control-room switch"}}
     f = result.result_fields(row, None, labels)
-    assert f["evidence"] == "관측점 관제망 스위치, jn_ctl에서 관측"       # 이름을 모르는 키는 그대로 둔다
-    assert result.result_fields(row, None, {"fw": {}, "ip": {}})["evidence"] == "관측점 jn_sup, jn_ctl에서 관측"
+    assert f["evidence"] == "Observed at Mission operations control-room switch, jn_ctl"       # 이름을 모르는 키는 그대로 둔다
+    assert result.result_fields(row, None, {"fw": {}, "ip": {}})["evidence"] == "Observed at jn_sup, jn_ctl"
 
 
 def test_no_reply_is_inconclusive_not_blocked():
@@ -56,7 +56,7 @@ def test_no_reply_is_inconclusive_not_blocked():
     f = result.result_fields(row, None, {"fw": {}, "ip": {}})
     assert f["outcome"] == "확인 안 됨"
     assert f["where"] is None
-    assert "차단" not in (f["evidence"] or "")
+    assert "drop" not in (f["evidence"] or "").lower() and "block" not in (f["evidence"] or "").lower()
 
 
 def test_blocked_fw_without_label_falls_back_to_id():

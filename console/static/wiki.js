@@ -3,6 +3,7 @@
 import { el, api, withToken, copyButton, loadPref, savePref, fmtCount, $ } from "./dom.js";
 import { viewBadge } from "./explain.js";
 import { impactMeter } from "./impact.js";
+import { tr } from "./i18n.js";
 
 const PREF = "wiki.page";
 const PREF_WIDE = "wiki.wide";   // 넓게 읽기(기본) 또는 그래프 옆 패널
@@ -229,7 +230,7 @@ function inline(s, ctx) {
       const file = RE_FLOW_FILE.exec(m[2]);
       out.push(file && file[1].endsWith(".png")
         ? el("img", { class: "wiki-img", src: withToken(`/api/attack-flow/${file[1]}`), alt: m[1], loading: "lazy" })
-        : el("span", { class: "wiki-ref", title: `저장소 파일: ${repoPath(m[2])}` }, m[1]));
+        : el("span", { class: "wiki-ref", title: `Repository file: ${repoPath(m[2])}` }, m[1]));
       k += 1 + m[0].length;
       continue;
     }
@@ -290,7 +291,7 @@ function link(href, kids, ctx) {
   if ((m = RE_FLOW_FILE.exec(href))) {   // 빌더 파일·STIX 묶음은 내려받고, 그림은 새 창에 연다
     return el("a", { href: withToken(`/api/attack-flow/${m[1]}`), ...(m[1].endsWith(".png") ? { target: "_blank", rel: "noopener noreferrer" } : { download: m[1] }) }, ...kids);
   }
-  return el("span", { class: "wiki-ref", title: `저장소 파일: ${repoPath(href)}` }, ...kids);
+  return el("span", { class: "wiki-ref", title: `Repository file: ${repoPath(href)}` }, ...kids);
 }
 
 // ------------------------------------------------------------------ 관측 칸
@@ -300,11 +301,11 @@ const FRESH_S = 5;            // 마지막 프레임이 이보다 최근이면(�
 const ANTENNA_FRESH_S = 10;   // ACU 응답이 이보다 오래되면 지향 상태를 말하지 않는다(위성 탭 하늘 지도와 같은 기준)
 const p2 = (n) => String(n).padStart(2, "0");
 
-function ago(sec) {   // 지난 시간(시뮬레이션 초) → "12초", "3분", "1.5시간"
+function ago(sec) {   // 지난 시간(시뮬레이션 초) → "12 s", "3 min", "1.5 h"
   const s = Math.max(0, sec);
-  if (s < 120) return `${Math.round(s)}초`;
-  if (s < 7200) return `${Math.round(s / 60)}분`;
-  return `${(s / 3600).toFixed(1)}시간`;
+  if (s < 120) return `${Math.round(s)} s`;
+  if (s < 7200) return `${Math.round(s / 60)} min`;
+  return `${(s / 3600).toFixed(1)} h`;
 }
 
 function wallClock(unix) {
@@ -316,8 +317,8 @@ function wallClock(unix) {
 const bare = (s) => s.replace(/\.$/, "");   // 서버 문장의 끝 마침표를 떼어 이어 쓴다
 
 // 원천이 없으면 항목마다 같은 말을 되풀이하지 않고 한 줄만 둔다(같은 객체는 한 번만 그린다)
-const NO_SPACE = { label: "우주 구간", chip: "확인 안 됨", tone: "SKIP", text: "이 실행에는 우주 구간이 없다.", views: [] };
-const NO_LINK = { label: "NOS3 연계", chip: "확인 안 됨", tone: "SKIP", text: "이 실행에는 NOS3 연계 구간의 관측이 없다.", views: [] };
+const NO_SPACE = { label: "Space segment", chip: "Not checked", tone: "SKIP", text: "This run has no space segment.", views: [] };
+const NO_LINK = { label: "NOS3 link", chip: "Not checked", tone: "SKIP", text: "This run has no observations of the NOS3 link stages.", views: [] };
 
 const passNow = (c) => (c.sp ? c.sp.passes.find((p) => p.aos <= c.dt && c.dt < p.los) || null : null);
 
@@ -329,107 +330,107 @@ function hopAge(c, hop) {
 
 const OBS = {
   pass(c) {
-    const row = { label: "교신", views: ["ground"] };
+    const row = { label: "Contact", views: ["ground"] };
     if (!c.sp) return NO_SPACE;
     const cur = passNow(c), next = c.sp.passes.find((p) => p.aos > c.dt);
-    if (cur) return { ...row, chip: "교신 중", tone: "PASS", text: `${CTX.clock(cur.los)}에 종료한다. 최고 앙각은 ${cur.max_el}°다.` };
-    const idle = (text) => ({ ...row, chip: "교신 구간 밖", tone: "IDLE", text });
-    if (next) return idle(`다음 교신은 ${CTX.clock(next.aos)}에 시작한다.`);
-    if (c.sp.next_far) return idle(`다음 교신은 ${CTX.dayClock(c.sp.next_far.aos)}에 시작한다.`);
-    return idle("36시간 안에 교신이 없다.");
+    if (cur) return { ...row, chip: "In contact", tone: "PASS", text: `Ends at ${CTX.clock(cur.los)}. The maximum elevation is ${cur.max_el}°.` };
+    const idle = (text) => ({ ...row, chip: "Outside pass", tone: "IDLE", text });
+    if (next) return idle(`The next pass starts at ${CTX.clock(next.aos)}.`);
+    if (c.sp.next_far) return idle(`The next pass starts at ${CTX.dayClock(c.sp.next_far.aos)}.`);
+    return idle("No pass within 36 hours.");
   },
 
   antenna(c) {
-    const row = { label: "안테나 지향", views: ["ground"] };
+    const row = { label: "Antenna pointing", views: ["ground"] };
     if (!c.sp) return NO_SPACE;
-    const unknown = (text) => ({ ...row, chip: "확인 안 됨", tone: "SKIP", text });
+    const unknown = (text) => ({ ...row, chip: "Not checked", tone: "SKIP", text });
     const a = c.sp.antenna, beam = c.sp.beam_half_deg;
-    if (!c.simOn) return unknown("안테나 지향은 시뮬레이션 실행 중에만 관측된다.");
-    if (!a || a.age > ANTENNA_FRESH_S) return unknown("안테나 제어기(ACU)의 응답이 최근에 관측되지 않았다.");
-    if (a.state === "STOW") return { ...row, chip: "대기", tone: "IDLE", text: "안테나가 다음 교신을 대기한다." };
-    if (a.err === null) return unknown("지향 오차를 확인하지 못했다(시뮬레이터 응답 없음).");
+    if (!c.simOn) return unknown("Antenna pointing is observed only while the simulation runs.");
+    if (!a || a.age > ANTENNA_FRESH_S) return unknown("No recent response from the antenna control unit (ACU) was observed.");
+    if (a.state === "STOW") return { ...row, chip: "Standby", tone: "IDLE", text: "The antenna is waiting for the next pass." };
+    if (a.err === null) return unknown("The pointing error could not be checked (no simulator response).");
     return a.err > beam
-      ? { ...row, chip: "빔 밖", tone: "FAIL", text: `지향 오차 ${a.err.toFixed(1)}°가 빔 반폭 ${beam}°를 초과한다. 위성이 빔 밖이라 교신할 수 없다.` }
-      : { ...row, chip: "빔 안", tone: "PASS", text: `지향 오차 ${a.err.toFixed(1)}°로 빔 안이다.` };
+      ? { ...row, chip: "Out of beam", tone: "FAIL", text: `The pointing error ${a.err.toFixed(1)}° is above the ${beam}° beam half-width. The satellite is outside the beam, so there is no contact.` }
+      : { ...row, chip: "In beam", tone: "PASS", text: `The pointing error ${a.err.toFixed(1)}° is within the beam.` };
   },
 
   settings(c) {
-    const row = { label: "운용 설정(B)", views: ["ground"] };
+    const row = { label: "Operational configuration (B)", views: ["ground"] };
     const j = c.j, box = j && j.mismatch && j.mismatch.ot;
     const busy = CTX.reading();
     const action = j && j.can_read_settings === true
       ? el("button", { class: "pf-send wo-read", ...(busy ? { disabled: "" } : {}), onclick: () => { CTX.readSettings(); refreshWikiObs(); } },
-        busy ? "읽는 중…" : "설정 읽기") : null;
+        busy ? "Reading…" : "Read settings") : null;
     const note = CTX.readNote();
     const done = (r) => ({ ...row, ...r, action, note });
-    if (!box) return done({ chip: "확인 안 됨", tone: "SKIP", text: "판정 상태를 받지 못했다." });
+    if (!box) return done({ chip: "Not checked", tone: "SKIP", text: "The verdict state was not received." });
     const r = (box.rows || [])[0] || null;
-    const at = r && wallClock(r.read_at) ? ` 읽은 시각은 ${wallClock(r.read_at)}이다.` : "";
-    const name = (r && r.name) || "설정";
-    if (r && box.label === "일치") return done({ chip: "일치", tone: "PASS", text: `${name}의 읽은 값이 승인 임무 프로파일과 일치한다.${at}` });
+    const at = r && wallClock(r.read_at) ? ` Read at ${wallClock(r.read_at)}.` : "";
+    const name = (r && r.name) || "Setting";
+    if (r && box.label === "일치") return done({ chip: "Match", tone: "PASS", text: `${name}: the value read matches the approved mission profile.${at}` });
     if (r && box.label === "불일치") {
-      return done({ chip: "불일치", tone: "FAIL", text: `${name}의 읽은 값(${r.seen_text || r.seen})이 승인 기준(${r.ref_text || r.ref})과 다르다.${at}` });
+      return done({ chip: "Mismatch", tone: "FAIL", text: `${name}: the value read (${r.seen_text || r.seen}) differs from the approved baseline (${r.ref_text || r.ref}).${at}` });
     }
-    const seen = r && r.seen !== null && r.seen !== undefined ? ` 읽은 값은 '${r.seen_text || r.seen}'이다.` : "";
-    return done({ chip: "확인 안 됨", tone: "SKIP", text: `${bare(box.note || "교신 전 설정을 아직 읽지 않았다")}.${seen}${at}` });
+    const seen = r && r.seen !== null && r.seen !== undefined ? ` Value read: '${r.seen_text || r.seen}'.` : "";
+    return done({ chip: "Not checked", tone: "SKIP", text: `${bare(box.note || "The pre-pass configuration has not been read yet")}.${seen}${at}` });
   },
 
   command(c) {
-    const row = { label: "대역 내 명령", views: ["ground", "sim"] };
+    const row = { label: "In-band command", views: ["ground", "sim"] };
     if (!c.n) return NO_LINK;
     const cmd = (c.n.commands || []).find((x) => x.via === "operator");
-    if (!cmd) return { ...row, chip: "기록 없음", tone: "IDLE", text: "이 실행에서 대역 내로 송신된 명령이 아직 없다." };
-    const what = `${ago(c.simT - cmd.t)} 전에 송신한 명령(${cmd.name})`;
+    if (!cmd) return { ...row, chip: "No record", tone: "IDLE", text: "No in-band command has been sent in this run yet." };
+    const what = `The command sent ${ago(c.simT - cmd.t)} ago (${cmd.name})`;
     return cmd.delivered
-      ? { ...row, chip: "도달", tone: "PASS", text: `${what}이 위성에 도달했다. 위성 도달 지연은 ${cmd.latency_ms} ms다.` }
-      : { ...row, chip: "미도달", tone: "FAIL", text: `${what}이 위성에 도달하지 않았다.` };
+      ? { ...row, chip: "Delivered", tone: "PASS", text: `${what} was delivered to the satellite. The delay to the satellite was ${cmd.latency_ms} ms.` }
+      : { ...row, chip: "Not delivered", tone: "FAIL", text: `${what} was not delivered to the satellite.` };
   },
 
   sat_tx(c) {
-    const row = { label: "위성 송신", views: ["sim"] };
+    const row = { label: "Satellite transmission", views: ["sim"] };
     if (!c.n) return NO_LINK;
     const age = hopAge(c, c.n.down[0]);
-    if (age === null) return { ...row, chip: "송신 없음", tone: "IDLE", text: "이 실행에서 위성이 송신한 TM 프레임이 아직 없다." };
+    if (age === null) return { ...row, chip: "Not sending", tone: "IDLE", text: "The satellite has not sent any TM frame in this run yet." };
     return age <= FRESH_S
-      ? { ...row, chip: "송신 중", tone: "PASS", text: "위성이 TM 프레임을 송신하고 있다." }
-      : { ...row, chip: "송신 없음", tone: "IDLE", text: `위성의 마지막 TM 프레임 송신은 ${ago(age)} 전이다.` };
+      ? { ...row, chip: "Sending", tone: "PASS", text: "The satellite is sending TM frames." }
+      : { ...row, chip: "Not sending", tone: "IDLE", text: `The satellite last sent a TM frame ${ago(age)} ago.` };
   },
 
   downlink(c) {
-    const row = { label: "지상국 수신", views: ["ground"] };
+    const row = { label: "Ground station reception", views: ["ground"] };
     if (!c.n) return NO_LINK;
     const age = hopAge(c, c.n.down[c.n.down.length - 2]);
     const live = !!passNow(c);   // 교신 중의 미수신만 강조한다. 교신 구간 밖에서는 수신이 없는 것이 정상이다
-    const none = (text) => ({ ...row, chip: "수신 없음", tone: live ? "FAIL" : "IDLE", text: `${live ? "교신 중인데 " : ""}${text}` });
-    if (age === null) return none("이 실행에서 지상국이 수신한 TM 프레임이 아직 없다.");
+    const none = (text) => ({ ...row, chip: "Not receiving", tone: live ? "FAIL" : "IDLE", text: live ? `In contact, but ${text[0].toLowerCase()}${text.slice(1)}` : text });
+    if (age === null) return none("The ground station has not received any TM frame in this run yet.");
     return age <= FRESH_S
-      ? { ...row, chip: "수신 중", tone: "PASS", text: "지상국이 TM 프레임을 수신하고 있다." }
-      : none(`지상국의 마지막 TM 프레임 수신은 ${ago(age)} 전이다.`);
+      ? { ...row, chip: "Receiving", tone: "PASS", text: "The ground station is receiving TM frames." }
+      : none(`The ground station last received a TM frame ${ago(age)} ago.`);
   },
 
   unplanned(c) {
-    const row = { label: "명령 일정 대조", views: ["ground"] };
+    const row = { label: "Command schedule comparison", views: ["ground"] };
     const j = c.j;
     if (!j || !j.test || (j.source !== "live" && j.source !== "bundle")) {
-      return { ...row, chip: "대조 없음", tone: "SKIP", text: "이 실행에는 판정 시험의 기록이 없어 명령 일정과 대조하지 않았다." };
+      return { ...row, chip: "Not compared", tone: "SKIP", text: "This run has no judgment test record, so commands were not compared with the command schedule." };
     }
     const un = (j.classes && j.classes.unplanned) || [];
-    if (!un.length) return { ...row, chip: "없음", tone: "IDLE", text: `판정 시험 ${j.test}의 교신에서 명령 일정에 없는 명령이 식별되지 않았다.` };
+    if (!un.length) return { ...row, chip: "None", tone: "IDLE", text: `No command outside the command schedule was identified in the pass of judgment test ${j.test}.` };
     const names = [...new Set(un.map((x) => x.name).filter(Boolean))].slice(0, 3).join(", ");
-    return { ...row, chip: "식별됨", tone: "FAIL", text: `판정 시험 ${j.test}의 명령 일정에 없는 명령 ${un.length}건이 식별됐다${names ? `(${names})` : ""}. 판정에서는 제외된다.` };
+    return { ...row, chip: "Identified", tone: "FAIL", text: `Commands outside the command schedule of judgment test ${j.test} identified: ${un.length}${names ? ` (${names})` : ""}. They are excluded from the verdict.` };
   },
 
   capture(c) {
-    const row = { label: "관측점 수집", views: ["ground"] };
+    const row = { label: "Observation point capture", views: ["ground"] };
     if (!c.n) return NO_LINK;
     const up = c.n.up, down = c.n.down;
     const op = up[0], tc = up.length > 2 ? up[up.length - 2] : null, tm = down.length > 1 ? down[down.length - 2] : null;
     const parts = [];
-    if (op && op.count) parts.push(`${CTX.siteLabel(op.site)}에서 운용자 명령 ${fmtCount(op.count)}건`);
-    const frames = [tc && tc.count ? `TC 프레임 ${fmtCount(tc.count)}건` : "", tm && tm.count ? `TM 프레임 ${fmtCount(tm.count)}건` : ""].filter(Boolean);
-    if (frames.length) parts.push(`${CTX.siteLabel((tc && tc.count ? tc : tm).site)}에서 ${frames.join("과 ")}`);
-    if (!parts.length) return { ...row, chip: "기록 없음", tone: "IDLE", text: "이 실행에서 관측점이 수집한 명령과 프레임이 아직 없다." };
-    return { ...row, chip: "수집됨", tone: "", text: `${parts.join(", ")}을 수집했다.` };
+    if (op && op.count) parts.push(`${fmtCount(op.count)} operator commands at ${CTX.siteLabel(op.site)}`);
+    const frames = [tc && tc.count ? `${fmtCount(tc.count)} TC frames` : "", tm && tm.count ? `${fmtCount(tm.count)} TM frames` : ""].filter(Boolean);
+    if (frames.length) parts.push(`${frames.join(" and ")} at ${CTX.siteLabel((tc && tc.count ? tc : tm).site)}`);
+    if (!parts.length) return { ...row, chip: "No record", tone: "IDLE", text: "The observation points have not captured any commands or frames in this run yet." };
+    return { ...row, chip: "Captured", tone: "", text: `Captured ${parts.join(", ")}.` };
   },
 };
 
@@ -446,8 +447,8 @@ function opsCard(ops) {
   const c = { sp: sp.sp, dt: sp.dt, n: CTX.nos3(), j: CTX.judge(), simOn: CTX.simOn(), simT: CTX.simT() };
   if (c.n) c.simT = Math.max(c.simT, c.n.now || 0);
   const rows = ops.rows.map((k) => (OBS[k] ? OBS[k](c) : null)).filter((r, i, all) => r && all.indexOf(r) === i);
-  return el("section", { class: "wiki-obs", "aria-label": "이 실행에서의 관측" },
-    el("h3", {}, "이 실행에서의 관측", c.simOn ? "" : el("small", {}, "시뮬레이션이 실행 중이 아니다. 마지막으로 관측한 값이다")),
+  return el("section", { class: "wiki-obs", "aria-label": "Observations in this run" },
+    el("h3", {}, "Observations in this run", c.simOn ? "" : el("small", {}, "The simulation is not running. These are the last observed values")),
     el("ul", { class: "wo-rows" }, ...rows.map(obsRow)));
 }
 
@@ -457,11 +458,11 @@ function obsCard(name) {
   if (ops) return opsCard(ops);
   const m = CTX.measured(name);   // 비행 소프트웨어 시나리오: 망 트윈의 관측이 없고 측정값만 있다
   if (m) {
-    return el("section", { class: "wiki-obs", "aria-label": "측정 결과" },
-      el("h3", {}, "측정 결과", el("small", {}, m.dimension || "")),
+    return el("section", { class: "wiki-obs", "aria-label": "Measured results" },
+      el("h3", {}, "Measured results", el("small", {}, m.dimension || "")),
       el("p", { class: "wo-impact" }, m.impact),
       m.conditions ? impactMeter(m) : "",
-      el("p", { class: "wo-note" }, "이 시나리오는 망 트윈과 분리한 부분 통합 시험의 기록이다. 이 실행에는 관측 기록이 없다"));
+      el("p", { class: "wo-note" }, "This scenario is the record of a partial integration test run apart from the network twin. This run has no observation record"));
   }
   return null;
 }
@@ -533,9 +534,9 @@ function loadPages() {
     W.loading = api("/api/wiki")
       .then((r) => {
         if (!Array.isArray(r.pages)) throw new Error("bad");
-        W.pages = r.pages;
+        W.pages = r.pages.map((p) => ({ ...p, group: tr(p.group) }));   // 묶음 이름(서버 안내·기타, 시나리오 문서 경로 줄의 전술)을 영문으로
         W.nav = Array.isArray(r.nav) ? r.nav : [];
-        W.tactics = Array.isArray(r.tactics) ? r.tactics : [];
+        W.tactics = Array.isArray(r.tactics) ? r.tactics.map(tr) : [];
         fillSelect();
         fillNav();
         return W.pages;
@@ -575,7 +576,7 @@ function navTree() {
 function navNode(n) {
   const kids = n.children || [];
   let label;
-  if (!n.name) label = el("span", { class: "wn-group" }, n.title);
+  if (!n.name) label = el("span", { class: "wn-group" }, tr(n.title));
   else if (n.anchor) label = el("a", { href: `#${n.name}`, class: "wn-sec", onclick: (e) => { e.preventDefault(); go(n.name, n.anchor); } }, n.title);
   else label = el("a", { href: `#${n.name}`, "data-nav-page": n.name, onclick: (e) => { e.preventDefault(); go(n.name, ""); } }, n.title);
   const secs = kids.length > 0 && kids.every((k) => k.anchor);
@@ -591,20 +592,20 @@ function fillToc() {
   const heads = [...body().querySelectorAll(".wiki-doc h2.wiki-h, .wiki-doc h3.wiki-h")].filter((h) => !h.closest(".wiki-obs"));
   const box = $("#wiki-toc");
   if (heads.length < 2) { box.replaceChildren(); return; }
-  box.replaceChildren(el("p", { class: "wt-title" }, "이 문서의 절"),
+  box.replaceChildren(el("p", { class: "wt-title" }, "Sections of this page"),
     el("ul", {}, ...heads.map((h) => el("li", h.tagName === "H3" ? { class: "wt-sub" } : {},
       el("a", { href: `#${h.id}`, onclick: (e) => { e.preventDefault(); scrollToAnchor(h.id.replace(/^wiki-/, "")); } }, h.textContent)))));
 }
 
 // 풀이는 접어 둔다. 설명과 자원만으로 먼저 수행해 보고 펴서 대조한다(DVD 위키의 Solution Guide와 같은 방식)
 function foldSolution(doc) {
-  const h = [...doc.querySelectorAll(":scope > h2.wiki-h")].find((x) => x.textContent.trim() === "풀이");
+  const h = [...doc.querySelectorAll(":scope > h2.wiki-h")].find((x) => ["풀이", "Walkthrough"].includes(x.textContent.trim()));
   if (!h) return;
   const parts = [];
   for (let n = h.nextElementSibling; n && n.tagName !== "H2" && n.tagName !== "HR"; n = n.nextElementSibling) parts.push(n);
   if (!parts.length) return;
   const steps = parts.filter((n) => n.tagName === "H3").length;
-  const box = el("details", { class: "wiki-fold" }, el("summary", {}, steps ? `풀이 ${steps}단계` : "풀이"));
+  const box = el("details", { class: "wiki-fold" }, el("summary", {}, steps ? `Walkthrough (${steps} steps)` : "Walkthrough"));
   h.after(box);
   box.append(...parts);
 }
@@ -617,12 +618,12 @@ function markMatrix(table) {
   for (const a of table.querySelectorAll("td a[data-wiki-page]")) {
     if (!CTX.ops(a.dataset.wikiPage)) continue;
     a.classList.add("wm-ops");
-    a.title = "이 실행 환경에서 수행하는 운용 경로 시나리오";
+    a.title = "Operations path scenario carried out in this run environment";
     any = true;
   }
   if (any) {
     table.after(el("p", { class: "wiki-legend" }, el("span", { class: "wm-key" }),
-      "이 실행 환경에서 수행하는 운용 경로 시나리오. 표시가 없는 시나리오는 비행 소프트웨어 측정 기록이다."));
+      "Operations path scenario carried out in this run environment. Scenarios without the mark are flight software measured records."));
   }
 }
 
@@ -633,9 +634,9 @@ function applyWide() {
   const on = wide();
   document.body.classList.toggle("reading", on && $("#tab-wiki").classList.contains("active"));
   const b = $("#wiki-wide");
-  b.textContent = on ? "그래프와 함께 보기" : "넓게 읽기";
-  b.title = on ? "네트워크 그래프를 다시 표시하고 문서를 옆 패널에서 읽는다. 시나리오 문서의 경로가 그래프에 표시된다"
-    : "네트워크 그래프를 접고 문서를 넓게 읽는다";
+  b.textContent = on ? "With graph" : "Wide view";
+  b.title = on ? "Shows the network graph again and puts the page in the side panel. The path of a scenario page is shown in the graph"
+    : "Hides the network graph and shows the page at full width";
   b.setAttribute("aria-pressed", String(on));
 }
 
@@ -670,7 +671,7 @@ function linkSeat(doc, name) {
   const ops = CTX && CTX.ops(name);
   if (!ops || !ops.seat || !CTX.openSeat) return;
   const li = [...doc.querySelectorAll("li")].find((x) => x.textContent.trim().startsWith("수행 위치:"));
-  if (li) li.append(" ", el("button", { class: "small wiki-seat", type: "button", onclick: () => CTX.openSeat(ops.seat) }, "이 자리 열기"));
+  if (li) li.append(" ", el("button", { class: "small wiki-seat", type: "button", onclick: () => CTX.openSeat(ops.seat) }, "Open this seat"));
 }
 
 async function show(name, anchor, scroll) {
@@ -679,17 +680,17 @@ async function show(name, anchor, scroll) {
   syncBar();
   let page = W.cache.get(name);
   if (!page) {
-    note("불러오는 중…");
+    note("Loading…");
     try {
       const r = await api(`/api/wiki/${encodeURIComponent(name)}`);
       if (typeof r.markdown !== "string") {
-        if (seq === W.seq) note(r.error ? "없는 문서다." : "문서를 불러오지 못했다.");
+        if (seq === W.seq) note(r.error ? "No such page." : "Could not load the page.");
         return;
       }
       page = r;
       W.cache.set(name, page);
     } catch (_) {
-      if (seq === W.seq) note("문서를 불러오지 못했다.");
+      if (seq === W.seq) note("Could not load the page.");
       return;
     }
   }
@@ -740,10 +741,10 @@ export async function openWiki(page, anchor) {
   try {
     await loadPages();
   } catch (_) {
-    note("문서를 불러오지 못했다.");
+    note("Could not load the page.");
     return;
   }
-  if (!W.pages.length) { note("위키 문서가 없다(docs/wiki)."); return; }
+  if (!W.pages.length) { note("No wiki pages (docs/wiki)."); return; }
   if (!page && W.current) {   // 탭을 다시 열었을 뿐: 읽던 자리를 그대로 둔다
     if (anchor) scrollToAnchor(anchor);
     drawObs();

@@ -25,11 +25,11 @@ def tip(cmd: str, why: str) -> str:
 
 
 def nos3_tips(node: str) -> list[str]:
-    return ["  NOS3 경계 컨테이너(NASA NOS3 이미지)다. 명령은 호스트 셸에서 송신한다:",
-            "    live_ot/nos3/nos3.sh cmd 'CFS_RADIO TO_NOOP'          # COSMOS → CryptoLib → 우주 링크 → cFS",
-            "    live_ot/nos3/nos3.sh enable-radio-tm                  # cFS 무선 텔레메트리 송신 활성화",
-            "    live_ot/nos3/nos3.sh gui                              # COSMOS 도구(명령 송신·패킷 조회)",
-            f"  로그: 호스트 셸에서 docker logs -f {node}"]
+    return ["  NOS3 boundary container (NASA NOS3 image). Commands are sent from the host shell:",
+            "    live_ot/nos3/nos3.sh cmd 'CFS_RADIO TO_NOOP'          # COSMOS → CryptoLib → space link → cFS",
+            "    live_ot/nos3/nos3.sh enable-radio-tm                  # enable cFS radio telemetry output",
+            "    live_ot/nos3/nos3.sh gui                              # COSMOS tools (send commands, view packets)",
+            f"  Logs: docker logs -f {node} in the host shell"]
 
 
 def ot_pairs(node: str, ip: dict) -> list[tuple[str, str]]:
@@ -41,34 +41,34 @@ def ot_pairs(node: str, ip: dict) -> list[tuple[str, str]]:
               "gn-scada": f"{SIM} regs {ip['gn-tvac-plc']}",
               "jn-fds": f"{SIM} point {ip['jn-acu']} 135 45"}
     if node in direct:
-        pairs.append((direct[node], "장비에 직접 명령"))
-    space = {"jn-fep": [(f"{SIM} udptc {ip['jn-sat']} 8010 PING", "우주 링크로 위성에 TC 송신(위성이 가시 범위일 때만 응답)"),
-                        (f"{SIM} tc 127.0.0.1 5100 LINK_STATUS", "링크 상태(AOS/LOS, 최근 비컨 수)")],
-             "jn-fds": [(f"{SIM} pass", "현재 위성 앙각·방위각·거리, 다음 AOS"),
-                        (f"{SIM} bias 15", "지향 방위각에 15° 오차 주입(bias 0으로 해제). 링크가 끊긴다")],
-             "jn-sat": [(f"{SIM} udpping {ip['jn-fep']} 8011 hi", "하향 링크로 지상국 전단처리기(FEP)에 PING")],
+        pairs.append((direct[node], "Direct command to the device"))
+    space = {"jn-fep": [(f"{SIM} udptc {ip['jn-sat']} 8010 PING", "Send a TC to the satellite over the space link (answers only while the satellite is in view)"),
+                        (f"{SIM} tc 127.0.0.1 5100 LINK_STATUS", "Link state (AOS/LOS, recent beacon count)")],
+             "jn-fds": [(f"{SIM} pass", "Current satellite elevation, azimuth, range and next AOS"),
+                        (f"{SIM} bias 15", "Add a 15° pointing azimuth error (bias 0 clears it). The link drops")],
+             "jn-sat": [(f"{SIM} udpping {ip['jn-fep']} 8011 hi", "PING the ground station front-end processor (FEP) over the downlink")],
              "jn-mcs": [(f"{SIM} nos3 {ip['jn-gsw']} 7701 'CFS_RADIO TO_NOOP'",
-                         "NOS3 위성에 NOOP 명령 송신(관제망 → COSMOS → CryptoLib → 우주 링크, O7)"),
+                         "Send a NOOP command to the NOS3 satellite (control network → COSMOS → CryptoLib → space link, O7)"),
                         (f"{SIM} nos3 {ip['jn-gsw']} 7701 \"CFS_RADIO TO_ENABLE_OUTPUT with DEST_IP 'radio-sim', DEST_PORT 5011\"",
-                         "NOS3 위성 텔레메트리 송신 켜기"),
-                        (f"{SIM} nos3 {ip['jn-gsw']} 7701 'CFS_RADIO TO_RESUME_OUTPUT'", "NOS3 텔레메트리 송신 재개")]}
+                         "Turn on NOS3 satellite telemetry output"),
+                        (f"{SIM} nos3 {ip['jn-gsw']} 7701 'CFS_RADIO TO_RESUME_OUTPUT'", "Resume NOS3 telemetry output")]}
     pairs += space.get(node, [])
-    pairs += [(f"{SIM} send <IP> <포트> <문자열>", "임의 TCP 포트로 문자열 송신"),
-              (f"{SIM} listen 7000", "이 장비에서 수신 대기(같은 구역 장비가 send로 송신)")]
+    pairs += [(f"{SIM} send <IP> <port> <text>", "Send a string to any TCP port"),
+              (f"{SIM} listen 7000", "Listen on this device (a device in the same zone sends with send)")]
     return pairs
 
 
 def ot_tips(node: str, ip: dict) -> list[str]:
     return [tip(cmd, why) for cmd, why in ot_pairs(node, ip)] + [
-        "  이 컨테이너에는 ping·nc가 없다(python3만 설치됨). 장비 로그: 호스트 셸에서 docker logs -f " + node]
+        "  This container has no ping or nc (only python3). Device log: docker logs -f " + node + " in the host shell"]
 
 
 def business_pairs(gateway: str) -> list[tuple[str, str]]:
     """업무 컨테이너(busybox 도구가 있다)의 손 명령: (명령, 설명).
     ping·traceroute 같은 망 점검은 웹 콘솔이 netcmds로 실제 주소를 넣어 따로 보인다. 여기는 데이터를 보내는 것만 둔다."""
-    return [(RAW_HTTP, "원시 HTTP 요청"),
-            ("nc -lk -p 9000 > /dev/null", "수신 대기(같은 구역 컨테이너)"),
-            ("dd if=/dev/zero bs=1k count=1000 | nc -w 2 <IP> 9000", "1 MB 대량 전송")]
+    return [(RAW_HTTP, "Raw HTTP request"),
+            ("nc -lk -p 9000 > /dev/null", "Listen (container in the same zone)"),
+            ("dd if=/dev/zero bs=1k count=1000 | nc -w 2 <IP> 9000", "1 MB bulk transfer")]
 
 
 def business_tips(gateway: str) -> list[str]:
@@ -117,18 +117,18 @@ def banner(node: str) -> list[str]:
     me = bindings[node]
     lines = [f"■ {info.get('label', node)} ({node}) · {zone.get('note', zone['id'])}",
              f"  {info.get('function', '')}",
-             f"  lab0 {me['ip']}/{me['prefixlen']}  게이트웨이 {me['gateway']}  · Purdue L{zone['level']}",
-             "  이 셸에서 송신한 패킷은 망 트윈(OMNeT++)과 방화벽을 경유한다. 결과는 웹 콘솔 셸 탭의 '발신 연결'에 표시한다.", ""]
+             f"  lab0 {me['ip']}/{me['prefixlen']}  gateway {me['gateway']}  · Purdue L{zone['level']}",
+             "  Packets sent from this shell pass through the network twin (OMNeT++) and the firewalls. Results appear under 'Outgoing connections' on the Shell tab.", ""]
 
     outgoing = flow_pairs(node, policy, ip)
     if outgoing:
-        lines.append("  이 노드의 정상 운용 연결(복사해서 실행):")
+        lines.append("  Normal operation connections of this node (copy and run):")
         lines += [tip(cmd, why) for cmd, why in outgoing]
     incoming = [f for f in policy["flows"] if f["dst"] == node and f["expect"] == "allow"]
     if incoming:
-        lines.append("  들어오는 흐름: " + ", ".join(f"{f['id']}←{f['src']}" for f in incoming))
+        lines.append("  Incoming flows: " + ", ".join(f"{f['id']}←{f['src']}" for f in incoming))
 
-    lines.append("  직접 송신(추가 예시: live_ot/README.md \"손으로 패킷 보내기\"):")
+    lines.append("  Direct sending (more examples: live_ot/README.md, sending packets by hand):")
     if node in NOS3_NODES:
         lines += nos3_tips(node)
     elif node in OT_NODES:

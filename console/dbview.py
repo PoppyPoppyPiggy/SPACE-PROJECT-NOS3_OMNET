@@ -89,7 +89,7 @@ def query(container: str, sql: str, run: Run = default_run):
     rc, out = run(["docker", "exec", container, *PSQL, "-c", sql])
     if rc != 0:
         lines = [x for x in out.strip().splitlines() if x.strip()]
-        raise DbError(lines[-1] if lines else f"psql 종료 코드 {rc}")
+        raise DbError(lines[-1] if lines else f"psql exit code {rc}")
     text = out.strip()
     return json.loads(text) if text else None
 

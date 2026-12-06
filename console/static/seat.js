@@ -12,9 +12,10 @@ import { impactMeter } from "./impact.js";
 import { BADGE, CHECKPOINT, badge, dtTable, fmtSimTime, otTable, sentence } from "./judge.js";
 import { OPS_SCENARIOS, SCENARIOS } from "./scenarios.js";
 import { vmodel, POINT_BOX, STAGE_BOX, V_BOXES } from "./vmodel.js";
+import { tr } from "./i18n.js";
 
-const NEED_SHELL = "셸을 연 뒤 사용할 수 있다";
-const NO_CMD = "도달 확인 명령 없음";
+const NEED_SHELL = "Available after the shell is opened";
+const NO_CMD = "No delivery check command";
 
 // 마지막 결과 → 막아야 할 경로의 결과 낱말. 차단 기록이 있는 '차단'만 차단이다
 const PATH_WORD = { "통과": ["차단 실패", "bad"], "차단": ["차단", "ok"] };
@@ -31,11 +32,11 @@ function button(label, cmd, open, handlers) {
 function reportWord(c, v) {
   const waiting = !v || v.label === "기다리는 중";
   const kind = c.report && c.report.kind;
-  if (kind === "ok") return "확인됨";
-  if (kind === "reject") return "거부됨";
-  if (waiting) return "기다리는 중";
-  if (kind === "nochange") return "처리 기록 없음";
-  return c.sent == null ? "미송신" : "응답 없음";
+  if (kind === "ok") return "Confirmed";
+  if (kind === "reject") return "Rejected";
+  if (waiting) return "Waiting";
+  if (kind === "nochange") return "No processing record";
+  return c.sent == null ? "Not sent" : "No response";
 }
 
 // 운용 시험 실행 중이면 단계 둘째 줄에 일정 명령마다 송신 시각과 위성 보고로 본 상태를 표시한다
@@ -46,7 +47,7 @@ function sentLine(ivv) {
   return el("small", { class: "m-sentline" }, ...chains.map((c, i) => {
     const t = fmtSimTime(c.sent, ivv.clock0, false);
     const status = reportWord(c, verdicts[i]);
-    return el("span", { class: `m-sent ${status === "확인됨" ? "done" : ""}` }, `#${c.index} ${t ? `송신 ${t} · ` : ""}${status}`);
+    return el("span", { class: `m-sent ${status === "Confirmed" ? "done" : ""}` }, `#${c.index} ${t ? `sent ${t} · ` : ""}${status}`);
   }));
 }
 
@@ -57,7 +58,7 @@ function stepItem(step, i, state, handlers) {
     // [설정 읽기]는 셸 명령이 아니라 콘솔이 하는 읽기라 셸이 열려 있지 않아도 쓴다. 읽는 길이 열렸을 때만 보인다
     btns = state.canRead && handlers.readSettings
       ? [el("button", { class: "small", id: "seat-read-settings", ...(state.reading ? { disabled: "" } : {}),
-        onclick: () => handlers.readSettings() }, step.label || "설정 읽기")]
+        onclick: () => handlers.readSettings() }, step.label || "Read settings")]
       : [];
   } else {
     btns = (step.buttons || []).map((b) => button(b.label, b.cmd, open, handlers));
@@ -71,18 +72,18 @@ function stepItem(step, i, state, handlers) {
 }
 
 // 차단에 실패했을 때 시나리오 탭에서 확인할 항목. 자리 카드 meaning(dt·impact·none)과 같은 짝이다
-const LOOK = { dt: "불일치 판정", impact: "영향 판정" };
+const LOOK = { dt: "Mismatch verdict", impact: "Impact verdict" };
 
 function pathRow(p, state, handlers) {
-  const [word, tone] = p.last ? pathWord(p.last.outcome) : ["결과 전", "off"];
+  const [word, tone] = p.last ? pathWord(p.last.outcome) : ["No result", "off"];
   const look = LOOK[p.touches];
-  const act = p.cmd ? button("시도", p.cmd, state.open, handlers) : el("span", { class: "m-nocmd" }, NO_CMD);
+  const act = p.cmd ? button("Try", p.cmd, state.open, handlers) : el("span", { class: "m-nocmd" }, NO_CMD);
   // 영향 문장 끝의 괄호 메모는 줄에 싣지 않고 title에 둔다
   const [impact, note] = splitNote(p.impact);
-  return el("div", { class: "m-path", title: `정책 흐름 ${p.flow}` }, act,
-    el("div", {}, p.name, look ? el("span", { class: "m-look", title: "차단에 실패하면 시나리오 탭에서 확인할 항목" }, look) : "",
-      el("small", { ...(note ? { title: note } : {}) }, `차단 실패 시: ${impact}`)),
-    el("span", { class: `m-v ${tone}` }, word));
+  return el("div", { class: "m-path", title: `Policy flow ${p.flow}` }, act,
+    el("div", {}, p.name, look ? el("span", { class: "m-look", title: "What to check in the Scenarios tab if blocking fails" }, look) : "",
+      el("small", { ...(note ? { title: note } : {}) }, `If blocking fails: ${impact}`)),
+    el("span", { class: `m-v ${tone}` }, tr(word)));
 }
 
 // ------------------------------------------------------------------ V모델에서 이 자리의 단계
@@ -122,14 +123,14 @@ function stageBlock(view, state, handlers) {
   const lit = new Set([...mine.map((k) => STAGE_BOX[k]), ...(DT_ROWS[view.node] || []).map((pt) => POINT_BOX[pt]), ...(held.includes("ot") ? ["mval"] : [])]);
   const here = V_BOXES.filter((b) => lit.has(b.key)).map((b) => {
     const names = mine.filter((k) => STAGE_BOX[k] === b.key).map((k) => stageShort(byKey.get(k).name));
-    return names.length ? `${b.name}(${names.join(" · ")})` : b.name;
+    return names.length ? `${b.name} (${names.join(" · ")})` : b.name;
   });
-  const tail = held.length ? ` 대조 지점 ${held.map((k) => LETTER[k]).join(" · ")}의 값을 보유한다.` : "";
+  const tail = held.length ? ` Holds the values of check point${held.length > 1 ? "s" : ""} ${held.map((k) => LETTER[k]).join(" · ")}.` : "";
   return el("div", { class: "seat-v" },
     vmodel({ compact: true, lit, mine: held, tone: { dt: BADGE[label("dt")] || "off", ot: BADGE[label("ot")] || "off" },
-      tip: { dt: `${CHECKPOINT.dt.title}: ${label("dt")}`, ot: `${CHECKPOINT.ot.title}: ${label("ot")}` },
-      onPoint: (key) => handlers.openCheck(key), label: "V모델에서 이 자리의 단계" }),
-    el("p", { class: "seat-stage" }, here.length ? `단계: ${here.join(", ")}.${tail}` : "정상 운용 연결이 없어 단계에 속하지 않는다."));
+      tip: { dt: `${CHECKPOINT.dt.title}: ${tr(label("dt"))}`, ot: `${CHECKPOINT.ot.title}: ${tr(label("ot"))}` },
+      onPoint: (key) => handlers.openCheck(key), label: "Stages of this seat in the V-model" }),
+    el("p", { class: "seat-stage" }, here.length ? `Stages: ${here.join(", ")}.${tail}` : "In no stage, because it has no normal operations connection."));
 }
 
 // 막아야 할 경로 목록은 참고 자료라 접어 둔다(2026-12-04 결정). 차단에 실패한 경로가 있으면 접힌 상태에서도 그 수를 표시한다.
@@ -140,11 +141,11 @@ function pathFold(node, seat, state, handlers) {
   const paths = seat.paths;
   const failed = paths.filter((p) => p.last && pathWord(p.last.outcome)[0] === "차단 실패").length;
   const fold = el("details", { class: "seat-fold", ...(pathsOpen[node] ? { open: "" } : {}) },
-    el("summary", {}, el("span", {}, `막아야 할 경로 ${paths.length}개(참고)`),
-      failed ? el("span", { class: "m-v bad" }, `차단 실패 ${failed}`) : ""),
+    el("summary", {}, el("span", {}, `Paths to block: ${paths.length} (reference)`),
+      failed ? el("span", { class: "m-v bad" }, `Block failed: ${failed}`) : ""),
     seat.paths_note ? el("p", { class: "m-note" }, seat.paths_note) : "",
     el("div", { class: "m-paths" }, ...paths.map((p) => pathRow(p, state, handlers))),
-    el("div", {}, wikiLink("보안 통제와 한계 문서", () => handlers.openWiki("Controls-and-Limits"))));
+    el("div", {}, wikiLink("Controls and limits page", () => handlers.openWiki("Controls-and-Limits"))));
   fold.ontoggle = () => { pathsOpen[node] = fold.open; };
   return fold;
 }
@@ -184,28 +185,28 @@ function pointBlock(key, view, state, handlers, last) {
   const cp = CHECKPOINT[key];
   const table = key === "dt" ? dtTable(box, DT_ROWS[view.node]) : otTable(box);
   const read = key === "ot" && state.canRead && handlers.readSettings
-    ? el("button", { class: "small", type: "button", ...(state.reading ? { disabled: "" } : {}), onclick: () => handlers.readSettings() }, "설정 읽기") : "";
+    ? el("button", { class: "small", type: "button", ...(state.reading ? { disabled: "" } : {}), onclick: () => handlers.readSettings() }, "Read settings") : "";
   // 이 대조 지점이 식별하는 시나리오(시나리오별 영향 문서의 '대조 지점' 행). 이 자리에서 수행하는 시나리오는 아래 칸에 있으므로 뺀다
   const letter = LETTER[key];
   const found = (state.pages || []).filter((p) => p.point === letter && (OPS_SCENARIOS[p.name] || {}).seat !== view.node);
   return el("section", { class: "seat-sec seat-point" },
     el("h5", {}, cp.title, badge(box.label)),
     el("dl", { class: "m-rce" },
-      el("dt", {}, "위험"), el("dd", {}, cp.risk),
-      el("dt", {}, "대조"), el("dd", {}, cp.check, table, !table && box.note ? el("p", { class: "m-note" }, sentence(box.note)) : "",
+      el("dt", {}, "Risk"), el("dd", {}, cp.risk),
+      el("dt", {}, "Comparison"), el("dd", {}, cp.check, table, !table && box.note ? el("p", { class: "m-note" }, sentence(box.note)) : "",
         read, state.readNote && key === "ot" ? el("small", { class: "m-readnote", role: "status" }, state.readNote) : ""),
-      ...(found.length ? [el("dt", { title: "이 대조 지점이 식별하는 시나리오" }, "시나리오"), el("dd", { class: "seat-found" },
+      ...(found.length ? [el("dt", { title: "Scenarios that this check point identifies" }, "Scenarios"), el("dd", { class: "seat-found" },
         ...found.map((p) => wikiLink(p.title, () => handlers.openImpact(p.name))))] : [])),
     // 다른 탭으로 가는 링크는 마지막 대조 지점 칸에 한 번만 둔다
-    last ? el("div", {}, wikiLink("시나리오 탭에서 대조 전체 보기", () => handlers.openJudge())) : "");
+    last ? el("div", {}, wikiLink("View all comparisons in the Scenarios tab", () => handlers.openJudge())) : "");
 }
 
 // 이 자리에서 수행하는 시나리오(운용 경로): 전술 · 제목(풀이 문서) · 영향
 function scenarioRow(p, handlers) {
   return el("li", {},
-    el("span", { class: "seat-tac" }, p.group || ""),
+    el("span", { class: "seat-tac" }, tr(p.group || "")),
     wikiLink(p.title, () => handlers.openWiki(p.name), "seat-scn"),
-    wikiLink("영향성 평가", () => handlers.openImpact(p.name)));
+    wikiLink("Impact assessment", () => handlers.openImpact(p.name)));
 }
 
 const FSW_SEAT = "jn-nos3";   // NOS3 위성의 비행 소프트웨어를 망 트윈에 연결하는 자리: 비행 소프트웨어 시나리오(시나리오 1 · 2)의 대상이다
@@ -213,12 +214,12 @@ const ATTACKER = "atk-it";    // 공격자 자리: 시나리오 1 · 2(시나리
 
 // 비행 소프트웨어 시나리오(시나리오 탭의 시나리오별 공격 흐름)의 영향성 지표 측정 기록
 function flightScenarios(handlers) {
-  return [el("h5", {}, "비행 소프트웨어 시나리오", el("span", { class: "seat-src" }, "측정 기록")),
-    el("p", { class: "m-note" }, "대상은 이 자리가 연결하는 NOS3 비행 소프트웨어다. 망 트윈과 분리한 NOS3 시험의 기록이며 이 실행의 관측이 아니다."),
+  return [el("h5", {}, "Flight software scenarios", el("span", { class: "seat-src" }, "Measured record")),
+    el("p", { class: "m-note" }, "The target is the NOS3 flight software that this seat connects. It is the record of NOS3 tests run apart from the network twin, not an observation of this run."),
     ...SCENARIOS.map((x) => el("div", { class: "seat-chain" },
       el("div", { class: "seat-chain-t" }, wikiLink(x.title, () => handlers.openWiki(x.page)),
         el("span", {}, x.scenario ? `${x.scenario} · ${x.dimension}` : x.dimension)), impactMeter(x))),
-    el("div", {}, wikiLink("시나리오 탭에서 흐름 보기", () => handlers.openJudge()))];
+    el("div", {}, wikiLink("View the flow in the Scenarios tab", () => handlers.openJudge()))];
 }
 
 // 공격자 자리: 이 자리의 침해 가정(DT&E 침해)에서 출발하는 시나리오 1 · 2를 시나리오별로 싣는다.
@@ -229,39 +230,39 @@ function attackerScenarios(handlers) {
   if (!flows.length) return [];
   const id = handlers.pickedFlow(), flow = flows.find((f) => f.id === id) || flows[0];
   const rec = handlers.scenarioRecord(flow.id);
-  return [el("h5", {}, "시나리오 1 · 2", el("span", { class: "seat-src" }, "공격 흐름 · 측정 기록")),
-    el("div", { class: "m-seg seat-scn-pick", role: "group", "aria-label": "시나리오 선택" }, ...flows.map((f) => el("button", { type: "button",
+  return [el("h5", {}, "Scenarios 1 · 2", el("span", { class: "seat-src" }, "Attack flow · measured record")),
+    el("div", { class: "m-seg seat-scn-pick", role: "group", "aria-label": "Select scenario" }, ...flows.map((f) => el("button", { type: "button",
       class: f.id === flow.id ? "on" : "", "aria-pressed": String(f.id === flow.id), onclick: () => handlers.pickScenario(f.id) }, f.name))),
     handlers.flowChart(flow.id) || "",
     rec && rec.conditions ? impactMeter(rec) : "",
-    el("p", { class: "m-note" }, "측정 기록은 망 트윈과 분리한 NOS3 시험의 기록이며 이 실행의 관측이 아니다."),
-    el("div", { class: "seat-links" }, wikiLink("시나리오 탭에서 보기", () => handlers.openJudge()))];
+    el("p", { class: "m-note" }, "The measured record is from NOS3 tests run apart from the network twin, not an observation of this run."),
+    el("div", { class: "seat-links" }, wikiLink("View in the Scenarios tab", () => handlers.openJudge()))];
 }
 
 // 위키의 공격 시나리오 색인: 전술마다 시나리오 문서. 시나리오 1 · 2의 공격 흐름에 든 문서는 점으로, 대조 지점은 글자로 표시한다
 function tacticIndex(state, handlers) {
   const pages = state.pages || [], inFlow = state.flowPages || new Set();
-  const rows = (state.tactics || []).map((t) => [t, pages.filter((p) => p.group === t)]).filter(([, list]) => list.length);
+  const rows = (state.tactics || []).map((t) => [t, pages.filter((p) => tr(p.group) === tr(t))]).filter(([, list]) => list.length);
   if (!rows.length) return [];
-  return [el("h5", {}, "공격 시나리오", el("span", { class: "seat-src" }, "위키 문서")),
-    el("dl", { class: "seat-tactics" }, ...rows.flatMap(([t, list]) => [el("dt", {}, t), el("dd", {}, ...list.map((p) => {
+  return [el("h5", {}, "Attack scenarios", el("span", { class: "seat-src" }, "Wiki pages")),
+    el("dl", { class: "seat-tactics" }, ...rows.flatMap(([t, list]) => [el("dt", {}, tr(t)), el("dd", {}, ...list.map((p) => {
       const seat = (OPS_SCENARIOS[p.name] || {}).seat;
       return el("span", { class: "seat-page" },
-        inFlow.has(p.name) ? el("i", { class: "seat-inflow", title: "시나리오 1 · 2의 공격 흐름에 있는 행위" }) : "",
+        inFlow.has(p.name) ? el("i", { class: "seat-inflow", title: "Action in the attack flows of scenarios 1 · 2" }) : "",
         wikiLink(p.title, () => handlers.openWiki(p.name)),
-        p.point ? el("span", { class: "seat-pt", title: `대조 지점 ${p.point}에서 식별한다` }, p.point) : "",
-        seat && handlers.openSeat ? el("button", { class: "small quiet seat-go", type: "button", title: "이 시나리오의 수행 위치(셸 탭의 자리)를 연다",
-          onclick: () => handlers.openSeat(seat) }, handlers.name ? handlers.name(seat) : "자리") : "");
+        p.point ? el("span", { class: "seat-pt", title: `Identified at check point ${p.point}` }, p.point) : "",
+        seat && handlers.openSeat ? el("button", { class: "small quiet seat-go", type: "button", title: "Opens where this scenario is performed (its seat in the Shell tab)",
+          onclick: () => handlers.openSeat(seat) }, handlers.name ? handlers.name(seat) : "Seat") : "");
     }))])),
-    el("div", { class: "seat-links" }, wikiLink("시나리오 색인", () => handlers.openWiki("Attack-Scenarios")),
-      wikiLink("시나리오별 공격 흐름", () => handlers.openJudge()))];
+    el("div", { class: "seat-links" }, wikiLink("Scenario index", () => handlers.openWiki("Attack-Scenarios")),
+      wikiLink("Attack flow by scenario", () => handlers.openJudge()))];
 }
 
 function scenarioBlock(view, state, handlers) {
   const pages = state.pages || [];
   const here = pages.filter((p) => (OPS_SCENARIOS[p.name] || {}).seat === view.node);
   const kids = [
-    ...(here.length ? [el("h5", {}, "이 자리에서 수행하는 시나리오"), el("ul", { class: "seat-scens" }, ...here.map((p) => scenarioRow(p, handlers)))] : []),
+    ...(here.length ? [el("h5", {}, "Scenarios performed at this seat"), el("ul", { class: "seat-scens" }, ...here.map((p) => scenarioRow(p, handlers)))] : []),
     ...(view.node === FSW_SEAT ? flightScenarios(handlers) : []),
     ...(view.node === ATTACKER ? [...attackerScenarios(handlers), ...tacticIndex(state, handlers)] : []),
   ];
@@ -274,9 +275,9 @@ function scenarioBlock(view, state, handlers) {
 function pageLink(p, state, handlers) {
   const seat = (OPS_SCENARIOS[p.name] || {}).seat;
   return el("span", { class: "seat-page" },
-    state.flowPages.has(p.name) ? el("i", { class: "seat-inflow", title: "시나리오 1 · 2의 공격 흐름에 있는 행위" }) : "",
+    state.flowPages.has(p.name) ? el("i", { class: "seat-inflow", title: "Action in the attack flows of scenarios 1 · 2" }) : "",
     wikiLink(p.title, () => handlers.openWiki(p.name)),
-    seat ? el("button", { class: "small quiet seat-go", type: "button", title: "이 시나리오의 수행 위치(셸 탭의 자리)를 연다",
+    seat ? el("button", { class: "small quiet seat-go", type: "button", title: "Opens where this scenario is performed (its seat in the Shell tab)",
       onclick: () => handlers.openSeat(seat) }, handlers.name(seat)) : "");
 }
 
@@ -287,22 +288,22 @@ export function renderAssume(a, state, handlers) {
     const label = (mm[key] || {}).label || "확인 안 됨";
     return el("button", { class: "af-check", type: "button", onclick: () => handlers.openCheck(key) },
       el("span", { class: `vm-pin still ${BADGE[label] || "off"}` }, el("i", {}, LETTER[key])),
-      el("span", {}, CHECKPOINT[key].title.replace(/^[AB] · /, "")), el("span", { class: `m-v ${BADGE[label] || "off"}` }, label));
+      el("span", {}, CHECKPOINT[key].title.replace(/^[AB] · /, "")), el("span", { class: `m-v ${BADGE[label] || "off"}` }, tr(label)));
   });
   return [
-    el("header", { class: "assume-head" }, el("span", { class: "seat-role" }, "침해 가정"), el("b", {}, a.name), el("span", { class: "assume-where" }, a.where)),
+    el("header", { class: "assume-head" }, el("span", { class: "seat-role" }, "Compromise assumption"), el("b", {}, a.name), el("span", { class: "assume-where" }, a.where)),
     el("dl", { class: "m-rce" },
-      el("dt", {}, "전제"), el("dd", {}, a.premise),
-      el("dt", {}, "목표"), el("dd", {}, a.goal),
-      el("dt", {}, "자리"), el("dd", { class: "assume-seats" }, ...state.seats.map((s) => el("button", {
+      el("dt", {}, "Premise"), el("dd", {}, a.premise),
+      el("dt", {}, "Goal"), el("dd", {}, a.goal),
+      el("dt", {}, "Seats"), el("dd", { class: "assume-seats" }, ...state.seats.map((s) => el("button", {
         class: `small${s.id === state.current ? " on" : " quiet"}`, type: "button", "aria-pressed": String(s.id === state.current),
         onclick: () => handlers.openSeat(s.id) }, s.label))),
-      el("dt", {}, "시나리오"), el("dd", { class: "seat-found" }, ...(pages.length ? pages.map((p) => pageLink(p, state, handlers))
-        : [el("span", { class: "m-quiet" }, "이 가정의 시나리오 문서는 없다.")])),
-      el("dt", {}, "식별"), el("dd", { class: "af-checks" }, ...checks,
-        a.impact ? el("button", { class: "af-check", type: "button", onclick: () => handlers.openJudge() }, "임무 영향 평가(OT&E)") : "")),
-    state.denied ? el("p", { class: "assume-ref" }, `이 영역에서 출발하는 막아야 할 경로 ${state.denied}개는 망 정책이 차단한다(참고).`,
-      wikiLink("망 정책 표", () => handlers.openPolicy())) : "",
+      el("dt", {}, "Scenarios"), el("dd", { class: "seat-found" }, ...(pages.length ? pages.map((p) => pageLink(p, state, handlers))
+        : [el("span", { class: "m-quiet" }, "No scenario pages for this assumption.")])),
+      el("dt", {}, "Identification"), el("dd", { class: "af-checks" }, ...checks,
+        a.impact ? el("button", { class: "af-check", type: "button", onclick: () => handlers.openJudge() }, "Mission impact assessment (OT&E)") : "")),
+    state.denied ? el("p", { class: "assume-ref" }, `Paths to block that start from this area: ${state.denied}, blocked by the network policy (reference). `,
+      wikiLink("Network policy table", () => handlers.openPolicy())) : "",
   ];
 }
 
@@ -319,11 +320,11 @@ function dbBlock(db, handlers) {
   if (!db) return null;
   const rows = (db.tables || []).map((t) => el("li", {},
     el("code", {}, t.name), el("span", { class: "seat-db-what", title: t.comment || "" }, String(t.comment || "").split(/[:.(]/)[0].trim()),
-    el("span", { class: "num" }, `${fmtCount(t.rows)}건`)));
+    el("span", { class: "num" }, `${fmtCount(t.rows)} rows`)));
   return el("section", { class: "seat-sec seat-db" },
-    el("h5", {}, "DB 기록"),
-    db.ok === false ? el("p", { class: "m-note" }, sentence(`DB를 읽지 못했다(${db.error || "응답 없음"})`)) : el("ul", { class: "seat-dbs" }, ...rows),
-    handlers.openDb ? el("div", {}, wikiLink("데이터 탭에서 보기", () => handlers.openDb())) : "");
+    el("h5", {}, "DB records"),
+    db.ok === false ? el("p", { class: "m-note" }, sentence(`Could not read the DB (${db.error || "no response"})`)) : el("ul", { class: "seat-dbs" }, ...rows),
+    handlers.openDb ? el("div", {}, wikiLink("View in the Data tab", () => handlers.openDb())) : "");
 }
 
 const APP_SEP = " · ";   // 패킷 내용 칸에서 전송 계층 요약과 응용 내용을 가르는 글자(console/server.py packet_info)
@@ -339,7 +340,7 @@ export function renderFeed(view, traffic, recent, handlers) {
     el("span", { class: "peer-bar" },
       el("i", { class: "sent", style: `width:${(100 * x.sent) / most}%` }),
       el("i", { class: "recv", style: `width:${(100 * x.recv) / most}%` })),
-    el("span", { class: "num muted" }, `송신 ${fmtCount(x.sent)} · 수신 ${fmtCount(x.recv)}`)));
+    el("span", { class: "num muted" }, `sent ${fmtCount(x.sent)} · received ${fmtCount(x.recv)}`)));
   // 응용 내용이 해석된 패킷("포트 … · 내용")과 차단 기록을 보인다. 그런 패킷이 없을 때만 전송 계층 줄을 보인다
   const told = recent.filter((p) => p.info.includes(APP_SEP) || p.proto === "drop" || p.proto === "icmp");
   // 같은 상대와 주고받은 같은 내용의 패킷이 이어지면 한 줄로 묶고 개수를 붙인다(텔레메트리 프레임이 목록을 덮지 않게)
@@ -352,19 +353,19 @@ export function renderFeed(view, traffic, recent, handlers) {
   const rows = groups.slice(-4).reverse().map(({ p, n }) => {
     const out = p.src === view.node;
     return el("li", { class: p.proto === "drop" ? "drop" : "" },
-      el("span", { class: "feed-dir", title: out ? "송신" : "수신" }, out ? "→" : "←"),
+      el("span", { class: "feed-dir", title: out ? "Sent" : "Received" }, out ? "→" : "←"),
       el("span", { class: "feed-peer", title: out ? p.dst || "" : p.src || "" }, handlers.name(out ? p.dst : p.src)),
       el("span", { class: `badge ${p.proto}` }, handlers.proto(p.proto)),
       el("span", { class: "feed-info", title: p.info }, p.info.includes(APP_SEP) ? p.info.slice(p.info.indexOf(APP_SEP) + APP_SEP.length) : p.info),
-      el("span", { class: "feed-t" }, `${n > 1 ? `${fmtCount(n)}개 · ` : ""}${p.t.toFixed(1)} s`));
+      el("span", { class: "feed-t" }, `${n > 1 ? `×${fmtCount(n)} · ` : ""}${p.t.toFixed(1)} s`));
   });
   const empty = !peerRows.length && !rows.length;
   return [
-    el("h5", {}, "송수신 패킷"),
-    empty ? el("p", { class: "muted conns-empty" }, "캡처된 패킷이 없다.") : "",
+    el("h5", {}, "Packets sent and received"),
+    empty ? el("p", { class: "muted conns-empty" }, "No packets captured.") : "",
     peerRows.length ? el("ul", { class: "peers" }, ...peerRows) : "",
     rows.length ? el("ol", { class: "feed" }, ...rows) : "",
-    !empty ? el("div", {}, wikiLink("패킷 탭에서 보기", () => handlers.showPackets())) : "",
+    !empty ? el("div", {}, wikiLink("View in the Packets tab", () => handlers.showPackets())) : "",
   ].filter(Boolean);
 }
 
@@ -380,9 +381,9 @@ function verdictBadge(ivv, i, v) {
   if (!v) return "";
   const usable = Array.isArray(ivv.baseline_usable) ? ivv.baseline_usable : null;
   if (usable && v.label !== "기다리는 중") {
-    return el("span", { class: `m-v ${usable[i] ? "ok" : "off"}` }, usable[i] ? "기준 사용 가능" : "기준 사용 불가");
+    return el("span", { class: `m-v ${usable[i] ? "ok" : "off"}` }, usable[i] ? "Baseline usable" : "Baseline not usable");
   }
-  return el("span", { class: `m-v ${BADGE[v.label] || "off"}` }, v.label);
+  return el("span", { class: `m-v ${BADGE[v.label] || "off"}` }, tr(v.label));
 }
 
 function chainCard(ivv, i, handlers) {
@@ -391,10 +392,10 @@ function chainCard(ivv, i, handlers) {
   const tail = commandToken(c.command);
   const word = reportWord(c, v), ok = c.report && c.report.kind === "ok";
   return [
-    el("div", { class: "t" }, el("b", {}, `방금: 명령 #${c.index} ${tail}`), verdictBadge(ivv, i, v)),
-    chain(stage(`지상 송신 ${tx || "대기"}`, !tx), stage(ok ? `위성 보고: ${c.report.text || "수신"}` : `위성 보고 ${word}`, !ok),
-      stage(`지상 수신 ${rx || "대기"}`, !rx)),
-    el("div", {}, el("button", { class: "link m-link", onclick: () => handlers.openJudge(c.index) }, "시나리오 탭에서 이 명령 보기")),
+    el("div", { class: "t" }, el("b", {}, `Just now: command #${c.index} ${tail}`), verdictBadge(ivv, i, v)),
+    chain(stage(`Ground send ${tx || "pending"}`, !tx), stage(ok ? `Satellite report: ${c.report.text || "received"}` : `Satellite report: ${word}`, !ok),
+      stage(`Ground receive ${rx || "pending"}`, !rx)),
+    el("div", {}, el("button", { class: "link m-link", onclick: () => handlers.openJudge(c.index) }, "View this command in the Scenarios tab")),
   ];
 }
 
@@ -405,7 +406,7 @@ function operatorLast(conns, ivv, handlers) {
     if (c.sent != null && (latest < 0 || c.sent > chains[latest].sent)) latest = i;
   });
   const newest = (conns || []).reduce((a, b) => (!a || b.last_t > a.last_t ? b : a), null);
-  if (!newest) return latest >= 0 ? chainCard(ivv, latest, handlers) : [el("div", { class: "m-can" }, "송신한 명령 없음")];
+  if (!newest) return latest >= 0 ? chainCard(ivv, latest, handlers) : [el("div", { class: "m-can" }, "No command sent")];
   if (latest >= 0 && Math.abs(newest.first_t - chains[latest].sent) <= SCHEDULED_WITHIN_S) return chainCard(ivv, latest, handlers);
   return [el("ol", { class: "conns" }, handlers.connCard(newest))];
 }
@@ -422,18 +423,19 @@ function attackerLast(seat, conns, handlers) {
   const c = hits.reduce((a, b) => (b.age_s < a.age_s ? b : a));
   const f = c.fields, p = byFlow.get(f.flow_id), [word, tone] = pathWord(f.outcome);
   // 화면에는 이름을 보이고, 컨테이너 이름은 마우스를 올리면 보인다
-  const sent = el("span", { class: "st", title: seat.node }, `${handlers.label || seat.node} 송신 ${clock(c.age_s)}`);
+  const sent = el("span", { class: "st", title: seat.node }, `${handlers.label || seat.node} sent ${clock(c.age_s)}`);
   let flow;
-  if (f.outcome === "차단") flow = chain(sent, stage(f.where ? `${f.where}(차단 기록)` : "차단 기록(위치 미상)"), stage(`${p.name} 미도달`, true));
-  else if (f.outcome === "통과") flow = chain(sent, stage(f.where ? `${f.where} 통과` : "통과(위치 미상)"), stage(`${p.name} 도달`));
-  else flow = chain(sent, stage("확인 안 됨", true));
-  const line = (seat.meaning[p.touches] || {})[word];
-  const why = f.outcome === "확인 안 됨" ? `근거: ${f.evidence || "확인 안 됨"}` : line;
+  if (f.outcome === "차단") flow = chain(sent, stage(f.where ? `${f.where} (block record)` : "Block record (location unknown)"), stage(`Not delivered to ${p.name}`, true));
+  else if (f.outcome === "통과") flow = chain(sent, stage(f.where ? `Passed ${f.where}` : "Passed (location unknown)"), stage(`Delivered to ${p.name}`));
+  else flow = chain(sent, stage("Not checked", true));
+  const meaning = seat.meaning[p.touches] || {};
+  const line = meaning[word] ?? meaning[tr(word)];   // 서버 문장의 열쇠는 결과 낱말(차단 · 차단 실패). 영문 열쇠도 받는다
+  const why = f.outcome === "확인 안 됨" ? `Evidence: ${tr(f.evidence || "확인 안 됨")}` : line;
   return [
-    el("div", { class: "t", title: `정책 흐름 ${p.flow}` }, el("b", {}, `방금: ${p.name}`), el("span", { class: `m-v ${tone}` }, word)),
+    el("div", { class: "t", title: `Policy flow ${p.flow}` }, el("b", {}, `Just now: ${p.name}`), el("span", { class: `m-v ${tone}` }, tr(word))),
     flow,
     el("div", {}, why || "", f.outcome === "차단"
-      ? el("button", { class: "link m-link", onclick: () => handlers.showDrops(c.dst || "") }, " 차단 기록 원문") : ""),
+      ? el("button", { class: "link m-link", onclick: () => handlers.showDrops(c.dst || "") }, " Raw block record") : ""),
   ];
 }
 

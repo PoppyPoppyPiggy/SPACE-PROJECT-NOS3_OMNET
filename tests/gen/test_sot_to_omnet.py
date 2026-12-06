@@ -114,23 +114,23 @@ def test_ot_target_qtenv_shows_plain_explanations(tmp_path):
     subs = re.findall(r'^\s+(\w+): \w+ \{ parameters: @display\("([^"]*)"\);', ned, re.M)
     assert subs and all("tt=" in d for _, d in subs)                       # 모든 장비에 풀이
     fds = dict(subs)["jn_fds"]
-    assert "tt=궤도 결정·안테나 지향 계산 시스템 — 위성 위치를 계산해" in fds
+    assert "tt=Orbit determination and antenna pointing system — Computes the satellite position" in fds
     tt = re.search(r"tt=([^;]*)", fds).group(1)
     assert "," not in tt                                                  # 쉼표는 display string 인자 구분이다
-    assert "L3.5 DMZ — 외부 연결은 여기까지만 허용" in ned                 # 구역 라벨 뒤 풀이
-    assert "장비에 마우스를 올리면 역할과 정상 상태를" in ned                # 범례
+    assert "L3.5 DMZ — External connections are allowed only up to here" in ned                 # 구역 라벨 뒤 풀이
+    assert "Hover over a device to see its role and normal state" in ned                # 범례
 
 
 def test_ot_target_labels_use_cluster_names(tmp_path):
-    """사이트 이름은 DT&E 클러스터 · OT&E 클러스터 · 임무 운용이다. 이름만 바뀌고 노드 ID(dj-·gn-·jn-)는 그대로다.
+    """사이트 이름은 DT&E cluster · OT&E cluster · Mission operations이다. 이름만 바뀌고 노드 ID(dj-·gn-·jn-)는 그대로다.
     생성물에 지역 이름이 남지 않는지는 tests/pcap/test_no_region_names.py가 확인한다."""
     assert gen(tmp_path, "ot_target", "LiveOt").returncode == 0
     ned = (tmp_path / "LiveOt.ned").read_text()
     ini = (tmp_path / "generated.ini").read_text()
     # 구역 판 라벨은 사이트 이름 뒤에 Purdue 수준을 그대로 싣는다
-    assert "DT&E 클러스터 · L4 기업 업무" in ned and "OT&E 클러스터 · L3.5 DMZ" in ned and "임무 운용 · L1 기본 제어" in ned
-    for module, label in (("dj_fw", "DT&E 클러스터 경계 방화벽"), ("gn_fw_idmz", "OT&E 클러스터 DMZ 방화벽"),
-                          ("jn_sup_sw", "임무 운용 관제망 스위치")):
+    assert "DT&E cluster · L4 Enterprise" in ned and "OT&E cluster · L3.5 DMZ" in ned and "Mission operations · L1 Basic control" in ned
+    for module, label in (("dj_fw", "DT&E boundary firewall"), ("gn_fw_idmz", "OT&E DMZ firewall"),
+                          ("jn_sup_sw", "Ops control-room switch")):
         assert f'*.{module}.display-name = "{label}"' in ini
 
 

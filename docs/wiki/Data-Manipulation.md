@@ -1,4 +1,5 @@
-# 데이터 조작
+# Data manipulation
+*This page is available in Korean only.*
 
 *변경된 ADCS가 제어용 자세값을 변경한 영향을 실제 몸체의 자세오차로 측정한다.*
 
@@ -63,4 +64,4 @@
 
 ---
 
-이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#데이터-조작)에 있다.
+이 시나리오의 운용 관측, 대조 지점, 근거는 [시나리오별 영향](Impact-By-Scenario.md#data-manipulation)에 있다.

@@ -69,7 +69,7 @@ class ExitedProc:
 
 
 NODES = {"jn-gsw": {"tap": "tap1", "veth_host": "vh1"}, "jn-mcs": {"tap": "tap2", "veth_host": "vh2"}}
-LABELS = {"jn-gsw": "NOS3 지상 SW(COSMOS)", "jn-mcs": "운용자 PC"}
+LABELS = {"jn-gsw": "NOS3 ground SW (COSMOS)", "jn-mcs": "Operator PC"}
 
 
 def make_sim_app(tmp_path, monkeypatch, states, wired):
@@ -93,14 +93,14 @@ def test_sim_start_refused_when_container_exited(tmp_path, monkeypatch):
     app = make_sim_app(tmp_path, monkeypatch, dict(UP, **{"jn-gsw": "Exited (0) 31 hours ago"}), WIRED)
     resp = asyncio.run(app.sim_ctl(FakeRequest({"ui": "Qtenv"})))
     assert resp.status == 409
-    assert json.loads(resp.body)["error"] == ("켤 수 없다: NOS3 지상 SW(COSMOS) 컨테이너가 꺼져 있다. "
-                                              "컨테이너를 다시 시작하고 망 연결(sudo net-up)을 다시 실행한 뒤 켠다.")
+    assert json.loads(resp.body)["error"] == ("Cannot start: these containers are stopped: NOS3 ground SW (COSMOS). "
+                                              "Restart the containers, run the network connection (sudo net-up) again, then start again.")
     assert started == []
 
 
 def test_sim_start_refused_when_container_missing(tmp_path, monkeypatch):
     app = make_sim_app(tmp_path, monkeypatch, {"jn-mcs": "Up 1 hour"}, WIRED)
-    assert "NOS3 지상 SW(COSMOS) 컨테이너가 꺼져 있다" in app.sim_block_reason(server.docker_states())
+    assert "these containers are stopped: NOS3 ground SW (COSMOS)." in app.sim_block_reason(server.docker_states())
 
 
 def test_sim_start_refused_when_not_wired(tmp_path, monkeypatch):
@@ -109,8 +109,8 @@ def test_sim_start_refused_when_not_wired(tmp_path, monkeypatch):
     app = make_sim_app(tmp_path, monkeypatch, UP, {"tap1": True, "tap2": False})
     resp = asyncio.run(app.sim_ctl(FakeRequest({"ui": "Qtenv"})))
     assert resp.status == 409
-    assert json.loads(resp.body)["error"] == ("켤 수 없다: 운용자 PC 컨테이너가 망 트윈에 연결되지 않았다. "
-                                              "망 연결(sudo net-up)을 다시 실행한 뒤 켠다.")
+    assert json.loads(resp.body)["error"] == ("Cannot start: these containers are not connected to the network twin: Operator PC. "
+                                              "Run the network connection (sudo net-up) again, then start again.")
     assert started == []
 
 
@@ -119,7 +119,7 @@ def test_sim_start_reports_script_that_stopped_early(tmp_path, monkeypatch):
     monkeypatch.setattr(server.subprocess, "Popen", lambda argv, stdout=None, **k: ExitedProc(stdout))
     resp = asyncio.run(app.sim_ctl(FakeRequest({"ui": "Qtenv"})))
     assert resp.status == 409
-    assert json.loads(resp.body)["error"] == "켜지 못했다. 시작 스크립트가 중단됐다: 두번째 줄: tc 리다이렉트가 없다"
+    assert json.loads(resp.body)["error"] == "Could not start. The start script stopped: 두번째 줄: tc 리다이렉트가 없다"
 
 
 def test_sim_start_ok_when_script_still_running_after_wait(tmp_path, monkeypatch):
@@ -132,7 +132,7 @@ def test_sim_start_ok_when_script_still_running_after_wait(tmp_path, monkeypatch
 
 def test_status_carries_sim_block(tmp_path, monkeypatch):
     for states, wired, want in [(UP, WIRED, None),
-                                (dict(UP, **{"jn-gsw": "Exited (0) 1 hour ago"}), WIRED, "컨테이너가 꺼져 있다")]:
+                                (dict(UP, **{"jn-gsw": "Exited (0) 1 hour ago"}), WIRED, "these containers are stopped")]:
         app = make_sim_app(tmp_path, monkeypatch, states, wired)
         app.sim_ui = lambda: None
         app.hub = SimpleNamespace(latest=lambda: None, last_record_wall=0, traffic=SimpleNamespace(nodes={}),
@@ -278,7 +278,7 @@ def test_space_flow_is_skipped_when_satellite_is_below_horizon(tmp_path):
     app = flow_app(tmp_path, (-40.0, 5.0))
     r = asyncio.run(app.run_flow({"id": "S1", "src": "jn-fep", "dst": "jn-sat", "port": 8010, "expect": "allow",
                                   "scope": "space-pass"}))
-    assert r["status"] == "SKIP" and "앙각 -40.0°" in r["output"]
+    assert r["status"] == "SKIP" and "elevation -40.0°" in r["output"]
     assert app.hub.sent[0]["result"]["id"] == "S1"
 
 
@@ -296,7 +296,7 @@ def test_nos3_flow_is_judged_from_link_observations(tmp_path):
 def test_model_json_has_zone_info():
     """그래프 배치에 쓰는 구역 메타(사이트·Purdue 수준)."""
     info = server.Model(REPO / "sot/ot_target", REPO / "live_ot").as_json()["zone_info"]
-    assert info["gn-dmz"] == {"site": "gn", "site_name": "OT&E 클러스터", "level": 3.5, "transit": False}
+    assert info["gn-dmz"] == {"site": "gn", "site_name": "OT&E cluster", "level": 3.5, "transit": False}
     assert info["wan"]["site"] is None and info["wan"]["transit"] is True
 
 
@@ -313,7 +313,7 @@ def skip_app(tmp_path: Path, tt_now: float):
     app.pass_skip = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(app.pass_skip)
     sc = {"epoch": time.time() - tt_now, "epoch_utc": "x", "horizon_mask_deg": 5, "clock0_unix": time.time() - 60,
-          "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
+          "site": {"name": "Ground station", "latitude_deg": 34.43, "longitude_deg": 127.53},
           "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}}
     (tmp_path / "scenario.json").write_text(json.dumps(sc))
     return app, sc
@@ -343,7 +343,7 @@ def test_next_pass_refused_while_a_judgment_test_runs(tmp_path):
     server.bundle.write_active(app.runtime, {"test": "T-0117", "run": "x", "pid": os.getpid()})
     resp = asyncio.run(app.space_skip(FakeRequest({})))
     assert resp.status == 409
-    assert json.loads(resp.text)["error"] == "판정 시험 실행 중에는 다음 교신으로 건너뛸 수 없다"
+    assert json.loads(resp.text)["error"] == "Cannot skip to the next pass while a judgment test is running"
     assert json.loads((tmp_path / "scenario.json").read_text())["epoch"] == sc["epoch"]
     server.bundle.write_active(app.runtime, {"test": "T-0117", "run": "x", "pid": 2 ** 22 + 12345})   # 멈춘 표시
     assert asyncio.run(app.space_skip(FakeRequest({}))).status == 200
@@ -510,7 +510,7 @@ def test_ivv_state_reads_the_ledger_in_the_background_and_reuses_it(tmp_path):
             await asyncio.sleep(0.05)                                  # 뒤에서 읽기가 끝날 틈
         return out
     first, second, third = asyncio.run(polls())
-    assert first["dt"] == {"label": "확인 안 됨", "rows": [], "note": "아직 읽지 않았다"}     # 처음 물을 때는 아직 읽는 중이다
+    assert first["dt"] == {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}     # 처음 물을 때는 아직 읽는 중이다
     assert first["ot"]["label"] == "확인 안 됨" and first["ot"]["rows"][0]["ref"] is None
     assert second["dt"] == LEDGER_DT and third["dt"] == LEDGER_DT
     assert second["ot"]["label"] == "불일치" and second["ot"]["rows"][0]["ref"] == 0.0     # 승인 프로파일을 읽은 뒤에는 대조한다
@@ -552,7 +552,7 @@ def test_ivv_ledger_read_failure_leaves_the_boxes_unread(tmp_path):
         await asyncio.sleep(0.05)
         return json.loads((await app.ivv_state(Req({}, {"test": "T-0117"}))).text)["mismatch"]
     got = asyncio.run(polls())
-    assert got["dt"]["note"] == "아직 읽지 않았다" and got["ot"]["note"] == "교신 전 설정을 아직 읽지 않았다"
+    assert got["dt"]["note"] == "Not read yet" and got["ot"]["note"] == "Pre-pass settings not read yet"
 
 
 def test_ivv_run_rejects_unknown_test(tmp_path, monkeypatch):
@@ -568,7 +568,7 @@ def test_ivv_run_refuses_while_another_test_runs(tmp_path, monkeypatch):
     (tmp_path / "run.py").write_text("")
     server.bundle.write_active(app.runtime, {"test": "T-0116", "run": "x", "pid": os.getpid()})
     resp = asyncio.run(app.ivv_run(Req({"test": "T-0117"})))
-    assert resp.status == 409 and "다른 판정 시험이 실행 중이다" in resp.text
+    assert resp.status == 409 and "Another judgment test is running" in resp.text
 
 
 def test_ivv_run_without_runner_file_is_503(tmp_path, monkeypatch):
@@ -601,7 +601,7 @@ def test_ivv_state_with_no_definitions(tmp_path):
     for f in app.ivv_dir.glob("*.yaml"):
         f.unlink()
     body = json.loads(asyncio.run(app.ivv_state(Req())).text)
-    assert body["tests"] == [] and body["source"] == "none" and body["message"] == "시험 정의가 없다(ivv/tests)."
+    assert body["tests"] == [] and body["source"] == "none" and body["message"] == "No test definitions (ivv/tests)."
 
 
 def test_ivv_state_reports_broken_definitions_without_crashing(tmp_path):
@@ -617,7 +617,7 @@ def test_ivv_state_from_bundle_of_an_earlier_run_says_so(tmp_path):
     server.bundle.write(app.hub.results / "old", td, "", {"chains": [], "tm": None}, {}, {"finished_unix": 1.0})
     app.hub.run_dir = app.hub.results / "now"
     body = json.loads(asyncio.run(app.ivv_state(Req({}, {"test": "T-0116"}))).text)
-    assert body["source"] == "bundle" and body["message"] == "이전 실행 old의 결과다."
+    assert body["source"] == "bundle" and body["message"] == "Result of the earlier run old."
     assert [t["id"] for t in body["tests"]] == ["T-0116", "T-0117"]
     assert [t["has_bundle"] for t in body["tests"]] == [True, False]
 
@@ -769,7 +769,7 @@ def test_ivv_run_refuses_double_start_while_process_alive(tmp_path, monkeypatch)
     monkeypatch.setattr(server.subprocess, "Popen", lambda argv, **k: procs.append(FakeProc(True)) or procs[-1])
     assert asyncio.run(app.ivv_run(Req({"test": "T-0116"}))).status == 200
     resp = asyncio.run(app.ivv_run(Req({"test": "T-0117"})))
-    assert resp.status == 409 and "다른 판정 시험이 실행 중이다" in resp.text and len(procs) == 1
+    assert resp.status == 409 and "Another judgment test is running" in resp.text and len(procs) == 1
     procs[0].alive = False                                                     # 끝난 뒤에는 다시 띄운다
     assert asyncio.run(app.ivv_run(Req({"test": "T-0117"}))).status == 200 and len(procs) == 2
 
@@ -852,10 +852,10 @@ def test_state_offers_read_settings_and_fills_ot_box_from_last_reading(tmp_path)
     first, second = asyncio.run(polls())
     assert first["can_read_settings"] is True
     ot = first["mismatch"]["ot"]                                       # DB를 읽기 전: 없다고 말하지 않는다
-    assert ot["label"] == "확인 안 됨" and ot["note"] == "승인 임무 프로파일을 아직 읽지 않았다"
+    assert ot["label"] == "확인 안 됨" and ot["note"] == "Approved mission profile not read yet"
     assert (ot["rows"][0]["ref"], ot["rows"][0]["seen"]) == (None, 3.0)
     ot = second["mismatch"]["ot"]                                      # 읽었는데 없다
-    assert ot["label"] == "확인 안 됨" and ot["note"] == "승인 임무 프로파일이 DB에 없다"
+    assert ot["label"] == "확인 안 됨" and ot["note"] == "No approved mission profile in the DB"
     app.ivv_ledger_read = lambda approved: (LEDGER_DT, LEDGER_PROFILE)
     app.ivv_ledger_cache.clear()
     assert asyncio.run(polls())[1]["mismatch"]["ot"]["label"] == "불일치"
@@ -878,7 +878,7 @@ def test_run_refuses_over_an_empty_marker_naming_unknown(tmp_path, monkeypatch):
     (app.runtime / "ivv").mkdir(parents=True)
     (app.runtime / "ivv" / "active.json").write_text("", encoding="utf-8")
     resp = asyncio.run(app.ivv_run(Req({"test": "T-0117"})))
-    assert resp.status == 409 and "알 수 없음" in json.loads(resp.text)["error"]
+    assert resp.status == 409 and json.loads(resp.text)["error"] == STALE_SENTENCE.format(test="unknown")
 
 
 def test_run_says_another_test_runs_for_a_live_marker(tmp_path, monkeypatch):
@@ -886,7 +886,7 @@ def test_run_says_another_test_runs_for_a_live_marker(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "IVV_RUNNER", tmp_path / "run.py")
     server.bundle.write_active(app.runtime, {"test": "T-0116", "run": "x", "pid": os.getpid()})
     resp = asyncio.run(app.ivv_run(Req({"test": "T-0117"})))
-    assert resp.status == 409 and json.loads(resp.text)["error"] == "다른 판정 시험이 실행 중이다"
+    assert resp.status == 409 and json.loads(resp.text)["error"] == "Another judgment test is running"
 
 
 def test_state_with_stale_marker_is_never_live(tmp_path):
@@ -924,7 +924,7 @@ def test_read_settings_write_failure_is_500_and_leaves_no_temp(tmp_path, monkeyp
     monkeypatch.setattr(server.os, "replace", lambda *a: (_ for _ in ()).throw(OSError("disk")))
     resp = asyncio.run(app.ivv_read_settings(Req()))
     monkeypatch.setattr(server.os, "replace", real)
-    assert resp.status == 500 and json.loads(resp.text) == {"error": "설정 기록을 저장하지 못했다"}
+    assert resp.status == 500 and json.loads(resp.text) == {"error": "Could not save the settings record"}
     assert list((app.runtime / "ivv").iterdir()) == []
 
 
@@ -995,7 +995,7 @@ def test_skip_is_refused_while_the_console_own_runner_still_runs(tmp_path):
     skip.ivv_proc = FakeProc(True)                              # 진행 표시를 쓰기 전의 틈
     resp = asyncio.run(skip.space_skip(FakeRequest({})))
     assert resp.status == 409
-    assert json.loads(resp.text) == {"ok": False, "error": "판정 시험 실행 중에는 다음 교신으로 건너뛸 수 없다"}
+    assert json.loads(resp.text) == {"ok": False, "error": "Cannot skip to the next pass while a judgment test is running"}
     assert json.loads((tmp_path / "scenario.json").read_text())["epoch"] == sc["epoch"]
 
 
@@ -1071,7 +1071,7 @@ def test_sim_start_twice_at_once_launches_once(tmp_path, monkeypatch):
     resps = asyncio.run(go())
     assert sorted(r.status for r in resps) == [200, 409]
     bad = next(r for r in resps if r.status == 409)
-    assert json.loads(bad.body) == {"error": "이미 켜는 중이다"}
+    assert json.loads(bad.body) == {"error": "Already starting"}
     assert len(started) == 1
     assert not app.sim_starting   # 끝나면 풀린다
 
@@ -1082,10 +1082,10 @@ def test_sim_block_reason_names_at_most_three_labels(tmp_path, monkeypatch):
     names = {f"n{i}": {"tap": f"t{i}", "veth_host": f"v{i}"} for i in range(25)}
     app.model = SimpleNamespace(bindings=names, label=lambda n: n.upper())
     msg = app.sim_block_reason({})
-    assert msg.startswith("켤 수 없다: N0, N1, N2 외 22개 컨테이너가 꺼져 있다. ")
+    assert msg.startswith("Cannot start: these containers are stopped: N0, N1, N2 and 22 more. ")
     two = {k: names[k] for k in ("n0", "n1")}
     app.model = SimpleNamespace(bindings=two, label=lambda n: n.upper())
-    assert app.sim_block_reason({}).startswith("켤 수 없다: N0, N1 컨테이너가 꺼져 있다.")
+    assert app.sim_block_reason({}).startswith("Cannot start: these containers are stopped: N0, N1.")
 
 
 def test_sim_block_reason_when_docker_unreadable(tmp_path, monkeypatch):
@@ -1094,7 +1094,7 @@ def test_sim_block_reason_when_docker_unreadable(tmp_path, monkeypatch):
     monkeypatch.undo()
     monkeypatch.setattr(server, "run_cmd", lambda argv, timeout=10: (1, "daemon down"))
     assert server.docker_states() is None
-    assert app.sim_block_reason(None) == "켤 수 없다: docker에서 컨테이너 상태를 읽지 못했다. docker가 실행 중인지 확인한 뒤 켠다."
+    assert app.sim_block_reason(None) == "Cannot start: could not read the container states from docker. Check that docker is running, then start again."
 
 
 # ---------------------------------------------------------------- 작업 미리보기(--dev)

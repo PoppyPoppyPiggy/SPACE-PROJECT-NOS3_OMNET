@@ -49,18 +49,18 @@ def test_ccsds_tc_and_tm():
     tm = ot_sim.ccsds_pack(0x101, False, 160, {"bus_v": 28.2, "ack": "HK_REQ"})
     d = dissect.dissect(frame("10.20.10.10", "10.20.20.10", 5001, 53780, tm + tm))   # 한 세그먼트에 두 패킷
     assert d["proto"] == "ccsds" and d["app"].count("TM seq 160") == 2
-    assert ("TM 1차 헤더", "APID 0x101 위성 버스(EGSE) · 순서 160 · 길이 %d B" % (len(tm) - 6)) in d["layers"][-1]["fields"]
+    assert ("TM primary header", "APID 0x101 satellite bus (EGSE) · sequence 160 · length %d B" % (len(tm) - 6)) in d["layers"][-1]["fields"]
 
 
 def test_modbus_read_registers():
     req = struct.pack("!HHHB", 7, 0, 6, 1) + struct.pack("!BHH", 3, 0, 6)
     d = dissect.dissect(frame("10.20.20.11", "10.20.10.11", 39714, 502, req))
-    assert d["proto"] == "modbus" and d["app"] == "레지스터 읽기 요청 0..5"
+    assert d["proto"] == "modbus" and d["app"] == "Register read request 0..5"
     regs = [3000, 1259, 1109, 2, 77, 0]                       # 1e-3 mbar, 25.9 °C, 10.9 °C, 고진공
     resp = bytes([3, 12]) + struct.pack("!6H", *regs)
     d = dissect.dissect(frame("10.20.10.11", "10.20.20.11", 502, 39714, struct.pack("!HHHB", 7, 0, len(resp) + 1, 1) + resp))
-    assert d["proto"] == "modbus" and "챔버 압력 1.00e-03 mbar" in d["app"] and "챔버 온도 25.9 °C" in d["app"]
-    assert ("진공 펌프 [3]", "2 → 고진공") in d["layers"][-1]["fields"]
+    assert d["proto"] == "modbus" and "Chamber pressure 1.00e-03 mbar" in d["app"] and "Chamber temperature 25.9 °C" in d["app"]
+    assert ("Vacuum pump [3]", "2 → high vacuum") in d["layers"][-1]["fields"]
 
 
 def test_acu_line_protocol():
@@ -90,6 +90,6 @@ def test_space_link_udp_ccsds_beacon_and_ping():
     beacon = ot_sim.ccsds_pack(0x301, False, 42, {"lat": 34.9, "lon": 130.1, "beacon": 42})
     d = dissect.dissect(udp_frame("10.30.1.10", "10.30.10.10", 8010, 8011, beacon))
     assert d["proto"] == "ccsds" and "TM seq 42" in d["app"]
-    assert any("위성 비컨" in v for _, v in d["layers"][-1]["fields"])
+    assert any("satellite beacon" in v for _, v in d["layers"][-1]["fields"])
     d = dissect.dissect(udp_frame("10.30.1.10", "10.30.10.10", 40000, 8011, b"PING S2"))
     assert d["proto"] == "ccsds" and d["app"] == "PING S2"
