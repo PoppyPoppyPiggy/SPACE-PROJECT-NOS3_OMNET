@@ -104,7 +104,6 @@ CCSDS 원격명령·텔레메트리, cFS, COSMOS, CryptoLib의 공식 문서를 
 | [`live_ot/space.yaml`](../../live_ot/space.yaml) | 궤도, 지상국 위치, 차폐각 |
 | [`sot/ot_target/explain.yaml`](../../sot/ot_target/explain.yaml), [`sot/ot_target/policy.yaml`](../../sot/ot_target/policy.yaml), [`sot/ot_target/topology.yaml`](../../sot/ot_target/topology.yaml) | 장비 이름, 구역, 정책 흐름, SPARTA 기법 |
 | [`GLOSSARY.md`](../../GLOSSARY.md) | 용어 |
-| [`docs/design/05_mission_phases_and_planes.md`](../design/05_mission_phases_and_planes.md) | 운용 단계와 세 영역 |
 
 비행 소프트웨어 시나리오의 코드, 로그, 측정값은 `research` 브랜치의 결과 디렉터리가 원천이다.
 

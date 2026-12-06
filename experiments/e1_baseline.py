@@ -134,8 +134,7 @@ def to_markdown(s: dict) -> str:
              "", "## 흐름 판정", "",
              (f"- {_v(fl['passed'])}/{_v(fl['total'])} 통과 · 건너뜀 {_v(fl['skipped'])} · "
               f"차단 흐름 방화벽 기록 {_v(fl['deny_logged'])} · 이 실행의 판정 대상 {fl['flows_in_run']}개"
-              if fl else f"- {NONE}(./live_ot/scripts/run.sh flows once로 생성)"),
-             "", "제약은 docs/design/04_testbed_plan.md §7에 있다."]
+              if fl else f"- {NONE}(./live_ot/scripts/run.sh flows once로 생성)")]
     return "\n".join(lines) + "\n"
 
 

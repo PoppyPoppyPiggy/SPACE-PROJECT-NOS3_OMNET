@@ -1,4 +1,0 @@
-package spaceeco;
-
-@license(LGPL);
-

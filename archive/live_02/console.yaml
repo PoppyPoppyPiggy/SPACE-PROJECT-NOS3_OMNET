@@ -1,8 +1,0 @@
-# 웹 콘솔 설정(console/run.sh --live live_02)
-sot: sot/current_02
-title: 위성산업 네트워크 디지털 트윈 · 02 설계 구조(방화벽 없음)
-pcaps:
-  wan: {file: wan_core.pcap, label: WAN 코어}
-  dj: {file: dj_edge.pcap, label: 대전 경계 라우터}
-  gn: {file: gn_edge.pcap, label: 경남 경계 라우터}
-  jn: {file: jn_edge.pcap, label: 전남 경계 라우터}

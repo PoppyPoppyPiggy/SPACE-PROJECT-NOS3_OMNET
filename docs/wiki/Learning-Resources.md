@@ -49,4 +49,3 @@ CCSDS 표준 문서의 전체 목록은 [CCSDS Blue Books](https://ccsds.org/pub
 | [`live_ot/README.md`](../../live_ot/README.md) | 실행 절차와 장비의 동작 |
 | [`docs/EXPERIMENTS.md`](../EXPERIMENTS.md) | 손 실습 12개(DB, 시험 장비, 지향 오차, 우주 링크, NOS3 명령과 텔레메트리) |
 | [`console/README.md`](../../console/README.md) | 콘솔 탭의 표시 항목, Wireshark 연동 |
-| [`docs/design/05_mission_phases_and_planes.md`](../design/05_mission_phases_and_planes.md) | 운용 단계와 세 영역 |

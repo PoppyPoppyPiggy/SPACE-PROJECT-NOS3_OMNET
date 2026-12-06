@@ -1,6 +1,6 @@
 # OT 구조 실트래픽 실행 (56노드, 실제 컨테이너 25개, 방화벽 7대 + 우주 구간 + NOS3)
 
-[03 설계](../docs/design/03_ot_ics_structure.md)의 OT/ICS 목표 구조를 단일 원천 [sot/ot_target](../sot/ot_target/)에서 생성한 실행 환경이다. 정책 흐름(업무 F, OT O, 막아야 할 경로 N)을 실제 컨테이너 트래픽으로 송신한다.
+OT/ICS 목표 구조를 단일 원천 [sot/ot_target](../sot/ot_target/)에서 생성한 실행 환경이다. 정책 흐름(업무 F, OT O, 막아야 할 경로 N)을 실제 컨테이너 트래픽으로 송신한다.
 
 컨테이너 안에서 직접 수행하는 손 실습(DB, 방화벽 차단, Modbus·CCSDS, 안테나 지향 오차, 우주 링크, NOS3 명령·명령 주입 차단·텔레메트리)은 [실험 안내서](../docs/EXPERIMENTS.md)에 있다.
 

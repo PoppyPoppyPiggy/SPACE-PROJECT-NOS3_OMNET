@@ -1,2 +1,0 @@
-# opp_makemake가 만드는 Makefile(scripts/build.sh). 나머지는 루트 .gitignore
-src/Makefile

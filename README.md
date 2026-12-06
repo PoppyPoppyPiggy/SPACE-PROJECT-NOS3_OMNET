@@ -30,13 +30,12 @@
 | [`experiments/`](experiments/README.md) | 실험(E1·E4·E6): 실행 폴더의 기록에서 수치와 보고를 산출한다 | `python3 experiments/e4_controls.py` |
 | `live_ot/results/<실행>/` | 실행 폴더: pcap, 차단 기록, 판정, 보고 | [저장 항목](experiments/README.md#실행-폴더의-저장-항목) |
 | [`tests/`](tests/) | 시험(pytest). 기본 실행은 느린 묶음을 뺀다. 느린 묶음은 `-m slow`, 전부는 `-m "slow or not slow"` | `python3 -m pytest -q` |
-| [`docs/`](docs/) | 실험 안내서(손 실습 1–12), 설계·검토·조사 문서, 논문 초안, 구조도, 화면 캡처 | [테스트베드 계획 §3](docs/design/04_testbed_plan.md) |
-| [`archive/`](archive/README.md) | 이전 단계(합성 UDP 초안, 첫 실제 컨테이너 파일럿, 02 구조 실행). 보관용이며 실행·수정하지 않는다 | 열람만 |
+| [`docs/`](docs/) | 위키(사용설명서, 시나리오, 영향성 평가. 콘솔의 위키 탭이 읽는다), 실험 안내서(손 실습 1–12), 구조도, 화면 캡처 | [사용설명서](docs/wiki/User-Guide.md) |
 
 **목적별 읽는 순서**
 
 - **시나리오 작성**: [scenarios/README.md](scenarios/README.md)의 점검표 → [용어집](GLOSSARY.md) → `sot/ot_target/policy.yaml`과 `explain.yaml`
-- **구조 검토**: [테스트베드 계획](docs/design/04_testbed_plan.md) §3(구조, 실제 구성요소와 모의 구성요소의 구분) → [실행 폴더의 저장 항목](experiments/README.md#실행-폴더의-저장-항목)
+- **구조 검토**: [시스템 구성](docs/wiki/System-Architecture.md)(기관과 구역, 명령과 텔레메트리의 경로) → [실행 폴더의 저장 항목](experiments/README.md#실행-폴더의-저장-항목)
 - **첫 실행**: [사용설명서](docs/wiki/User-Guide.md)가 설치 점검부터 종료까지를 사용 순서대로 안내한다(콘솔의 위키 탭에서도 읽는다). 요약은 [설치 요건](#설치-요건) → [빠르게 시작](#빠르게-시작)이다. 설치 상태는 `./tools/setup/doctor.sh`로 먼저 점검한다
 
 ## 주요 화면
@@ -254,7 +253,7 @@ cd ~/Digital_tiwn_by_omnet && pkill -f 'opp_run.*live_ot'; sleep 3; sudo ./live_
 
 ## 시나리오와 실험
 
-공격 시나리오는 [scenarios/](scenarios/README.md), 실험 모듈은 [experiments/](experiments/README.md)에 있다. 목적과 근거는 [테스트베드 계획](docs/design/04_testbed_plan.md)에 있다.
+공격 시나리오는 [scenarios/](scenarios/README.md), 실험 모듈은 [experiments/](experiments/README.md)에 있다.
 
 ```bash
 python3 scenarios/run.py scenarios/sc01_supply_chain.yaml scenarios/sc02_ground_command.yaml
@@ -286,18 +285,10 @@ python3 -m pytest -q
 | --- | --- |
 | [사용설명서](docs/wiki/User-Guide.md) | 테스트베드 개요, 용어, 설치와 실행, 웹 콘솔, 사용 방법, 문제 해결을 사용 순서대로 정리. 위키 문서이며 콘솔의 위키 탭에서도 읽는다 |
 | [용어집](GLOSSARY.md) | 코드·문서·논문에서 쓰는 용어, 쓰지 않는 표현, 혼동하기 쉬운 이름 |
-| [테스트베드 계획](docs/design/04_testbed_plan.md) | 우회 공격 대응 단계와 현재 단계(1~2단계), 구조, 시나리오, 실험 E1~E6, 제약, 후속 순서 |
 | [실험 안내서](docs/EXPERIMENTS.md) | 컨테이너 안에서 수행하는 손 실습 12가지, DB 사용법, NOS3 조작 |
-| [OT/ICS 구조](docs/design/03_ot_ics_structure.md) | (설계 당시 기록) Purdue 수준·IEC 62443 구역·관로, DMZ 종단, 우주 구간, 검사 결과 |
-| [Docker·네트워크·업무 통합 설계](docs/design/02_docker_network_workflow_design.md) | (설계 당시 기록) 실제 Docker·DB·네트워크, 흐름, Qtenv 인터페이스, 검수 기준 |
-| [참조 설계](docs/design/01_reference_architecture.md) | (설계 당시 기록) 타당성, NDT 아키텍처 대응, 구성요소, 개발환경 |
-| [설계 검토](docs/design/reviews/) | 네트워크·데이터 흐름·Qtenv 품질 검토 |
-| [조사](docs/research/) | OMNeT++/INET 툴체인, NDT 표준·문헌, 위성 지상국·AIT의 OT 근거 |
 | [구조도](docs/diagrams/README.md) | SoT에서 생성한 draw.io 구조도와 PNG |
-
-테스트베드 계획은 우회 공격 대응 단계를, 논문 초안은 충실도 단계를 쓴다. 공식 용어는 아직 정하지 않았다.
 
 ## 라이선스 주의
 
-OMNeT++는 Academic Public License다. 정부 재원 과제는 상업적 사용으로 분류되므로 [참조 설계](docs/design/01_reference_architecture.md) §5.0을 먼저 확인한다.
+OMNeT++는 Academic Public License다. 정부 재원 과제는 상업적 사용으로 분류되므로 사용 전에 라이선스 조건을 확인한다.
 INET은 LGPL, NASA NOS3는 NASA Open Source Agreement다. `console/static/vendor/`의 xterm.js는 MIT 라이선스다(LICENSE-xterm).
