@@ -1,5 +1,7 @@
 # 위성산업 OT/ICS 네트워크 디지털 트윈 · OMNeT++ × NASA NOS3
 
+영문판(English version): [`english` 브랜치](https://github.com/PoppyPoppyPiggy/SPACE-PROJECT-NOS3_OMNET/tree/english)
+
 위성 개발, 제작·시험(AIT), 지상국 운용을 수행하는 세 기관의 망을 OMNeT++ 6 / INET 4.5로 재현한 네트워크 디지털 트윈이다. 구성 요소는 세 가지다.
 
 - **망 트윈**: YAML 단일 원천(SoT)에서 생성한 OMNeT++ 모델이다. 라우터, 방화벽 7대, RSTP 링, S밴드 우주 링크로 구성된다.
