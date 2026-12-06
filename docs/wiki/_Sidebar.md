@@ -43,7 +43,7 @@
     - [Unplanned commanding](Unplanned-Commanding.md)
     - [Software supply chain](Software-Supply-Chain.md)
   - Execution
-    - [Attitude spoofing](Attitude-Spoofing.md)
+    - [Modify on-board values](Attitude-Spoofing.md)
     - [Telemetry flooding](Telemetry-Flooding.md)
     - [Malicious code](Malicious-Code.md)
     - [PNT geofencing](PNT-Geofencing.md)

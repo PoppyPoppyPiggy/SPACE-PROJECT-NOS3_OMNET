@@ -59,7 +59,7 @@
 | 대조 지점 | A · 배포본 불일치(DT&E) |
 | 위험 | 시험 승인본과 다른 자세 제어 모듈이 빌드된다. |
 | 대조 | 후보 모듈의 해시값을 시험 승인본의 해시값과 대조한다. |
-| 근거 | 이 단계에는 임무 영향이 없다. 영향은 자세 스푸핑과 데이터 조작에서 판정한다. |
+| 근거 | 이 단계에는 임무 영향이 없다. 영향은 자세값 변경과 데이터 조작에서 판정한다. |
 
 ### [Telemetry module preparation](Telemetry-Candidate-Preparation.md)
 
@@ -95,7 +95,7 @@
 
 ## Execution
 
-### [Attitude spoofing](Attitude-Spoofing.md)
+### [Modify on-board values](Attitude-Spoofing.md)
 
 | 항목 | 내용 |
 | --- | --- |

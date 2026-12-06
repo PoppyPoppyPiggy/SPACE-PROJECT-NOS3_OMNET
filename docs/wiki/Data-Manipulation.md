@@ -13,7 +13,7 @@
 
 ## 자원
 
-- 절차: [자세 스푸핑](Attitude-Spoofing.md)
+- 절차: [자세값 변경](Attitude-Spoofing.md)
 - 조건별 측정값: `reports/adcs.csv`(`research` 브랜치)
 - 원시 증거: `evidence/manifest.json`(`research` 브랜치)에 본문 로그의 원본 경로와 SHA-256 해시값이 있다
 - 그림: `reports/adcs_attitude.png`(`research` 브랜치). 이 저장소에는 포함하지 않았다

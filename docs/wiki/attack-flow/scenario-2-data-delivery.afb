@@ -111,15 +111,14 @@
     "276138a2-8dfa-5b5e-ab14-3c009807db45",
     "7ea6378b-3607-585c-84f9-c49f95e17179",
     "994e5853-cea6-5e38-8150-37ba2fd526d0",
-    "8190c976-74ad-5a98-88da-32d7343d8e24",
-    "2fc8b283-411a-54db-98a7-3eff0fb973be",
+    "33bd696b-ead1-59f0-8c97-908fec5befa7",
     "6db6a5be-b742-5e37-b488-c241889a7760",
     "892f6069-afb2-5a35-9231-3e32b4194bb7",
     "35aff534-2ba8-54ed-9bda-737e5a373861",
     "2ad46940-72c4-518e-9c6f-d98f5b999737",
     "c64648f5-e3b5-5973-a798-aa84edbde8ef",
     "82f2b15a-d0d4-556d-bb0e-068a23945a3e",
-    "a6fa7e00-6003-5f2f-b133-246adf643c79",
+    "97428422-9967-5b0c-87bc-abb41d42a855",
     "20d7e6de-3a24-5424-bcf8-a91ec3e4c9d4",
     "ad658fc3-f096-5d78-be84-ac3d6cbaff24",
     "2a7443cf-af9f-592b-bf85-54a7266163f6",
@@ -127,7 +126,6 @@
     "ff79eb2c-329f-5810-ae6a-30d1dc18a6bb",
     "d362d991-422c-5460-abd8-25741d916a5d",
     "b3d9f391-e299-58a1-a2da-a27b1bf2554f",
-    "13798def-888c-52c9-a254-f0612206bab3",
     "2ac1e22c-9be6-5d93-9506-3e0aa21f6391",
     "45621e4c-7e5d-5b0c-9da2-a01f3645a62d",
     "8a041268-74ff-5d63-a4c8-4fbc80aecd5d",
@@ -157,7 +155,7 @@
       ],
       [
        "technique",
-       null
+       "REC-0001.04 Gather Spacecraft Design Information: Data Bus"
       ]
      ]
     ],
@@ -271,7 +269,7 @@
       ],
       [
        "technique",
-       null
+       "RD-0003.01 Obtain Cyber Capabilities: Exploit/Payload"
       ]
      ]
     ],
@@ -413,63 +411,6 @@
     "330": "acab831c-4ce0-54df-96a5-407f6cae4360",
     "branch:True": "2ea0d6d9-bcea-5019-abe0-f108e2f60665",
     "branch:False": "98808b0b-8137-5a12-bd5f-f869c9366461"
-   }
-  },
-  {
-   "id": "action",
-   "instance": "13798def-888c-52c9-a254-f0612206bab3",
-   "properties": [
-    [
-     "name",
-     "Malicious code"
-    ],
-    [
-     "ttp",
-     [
-      [
-       "tactic",
-       "ST0004 Execution"
-      ],
-      [
-       "technique",
-       "EX-0010 Malicious Code"
-      ]
-     ]
-    ],
-    [
-     "description",
-     "The modified code runs in the flight process and waits for its trigger condition."
-    ],
-    [
-     "confidence",
-     null
-    ],
-    [
-     "execution_start",
-     null
-    ],
-    [
-     "execution_end",
-     null
-    ],
-    [
-     "tags",
-     null
-    ]
-   ],
-   "anchors": {
-    "0": "f0a1fcb8-ae42-53e6-adcf-e54687485d09",
-    "30": "cf253511-2ed5-5297-8881-dd4a9119e8f6",
-    "60": "3e227fb2-f8c7-587d-b893-5157a8815f38",
-    "90": "947ced75-5829-5b72-be90-05269ec5d33d",
-    "120": "92e781c5-827d-5041-99d1-4bcaa52fa35e",
-    "150": "fdaeb3a6-c7a5-5c01-a720-5733a2e50835",
-    "180": "b706f4a4-ca7f-5d75-bed0-1245e0ae81e0",
-    "210": "bc7a76bf-ab0a-504f-9fd2-f58fda11e049",
-    "240": "72bb92d5-257b-5497-9429-34f3bde5b582",
-    "270": "9d218478-eec3-5215-a85a-b89d6f4e93df",
-    "300": "ab4b8e18-cd29-514d-9e7f-c024ba068e33",
-    "330": "8d81cf52-e188-52c5-87e8-ea1f3b43f993"
    }
   },
   {
@@ -999,7 +940,7 @@
   },
   {
    "id": "dynamic_line",
-   "instance": "8190c976-74ad-5a98-88da-32d7343d8e24",
+   "instance": "33bd696b-ead1-59f0-8c97-908fec5befa7",
    "properties": [
     [
      "confidence",
@@ -1010,29 +951,10 @@
      null
     ]
    ],
-   "source": "83f1ad04-84e3-5db5-8fc2-44a5325852d4",
-   "target": "597acc9b-215e-5501-a5c9-1f7cbdb5c8fe",
+   "source": "06f30168-3429-586f-a005-f81b2955ba5d",
+   "target": "f306dfc7-e801-51b8-af16-7e1381ca98e4",
    "handles": [
-    "5160c04a-fdb3-586c-ae29-63b4564ade87"
-   ]
-  },
-  {
-   "id": "dynamic_line",
-   "instance": "2fc8b283-411a-54db-98a7-3eff0fb973be",
-   "properties": [
-    [
-     "confidence",
-     null
-    ],
-    [
-     "relationship_type",
-     null
-    ]
-   ],
-   "source": "5b7b8c67-b836-5a0d-8276-37ebf1078e61",
-   "target": "a1b1e48e-68e2-533e-a9e4-c8c1c1f38a4e",
-   "handles": [
-    "6ae6c1cd-7908-5015-a122-dd39eef0897f"
+    "35c9bb42-0d4e-53ca-ba83-53cc02582062"
    ]
   },
   {
@@ -1151,7 +1073,7 @@
   },
   {
    "id": "dynamic_line",
-   "instance": "a6fa7e00-6003-5f2f-b133-246adf643c79",
+   "instance": "97428422-9967-5b0c-87bc-abb41d42a855",
    "properties": [
     [
      "confidence",
@@ -1162,10 +1084,10 @@
      null
     ]
    ],
-   "source": "e5b6ce07-7ea3-54d9-b084-4e103b216d4e",
-   "target": "3c74bb2e-d9fd-518a-8218-51fd1183811e",
+   "source": "ce5cc689-94a1-5ffb-b980-170b7fdda30d",
+   "target": "f233502a-5db3-5ac7-bc33-14d243aa4617",
    "handles": [
-    "8eb7c1fb-ea0d-5ecd-a812-f31e9ebdc935"
+    "915c7e9c-d17f-5ea4-86c2-5c5db29683ea"
    ]
   },
   {
@@ -1515,7 +1437,7 @@
    "id": "vertical_anchor",
    "instance": "2ea0d6d9-bcea-5019-abe0-f108e2f60665",
    "latches": [
-    "83f1ad04-84e3-5db5-8fc2-44a5325852d4"
+    "06f30168-3429-586f-a005-f81b2955ba5d"
    ]
   },
   {
@@ -1525,74 +1447,10 @@
   },
   {
    "id": "horizontal_anchor",
-   "instance": "f0a1fcb8-ae42-53e6-adcf-e54687485d09",
-   "latches": [
-    "e5b6ce07-7ea3-54d9-b084-4e103b216d4e"
-   ]
-  },
-  {
-   "id": "horizontal_anchor",
-   "instance": "cf253511-2ed5-5297-8881-dd4a9119e8f6",
-   "latches": []
-  },
-  {
-   "id": "vertical_anchor",
-   "instance": "3e227fb2-f8c7-587d-b893-5157a8815f38",
-   "latches": []
-  },
-  {
-   "id": "vertical_anchor",
-   "instance": "947ced75-5829-5b72-be90-05269ec5d33d",
-   "latches": [
-    "597acc9b-215e-5501-a5c9-1f7cbdb5c8fe"
-   ]
-  },
-  {
-   "id": "vertical_anchor",
-   "instance": "92e781c5-827d-5041-99d1-4bcaa52fa35e",
-   "latches": []
-  },
-  {
-   "id": "horizontal_anchor",
-   "instance": "fdaeb3a6-c7a5-5c01-a720-5733a2e50835",
-   "latches": []
-  },
-  {
-   "id": "horizontal_anchor",
-   "instance": "b706f4a4-ca7f-5d75-bed0-1245e0ae81e0",
-   "latches": []
-  },
-  {
-   "id": "horizontal_anchor",
-   "instance": "bc7a76bf-ab0a-504f-9fd2-f58fda11e049",
-   "latches": []
-  },
-  {
-   "id": "vertical_anchor",
-   "instance": "72bb92d5-257b-5497-9429-34f3bde5b582",
-   "latches": []
-  },
-  {
-   "id": "vertical_anchor",
-   "instance": "9d218478-eec3-5215-a85a-b89d6f4e93df",
-   "latches": [
-    "5b7b8c67-b836-5a0d-8276-37ebf1078e61"
-   ]
-  },
-  {
-   "id": "vertical_anchor",
-   "instance": "ab4b8e18-cd29-514d-9e7f-c024ba068e33",
-   "latches": []
-  },
-  {
-   "id": "horizontal_anchor",
-   "instance": "8d81cf52-e188-52c5-87e8-ea1f3b43f993",
-   "latches": []
-  },
-  {
-   "id": "horizontal_anchor",
    "instance": "be048e22-0b84-5f36-bc2f-844b3e5f2558",
-   "latches": []
+   "latches": [
+    "ce5cc689-94a1-5ffb-b980-170b7fdda30d"
+   ]
   },
   {
    "id": "horizontal_anchor",
@@ -1608,7 +1466,7 @@
    "id": "vertical_anchor",
    "instance": "6e74c96b-401f-594a-bf4a-b292e4a6f394",
    "latches": [
-    "a1b1e48e-68e2-533e-a9e4-c8c1c1f38a4e"
+    "f306dfc7-e801-51b8-af16-7e1381ca98e4"
    ]
   },
   {
@@ -2059,7 +1917,7 @@
    "id": "horizontal_anchor",
    "instance": "2bd661c8-e8ab-5600-8fc0-9e1f004459f7",
    "latches": [
-    "3c74bb2e-d9fd-518a-8218-51fd1183811e"
+    "f233502a-5db3-5ac7-bc33-14d243aa4617"
    ]
   },
   {
@@ -2245,19 +2103,11 @@
   },
   {
    "id": "generic_latch",
-   "instance": "83f1ad04-84e3-5db5-8fc2-44a5325852d4"
+   "instance": "06f30168-3429-586f-a005-f81b2955ba5d"
   },
   {
    "id": "generic_latch",
-   "instance": "597acc9b-215e-5501-a5c9-1f7cbdb5c8fe"
-  },
-  {
-   "id": "generic_latch",
-   "instance": "5b7b8c67-b836-5a0d-8276-37ebf1078e61"
-  },
-  {
-   "id": "generic_latch",
-   "instance": "a1b1e48e-68e2-533e-a9e4-c8c1c1f38a4e"
+   "instance": "f306dfc7-e801-51b8-af16-7e1381ca98e4"
   },
   {
    "id": "generic_latch",
@@ -2309,11 +2159,11 @@
   },
   {
    "id": "generic_latch",
-   "instance": "e5b6ce07-7ea3-54d9-b084-4e103b216d4e"
+   "instance": "ce5cc689-94a1-5ffb-b980-170b7fdda30d"
   },
   {
    "id": "generic_latch",
-   "instance": "3c74bb2e-d9fd-518a-8218-51fd1183811e"
+   "instance": "f233502a-5db3-5ac7-bc33-14d243aa4617"
   },
   {
    "id": "generic_latch",
@@ -2349,11 +2199,7 @@
   },
   {
    "id": "generic_handle",
-   "instance": "5160c04a-fdb3-586c-ae29-63b4564ade87"
-  },
-  {
-   "id": "generic_handle",
-   "instance": "6ae6c1cd-7908-5015-a122-dd39eef0897f"
+   "instance": "35c9bb42-0d4e-53ca-ba83-53cc02582062"
   },
   {
    "id": "generic_handle",
@@ -2381,7 +2227,7 @@
   },
   {
    "id": "generic_handle",
-   "instance": "8eb7c1fb-ea0d-5ecd-a812-f31e9ebdc935"
+   "instance": "915c7e9c-d17f-5ea4-86c2-5c5db29683ea"
   },
   {
    "id": "generic_handle",
@@ -2413,29 +2259,25 @@
    0,
    1340
   ],
-  "13798def-888c-52c9-a254-f0612206bab3": [
+  "2ac1e22c-9be6-5d93-9506-3e0aa21f6391": [
    0,
    1640
   ],
-  "2ac1e22c-9be6-5d93-9506-3e0aa21f6391": [
-   0,
-   1980
-  ],
   "45621e4c-7e5d-5b0c-9da2-a01f3645a62d": [
    0,
-   2300
+   1960
   ],
   "8a041268-74ff-5d63-a4c8-4fbc80aecd5d": [
    0,
-   2590
+   2250
   ],
   "f955ceaa-a41b-5979-988b-063edbc33af1": [
    0,
-   2940
+   2600
   ],
   "a04a7323-11bb-5779-a5ab-4a9a0e4ffa1c": [
    0,
-   3260
+   2920
   ],
   "8f451350-e292-5f95-b8ac-4ec31cc66128": [
    520,
@@ -2451,16 +2293,16 @@
   ],
   "2daf5ec2-6544-5f29-a334-a56ffe8f7262": [
    520,
-   2590
+   2250
   ],
   "ac87bb09-d1fe-514a-ae5e-9c76fe878b41": [
    520,
-   3260
+   2920
   ]
  },
  "camera": {
   "x": 260,
-  "y": 1630,
+  "y": 1460,
   "k": 0.28
  }
 }

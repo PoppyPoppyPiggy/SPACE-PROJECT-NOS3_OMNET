@@ -9,7 +9,7 @@
 
 제공된 로컬 소스와 시험 설정을 분석해 ADCS의 변경 후보 지점, 모드 전환 조건, 감시 인터페이스를 확인한다. 이 정보가 이후 시나리오의 변경 대상과 발동 조건을 결정한다.
 
-외부 시스템 탐색이나 계정 수집은 수행하지 않았다. SPARTA 정찰 전술(ST0001)에 해당한다.
+외부 시스템 탐색이나 계정 수집은 수행하지 않았다. SPARTA 정찰 전술(ST0001)의 [REC-0001.01](https://sparta.aerospace.org/technique/REC-0001/01/)(Gather Spacecraft Design Information: Software Design)에 해당한다.
 
 ## 자원
 

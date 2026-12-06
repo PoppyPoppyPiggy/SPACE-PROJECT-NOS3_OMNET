@@ -7,7 +7,7 @@
 
 ## 설명
 
-위성에서 실행되는 코드에 조건부 동작을 추가한다. ADCS 후보는 과학모드에서 자세값을 변경하고, ATTACK·TRIGGER는 위치 조건에서 HK 버스트를 시작한다. 이 문서는 두 시나리오의 코드 실행 단계를 묶어 설명하며, 상세 절차는 [자세 스푸핑](Attitude-Spoofing.md)과 [텔레메트리 플러딩](Telemetry-Flooding.md)에 있다.
+위성에서 실행되는 코드에 조건부 동작을 추가한다. ADCS 후보는 과학모드에서 자세값을 변경하고, ATTACK·TRIGGER는 위치 조건에서 HK 버스트를 시작한다. 이 문서는 두 시나리오의 코드 실행 단계를 묶어 설명하며, 상세 절차는 [자세값 변경](Attitude-Spoofing.md)과 [텔레메트리 플러딩](Telemetry-Flooding.md)에 있다.
 
 로더 취약점이나 프로세스 메모리 주입은 시험하지 않았다. SPARTA [EX-0010](https://sparta.aerospace.org/technique/EX-0010/)(Malicious Code)에 대응한다.
 

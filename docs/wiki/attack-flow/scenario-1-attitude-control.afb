@@ -153,7 +153,7 @@
       ],
       [
        "technique",
-       null
+       "REC-0001.01 Gather Spacecraft Design Information: Software Design"
       ]
      ]
     ],
@@ -210,7 +210,7 @@
       ],
       [
        "technique",
-       null
+       "RD-0003.01 Obtain Cyber Capabilities: Exploit/Payload"
       ]
      ]
     ],
@@ -464,7 +464,7 @@
    "properties": [
     [
      "name",
-     "Attitude spoofing"
+     "Modify on-board values"
     ],
     [
      "ttp",
@@ -475,7 +475,7 @@
       ],
       [
        "technique",
-       "EX-0014.03 Spoofing: Sensor Data"
+       "EX-0012.08 Modify On-Board Values: Attitude Determination & Control Subsystem"
       ]
      ]
     ],

@@ -6,7 +6,7 @@ This page arranges the attack scenarios of this testbed by tactic. Start from Re
 
 | Reconnaissance | Resource development | Initial access | Execution | Defense evasion | Impact |
 | --- | --- | --- | --- | --- | --- |
-| [Command and telemetry eavesdropping](Command-Telemetry-Eavesdropping.md) | [ADCS module preparation](ADCS-Candidate-Preparation.md) | [Unplanned commanding](Unplanned-Commanding.md) | [Attitude spoofing](Attitude-Spoofing.md) | [Telemetry output stop](Telemetry-Output-Stop.md) | [Pre-pass pointing setting change](Pointing-Setting-Change.md) |
+| [Command and telemetry eavesdropping](Command-Telemetry-Eavesdropping.md) | [ADCS module preparation](ADCS-Candidate-Preparation.md) | [Unplanned commanding](Unplanned-Commanding.md) | [Modify on-board values](Attitude-Spoofing.md) | [Telemetry output stop](Telemetry-Output-Stop.md) | [Pre-pass pointing setting change](Pointing-Setting-Change.md) |
 | [Source design analysis](Source-Design-Analysis.md) | [Telemetry module preparation](Telemetry-Candidate-Preparation.md) | [Software supply chain](Software-Supply-Chain.md) | [Telemetry flooding](Telemetry-Flooding.md) | | [Data manipulation](Data-Manipulation.md) |
 | [Software bus analysis](Data-Bus-Analysis.md) | | | [Malicious code](Malicious-Code.md) | | [Resource contention](Resource-Contention.md) |
 | [Commanding details](Commanding-Details.md) | | | [PNT geofencing](PNT-Geofencing.md) | | |
@@ -34,7 +34,7 @@ Scenarios start from the premise that the attacker already holds one area. There
 | DT&E compromise (development organisation) | Holds rights in the development and release workspace | Source design analysis, Software bus analysis, Commanding details, ADCS module preparation, Telemetry module preparation, Software supply chain | Check point A |
 | OT&E compromise (manufacturing and test organisation) | Holds a business server of the manufacturing and test (AIT) organisation or the test DMZ relay | No documented scenario | Check point A (AIT test input) |
 | Mission operations compromise (operations organisation and ground station) | Holds an operations seat in mission operations | Command and telemetry eavesdropping, Unplanned commanding, Telemetry output stop, Pre-pass pointing setting change | Check point B, impact verdict |
-| Satellite compromise (on-board software) | A module that differs from the approved baseline has been loaded into the flight software | Malicious code, PNT geofencing, Attitude spoofing, Telemetry flooding, Data manipulation, Resource contention | Check point A (before loading), mission impact assessment |
+| Satellite compromise (on-board software) | A module that differs from the approved baseline has been loaded into the flight software | Malicious code, PNT geofencing, Modify on-board values, Telemetry flooding, Data manipulation, Resource contention | Check point A (before loading), mission impact assessment |
 
 - How the premise is obtained is not part of the scenarios.
 - The connections from each area that the network policy blocks are listed in [Controls and limits](Controls-and-Limits.md).

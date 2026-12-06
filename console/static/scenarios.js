@@ -17,7 +17,7 @@ export const SCENARIOS = [
   {
     scenario: "Scenario 1",
     flow: "scenario-1-attitude-control",
-    title: "Attitude spoofing",
+    title: "Modify on-board values",
     page: "Attitude-Spoofing",
     record: "Data-Manipulation",
     dimension: "attitude control",
@@ -29,7 +29,7 @@ export const SCENARIOS = [
     limit: 5,
     basis: "Requirement 5° or less",
     basisNote: "5° is a research indicator. It is not an acceptance criterion of a real satellite mission.",
-    sparta: ["EX-0014.03", "IMP-0010"],
+    sparta: ["EX-0012.08", "IMP-0010"],
     chip: "Above requirement",
     conditions: [
       { name: "정상", tone: "ok", runs: [0.206, 1.892] },

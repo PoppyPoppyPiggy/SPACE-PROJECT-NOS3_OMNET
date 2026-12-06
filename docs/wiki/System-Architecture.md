@@ -58,7 +58,7 @@ The developmental test and evaluation (DT&E) stages are not carried out in the s
 
 - Check point A · Release mismatch (DT&E) compares the identifier and hash of the release with the approved baseline at the handover points. The comparisons are made at test intake and operational acceptance.
 - The console compares the hashes recorded in the business DBs. Because the business servers are placeholders, the files themselves are not transferred. The result is shown in A · Release mismatch (DT&E) on the Scenarios tab and in the process flow on the Data tab.
-- The impact after a release that differs from the approved baseline is loaded on board without being identified in the comparison is measured by the flight software scenarios ([Attitude spoofing](Attitude-Spoofing.md), [Telemetry flooding](Telemetry-Flooding.md)).
+- The impact after a release that differs from the approved baseline is loaded on board without being identified in the comparison is measured by the flight software scenarios ([Modify on-board values](Attitude-Spoofing.md), [Telemetry flooding](Telemetry-Flooding.md)).
 
 ## Flight software test environment
 
