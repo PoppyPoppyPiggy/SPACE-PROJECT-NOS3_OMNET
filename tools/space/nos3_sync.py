@@ -172,8 +172,11 @@ def inp_sim(text: str, start_unix: float, graphics: bool, site: dict | None = No
     text = _set_line(text, "Graphics Front End?", "TRUE" if graphics else "FALSE")
     if site:   # 우리 지상국을 42 지도(42 Map)에 맨 앞에 넣는다. 42 글꼴이 ASCII라 이름은 영문
         m = re.search(r"^(\d+)(\s+!\s*Number of Ground Stations.*\n)", text, re.M)
-        if m and "GS_DTWIN" not in text:
-            line = f'TRUE  EARTH  {site["longitude_deg"]:.4f}  {site["latitude_deg"]:.4f}  "Goheung GS"'
+        line = f'TRUE  EARTH  {site["longitude_deg"]:.4f}  {site["latitude_deg"]:.4f}  "Ground station"'
+        if "GS_DTWIN" in text:   # 예전에 넣은 줄은 이름만 바꾼다(지역 이름을 쓰지 않는다)
+            text = re.sub(r'^TRUE  EARTH  .*"[^"]*"(\s*! Exists, World, Lng, Lat, Label  GS_DTWIN)$',
+                          lambda g: f"{line:<45}" + g.group(1).lstrip(), text, flags=re.M)
+        elif m:
             text = (text[:m.start()] + f"{int(m.group(1)) + 1}{m.group(2)}"
                     + f"{line:<45}! Exists, World, Lng, Lat, Label  GS_DTWIN\n" + text[m.end():])
     return text

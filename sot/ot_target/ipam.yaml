@@ -1,5 +1,5 @@
 # 주소 규칙: 10.<사이트>.<수준 코드>.0/24
-#   사이트: 대전 10, 경남 20, 전남 30, WAN 10.0.x.0/30
+#   사이트: DT&E 클러스터 10, OT&E 클러스터 20, 임무 운용 30, WAN 10.0.x.0/30
 #   수준 코드: L4 = 40~42, L3.5 = 35, L3 = 30~31, L2 = 20, L1 = 10, L0(우주 구간) = 1~2
 # 주소만 보고 수준을 알 수 있게 해서 방화벽 규칙과 검토를 단순하게 한다.
 # 02 설계의 제안 주소(10.10.10/20/30 등)는 아직 할당 전이므로 이 규칙으로 바꾼다.
@@ -48,7 +48,7 @@ interfaces:
   - {if: jn-fw-edge.eth0, addr: 10.0.3.2/30}
   - {if: wan-core2.eth3, addr: 10.0.3.5/30}
   - {if: jn-fw-edge.eth1, addr: 10.0.3.6/30}
-  # 대전
+  # DT&E 클러스터
   - {if: dj-fw.eth2, addr: 10.10.40.1/24}
   - {if: dj-fw.eth3, addr: 10.10.41.1/24}
   - {if: dj-fw.eth4, addr: 10.10.42.1/24}
@@ -57,7 +57,7 @@ interfaces:
   - {if: dev-api.eth0, addr: 10.10.41.10/24}
   - {if: dev-objects.eth0, addr: 10.10.42.10/24}
   - {if: dev-db.eth0, addr: 10.10.42.20/24}
-  # 경남
+  # OT&E 클러스터
   - {if: gn-fw-edge.eth2, addr: 10.20.40.1/24}
   - {if: gn-fw-idmz.eth0, addr: 10.20.40.2/24}
   - {if: gn-fw-idmz.eth1, addr: 10.20.35.1/24}
@@ -74,7 +74,7 @@ interfaces:
   - {if: gn-scada.eth0, addr: 10.20.20.11/24}
   - {if: gn-egse.eth0, addr: 10.20.10.10/24}
   - {if: gn-tvac-plc.eth0, addr: 10.20.10.11/24}
-  # 전남
+  # 임무 운용
   - {if: jn-fw-edge.eth2, addr: 10.30.40.1/24}
   - {if: jn-fw-idmz.eth0, addr: 10.30.40.2/24}
   - {if: jn-fw-idmz.eth1, addr: 10.30.35.1/24}

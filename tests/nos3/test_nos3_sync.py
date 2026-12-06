@@ -158,14 +158,14 @@ def test_ipc_last_sender_has_no_state_refresh_lines():
 
 @need_nos3
 def test_inp_sim_adds_our_ground_station_once():
-    """42 지도에 우리 지상국(고흥)을 넣는다. 다시 돌려도 한 번만 들어간다."""
+    """42 지도에 우리 지상국을 넣는다. 다시 돌려도 한 번만 들어간다."""
     src = (NOS3 / "cfg" / "build" / "InOut" / "Inp_Sim.txt").read_text()
     n0 = int(re.search(r"^(\d+)\s+! Number of Ground Stations", src, re.M).group(1))
     site = {"latitude_deg": 34.43, "longitude_deg": 127.53}
     out = ns.inp_sim(src, 1794360000.0, True, site)
     assert int(re.search(r"^(\d+)\s+! Number of Ground Stations", out, re.M).group(1)) == n0 + 1
-    assert 'TRUE  EARTH  127.5300  34.4300  "Goheung GS"' in out
-    assert ns.inp_sim(out, 1794360000.0, True, site).count('"Goheung GS"') == 1
+    assert 'TRUE  EARTH  127.5300  34.4300  "Ground station"' in out
+    assert ns.inp_sim(out, 1794360000.0, True, site).count('"Ground station"') == 1
     assert "TRUE                            !  Graphics Front End?" in out
 
 

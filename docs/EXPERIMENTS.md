@@ -253,7 +253,7 @@ cFS의 무선 텔레메트리 송신은 cFS를 시작할 때마다 꺼진 상태
 - 나머지 차이는 손실이 아니다. TM 프레임 대부분은 송신할 텔레메트리가 없는 유휴 프레임이고, 마지막 행은 프레임이 아니라 패킷 수다. 지상국이 수신한 패킷 가운데 COSMOS에 도달한 수는 실험 E6(`python3 experiments/e6_impact.py`)가 MID·순서 번호를 대조해 계산한다. 2026-11-24 실행에서는 10,854개가 모두 도달했다.
 - 저앙각 교신일수록 비트 오류로 손실되는 프레임(마스터 채널 프레임 카운트가 건너뛴 수)이 많다.
 - **패킷 상세:** TM 프레임 안의 cFS 텔레메트리 필드까지 해석한다. 예를 들어 `NOVATEL_OEM615_DATA_TLM`에는 42가 계산한 GPS 위치(ECEF·위경도·고도)가 들어 있다(화면: [console_packet_nos3.png](images/console_packet_nos3.png)).
-- **NOS3 창:** 42 3D 창(Cam·Map, 화면: [nos3_42_cam.png](images/nos3_42_cam.png), [nos3_42_map.png](images/nos3_42_map.png))과 COSMOS 창이 WSLg 화면에 표시된다. 42 지도에서 위성이 고흥 지상국(Goheung GS) 상공을 지나는 시각은 Qtenv의 교신 구간과 같다.
+- **NOS3 창:** 42 3D 창(Cam·Map, 화면: [nos3_42_cam.png](images/nos3_42_cam.png), [nos3_42_map.png](images/nos3_42_map.png))과 COSMOS 창이 WSLg 화면에 표시된다. 42 지도에서 위성이 지상국(Ground station) 상공을 지나는 시각은 Qtenv의 교신 구간과 같다.
 
 ## 손 실습 11. Wireshark로 실시간 보기
 

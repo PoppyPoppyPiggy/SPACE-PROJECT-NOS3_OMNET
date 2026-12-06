@@ -117,7 +117,7 @@ insert into artifacts values
 insert into workflows values
   ('WF-2026-0101', 'ART-0101', 'TR-0101', 'KSAT-1 비행 형상 B', '열진공 시험 TVAC-07', 'HANDOFF_ACCEPTED', '2026-11-06 16:20+09'),
   ('WF-2026-0117', 'ART-0117', 'TR-0117', 'KSAT-1 비행 형상 B', '열진공 시험 TVAC-07', 'HANDOFF_ACCEPTED', '2026-11-14 17:45+09'),
-  ('WF-2026-0123', 'ART-0123', 'TR-0123', '고흥 지상국 S밴드', '인터페이스 호환 시험 IF-03', 'REJECTED', '2026-11-13 11:30+09')
+  ('WF-2026-0123', 'ART-0123', 'TR-0123', '지상국 S밴드', '인터페이스 호환 시험 IF-03', 'REJECTED', '2026-11-13 11:30+09')
   on conflict do nothing;
 
 insert into received_results values

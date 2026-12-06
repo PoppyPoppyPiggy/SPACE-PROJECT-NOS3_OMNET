@@ -313,7 +313,7 @@ def skip_app(tmp_path: Path, tt_now: float):
     app.pass_skip = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(app.pass_skip)
     sc = {"epoch": time.time() - tt_now, "epoch_utc": "x", "horizon_mask_deg": 5, "clock0_unix": time.time() - 60,
-          "site": {"name": "고흥", "latitude_deg": 34.43, "longitude_deg": 127.53},
+          "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
           "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}}
     (tmp_path / "scenario.json").write_text(json.dumps(sc))
     return app, sc

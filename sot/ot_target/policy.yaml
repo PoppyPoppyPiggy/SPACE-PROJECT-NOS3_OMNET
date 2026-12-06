@@ -3,7 +3,7 @@
 # src/dst는 단말 ID(호스트 단위 ACL) 또는 구역 ID(서브넷 단위 ACL)다.
 # 포트 5001/5100/5200은 장비 프로토콜이 정해지지 않아 넣은 가정값이다. 502는 Modbus/TCP다.
 conduits:
-  # ---- 대전
+  # ---- DT&E 클러스터
   - id: dj-c-ent-wan
     device: dj-fw
     zones: [dj-ent, wan]
@@ -11,7 +11,7 @@ conduits:
       - {in: dj-ent, out: wan, src: dev-api, dst: [test-gw, rel-gw], proto: tcp, port: 443, note: 시험 요청·보고서 GET·릴리스 제안}
       - {in: wan, out: dj-ent, src: [test-gw, rel-gw], dst: [dev-api, dev-objects], proto: tcp, port: 443, note: 입력/릴리스 GET·결과 통지·인수 receipt}
 
-  # ---- 경남
+  # ---- OT&E 클러스터
   - id: gn-c-wan-ent
     device: gn-fw-edge
     zones: [wan, gn-ent]
@@ -43,7 +43,7 @@ conduits:
       - {in: gn-sup, out: gn-ctl, src: gn-ccs, dst: gn-egse, proto: tcp, port: 5001, note: 시험 명령·텔레메트리(포트 가정)}
       - {in: gn-sup, out: gn-ctl, src: gn-scada, dst: gn-tvac-plc, proto: tcp, port: 502, note: 챔버 감시·제어(Modbus/TCP)}
 
-  # ---- 전남
+  # ---- 임무 운용
   - id: jn-c-wan-ent
     device: jn-fw-edge
     zones: [wan, jn-ent]
@@ -132,9 +132,9 @@ flows:
   # ---- 공급망 우회 경로 (deny, 2026-11-18). 근거: docs/design/reviews/2026-11-18-architecture-assessment.md §4
   - {id: N13, src: dev-api, dst: gn-egse, proto: tcp, port: 5001, expect: deny, desc: 개발기관이 제조사 입고 검사·시험을 건너뛰고 시험대 위성(EGSE)에 직접 올린다}
   - {id: N14, src: test-api, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: 제조기관이 개발기관 승인 없이 운용기관 릴리스 창구로 넘긴다}
-  - {id: N15, src: atk-it, dst: test-gw, proto: tcp, port: 443, expect: deny, desc: 침해된 대전 PC가 제조기관 입고 창구에 위조 시험 요청을 보낸다}
-  - {id: N16, src: atk-it, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: 침해된 대전 PC가 운용기관 릴리스 창구에 위조 배포본을 넣는다}
+  - {id: N15, src: atk-it, dst: test-gw, proto: tcp, port: 443, expect: deny, desc: 침해된 DT&E 클러스터 PC가 제조기관 입고 창구에 위조 시험 요청을 보낸다}
+  - {id: N16, src: atk-it, dst: rel-gw, proto: tcp, port: 443, expect: deny, desc: 침해된 DT&E 클러스터 PC가 운용기관 릴리스 창구에 위조 배포본을 넣는다}
   - {id: N17, src: atk-it, dst: jn-gsw, proto: tcp, port: 7701, expect: deny, desc: 사무망에서 위성 관제 프로그램(COSMOS) 명령 중계에 직접 접속한다}
   # ---- 공격자 실행 단계 (deny, 2026-11-18). SPARTA 대응: sot/ot_target/explain.yaml sparta
-  - {id: N18, src: atk-it, dst: jn-fep, proto: tcp, port: 5100, expect: deny, desc: 침해된 대전 PC가 지상국 전단 처리기(FEP)에 원격명령을 직접 넣는다}
-  - {id: N19, src: atk-it, dst: gn-tvac-plc, proto: tcp, port: 502, expect: deny, desc: 침해된 대전 PC가 제조기관 열진공 시험장 제어기(PLC)를 직접 조작한다}
+  - {id: N18, src: atk-it, dst: jn-fep, proto: tcp, port: 5100, expect: deny, desc: 침해된 DT&E 클러스터 PC가 지상국 전단 처리기(FEP)에 원격명령을 직접 넣는다}
+  - {id: N19, src: atk-it, dst: gn-tvac-plc, proto: tcp, port: 502, expect: deny, desc: 침해된 DT&E 클러스터 PC가 제조기관 열진공 시험장 제어기(PLC)를 직접 조작한다}

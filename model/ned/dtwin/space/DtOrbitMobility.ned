@@ -3,7 +3,7 @@ package dtwin.space;
 import inet.mobility.base.MovingMobilityBase;
 
 // 원궤도 위성 이동(지상국 기준 ENU, m). 식은 model/src/OrbitMath.h, 같은 식을 OT 모의기(ot_sim.py)가 쓴다.
-// 기본값은 live_ot 시나리오: 고도 550 km 태양동기궤도, 지상국 전남 고흥(34.43°N, 127.53°E).
+// 기본값은 live_ot 시나리오: 고도 550 km 태양동기궤도, 지상국(가정 위치, 34.43°N, 127.53°E).
 // t=0 뒤 90 s에 고도 5°로 뜨고(방위 159°), 370 s에 최고 64°, 670 s에 진다.
 simple DtOrbitMobility extends MovingMobilityBase
 {

@@ -15,7 +15,7 @@ ot_sim = pass_skip.ot_sim
 
 NOW = 1795454010.0
 ORBIT = {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}
-SITE = {"name": "고흥", "latitude_deg": 34.43, "longitude_deg": 127.53}
+SITE = {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53}
 
 
 def sc_at(tt_now: float) -> dict:

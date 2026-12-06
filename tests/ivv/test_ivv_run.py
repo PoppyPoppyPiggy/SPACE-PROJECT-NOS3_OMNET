@@ -27,7 +27,7 @@ _spec.loader.exec_module(ot_sim)
 RELAY_TEXT = (REPO / "live_ot" / "nos3" / "gsw_relay.rb").read_text(encoding="utf-8")
 CLOCK0 = 1_000_000.0
 T0 = 2_000_000.0
-SC = {"epoch": 1_999_000.0, "site": {"name": "고흥", "latitude_deg": 34.43, "longitude_deg": 127.53},
+SC = {"epoch": 1_999_000.0, "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
       "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12},
       "horizon_mask_deg": 5, "clock0_unix": CLOCK0}
 

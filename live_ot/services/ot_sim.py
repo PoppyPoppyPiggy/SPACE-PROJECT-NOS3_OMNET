@@ -2,15 +2,15 @@
 """위성산업 OT·우주 장비 시뮬레이터(실제 컨테이너 안에서 실제 TCP로 통신한다).
 
 역할(첫 인자)
-  egse      경남 L1 위성 시험장비(EGSE/SCOE). TCP 5001. CCSDS 원격명령(TC)을 받아 시험 대상 위성의 원격측정(TM)을 돌려준다
-  ccs       경남 L2 위성 시험 관제(CCS). 주기적으로 EGSE에 TC를 보내고 TM을 받는다. 시험 결과를 시험 업무 서버(L3)에 올린다
-  plc       경남 L1 열진공 챔버 PLC. Modbus/TCP 502. 챔버 압력·온도·슈라우드 온도를 레지스터로 제공한다
-  scada     경남 L2 시설 SCADA. PLC 레지스터를 주기적으로 읽는다(Modbus 기능 3)
-  fep       전남 L1 지상국 전단처리기. TCP 5100. 위성으로 가는 TC를 받아 위성 TM(궤도·전력)을 돌려준다
-  mcs       전남 L2 임무관제. 주기적으로 FEP에 TC를 보내고, 운용 업무 서버(L3)에서 승인 형상을 조회한다
-  acu       전남 L1 안테나 제어기. TCP 5200. 지향각 명령을 받아 추적 상태를 돌려준다
-  fds       전남 L2 비행역학. 위성 궤도에서 계산한 지향각을 ACU에 보낸다(1초마다). 위성이 지평선 아래면 다음 AOS 방향에 미리 둔다
-  sat       전남 L0 위성 본체(탑재 컴퓨터). UDP 8010으로 TC를 받아 TM으로 답하고, 1초마다 비컨(TM)을 FEP:8011로 보낸다
+  egse      OT&E 클러스터 L1 위성 시험장비(EGSE/SCOE). TCP 5001. CCSDS 원격명령(TC)을 받아 시험 대상 위성의 원격측정(TM)을 돌려준다
+  ccs       OT&E 클러스터 L2 위성 시험 관제(CCS). 주기적으로 EGSE에 TC를 보내고 TM을 받는다. 시험 결과를 시험 업무 서버(L3)에 올린다
+  plc       OT&E 클러스터 L1 열진공 챔버 PLC. Modbus/TCP 502. 챔버 압력·온도·슈라우드 온도를 레지스터로 제공한다
+  scada     OT&E 클러스터 L2 시설 SCADA. PLC 레지스터를 주기적으로 읽는다(Modbus 기능 3)
+  fep       임무 운용 L1 지상국 전단처리기. TCP 5100. 위성으로 가는 TC를 받아 위성 TM(궤도·전력)을 돌려준다
+  mcs       임무 운용 L2 임무관제. 주기적으로 FEP에 TC를 보내고, 운용 업무 서버(L3)에서 승인 형상을 조회한다
+  acu       임무 운용 L1 안테나 제어기. TCP 5200. 지향각 명령을 받아 추적 상태를 돌려준다
+  fds       임무 운용 L2 비행역학. 위성 궤도에서 계산한 지향각을 ACU에 보낸다(1초마다). 위성이 지평선 아래면 다음 AOS 방향에 미리 둔다
+  sat       임무 운용 L0 위성 본체(탑재 컴퓨터). UDP 8010으로 TC를 받아 TM으로 답하고, 1초마다 비컨(TM)을 FEP:8011로 보낸다
   probe     흐름 판정용 한 번 요청: probe <http|ccsds|modbus|acu|udptc|udpping|tcp> <host> <port> [이름]
 
 손으로 쓰는 명령(웹 콘솔 셸에서, python3 /sim/ot_sim.py <명령> …)
@@ -135,7 +135,7 @@ def uptime() -> float:
 
 
 def satellite_bus() -> dict:
-    """시험 대상 위성(경남 EGSE에 연결된 위성 본체) 전원·열 상태."""
+    """시험 대상 위성(OT&E 클러스터 EGSE에 연결된 위성 본체) 전원·열 상태."""
     s = uptime()
     return {"bus_v": round(28.0 + 0.3 * math.sin(s / 7), 2),
             "batt_soc": round(80 + 15 * math.sin(s / 120), 1),

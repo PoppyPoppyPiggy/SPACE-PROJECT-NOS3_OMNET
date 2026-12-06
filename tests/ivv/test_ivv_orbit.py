@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location("ot_sim", REPO / "live_ot" / "serv
 ot_sim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ot_sim)
 
-SC = {"epoch": 1_000_000.0, "site": {"name": "고흥", "latitude_deg": 34.43, "longitude_deg": 127.53},
+SC = {"epoch": 1_000_000.0, "site": {"name": "지상국", "latitude_deg": 34.43, "longitude_deg": 127.53},
       "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12},
       "horizon_mask_deg": 5}
 

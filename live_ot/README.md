@@ -24,7 +24,7 @@ OT/ICS 목표 구조를 단일 원천 [sot/ot_target](../sot/ot_target/)에서 �
 
 | 요소 | 구현 | 값(가정) |
 | --- | --- | --- |
-| 궤도 | `DtOrbitMobility`(원궤도, 구형 지구, 섭동 없음). 비행역학(FDS)과 위성 본체(`ot_sim.py`)도 같은 식을 쓴다 | 고도 550 km, 경사각 97.6°, 지상국 고흥(가정 위치, 34.43°N, 127.53°E) |
+| 궤도 | `DtOrbitMobility`(원궤도, 구형 지구, 섭동 없음). 비행역학(FDS)과 위성 본체(`ot_sim.py`)도 같은 식을 쓴다 | 고도 550 km, 경사각 97.6°, 지상국(가정 위치, 34.43°N, 127.53°E) |
 | 교신 구간 | 실행 시작 90 s에 앙각 5°에서 AOS(방위 159°), 370 s에 최고 앙각 64°(거리 605 km), 670 s에 LOS | `space.yaml`의 `pass_offset_s`로 시작 시점을 조정한다 |
 | 지구 차폐 | `DtEarthObstacleLoss`: 지상국에서 본 위성 앙각이 차폐각보다 낮으면 수신 신호를 0으로 한다 | 차폐각 5°(지형·건물 가정) |
 | 지상국 안테나 | INET `ParabolicAntenna` + `DtAntennaMount`(방향 = ACU 명령) | 29 dBi, 반전력 빔폭 6.4°(지름 1.5 m급) |
@@ -300,7 +300,7 @@ sudo simulations/generated/net-down.sh
 | COSMOS 도구 모음 | `./nos3/nos3.sh gui` | COSMOS Launcher 창(명령 송신·패킷 조회) |
 | 42와 INET 궤도의 일치 여부 | `./nos3/nos3.sh sync` | `NOS3 시각 − 벽시계 +0.010 s · 42 ↔ 우리 궤도(INET·FDS) 위치 차 0.45 km`(GPS 0.25 s 표본과 기록 지연 포함) |
 | NOS3를 현재 궤도 시각에 재동기화 | `./nos3/nos3.sh pass` | 약 45 s 걸린다. 평소에는 follow가 ▶▶ 때 자동으로 실행한다 |
-| 42 3D 화면 | 기본으로 켜져 있다(42 Cam·42 Map·42 Unit Sphere Viewer 창) | 42 Map에 고흥 지상국(`Goheung GS`)과 위성 지상 궤적이 표시된다. 끄려면 `NOS3_42_GRAPHICS=0 ./scripts/run.sh follow` 실행 후 `NOS3_42_GRAPHICS=0 ./nos3/nos3.sh pass`를 실행한다(42 화면은 CPU 한 코어의 약 80%를 추가로 사용한다) |
+| 42 3D 화면 | 기본으로 켜져 있다(42 Cam·42 Map·42 Unit Sphere Viewer 창) | 42 Map에 지상국(`Ground station`)과 위성 지상 궤적이 표시된다. 끄려면 `NOS3_42_GRAPHICS=0 ./scripts/run.sh follow` 실행 후 `NOS3_42_GRAPHICS=0 ./nos3/nos3.sh pass`를 실행한다(42 화면은 CPU 한 코어의 약 80%를 추가로 사용한다) |
 | cFS 로그 | `docker logs -f sc01_nos_fsw` | 명령을 수신한 앱의 이벤트(예: `TO 3: Recvd ENABLE_OUTPUT cmd`) |
 
 ### 확인 위치

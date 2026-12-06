@@ -76,7 +76,7 @@ comment on column workflow_events.detail is '내용';
 insert into test_requests values
   ('TR-0101', 'dev-api', 'WF-2026-0101/test', 'WF-2026-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), '열진공 시험 TVAC-07', 'KSAT-1 비행 형상 B', '2026-11-02 09:21+09'),
   ('TR-0117', 'dev-api', 'WF-2026-0117/test', 'WF-2026-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), '열진공 시험 TVAC-07', 'KSAT-1 비행 형상 B', '2026-11-10 10:16+09'),
-  ('TR-0123', 'dev-api', 'WF-2026-0123/test', 'WF-2026-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), '인터페이스 호환 시험 IF-03', '고흥 지상국 S밴드', '2026-11-12 15:51+09')
+  ('TR-0123', 'dev-api', 'WF-2026-0123/test', 'WF-2026-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), '인터페이스 호환 시험 IF-03', '지상국 S밴드', '2026-11-12 15:51+09')
   on conflict do nothing;
 
 insert into test_jobs values

@@ -279,7 +279,7 @@ function worldMap(sp, dt, gps, trail, sun) {
     const x = mx(st.lon), y = my(st.lat);
     const d = 2.6 * k;
     s.append(svg("path", { d: `M${x},${y - d}L${x + d},${y}L${x},${y + d}L${x - d},${y}Z`, class: "w-station" }),
-      svgText({ x: x + 4 * k, y: y + 6 * k, class: "w-lbl", style: `font-size:${4.2 * k}px;stroke-width:${k}px` }, "고흥 지상국"));
+      svgText({ x: x + 4 * k, y: y + 6 * k, class: "w-lbl", style: `font-size:${4.2 * k}px;stroke-width:${k}px` }, "지상국"));
   }
   for (const [, la, lo] of trail) {   // NOS3 GPS 자취(10초마다 한 점). 트윈 궤적 위에 놓이면 두 궤도가 맞는 것이다
     s.append(svg("rect", { x: mx(lo) - 0.9 * k, y: my(la) - 0.9 * k, width: 1.8 * k, height: 1.8 * k, class: "w-gps-trail" }));

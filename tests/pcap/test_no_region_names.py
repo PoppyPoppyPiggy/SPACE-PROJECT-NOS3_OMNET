@@ -1,8 +1,8 @@
-"""지역 이름(대전·경남·전남)은 기관 위치를 가정한 것이다. 화면·코드·시험·DB 예시 데이터에는 쓰지 않고
+"""지역 이름(대전·경남·전남, 지상국의 고흥)은 위치를 가정한 것이다. 화면·코드·시험·문서·DB 예시 데이터에는 쓰지 않고
 DT&E 클러스터 · OT&E 클러스터 · 임무 운용으로 부른다(GLOSSARY.md "지역 이름").
 
 지역 이름을 둘 수 있는 곳은 sot/ot_target/topology.yaml의 '위치 가정' 주석 한 줄뿐이다.
-지역 이름 목록을 가진 이 파일은 훑지 않는다. 글자를 그대로 찾으므로 다른 표기(로마자 등)는 잡지 못한다.
+지역 이름 목록을 가진 이 파일은 훑지 않는다. 글자를 그대로 찾는다(로마자는 42 지도의 지상국 이름 Goheung만 찾는다).
 """
 import re
 import subprocess
@@ -10,12 +10,14 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-REGIONS = re.compile("대전|경남|전남")
+REGIONS = re.compile("대전|경남|전남|고흥|Goheung")
 ALLOW = "위치 가정"                        # 이 표시가 있는 주석 줄에서만 지역 이름을 허용한다
 SOT_NOTE = "sot/ot_target/topology.yaml"   # 그 주석이 있는 파일
-FILES = [SOT_NOTE, "sot/ot_target/explain.yaml", "live_ot/console.yaml"]
+FILES = [SOT_NOTE, "sot/ot_target/explain.yaml", "sot/ot_target/policy.yaml", "sot/ot_target/ipam.yaml", "sot/ot_target/view.yaml",
+         "live_ot/console.yaml", "live_ot/space.yaml", "live_ot/simulations/omnetpp.ini", "live_ot/README.md", "README.md",
+         "console/README.md", "docs/EXPERIMENTS.md", "tools/space/nos3_sync.py"]
 GLOBS = [("console", "*.py"), ("console/static", "*.js"), ("console/static", "*.html"), ("console/static", "*.css"),
-         ("tests", "*.py"), ("live_ot/services/db", "*.sql")]
+         ("tests", "*.py"), ("live_ot/services", "*.py"), ("live_ot/services/db", "*.sql"), ("docs/wiki", "*.md"), ("model", "*.ned")]
 
 
 def _files():
