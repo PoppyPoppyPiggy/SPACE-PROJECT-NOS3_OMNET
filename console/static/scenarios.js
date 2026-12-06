@@ -3,9 +3,8 @@
 // 전체 절차·코드·근거는 docs/wiki의 시나리오 문서(색인: Attack-Scenarios.md)에 있다.
 // 측정값(runs)은 결과 문서(record)의 표에 있는 1회차·2회차 값이다. 표를 고치면 여기도 고친다(tests/pcap/test_console_scenarios.py가 대조한다).
 
-// 올려진 GitHub 위키 주소. 저장소를 옮기면 이 줄만 고친다.
-// 위키를 아직 올리지 않았으면 '위키 문서 보기' 링크는 그 문서가 생긴 뒤에 열린다(본문 수치는 항상 표시한다).
-export const WIKI_BASE = "https://github.com/PoppyPoppyPiggy/SPACE-PROJECT-NOS3_OMNET/wiki";
+// 위키 문서 링크의 앞부분. 이 사본은 바깥 위키 주소를 두지 않는다: 링크를 누르면 콘솔 안 위키 탭에서 docs/wiki 문서를 연다.
+export const WIKI_BASE = "#wiki";
 export const SCENARIO_INDEX = "Attack-Scenarios";
 
 // 한 항목 = 시나리오 하나의 영향성 지표(임무 성능 지표 하나). conditions는 조건별 측정값이다(그림: console/static/impact.js).

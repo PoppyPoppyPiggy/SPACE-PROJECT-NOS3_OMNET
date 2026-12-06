@@ -7,11 +7,11 @@
 
 ## 변경 범위
 
-기준은 테스트베드 저장소의 `3040a04`, 작업 브랜치는 `research`다. 아래 명령은 그 브랜치에서 실행한다.
+기준은 테스트베드 저장소의 기준 커밋(아래 명령의 `BASE`), 작업 브랜치는 `research`다. 아래 명령은 그 브랜치에서 실행한다.
 
 ```bash
-git diff --stat 3040a04..research
-git diff 3040a04..research -- live_ot/scenarios console tests/live
+git diff --stat BASE..research
+git diff BASE..research -- live_ot/scenarios console tests/live
 ```
 
 | 경로 | 역할 |
@@ -28,10 +28,10 @@ git diff 3040a04..research -- live_ot/scenarios console tests/live
 
 ## 외부 NOS3 변경
 
-`research/external/manifest.json`에 외부 기준 커밋과 파일 해시값을 기록했다. `generic_adcs` 패치의 기준은 외부 저장소의 HEAD이며 테스트베드의 `3040a04`와 다르다. 패치에는 기존 작업 트리의 수정 전체가 포함된다. 연구용 편향 함수 외에 앱의 기존 변경도 diff에 나타난다.
+`research/external/manifest.json`에 외부 기준 커밋과 파일 해시값을 기록했다. `generic_adcs` 패치의 기준은 외부 저장소의 HEAD이며 테스트베드의 기준 커밋과 다르다. 패치에는 기존 작업 트리의 수정 전체가 포함된다. 연구용 편향 함수 외에 앱의 기존 변경도 diff에 나타난다.
 
 ```bash
-git -C /home/nos3/nos3/components/generic_adcs apply --check /home/nos3/SPACE-PROJECT-NOS3_OMNET/research/external/generic_adcs.patch
+git -C /home/nos3/nos3/components/generic_adcs apply --check /home/nos3/testbed/research/external/generic_adcs.patch
 ```
 
 현재 VM에는 변경이 이미 적용돼 있다. 이 명령의 적용 대상은 변경 전의 기준 버전이다.

@@ -4,7 +4,7 @@
 # 멈출 때: Qtenv 창을 닫고
 #   sudo ./live_ot/simulations/generated/net-down.sh && ./live_ot/scripts/run.sh down
 set -u
-cd ~/Digital_tiwn_by_omnet || { echo "저장소를 못 찾음: ~/Digital_tiwn_by_omnet"; exit 1; }
+cd "$(dirname "$(readlink -f "$0")")" || exit 1   # 이 스크립트가 있는 저장소 루트
 
 if ! docker info >/dev/null 2>&1; then
     echo "Docker가 아직 안 떴어. Docker Desktop(또는 데몬)을 켜고 다시 실행해."

@@ -1,6 +1,6 @@
 # Satellite industry OT/ICS network digital twin · OMNeT++ × NASA NOS3
 
-Korean version (한국어판): [`main` branch](https://github.com/PoppyPoppyPiggy/SPACE-PROJECT-NOS3_OMNET/tree/main). Some wiki pages are available in Korean only.
+Some wiki pages are available in Korean only.
 
 A network digital twin that reproduces, with OMNeT++ 6 / INET 4.5, the networks of three organisations that carry out satellite development, manufacturing and test (AIT), and ground station operations. It has three components.
 
@@ -222,16 +222,18 @@ sudo ./live_ot/simulations/generated/net-down.sh && ./live_ot/scripts/run.sh dow
 
 ### Restart: one-line commands per WSL window
 
+Both commands are run from the repository root.
+
 Window 1 (simulation): stops the running Qtenv, restarts the network connection, containers and NOS3, builds the model and opens Qtenv. Enter the sudo password when asked. If a run is in progress, its result file (.sca) is not completed, so use this after the run has ended.
 
 ```bash
-cd ~/Digital_tiwn_by_omnet && pkill -f 'opp_run.*live_ot'; sleep 3; sudo ./live_ot/simulations/generated/net-down.sh; ./live_ot/scripts/run.sh down && ./live_ot/scripts/run.sh gen && (source live_ot/scripts/env.sh && make -C model/src MODE=release) && ./live_ot/scripts/run.sh up && sudo ./live_ot/simulations/generated/net-up.sh && ./live_ot/scripts/run.sh sim Qtenv
+pkill -f 'opp_run.*live_ot'; sleep 3; sudo ./live_ot/simulations/generated/net-down.sh; ./live_ot/scripts/run.sh down && ./live_ot/scripts/run.sh gen && (source live_ot/scripts/env.sh && make -C model/src MODE=release) && ./live_ot/scripts/run.sh up && sudo ./live_ot/simulations/generated/net-up.sh && ./live_ot/scripts/run.sh sim Qtenv
 ```
 
 Window 2 (web console): can be started at any time. When a new run starts, the console switches to that run folder.
 
 ```bash
-~/Digital_tiwn_by_omnet/console/run.sh
+./console/run.sh
 ```
 
 ## Hands-on exercises

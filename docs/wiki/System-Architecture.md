@@ -67,7 +67,7 @@ The flight software scenarios were carried out on the NOS3 host of the `research
 | Item | Setup |
 | --- | --- |
 | Target | NOS3 cFS-based flight software `generic_adcs`, ATTACK, CF, TO, MGR, SC |
-| Development shell | Ubuntu host `/home/nos3/SPACE-PROJECT-NOS3_OMNET` |
+| Development shell | Ubuntu host `/home/nos3/testbed` |
 | External sources | `/home/nos3/nos3`. 42 is in `/home/nos3/.nos3/42` |
 | Tools | Bash, Python 3, GCC/CMake, Docker, cFE ES/SB, SHA-256 |
 | Runtime image | `ivvitc/nos3-64:20251107` |
@@ -80,7 +80,7 @@ The flight software scenarios were carried out on the NOS3 host of the `research
 Build and run commands are run from the project root on the host.
 
 ```bash
-cd /home/nos3/SPACE-PROJECT-NOS3_OMNET
+cd /home/nos3/testbed
 ```
 
 The format of a NOOP command sent over the normal control path from the `jn-mcs` shell in the web console is as follows. No source was changed or built in the web shell.

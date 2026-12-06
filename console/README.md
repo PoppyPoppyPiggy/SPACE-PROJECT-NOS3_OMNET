@@ -3,8 +3,7 @@
 실제 Docker 컨테이너의 트래픽이 망 트윈을 경유하는 과정을 브라우저 한 화면에서 관측하고 조작한다. 기본 대상은 [live_ot](../live_ot/README.md)(OT 구조, 56노드)이고, 다른 대상은 `--live <폴더>`로 지정한다.
 
 ```bash
-cd Digital_tiwn_by_omnet   # 저장소 루트
-./console/run.sh
+./console/run.sh   # 저장소 루트에서
 ```
 
 - `run.sh`는 `웹 콘솔(live_ot, sot/ot_target): http://localhost:8080/?token=…`을 출력하고, 서버가 요청을 받기 시작하면 이 주소를 기본 브라우저(WSL에서는 Windows 브라우저)로 연다.
