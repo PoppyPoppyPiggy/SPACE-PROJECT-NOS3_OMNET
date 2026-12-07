@@ -19,7 +19,7 @@ python3 -m pytest -q tests/gen
 - **Zone plate colour** = Purdue level. L5 grey, L4 blue, DMZ orange, L3 green, L2 yellow, L1 red.
 - **End-device labels**
   - `● Docker` = real container. Its business TCP traffic goes through the network model.
-  - `○ INET 시뮬레이션` (INET simulation) = an end device used only to check the structure until its traffic model is decided.
+  - `○ INET simulation` = an end device used only to check the structure until its traffic model is decided.
 - **Dashed arrows** = allowed business flows. The arrow points in the direction that opens the connection. The label is the flow ID from the source.
   - Blue = between organisations
   - Teal = between zones inside one organisation
@@ -28,16 +28,16 @@ python3 -m pytest -q tests/gen
 
 ## Layers
 
-Turn them on and off in draw.io with `View → Layers` (Ctrl+Shift+L). The layer names in the file are in Korean.
+Turn them on and off in draw.io with `View → Layers` (Ctrl+Shift+L).
 
 | Layer | Default |
 | --- | --- |
-| Zone plates, Purdue level (`구역 바닥판(Purdue 수준)`) | On |
-| Links (`링크`) | On |
-| Devices (`장비`) | On |
-| Allowed business flows (`허용 업무 흐름`) | On |
-| Block check, N flows (`차단 확인(N 흐름)`) | **Off**. When on, it shows the blocked flows (N1–N19) as red ✕ |
-| Title, legend, context outside the model (`제목·범례·모델 밖 맥락`) | On |
+| `Zone plates (Purdue level)` | On |
+| `Links` | On |
+| `Devices` | On |
+| `Allowed business flows` | On |
+| `Block check (N flows)` | **Off**. When on, it shows the blocked flows (N1–N19) as red ✕ |
+| `Title, legend, context outside the model` | On |
 
 ## Opening
 
