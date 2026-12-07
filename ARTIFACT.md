@@ -2,10 +2,13 @@
 
 This archive accompanies the paper "SOS: Satellite Operational Security Testing for Mission Impact of Cyber Threats" (under double-blind review).
 
+Start with [README.md](README.md) and the wiki, which begins at [docs/wiki/Home.md](docs/wiki/Home.md). The web console's Wiki tab shows the same pages.
+
 ## Layout
 
 | Path | Content |
 | --- | --- |
+| `docs/wiki/` | Wiki: user guide, basic operations, system architecture, attack scenarios and impact assessment. The console's Wiki tab shows these pages |
 | `sot/ot_target/` | Single source of truth (YAML) for the ground and link segments: topology, addressing, policy flows, and the text shown in the console |
 | `tools/gen/`, `tools/check/` | Generator from the source of truth to OMNeT++ (NED, ini, network scripts) and the structure checker |
 | `model/` | Project OMNeT++ 6 / INET 4.5 model: stateful firewall, real-time scheduler, orbit, ground antenna tracking, Earth blockage, thermal noise, space-link MAC |

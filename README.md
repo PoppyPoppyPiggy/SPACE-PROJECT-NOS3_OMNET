@@ -11,6 +11,21 @@ Every packet can be inspected layer by layer in Qtenv and the web console.
 
 
 
+## Wiki
+
+The wiki pages are in `docs/wiki/`, starting at [Home](docs/wiki/Home.md). The web console's **Wiki** tab shows the same pages with the same sidebar.
+
+| Page | Content |
+| --- | --- |
+| [Home](docs/wiki/Home.md) | Testbed, purpose, order of use, scope and safety |
+| [User guide](docs/wiki/User-Guide.md) | Installation, running, web console, where records are stored, troubleshooting |
+| [Basic operations](docs/wiki/Basic-Operations.md) | Steps of one pass, in-band command path, operator seat, judgment tests |
+| [System architecture](docs/wiki/System-Architecture.md) | Components, organisations and zones, command and telemetry paths |
+| [Learning resources](docs/wiki/Learning-Resources.md) | Official documents on the protocols, software and technique frameworks |
+| [Attack scenarios](docs/wiki/Attack-Scenarios.md) | Scenario pages by SPARTA tactic, [attack flow by scenario](docs/wiki/Attack-Flow.md) |
+| [Impact assessment](docs/wiki/Impact-Assessment.md) | [Impact by scenario](docs/wiki/Impact-By-Scenario.md), [IV&V view](docs/wiki/IVV-View.md) |
+| Reference | [SPARTA and ATT&CK mapping](docs/wiki/Technique-Mapping.md), [Controls and limits](docs/wiki/Controls-and-Limits.md), [Code changes](docs/wiki/Code-Changes.md) |
+
 ## First 15 minutes
 
 The results of one run are stored in one run folder, and the web console, scenarios and experiments read that folder.
