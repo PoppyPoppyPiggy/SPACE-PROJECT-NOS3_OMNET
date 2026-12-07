@@ -24,7 +24,7 @@ void DtSpaceLinkMac::initialize(int stage)
 
 void DtSpaceLinkMac::receiveSignal(cComponent *source, simsignal_t signalID, intval_t value, cObject *details)
 {
-    // 송신이 끝난 시각을 적어 둔다. 기반 클래스가 곧바로 processUpperPacket()을 부르면 아래에서 미룬다
+    // Note when sending ended. If the base class calls processUpperPacket() right away, it is deferred below
     bool transmissionEnded = signalID == IRadio::transmissionStateChangedSignal
             && transmissionState == IRadio::TRANSMISSION_STATE_TRANSMITTING
             && value == IRadio::TRANSMISSION_STATE_IDLE;
@@ -36,7 +36,7 @@ void DtSpaceLinkMac::receiveSignal(cComponent *source, simsignal_t signalID, int
 void DtSpaceLinkMac::processUpperPacket()
 {
     if (gapTimer->isScheduled())
-        return;   // 간격이 끝나면 handleSelfMessage에서 보낸다
+        return;   // Sent from handleSelfMessage when the gap ends
     if (lastTxEnd >= 0 && simTime() < lastTxEnd + interFrameGap) {
         gapsInserted++;
         scheduleAt(lastTxEnd + interFrameGap, gapTimer);
@@ -48,7 +48,7 @@ void DtSpaceLinkMac::processUpperPacket()
 void DtSpaceLinkMac::handleSelfMessage(cMessage *message)
 {
     if (message == gapTimer) {
-        // 간격이 끝났다. 그사이 다른 프레임을 보내기 시작하지 않았고 보낼 패킷이 있으면 보낸다
+        // The gap is over. If no other frame started meanwhile and a packet is waiting, send it
         bool idle = currentTxFrame == nullptr && transmissionState != IRadio::TRANSMISSION_STATE_TRANSMITTING;
         if (idle && canDequeuePacket())
             inet::AckingMac::processUpperPacket();
@@ -72,7 +72,7 @@ void DtSpaceLinkMac::handleCrashOperation(inet::LifecycleOperation *operation)
 
 void DtSpaceLinkMac::finish()
 {
-    cSimpleModule::finish();   // AckingMac::finish()라고 쓰면 cListener::finish와 이름이 겹쳐 모호하다
+    cSimpleModule::finish();   // Writing AckingMac::finish() is ambiguous with cListener::finish
     recordScalar("interFrameGapsInserted", gapsInserted);
 }
 

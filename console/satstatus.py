@@ -1,12 +1,12 @@
-"""위성 상태: NOS3 텔레메트리의 마지막 값을 일반 사용자가 읽을 수 있는 값으로 바꾼다.
+"""Satellite status: turns the last NOS3 telemetry values into values a general user can read.
 
-입력은 LinkMonitor.latest()(MID별 마지막 원본)와 decode(mid, data) → {필드 이름: 글자}다.
-단위 변환은 NOS3 COSMOS 정의(READ_CONVERSION)를 따른다. 예: 전원 전압 = 원값 × 0.001 V,
-온도 = 원값 × 0.01 − 60 °C (gsw/cosmos/COMPONENTS/GENERIC_EPS/cmd_tlm/GENERIC_EPS_TLM.txt).
-값이 없는 칸은 만들지 않는다. 화면은 빈 묶음에 "아직 받은 값 없음"을 쓴다.
+Input is LinkMonitor.latest() (last raw data per MID) and decode(mid, data) → {field name: text}.
+Unit conversions follow the NOS3 COSMOS definitions (READ_CONVERSION). E.g. power voltage = raw × 0.001 V,
+temperature = raw × 0.01 − 60 °C (gsw/cosmos/COMPONENTS/GENERIC_EPS/cmd_tlm/GENERIC_EPS_TLM.txt).
+Fields without a value are not created. The screen writes "no value received yet" for an empty group.
 
-Trends는 LinkMonitor.tm_log(COSMOS에 닿은 텔레메트리 원본)를 번호 순으로 한 번씩 읽어 시간 흐름을 모은다:
-전원·온도 추이, 위성이 받아들이거나 거절한 명령 수, GPS 자취, 텔레메트리가 이어서 들어온 구간(패스).
+Trends reads LinkMonitor.tm_log (raw telemetry that reached COSMOS) once each in number order and collects the time history:
+power and temperature trends, commands accepted or rejected by the satellite, GPS track, spans of continuous telemetry (passes).
 """
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ from typing import Callable
 
 Decode = Callable[[int, bytes], dict]
 
-RAIL_TOLERANCE = 0.05   # 전원선(3.3·5·12 V)이 공칭값에서 이 비율 안이면 정상
+RAIL_TOLERANCE = 0.05   # a power rail (3.3·5·12 V) within this ratio of its nominal value is normal
 
-# 앱 하우스키핑 패킷의 명령 수 필드. cFS 앱마다 이름이 다르다(CI·TO: CMDCOUNTER/ERRCOUNTER, NOS3 부품 앱: CMD_COUNT/CMD_ERR_COUNT …).
-# ES_CMDCOUNTER처럼 앞에 붙은 이름은 다른 패킷의 요약이라 세지 않는다(두 번 센다).
-# 받아들인 수는 지상 명령의 증거로 쓰지 않는다: 자세 제어(ADCS) 앱은 위성 안 스케줄러가 보내는 명령도 세어
-# 하우스키핑마다 5씩 늘어난다(2026-11-19 실행 기록). 거절한 수는 스스로 늘지 않았다
+# command count fields of app housekeeping packets. Names differ per cFS app (CI·TO: CMDCOUNTER/ERRCOUNTER, NOS3 component apps: CMD_COUNT/CMD_ERR_COUNT …).
+# prefixed names such as ES_CMDCOUNTER summarise another packet, so they are not counted (that would count twice).
+# the accepted count is not used as evidence of ground commands: the attitude control (ADCS) app also counts commands from the on-board scheduler
+# and rises by 5 per housekeeping packet (run record of 2026-11-19). The rejected count did not rise by itself
 CMD_OK_FIELDS = ("CMDCOUNTER", "CMD_COUNT", "CMDCOUNT", "COMMANDCOUNTER", "COMMANDCNT", "COMMANDCOUNT", "CMDCTR",
                  "VALIDCMDCNTR", "CMDACCEPTEDCOUNTER")
 CMD_ERR_FIELDS = ("ERRCOUNTER", "CMD_ERR_COUNT", "CMDERRCOUNT", "CMDERRCOUNTER", "COMMANDERRCOUNTER", "CMDERRCNT",
@@ -56,7 +56,7 @@ def celsius(raw: float) -> float:
 
 
 def command_counts(fields: dict) -> tuple[int, int] | None:
-    """앱 하우스키핑 패킷 하나의 (받아들인 명령, 거절한 명령). 명령 수 칸이 없는 패킷이면 None."""
+    """(accepted commands, rejected commands) of one app housekeeping packet. None if the packet has no command count field."""
     ok = next((_num(fields, k) for k in CMD_OK_FIELDS if k in fields), None)
     if ok is None:
         return None
@@ -73,7 +73,7 @@ def _duration(sec: float) -> str:
 
 
 def _find(latest: dict, suffix: str) -> tuple[int, dict] | None:
-    """패킷 이름이 suffix로 끝나는 텔레메트리."""
+    """Telemetry whose packet name ends with suffix."""
     for mid, r in latest.items():
         if r["name"].endswith(suffix):
             return mid, r
@@ -82,13 +82,13 @@ def _find(latest: dict, suffix: str) -> tuple[int, dict] | None:
 
 def build(latest: dict[int, dict], decode: Decode) -> dict:
     """{"received", "groups": [{key, title, about, readings: [{label, value, state, note, age}]}], "gps",
-    "mode": 머리 줄용 운용 모드 요약 | None, "tm_enabled": 텔레메트리 송신 켜짐 | None(아직 모름)}."""
+    "mode": operating mode summary for the header line | None, "tm_enabled": telemetry output on | None (not known yet)}."""
     groups = {key: {"key": key, "title": title, "about": about, "readings": []} for key, title, about in GROUPS}
     decoded: dict[int, tuple[dict, float]] = {}
     for mid, r in latest.items():
         try:
             decoded[mid] = (decode(mid, r["data"]) or {}, r["age"])
-        except Exception:   # 정의와 맞지 않는 패킷이면 그 칸만 뺀다
+        except Exception:   # a packet that does not match the definition drops only that field
             pass
 
     def fields(suffix: str) -> tuple[dict, float] | None:
@@ -98,7 +98,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
     def add(group: str, label: str, value: str, age: float, state: str = "", note: str = "") -> None:
         groups[group]["readings"].append({"label": label, "value": value, "state": state, "note": note, "age": age})
 
-    # 운용 모드
+    # operating mode
     summary = None
     if (hit := fields("MGR_HK_TLM")):
         f, age = hit
@@ -114,7 +114,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
             add("mode", "Anomalous reboots", f"{int(anom)}", age, "warn" if anom else "ok",
                 "Number of automatic reboots after an anomaly")
 
-    # 전원
+    # power
     if (hit := fields("GENERIC_EPS_HK_TLM")):
         f, age = hit
         if (v := _num(f, "RAW_BATTERY_VOLTAGE")) is not None:
@@ -133,7 +133,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
         if (v := _num(f, "RAW_EPS_TEMPERATURE")) is not None:
             add("power", "EPS temperature", f"{celsius(v):.1f} °C", age)
 
-    # 위치(GPS)
+    # position (GPS)
     gps = None
     if (hit := fields("NOVATEL_OEM615_DATA_TLM")):
         f, age = hit
@@ -141,7 +141,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
         if lat is not None and lon is not None:
             gps = {"lat": round(lat, 2), "lon": round(lon, 2), "alt_km": round(alt / 1000, 1) if alt else None, "age": age}
             ns, ew = ("N" if lat >= 0 else "S"), ("E" if lon >= 0 else "W")
-            # 좁은 칸에서 줄이 바뀌어도 숫자와 "E"가 갈리지 않게 붙임 공백(U+00A0)을 쓴다
+            # a no-break space (U+00A0) keeps the number and "E" together when a narrow column wraps
             add("position", "Position", f"{abs(lat):.2f}°\u00a0{ns}, {abs(lon):.2f}°\u00a0{ew}", age, note="Latitude and longitude reported by the GPS receiver")
         if alt is not None:
             add("position", "Altitude", f"{alt / 1000:,.0f} km", age, note="Height above the Earth's surface")
@@ -150,7 +150,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
             add("position", "Speed", f"{math.sqrt(sum(x * x for x in vel)) / 1000:.2f} km/s", age,
                 note="Orbital speed")
 
-    # 자세
+    # attitude
     if (hit := fields("GENERIC_IMU_DATA_TLM")):
         f, age = hit
         rates = [_num(f, f"{a}_ANGULAR_RATE") for a in "XYZ"]
@@ -179,7 +179,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
         if (v := _num(f, "DEVICE_ENABLED")) is not None:
             add("attitude", "Star tracker", "On" if v else "Off", age, note="Sensor that measures the attitude from star images")
 
-    # 통신: 거절한 명령은 앱마다(CI는 CI 자신에게 온 명령만 센다) 하우스키핑 패킷의 수를 더한다
+    # communication: rejected commands are summed from each app's housekeeping packet (CI counts only commands addressed to CI itself)
     counted = [(c, age) for f, age in decoded.values() if (c := command_counts(f))]
     if counted:
         rejected = sum(c[1] for c, _ in counted)
@@ -194,7 +194,7 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
             add("comms", "Telemetry output", "On" if v else "Off", age, "ok" if v else "warn",
                 "When off, the satellite does not send telemetry (turn it on in the NOS3 tab)")
 
-    # 위성 컴퓨터
+    # satellite computer
     if (hit := fields("CFE_TIME_HKPACKET")):
         f, age = hit
         if (v := _num(f, "SECONDSMET")) is not None:
@@ -209,22 +209,22 @@ def build(latest: dict[int, dict], decode: Decode) -> dict:
             "tm_enabled": tm_enabled}
 
 
-# ---------------------------------------------------------------- 추이
+# ---------------------------------------------------------------- trends
 
-SEGMENT_GAP_S = 60.0    # 텔레메트리가 이보다 오래 끊기면 다른 패스로 나눈다
+SEGMENT_GAP_S = 60.0    # a telemetry gap longer than this splits into another pass
 SEGMENTS_MAX = 24
-TREND_CAP = 1800        # 줄마다 기억하는 점(2초에 하나면 1시간)
-TREND_STEP_S = 2.0      # 전원·온도는 2초에 한 점까지만
-GPS_STEP_S = 10.0       # GPS 자취는 10초에 한 점
+TREND_CAP = 1800        # points kept per line (one per 2 s = 1 hour)
+TREND_STEP_S = 2.0      # power and temperature: at most one point per 2 s
+GPS_STEP_S = 10.0       # GPS track: one point per 10 s
 GPS_PACKET = "NOVATEL_OEM615_DATA_TLM"
 EPS_PACKET = "GENERIC_EPS_HK_TLM"
 
-# (차트 키, 줄 이름, 필드, 변환, 소수 자리). 모두 전원 장치(EPS) 하우스키핑에서 온다
+# (chart key, line name, field, conversion, decimals). All come from the power system (EPS) housekeeping
 LINES = [("power", "Battery", "RAW_BATTERY_VOLTAGE", volts, 3),
          ("power", "Solar array", "RAW_SA_VOLTAGE", volts, 3),
          ("temp", "Battery", "RAW_BATTERY_TEMPERATURE", celsius, 2),
          ("temp", "EPS", "RAW_EPS_TEMPERATURE", celsius, 2)]
-# 단위 "건"은 화면(satchart.js)이 비교하는 값이라 그대로 둔다
+# the unit "건" is a value the screen (satchart.js) compares, so it is left as is
 CHARTS = [("cmd", "Commands", "건", "Cumulative number of ground commands (TC) received by the satellite comms payload "
            "and of commands rejected by the flight software (since the console started)"),
           ("power", "Power", "V", "Battery and solar array voltage"),
@@ -232,7 +232,7 @@ CHARTS = [("cmd", "Commands", "건", "Cumulative number of ground commands (TC) 
 
 
 def _unread(log: collections.deque, last_n: int) -> list:
-    """번호(첫 칸)가 last_n보다 큰 것만 오래된 순으로. 뒤에서부터 보다가 읽은 것을 만나면 멈춘다."""
+    """Only items whose number (first field) is greater than last_n, oldest first. Scans from the end and stops at one already read."""
     new = []
     for entry in reversed(log):
         if entry[0] <= last_n:
@@ -242,8 +242,8 @@ def _unread(log: collections.deque, last_n: int) -> list:
 
 
 class Trends:
-    """NOS3 텔레메트리의 시간 흐름. update()가 LinkMonitor.tm_log에서 아직 안 읽은 것만 풀어 더한다.
-    집계기(LinkMonitor)가 바뀌면(새 실행) 처음부터 다시 모은다. 시각은 pcap 시각(시뮬레이션 초)이다."""
+    """Time history of NOS3 telemetry. update() decodes and adds only what has not been read yet from LinkMonitor.tm_log.
+    If the counter (LinkMonitor) changes (new run), it collects again from the start. Times are pcap times (simulation seconds)."""
 
     def __init__(self) -> None:
         self.source = None
@@ -251,9 +251,9 @@ class Trends:
         self.segments: collections.deque = collections.deque(maxlen=SEGMENTS_MAX)
         self.lines = {(chart, label): collections.deque(maxlen=TREND_CAP) for chart, label, *_ in LINES}
         self.tc_last_n = 0
-        self.reached: collections.deque = collections.deque(maxlen=TREND_CAP)    # [시각, 위성에 닿은 명령 누적]
-        self.rejected: collections.deque = collections.deque(maxlen=TREND_CAP)   # [시각, 거절한 명령 누적]
-        self.err_last: dict[int, int] = {}                                       # 앱(MID)마다 마지막 거절 수
+        self.reached: collections.deque = collections.deque(maxlen=TREND_CAP)    # [time, cumulative commands that reached the satellite]
+        self.rejected: collections.deque = collections.deque(maxlen=TREND_CAP)   # [time, cumulative rejected commands]
+        self.err_last: dict[int, int] = {}                                       # last rejected count per app (MID)
         self.gps: collections.deque = collections.deque(maxlen=TREND_CAP)
 
     def update(self, link, decode: Decode) -> None:
@@ -269,7 +269,7 @@ class Trends:
             self.last_n = n
             self._segment(t)
             short = name.split(" ")[-1]
-            if "HK" not in short and short != GPS_PACKET:   # 하우스키핑과 GPS만 푼다(자세·태양 센서 자료는 빠르고 많다)
+            if "HK" not in short and short != GPS_PACKET:   # decode only housekeeping and GPS (attitude and sun sensor data are fast and many)
                 continue
             try:
                 f = decode(mid, data) or {}
@@ -294,9 +294,9 @@ class Trends:
             return
         err, last = c[1], self.err_last.get(mid)
         self.err_last[mid] = err
-        if last is None or err == last:   # 처음 본 값은 기준
+        if last is None or err == last:   # the first value seen is the baseline
             return
-        added = err - last if err > last else err   # 줄었으면 위성 컴퓨터가 다시 켜져 0부터 센 것
+        added = err - last if err > last else err   # a decrease means the satellite computer restarted and counts from 0
         if added:
             self.rejected.append([round(t, 1), (self.rejected[-1][1] if self.rejected else 0) + added])
 

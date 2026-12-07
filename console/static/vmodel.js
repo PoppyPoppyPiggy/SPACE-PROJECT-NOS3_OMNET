@@ -1,10 +1,10 @@
-// V모델(논문 그림 2): 왼쪽은 임무 목적에서 구성요소 설계로 내려가고, 오른쪽은 빌드·구성에서 시작해 구성요소 시험, 통합시험,
-// 체계 검증, 임무 타당성 확인으로 올라간다. 가로 점선은 설계 항목과 그에 대응하는 평가를 잇는다.
-// 대조 지점 A(배포본 불일치, DT&E)는 통합시험에, B(운용 설정 불일치, OT&E)는 임무 타당성 확인에 있다.
-// 데이터 탭(단계별 기록)과 셸 탭의 자리 카드(이 자리의 단계)가 같은 그림을 쓴다.
+// V-model (paper Fig. 2): the left side goes down from mission purpose to component design; the right side starts at build and configuration and goes up through component test, integration test,
+// system verification and mission validation. Horizontal dashed lines join each design item with its matching evaluation.
+// check point A (release mismatch, DT&E) is at integration test, B (configuration mismatch, OT&E) at mission validation.
+// the Data tab (records per stage) and the seat card of the Shell tab (this seat's stage) use the same figure.
 import { el, svg } from "./dom.js";
 
-// side: l 정의·설계, b 바닥, r 통합·평가. row: 위에서부터 0. point: 그 상자에 놓인 대조 지점(/api/ivv의 mismatch 열쇠)
+// side: l definition and design, b bottom, r integration and evaluation. row: 0 from the top. point: check point placed in that box (mismatch key of /api/ivv)
 export const V_BOXES = [
   { key: "mission", side: "l", row: 0, name: "Mission objectives", sub: "Operational needs" },
   { key: "secreq", side: "l", row: 1, name: "Security requirements", sub: "System and software" },
@@ -16,15 +16,15 @@ export const V_BOXES = [
   { key: "sysv", side: "r", row: 1, name: "System verification", sub: "Requirements compliance" },
   { key: "mval", side: "r", row: 0, name: "Mission validation", sub: "Operational suitability", point: "ot" },
 ];
-// 테스트베드의 단계(explain.yaml stages) → V모델의 상자. DT&E는 빌드 서버 → 통합시험 → 체계 시험 → 배포, OT&E는 운용이다(논문 그림 1)
+// testbed stages (stages in explain.yaml) → V-model box. DT&E is build server → integration test → system test → release, OT&E is operations (paper Fig. 1)
 export const STAGE_BOX = { dev: "build", intake: "itest", ground_test: "sysv", release: "sysv", operations: "mval", space_link: "mval" };
-// 대조 지점 A의 행(point: 승인본·빌드 서버·AIT 시험 입력·운용 인수) → 그 값이 놓이는 상자. B의 값은 임무 타당성 확인에 놓인다
+// rows of check point A (point: approved baseline, build server, AIT test input, operations acceptance) → box holding that value. B's values sit at mission validation
 export const POINT_BOX = { approval: "build", build: "build", ait: "itest", ops: "sysv" };
 export const boxName = (key) => (V_BOXES.find((b) => b.key === key) || {}).name || key;
-const ORDER = ["mission", "secreq", "iface", "comp", "build", "ctest", "itest", "sysv", "mval"];   // 화살표가 잇는 차례
+const ORDER = ["mission", "secreq", "iface", "comp", "build", "ctest", "itest", "sysv", "mval"];   // order the arrows follow
 const LETTER = { dt: "A", ot: "B" };
 const COLS = 17, SPAN = 5;
-const LINK = ["Validate", "Verify", "Verify", ""];   // 행마다 가로 점선의 이름(맨 아래 행은 자리가 좁아 점선만 둔다)
+const LINK = ["Validate", "Verify", "Verify", ""];   // name of the horizontal dashed line per row (the bottom row has little room, so only the dashed line)
 
 function place(b) {
   if (b.side === "l") return [1 + b.row, b.row];
@@ -32,7 +32,7 @@ function place(b) {
   return [(COLS - SPAN) / 2 + 1, b.row];
 }
 
-// 이웃한 두 상자를 화살표로 잇는다: 가로로 겹치는 구간의 가운데에서 위아래로
+// joins two neighbouring boxes with an arrow: up or down from the middle of their horizontal overlap
 function arrows(wrap, layer) {
   const box = wrap.getBoundingClientRect();
   if (!box.width) return;
@@ -60,10 +60,10 @@ function arrows(wrap, layer) {
   layer.replaceChildren(...kids);
 }
 
-// opts: { lit: Set(상자 열쇠) 짙게 칠할 상자, tone: {dt, ot} 대조 지점 표지의 색(ok·diff·off), tip: {dt, ot} 표지의 풀이,
-//         mine: ["dt"|"ot"] 이 자리가 값을 보유한 대조 지점, held: Set(기록이 있는 상자), compact: 이름만(자리 카드),
-//         notes: {상자 열쇠: 상자 아래에 적는 한 줄}(데이터 탭: 테스트베드의 단계 이름과 업무 수),
-//         picked: 고른 상자, onPick(열쇠), onPoint(열쇠) }
+// opts: { lit: Set (box keys) boxes to colour strongly, tone: {dt, ot} colour of the check point markers (ok·diff·off), tip: {dt, ot} marker explanations,
+//         mine: ["dt"|"ot"] check points for which this seat holds a value, held: Set (boxes with records), compact: names only (seat card),
+//         notes: {box key: one line written below the box} (Data tab: testbed stage names and workflow counts),
+//         picked: chosen box, onPick(key), onPoint(key) }
 export function vmodel(opts = {}) {
   const lit = opts.lit || new Set(), tone = opts.tone || {}, tip = opts.tip || {}, mine = opts.mine || [], held = opts.held || null;
   const layer = svg("svg", { class: "vm-arms", "aria-hidden": "true" });

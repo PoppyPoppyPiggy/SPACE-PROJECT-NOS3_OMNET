@@ -1,4 +1,4 @@
-"""패킷 콘솔 해석부 시험: PostgreSQL·HTTP 메시지를 합성 바이트로 넣어 본다."""
+"""Packet console decoder tests: PostgreSQL and HTTP messages are fed in as synthetic bytes."""
 import re
 import struct
 import sys
@@ -10,7 +10,7 @@ import packet_console as pc  # noqa: E402
 
 
 def plain(s):
-    """ANSI 색 코드를 지운 글."""
+    """Text with ANSI colour codes removed."""
     return re.sub(r"\x1b\[[0-9;]*m", "", s or "")
 
 

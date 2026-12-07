@@ -3,29 +3,29 @@ package dtwin.node;
 import dtwin.space.DtAntennaMount;
 
 //
-// 지상국 안테나·RF 단말. 방화벽(DtFirewall)에 S밴드 무선 인터페이스와 조향 안테나를 더했다.
-// - 유선 쪽(eth): L1 지상국 링. 무선 쪽(wlan0): 우주 구간(L0). 구역을 넘는 전달은 관로 규칙(우주 링크 포트만)으로 거른다.
-// - 안테나 방향 = mount(DtAntennaMount). 안테나 제어기(ACU) 컨테이너가 UDP 5201로 "POINT 방위 앙각"을 보내면 돈다.
-// - 주파수 분할(FDD): 상향(TC) 2.05 GHz 송신, 하향(TM) 2.25 GHz 수신. 위성 탑재체는 반대로 맞춘다.
-// 링크 예산(지평선 근처 2,270 km, 자유공간 손실 166 dB, 열잡음 DtThermalNoise): 하향(4 Mbps, 위성 10 W, 잡음 −106 dBm)
-// SNR 약 8.6 dB, 상향(1 Mbps, 10 W, 잡음 −112 dBm) 약 14.6 dB. 고도 10°면 +2 dB, 20°면 +5 dB.
-// 수치는 가정값이다(지름 1.5 m급 접시 29 dBi, 위성 무지향).
+// Ground station antenna and RF terminal. A firewall (DtFirewall) with an S-band radio interface and a steerable antenna added.
+// - Wired side (eth): L1 ground station ring. Radio side (wlan0): space link (L0). Forwarding across zones is filtered by conduit rules (space link ports only).
+// - Antenna direction = mount (DtAntennaMount). It turns when the antenna control unit (ACU) container sends "POINT azimuth elevation" to UDP 5201.
+// - Frequency division (FDD): uplink (TC) sent at 2.05 GHz, downlink (TM) received at 2.25 GHz. The satellite payload is set the other way round.
+// Link budget (2,270 km near the horizon, free-space loss 166 dB, thermal noise DtThermalNoise): downlink (4 Mbps, satellite 10 W, noise −106 dBm)
+// SNR about 8.6 dB, uplink (1 Mbps, 10 W, noise −112 dBm) about 14.6 dB. +2 dB at 10° elevation, +5 dB at 20°.
+// The values are assumptions (1.5 m class dish 29 dBi, omnidirectional satellite antenna).
 //
 module DtGroundStation extends DtFirewall
 {
     parameters:
         @display("i=device/receiverdish");
         numWlanInterfaces = 1;
-        mobility.typename = "";                       // 캔버스 배치를 지키려고 이름이 mobility인 모듈을 두지 않는다
+        mobility.typename = "";                       // No module named mobility, to keep the canvas layout
         wlan[*].typename = "WirelessInterface";
         wlan[*].queue.typename = "DropTailQueue";
         wlan[*].queue.packetCapacity = default(200);
-        wlan[*].mac.typename = default("dtwin.space.DtSpaceLinkMac");   // AckingMac + 연속 프레임 간격(도플러 겹침 방지)
+        wlan[*].mac.typename = default("dtwin.space.DtSpaceLinkMac");   // AckingMac + gap between back-to-back frames (prevents Doppler overlap)
         wlan[*].mac.useAck = false;
         wlan[*].mac.fullDuplex = true;
         wlan[*].mac.bitrate = default(1Mbps);
         wlan[*].radio.typename = "ApskScalarRadio";
-        wlan[*].radio.centerFrequency = default(2.15GHz);    // 라디오 공통값(송수신기가 아래 값으로 덮는다)
+        wlan[*].radio.centerFrequency = default(2.15GHz);    // Common radio value (transmitter and receiver override it below)
         wlan[*].radio.bandwidth = default(1MHz);
         wlan[*].radio.antenna.mobilityModule = "^.^.^.mount";
         wlan[*].radio.antenna.typename = default("ParabolicAntenna");
@@ -37,13 +37,13 @@ module DtGroundStation extends DtFirewall
         wlan[*].radio.transmitter.power = default(10W);
         wlan[*].radio.transmitter.bitrate = default(1Mbps);
         wlan[*].radio.transmitter.bandwidth = default(1MHz);
-        wlan[*].radio.receiver.bandwidth = default(4MHz);    // 하향 TM 4 Mbps 수신
+        wlan[*].radio.receiver.bandwidth = default(4MHz);    // Downlink TM 4 Mbps receive
         wlan[*].radio.transmitter.preambleDuration = default(0s);
         wlan[*].radio.transmitter.headerLength = default(64b);
-        wlan[*].radio.receiver.sensitivity = default(-104dBm);       // 잡음(−106 dBm/4 MHz)보다 높아야 한다
+        wlan[*].radio.receiver.sensitivity = default(-104dBm);       // Must be above the noise (−106 dBm/4 MHz)
         wlan[*].radio.receiver.energyDetection = default(-104dBm);
         wlan[*].radio.receiver.snirThreshold = default(4dB);
-        hasUdp = true;                                // 안테나 지향 명령(UDP 5201)을 받는다
+        hasUdp = true;                                // Receives antenna pointing commands (UDP 5201)
         numApps = 1;
         app[0].typename = "DtAntennaControlApp";
         mount.targetMobilityModule = default("");

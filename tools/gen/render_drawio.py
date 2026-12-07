@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""draw.io 파일을 PNG로 렌더링한다(헤드리스 Chromium + draw.io 공식 뷰어).
+"""Renders a draw.io file to PNG (headless Chromium + the official draw.io viewer).
 
     python3 tools/gen/render_drawio.py docs/diagrams/ot_target.drawio --page 0 -o out.png
 
-draw.io 데스크톱이 없어도 미리보기를 만들려는 용도다. 뷰어 스크립트는
-https://viewer.diagrams.net/js/viewer-static.min.js 에서 받으므로 인터넷 연결이 필요하다.
+Meant for making previews without draw.io desktop. The viewer script is fetched from
+https://viewer.diagrams.net/js/viewer-static.min.js, so an Internet connection is needed.
 """
 import argparse
 import html
@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 VIEWER = "https://viewer.diagrams.net/js/viewer-static.min.js"
-TIMEOUT_MS = 120000   # 뷰어 스크립트를 받아 그림을 그릴 때까지 기다리는 한도
+TIMEOUT_MS = 120000   # time limit for fetching the viewer script and drawing the diagram
 
 
 def render(drawio: Path, out: Path, page: int, scale: float) -> None:

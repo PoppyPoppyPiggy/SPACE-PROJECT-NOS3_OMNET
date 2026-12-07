@@ -1,18 +1,18 @@
-// 위키 탭: docs/wiki의 Markdown 문서를 콘솔 안에서 읽는다(/api/wiki).
-// 문서 글은 데이터로만 다룬다: innerHTML을 쓰지 않고 el()과 글자 노드로만 짓는다.
+// Wiki tab: reads the Markdown pages of docs/wiki inside the console (/api/wiki).
+// page text is handled only as data: built only with el() and text nodes, never innerHTML.
 import { el, api, withToken, copyButton, loadPref, savePref, fmtCount, $ } from "./dom.js";
 import { viewBadge } from "./explain.js";
 import { impactMeter } from "./impact.js";
 import { tr } from "./i18n.js";
 
 const PREF = "wiki.page";
-const PREF_WIDE = "wiki.wide";   // 넓게 읽기(기본) 또는 그래프 옆 패널
-const DEFAULT_PAGE = "Home";   // 시작하기: 읽는 순서가 여기서 시작한다
-const INDEX_PAGE = "Attack-Scenarios";   // 전술 색인
-const IMPACT_PAGE = "Impact-By-Scenario";   // 시나리오별 영향: 시나리오 제목 아래에 관측 칸을 둔다
+const PREF_WIDE = "wiki.wide";   // wide reading (default) or the panel beside the graph
+const DEFAULT_PAGE = "Home";   // getting started: the reading order starts here
+const INDEX_PAGE = "Attack-Scenarios";   // tactic index
+const IMPACT_PAGE = "Impact-By-Scenario";   // impact by scenario: the observation section goes below the scenario title
 const W = { pages: null, nav: [], loading: null, cache: new Map(), current: "", history: [], seq: 0, wired: false };
 
-// 관측 칸이 쓰는 콘솔 상태(app.js가 넣는다). 위키 문서의 시나리오를 이 실행의 교신 구간·NOS3 구간 집계·대조 지점 B와 잇는다
+// console state used by the observation section (set by app.js). Links the wiki page's scenario to this run's passes, NOS3 segment counts and check point B
 let CTX = null;
 export function setWikiCtx(ctx) {
   CTX = ctx;
@@ -64,7 +64,7 @@ function blocks(lines, ctx) {
       const body = [];
       i++;
       while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) body.push(lines[i++]);
-      i++;   // 닫는 울타리
+      i++;   // closing fence
       const text = body.join("\n");
       out.push(el("div", { class: "wiki-code" },
         copyButton(text),
@@ -124,22 +124,22 @@ function list(lines, i, ctx, out) {
     i++;
     while (i < lines.length) {
       const l = lines[i];
-      if (!l.trim()) {   // 빈 줄 뒤가 들여 쓴 줄이면 같은 항목, 아니면 항목 끝
+      if (!l.trim()) {   // if the line after a blank line is indented it is the same item, otherwise the item ends
         if (i + 1 < lines.length && lines[i + 1].trim() && indentOf(lines[i + 1]) > base) { body.push(""); i++; continue; }
         break;
       }
       const ind = indentOf(l);
       if (ind > base) { body.push(l.replace(new RegExp(`^ {0,${contentIndent}}`), "")); i++; continue; }
       if (startsBlock(lines, i) || !body[body.length - 1].trim()) break;
-      body.push(l.trim());   // 게으른 이어 쓰기
+      body.push(l.trim());   // lazy continuation
       i++;
     }
     const kids = blocks(body, ctx);
     const li = el("li");
-    if (kids[0] && kids[0].tagName === "P") li.append(...kids.shift().childNodes);   // 촘촘한 목록: 문단 겉옷을 벗긴다
+    if (kids[0] && kids[0].tagName === "P") li.append(...kids.shift().childNodes);   // tight list: strip the paragraph wrapper
     li.append(...kids);
     box.append(li);
-    // 같은 목록의 다음 항목 앞 빈 줄은 건너뛴다
+    // skip blank lines before the next item of the same list
     let j = i;
     while (j < lines.length && !lines[j].trim()) j++;
     if (j > i && j < lines.length && RE_ITEM.test(lines[j]) && indentOf(lines[j]) === base) i = j;
@@ -178,7 +178,7 @@ function table(lines, i, ctx, out) {
   return i;
 }
 
-// 닫는 표시를 찾는다(코드 조각 안의 것은 건너뛴다)
+// find the closing marker (skipping those inside code spans)
 function findClose(s, from, delim) {
   for (let k = from; k < s.length; k++) {
     if (s[k] === "\\") { k++; continue; }
@@ -194,7 +194,7 @@ function findClose(s, from, delim) {
 
 const RE_LINK = /^\[((?:[^[\]]|\[[^\]]*\])*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/;
 const RE_AUTOLINK = /^<(https?:\/\/[^\s<>]+)>/;
-const RE_FLOW_FILE = /^attack-flow\/([A-Za-z0-9._-]+\.(?:afb|png|json))$/;   // 흐름 폴더의 파일(서버의 /api/attack-flow/{name})
+const RE_FLOW_FILE = /^attack-flow\/([A-Za-z0-9._-]+\.(?:afb|png|json))$/;   // file in the flow folder (server's /api/attack-flow/{name})
 const RE_BR = /^<br\s*\/?>/i;
 const RE_ANCHOR = /^<a\s+(?:id|name)="([^"]+)"\s*>\s*<\/a>/;
 
@@ -225,7 +225,7 @@ function inline(s, ctx) {
       if ((m = RE_ANCHOR.exec(rest))) { flush(); out.push(el("a", { class: "wiki-anchor", id: `wiki-${m[1]}` })); k += m[0].length; continue; }
       if ((m = RE_AUTOLINK.exec(rest))) { flush(); out.push(link(m[1], [document.createTextNode(m[1])], ctx)); k += m[0].length; continue; }
     }
-    if (ch === "!" && s[k + 1] === "[" && (m = RE_LINK.exec(rest.slice(1)))) {   // 그림: 흐름 폴더의 그림만 싣고, 그 밖에는 대체 글을 쓴다
+    if (ch === "!" && s[k + 1] === "[" && (m = RE_LINK.exec(rest.slice(1)))) {   // images: only images from the flow folder are loaded; otherwise the alt text is used
       flush();
       const file = RE_FLOW_FILE.exec(m[2]);
       out.push(file && file[1].endsWith(".png")
@@ -265,7 +265,7 @@ function inline(s, ctx) {
   return out;
 }
 
-// docs/wiki 기준 상대 경로를 저장소 경로로 푼다
+// resolves a path relative to docs/wiki to a repository path
 function repoPath(href) {
   const parts = ["docs", "wiki"];
   for (const p of href.split("#")[0].split("/")) {
@@ -288,20 +288,20 @@ function link(href, kids, ctx) {
     a.onclick = (e) => { e.preventDefault(); ctx.go(m[1], m[2] || ""); };
     return a;
   }
-  if ((m = RE_FLOW_FILE.exec(href))) {   // 빌더 파일·STIX 묶음은 내려받고, 그림은 새 창에 연다
+  if ((m = RE_FLOW_FILE.exec(href))) {   // builder files and STIX bundles are downloaded, images open in a new window
     return el("a", { href: withToken(`/api/attack-flow/${m[1]}`), ...(m[1].endsWith(".png") ? { target: "_blank", rel: "noopener noreferrer" } : { download: m[1] }) }, ...kids);
   }
   return el("span", { class: "wiki-ref", title: `Repository file: ${repoPath(href)}` }, ...kids);
 }
 
-// ------------------------------------------------------------------ 관측 칸
-// 운용 경로 시나리오 문서가 가리키는 값을 이 실행에서 관측한 대로 놓는다: 항목 · 상태 · 문장 · 값의 출처.
-// 문서의 풀이는 그대로 두고, 그 위에 지금 값을 놓는다. 콘솔은 명령을 송신하지 않는다([설정 읽기]는 장비 설정을 읽기만 한다)
-const FRESH_S = 5;            // 마지막 프레임이 이보다 최근이면(시뮬레이션 초) 송수신 중으로 본다
-const ANTENNA_FRESH_S = 10;   // ACU 응답이 이보다 오래되면 지향 상태를 말하지 않는다(위성 탭 하늘 지도와 같은 기준)
+// ------------------------------------------------------------------ observation section
+// places the values an operational path scenario page refers to as observed in this run: item · state · sentence · source of the value.
+// the page's walkthrough stays as is, and the current values are placed above it. The console sends no commands ([Read settings] only reads equipment settings)
+const FRESH_S = 5;            // if the last frame is more recent than this (simulation seconds), traffic counts as ongoing
+const ANTENNA_FRESH_S = 10;   // if the ACU response is older than this, the pointing state is not stated (same criterion as the Satellite tab sky map)
 const p2 = (n) => String(n).padStart(2, "0");
 
-function ago(sec) {   // 지난 시간(시뮬레이션 초) → "12 s", "3 min", "1.5 h"
+function ago(sec) {   // elapsed time (simulation seconds) → "12 s", "3 min", "1.5 h"
   const s = Math.max(0, sec);
   if (s < 120) return `${Math.round(s)} s`;
   if (s < 7200) return `${Math.round(s / 60)} min`;
@@ -314,15 +314,15 @@ function wallClock(unix) {
   return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
 }
 
-const bare = (s) => s.replace(/\.$/, "");   // 서버 문장의 끝 마침표를 떼어 이어 쓴다
+const bare = (s) => s.replace(/\.$/, "");   // drop the final full stop of the server sentence and continue
 
-// 원천이 없으면 항목마다 같은 말을 되풀이하지 않고 한 줄만 둔다(같은 객체는 한 번만 그린다)
+// without a source, one line is shown instead of repeating the same words per item (the same object is drawn once)
 const NO_SPACE = { label: "Space segment", chip: "Not checked", tone: "SKIP", text: "This run has no space segment.", views: [] };
 const NO_LINK = { label: "NOS3 link", chip: "Not checked", tone: "SKIP", text: "This run has no observations of the NOS3 link stages.", views: [] };
 
 const passNow = (c) => (c.sp ? c.sp.passes.find((p) => p.aos <= c.dt && c.dt < p.los) || null : null);
 
-// 구간의 마지막 프레임 뒤 지난 시뮬레이션 초. 구간 집계의 시각은 NOS3 패킷이 올 때만 가므로 콘솔의 시뮬레이션 시각으로 다시 잰다
+// simulation seconds since the segment's last frame. Segment count times advance only when NOS3 packets arrive, so it is measured again with the console's simulation time
 function hopAge(c, hop) {
   if (!hop || hop.age === null || hop.age === undefined) return null;
   return Math.max(hop.age, c.simT - (c.n.now - hop.age));
@@ -400,7 +400,7 @@ const OBS = {
     const row = { label: "Ground station reception", views: ["ground"] };
     if (!c.n) return NO_LINK;
     const age = hopAge(c, c.n.down[c.n.down.length - 2]);
-    const live = !!passNow(c);   // 교신 중의 미수신만 강조한다. 교신 구간 밖에서는 수신이 없는 것이 정상이다
+    const live = !!passNow(c);   // only missing reception during a pass is highlighted. Outside a pass, no reception is normal
     const none = (text) => ({ ...row, chip: "Not receiving", tone: live ? "FAIL" : "IDLE", text: live ? `In contact, but ${text[0].toLowerCase()}${text.slice(1)}` : text });
     if (age === null) return none("The ground station has not received any TM frame in this run yet.");
     return age <= FRESH_S
@@ -456,20 +456,20 @@ function obsCard(name) {
   if (!CTX) return null;
   const ops = CTX.ops(name);
   if (ops) return opsCard(ops);
-  const m = CTX.measured(name);   // 비행 소프트웨어 시나리오: 망 트윈의 관측이 없고 측정값만 있다
+  const m = CTX.measured(name);   // flight software scenario: no network model observations, only measurements
   if (m) {
     return el("section", { class: "wiki-obs", "aria-label": "Measured results" },
       el("h3", {}, "Measured results", el("small", {}, m.dimension || "")),
       el("p", { class: "wo-impact" }, m.impact),
       m.conditions ? impactMeter(m) : "",
-      el("p", { class: "wo-note" }, "This scenario is the record of a partial integration test run apart from the network twin. This run has no observation record"));
+      el("p", { class: "wo-note" }, "This scenario is the record of a partial integration test run apart from the network model. This run has no observation record"));
   }
   return null;
 }
 
-let pathShown = false;   // 그래프에 이 문서의 경로를 고정했는가
+let pathShown = false;   // whether this page's path is pinned on the graph
 
-// 관측 칸을 둘 자리: 시나리오별 영향 문서에서 시나리오 문서를 가리키는 제목
+// where to put the observation section: the heading in the impact-by-scenario page that points to the scenario page
 function obsSlots() {
   if (W.current !== IMPACT_PAGE) return [];
   return [...body().querySelectorAll(".wiki-doc > h3.wiki-h")]
@@ -483,33 +483,33 @@ function drawObs() {
     const old = next && next.classList.contains("wiki-obs") ? next : null;
     const card = obsCard(name);
     if (card) card.dataset.obs = name;
-    if (old && card && old.isEqualNode(card)) continue;   // 값이 그대로면 두어 선택한 글자와 초점을 지킨다
+    if (old && card && old.isEqualNode(card)) continue;   // if the value is unchanged, leave it to keep the selected text and focus
     if (old && card) old.replaceWith(card);
     else if (old) old.remove();
     else if (card) h.after(card);
   }
 }
 
-// app.js가 교신 구간·NOS3 구간 집계·판정 값이 바뀔 때 부른다. 시나리오별 영향 문서가 열려 있을 때만 다시 그린다
+// called by app.js when passes, NOS3 segment counts or verdict values change. Redrawn only while the impact-by-scenario page is open
 export function refreshWikiObs() {
   if (W.current !== IMPACT_PAGE) return;
   const at = document.activeElement && document.activeElement.closest(".wiki-obs");
   const name = at ? at.dataset.obs : "";
   drawObs();
-  if (name) {   // 다시 그려도 [설정 읽기]의 초점을 잃지 않는다
+  if (name) {   // [Read settings] keeps focus across redraws
     const b = body().querySelector(`.wiki-obs[data-obs="${name}"] .wo-read:not([disabled])`);
     if (b) b.focus({ preventScroll: true });
   }
 }
 
-// 시나리오 탭 등에서 한 시나리오의 영향 평가 자리로 바로 간다
+// go straight from the Scenario tab etc. to the impact assessment of one scenario
 export async function openImpact(name) {
-  try { await loadPages(); } catch (_) { /* 목록을 못 받으면 openWiki가 알린다 */ }
+  try { await loadPages(); } catch (_) { /* if the list is not received, openWiki reports it */ }
   const p = (W.pages || []).find((x) => x.name === name);
   return openWiki(IMPACT_PAGE, p ? slugify(p.title) : "");
 }
 
-// 운용 경로 시나리오 문서를 열면 그 시나리오의 경로를 그래프에 표시하고, 다른 문서로 가면 지운다
+// opening an operational path scenario page shows that scenario's path on the graph; moving to another page clears it
 function pinScenarioPath(name) {
   if (!CTX) return;
   if (pathShown) CTX.unpin();
@@ -524,7 +524,7 @@ export function leaveWiki() {
   pathShown = false;
 }
 
-// ------------------------------------------------------------------ 탭
+// ------------------------------------------------------------------ tab
 const body = () => $("#wiki-body");
 const note = (text) => body().replaceChildren(el("p", { class: "wiki-note muted" }, text));
 
@@ -534,7 +534,7 @@ function loadPages() {
     W.loading = api("/api/wiki")
       .then((r) => {
         if (!Array.isArray(r.pages)) throw new Error("bad");
-        W.pages = r.pages.map((p) => ({ ...p, group: tr(p.group) }));   // 묶음 이름(서버 안내·기타, 시나리오 문서 경로 줄의 전술)을 영문으로
+        W.pages = r.pages.map((p) => ({ ...p, group: tr(p.group) }));   // group names (server guide and other, tactics in the path rows of scenario pages) in English
         W.nav = Array.isArray(r.nav) ? r.nav : [];
         W.tactics = Array.isArray(r.tactics) ? r.tactics.map(tr) : [];
         fillSelect();
@@ -546,9 +546,9 @@ function loadPages() {
   return W.loading;
 }
 
-// 문서 목록 [{name, title, group, point}]. 받지 못하면 빈 목록이다(셸 탭 자리 화면이 시나리오 제목과 대조 지점을 읽는다)
+// page list [{name, title, group, point}]. Empty list if not received (the Shell tab seat screen reads scenario titles and check points)
 export const wikiPages = () => loadPages().catch(() => []);
-// 색인(공격 시나리오) 표의 전술 이름을 차례대로. 목록을 받기 전에는 빈 배열이다
+// tactic names of the index (attack scenarios) table in order. Empty array before the list is received
 export const wikiTactics = () => W.tactics || [];
 
 function fillSelect() {
@@ -560,7 +560,7 @@ function fillSelect() {
   $("#wiki-page").replaceChildren(...groups.values());
 }
 
-// 문서 목록(왼쪽 칸): 서버가 _Sidebar.md에서 읽은 나무. 없으면 묶음별 목록으로 대신한다
+// page list (left column): the tree the server read from _Sidebar.md. Falls back to a list per group if absent
 function navTree() {
   if (W.nav.length) return W.nav;
   const groups = new Map();
@@ -571,8 +571,8 @@ function navTree() {
   return [...groups.values()];
 }
 
-// 목록의 항목 하나. 묶음 이름(링크 없음), 문서, 문서 안의 절(anchor) 세 가지다.
-// 절만 모인 하위 목록(wn-secs)은 그 문서를 읽고 있을 때만 편다(syncBar가 wn-open을 붙인다)
+// one list item. Three kinds: group name (no link), page, section inside a page (anchor).
+// sub-lists made only of sections (wn-secs) unfold only while that page is being read (syncBar adds wn-open)
 function navNode(n) {
   const kids = n.children || [];
   let label;
@@ -587,7 +587,7 @@ function fillNav() {
   $("#wiki-nav").replaceChildren(el("ul", { class: "wn-root" }, ...navTree().map(navNode)));
 }
 
-// 이 문서의 절(오른쪽 칸): 둘째·셋째 수준 제목. 누르면 그 절로 간다
+// sections of this page (right column): second and third level headings. Clicking goes to that section
 function fillToc() {
   const heads = [...body().querySelectorAll(".wiki-doc h2.wiki-h, .wiki-doc h3.wiki-h")].filter((h) => !h.closest(".wiki-obs"));
   const box = $("#wiki-toc");
@@ -597,7 +597,7 @@ function fillToc() {
       el("a", { href: `#${h.id}`, onclick: (e) => { e.preventDefault(); scrollToAnchor(h.id.replace(/^wiki-/, "")); } }, h.textContent)))));
 }
 
-// 풀이는 접어 둔다. 설명과 자원만으로 먼저 수행해 보고 펴서 대조한다(DVD 위키의 Solution Guide와 같은 방식)
+// the walkthrough is folded. Try it first with the description and resources alone, then unfold and compare (same approach as the DVD wiki's Solution Guide)
 function foldSolution(doc) {
   const h = [...doc.querySelectorAll(":scope > h2.wiki-h")].find((x) => ["풀이", "Walkthrough"].includes(x.textContent.trim()));
   if (!h) return;
@@ -610,7 +610,7 @@ function foldSolution(doc) {
   box.append(...parts);
 }
 
-// 전술 색인: 이 실행 환경에서 수행하는 운용 경로 시나리오에 표시를 단다(나머지는 비행 소프트웨어 측정 기록)
+// tactic index: marks the operational path scenarios performed in this run environment (the rest are flight software measured records)
 function markMatrix(table) {
   table.classList.add("wiki-matrix");
   if (!CTX) return;
@@ -627,7 +627,7 @@ function markMatrix(table) {
   }
 }
 
-// 넓게 읽기: 위키 탭이 열려 있는 동안 네트워크 그래프를 접는다. 고른 것은 기억한다
+// wide reading: folds the network graph while the Wiki tab is open. The choice is remembered
 const wide = () => loadPref(PREF_WIDE) !== "0";
 
 function applyWide() {
@@ -644,7 +644,7 @@ function scrollToAnchor(anchor) {
   const box = body();
   if (!anchor) { box.scrollTop = 0; return; }
   let id = anchor;
-  try { id = decodeURIComponent(anchor); } catch (_) { /* 그대로 쓴다 */ }
+  try { id = decodeURIComponent(anchor); } catch (_) { /* use as is */ }
   const target = document.getElementById(`wiki-${id}`) || document.getElementById(`wiki-${id.toLowerCase()}`);
   if (!target || !box.contains(target)) { box.scrollTop = 0; return; }
   const fold = target.closest("details");
@@ -658,7 +658,7 @@ function syncBar() {
   if (W.pages && W.pages.some((p) => p.name === W.current)) sel.value = W.current;
   for (const a of document.querySelectorAll("#wiki-nav [data-nav-page]")) {
     const here = a.dataset.navPage === W.current;
-    a.parentElement.classList.toggle("wn-open", here);   // 이 문서의 절 하위 항목을 편다
+    a.parentElement.classList.toggle("wn-open", here);   // unfold the section sub-items of this page
     if (here) {
       a.setAttribute("aria-current", "page");
       a.scrollIntoView({ block: "nearest" });
@@ -666,7 +666,7 @@ function syncBar() {
   }
 }
 
-// 운용 경로 시나리오의 '자원' 절에 있는 수행 위치 줄에 그 자리(셸 탭)로 가는 단추를 붙인다
+// adds a button that goes to that seat (Shell tab) to the 'where performed' row in the 'resources' section of an operational path scenario
 function linkSeat(doc, name) {
   const ops = CTX && CTX.ops(name);
   if (!ops || !ops.seat || !CTX.openSeat) return;
@@ -694,14 +694,14 @@ async function show(name, anchor, scroll) {
       return;
     }
   }
-  if (seq !== W.seq) return;   // 기다리는 사이 다른 문서를 골랐다
+  if (seq !== W.seq) return;   // another page was chosen while waiting
   savePref(PREF, name);
   const names = new Set(W.pages.map((p) => p.name));
   body().replaceChildren(el("article", { class: "wiki-doc" },
     ...renderMarkdown(page.markdown, { pages: names, go, scrollTo: scrollToAnchor })));
   const doc = body().firstElementChild;
   doc.dataset.page = name;
-  // 경로 줄(위키 > 공격 시나리오 > 전술 > 제목)과 전술 색인 표는 모양을 따로 준다
+  // the path row (Wiki > Attack scenarios > tactic > title) and the tactic index table get their own style
   const crumb = [...doc.children].slice(0, 4).find((c) => c.tagName === "P" && c.firstElementChild
     && c.firstElementChild.dataset.wikiPage === DEFAULT_PAGE && c.textContent.includes(">"));
   if (crumb) crumb.classList.add("wiki-crumb");
@@ -745,7 +745,7 @@ export async function openWiki(page, anchor) {
     return;
   }
   if (!W.pages.length) { note("No wiki pages (docs/wiki)."); return; }
-  if (!page && W.current) {   // 탭을 다시 열었을 뿐: 읽던 자리를 그대로 둔다
+  if (!page && W.current) {   // the tab was only reopened: keep the reading position
     if (anchor) scrollToAnchor(anchor);
     drawObs();
     pinScenarioPath(W.current);

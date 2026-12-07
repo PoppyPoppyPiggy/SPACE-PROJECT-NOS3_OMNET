@@ -1,4 +1,4 @@
-"""조건 걸기·설정 읽기·명령 보내기와 운용 설정 불일치(B) 표. 바깥 일은 가짜 run으로만 시험한다."""
+"""Setting conditions, reading settings, sending commands, and the operational configuration mismatch (B) table. Outside work is tested only with a fake run."""
 import sys
 from pathlib import Path
 
@@ -41,7 +41,7 @@ def test_send_command_goes_through_the_operator_relay():
 
 
 def test_send_command_reports_a_refusal_with_the_relays_last_line():
-    # 운용자 줄은 중계가 답하기 전에 관제망에 실린다. 위성으로 송신됐는지는 반환 코드로만 안다
+    # the operator line is put on the control network before the relay answers. Whether it was sent to the satellite is known only from the return code
     refused = Run([(1, "NOS3 운용자 명령 10.30.20.12:7701\n\n거절됨: 허용 목록에 없는 명령\n\n")])
     assert equip.send_command(refused, "10.30.20.12", "A B") == (False, "거절됨: 허용 목록에 없는 명령")
     assert equip.send_command(Run([(124, "")]), "10.30.20.12", "A B") == (False, "")
@@ -108,7 +108,7 @@ def test_ot_box_row_contract():
 
 
 def test_ot_box_without_profile_still_shows_the_reading():
-    # F-I1: 승인 프로파일이 장부에 없어도 읽은 값은 보인다. 기준이 없으니 확인 안 됨이다
+    # F-I1: values read are shown even if the approved profile is not in the ledger. There is no reference, so it is not checked
     box = equip.ot_box(None, 3.0, 5.0)
     assert box["label"] == "확인 안 됨" and box["note"] == "No approved mission profile in the DB"
     assert box["rows"] == [{
@@ -132,7 +132,7 @@ def test_relay_running_needs_rc_zero_and_a_process_number(rc, out, up):
 
 
 def test_relay_refuses_strips_only_what_the_relay_strips():
-    # 중계(Ruby의 strip)는 ASCII 공백과 NUL만 뗀다. 여기서 더 떼면 점검을 통과한 명령이 송신할 때 거부된다
+    # the relay (Ruby's strip) removes only ASCII whitespace and NUL. Stripping more here would make a command that passed the check be refused when sent
     relay = (REPO / "live_ot/nos3/gsw_relay.rb").read_text(encoding="utf-8")
     commands = ["CFS_RADIO CF_NOOP", " CFS_RADIO CF_NOOP\r\n", "CFS_RADIO CF_NOOP\x00", "CFS_RADIO CF_NOOP\u00a0",
                 "\u3000CFS_RADIO CF_NOOP", "CFS_RADIO CF_NOOP\x1f"]

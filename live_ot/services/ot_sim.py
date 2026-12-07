@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""위성산업 OT·우주 장비 시뮬레이터(실제 컨테이너 안에서 실제 TCP로 통신한다).
+"""SOS ground equipment and space device simulator (runs inside a real container and communicates over real TCP).
 
-역할(첫 인자)
-  egse      OT&E 클러스터 L1 위성 시험장비(EGSE/SCOE). TCP 5001. CCSDS 원격명령(TC)을 받아 시험 대상 위성의 원격측정(TM)을 돌려준다
-  ccs       OT&E 클러스터 L2 위성 시험 관제(CCS). 주기적으로 EGSE에 TC를 보내고 TM을 받는다. 시험 결과를 시험 업무 서버(L3)에 올린다
-  plc       OT&E 클러스터 L1 열진공 챔버 PLC. Modbus/TCP 502. 챔버 압력·온도·슈라우드 온도를 레지스터로 제공한다
-  scada     OT&E 클러스터 L2 시설 SCADA. PLC 레지스터를 주기적으로 읽는다(Modbus 기능 3)
-  fep       임무 운용 L1 지상국 전단처리기. TCP 5100. 위성으로 가는 TC를 받아 위성 TM(궤도·전력)을 돌려준다
-  mcs       임무 운용 L2 임무관제. 주기적으로 FEP에 TC를 보내고, 운용 업무 서버(L3)에서 승인 형상을 조회한다
-  acu       임무 운용 L1 안테나 제어기. TCP 5200. 지향각 명령을 받아 추적 상태를 돌려준다
-  fds       임무 운용 L2 비행역학. 위성 궤도에서 계산한 지향각을 ACU에 보낸다(1초마다). 위성이 지평선 아래면 다음 AOS 방향에 미리 둔다
-  sat       임무 운용 L0 위성 본체(탑재 컴퓨터). UDP 8010으로 TC를 받아 TM으로 답하고, 1초마다 비컨(TM)을 FEP:8011로 보낸다
-  probe     흐름 판정용 한 번 요청: probe <http|ccsds|modbus|acu|udptc|udpping|tcp> <host> <port> [이름]
+Roles (first argument)
+  egse      OT&E cluster L1 satellite test equipment (EGSE/SCOE). TCP 5001. Receives CCSDS telecommands (TC) and returns telemetry (TM) of the satellite under test
+  ccs       OT&E cluster L2 satellite test control (CCS). Periodically sends TC to the EGSE and receives TM. Uploads test results to the test business server (L3)
+  plc       OT&E cluster L1 thermal vacuum chamber PLC. Modbus/TCP 502. Provides chamber pressure, temperature and shroud temperature as registers
+  scada     OT&E cluster L2 facility SCADA. Periodically reads the PLC registers (Modbus function 3)
+  fep       mission operations L1 ground station front-end processor. TCP 5100. Receives TC for the satellite and returns satellite TM (orbit, power)
+  mcs       mission operations L2 mission control. Periodically sends TC to the FEP and queries the approved configuration from the operations business server (L3)
+  acu       mission operations L1 antenna control unit. TCP 5200. Receives pointing angle commands and returns the tracking state
+  fds       mission operations L2 flight dynamics. Sends pointing angles computed from the satellite orbit to the ACU (every second). Below the horizon, pre-points to the next AOS direction
+  sat       mission operations L0 satellite bus (on-board computer). Receives TC on UDP 8010 and answers with TM; sends a beacon (TM) to FEP:8011 every second
+  probe     one request for flow verdicts: probe <http|ccsds|modbus|acu|udptc|udpping|tcp> <host> <port> [name]
 
-손으로 쓰는 명령(웹 콘솔 셸에서, python3 /sim/ot_sim.py <명령> …)
-  tc HOST PORT CMD [CMD …]   CCSDS TC를 보내고 받은 TM을 보인다. EGSE 5001, FEP 5100. 예: tc 10.20.10.10 5001 HK_REQ PWR_ON
-  regs HOST [START] [COUNT]  챔버 PLC 레지스터를 읽어 압력·온도로 풀어 보인다(Modbus 기능 3, 502)
-  point HOST AZ EL           안테나 지향 명령(ACU 5200). 앙각 5° 넘으면 TRACK, 아니면 STOW
-  http HOST [PATH]           업무 서버 443 HTTP GET
-  send HOST PORT TEXT        TCP로 글자를 보내고 답을 보인다(포트 아무거나)
-  listen PORT                TCP 수신기. 받은 바이트 수와 앞부분을 보이고 "ok <바이트>"로 답한다
-  pass                       지금 위성의 앙각·방위·거리와 다음 AOS(시나리오 파일 기준)
-  udptc HOST PORT [CMD]      UDP로 CCSDS TC를 보내고 TM 답을 3초 기다린다(우주 링크: FEP → 위성 8010)
-  udpping HOST PORT [ID]     UDP로 PING을 보내고 PONG을 기다린다(위성 → FEP 8011)
-  bias DEG                   비행역학(FDS)의 지향 방위에 오차를 넣는다(0이면 끈다). FDS 셸에서 쓴다
+Manual commands (in a web console shell, python3 /sim/ot_sim.py <command> …)
+  tc HOST PORT CMD [CMD …]   Sends a CCSDS TC and shows the TM received. EGSE 5001, FEP 5100. e.g. tc 10.20.10.10 5001 HK_REQ PWR_ON
+  regs HOST [START] [COUNT]  Reads the chamber PLC registers and shows them as pressure and temperature (Modbus function 3, 502)
+  point HOST AZ EL           Antenna pointing command (ACU 5200). TRACK above 5° elevation, otherwise STOW
+  http HOST [PATH]           HTTP GET to a business server on 443
+  send HOST PORT TEXT        Sends text over TCP and shows the reply (any port)
+  listen PORT                TCP receiver. Shows the number of bytes received and the first part, replies "ok <bytes>"
+  pass                       Current satellite elevation, azimuth and range, and the next AOS (from the scenario file)
+  udptc HOST PORT [CMD]      Sends a CCSDS TC over UDP and waits 3 s for the TM reply (space link: FEP → satellite 8010)
+  udpping HOST PORT [ID]     Sends PING over UDP and waits for PONG (satellite → FEP 8011)
+  bias DEG                   Adds an error to the pointing azimuth of flight dynamics (FDS) (0 turns it off). Used in the FDS shell
 
-우주 구간: FEP에 SAT(위성 주소)가 있으면 FEP는 받은 TC를 UDP로 위성에 중계하고(우주 링크), 위성 TM을 관제에 돌려준다.
-위성이 안 보이거나 안테나가 빗나가면 TM 대신 {"link": "LOS"}를 돌려준다. 궤도·지상국 위치는 시나리오 파일
-(SCENARIO, 기본 /run/dtwin/scenario.json)에서 읽는다. 같은 식을 INET DtOrbitMobility(model/src/OrbitMath.h)가 쓴다.
+Space link: if the FEP has SAT (satellite address), the FEP relays received TC to the satellite over UDP (space link) and returns satellite TM to control.
+If the satellite is not visible or the antenna is off target, it returns {"link": "LOS"} instead of TM. Orbit and ground station position are read from the scenario file
+(SCENARIO, default /run/dtwin/scenario.json). INET DtOrbitMobility (model/src/OrbitMath.h) uses the same equations.
 
-CCSDS 형식: 우주 패킷 1차 헤더 6바이트(버전·형식·APID·순서번호·데이터 길이) + JSON 데이터 필드.
-값은 시간에 따라 변한다(챔버 감압·온도 순환, 궤도 진행, 배터리 충방전). 실제 장비 사양을 흉내 낸 것이며 실측값이 아니다.
+CCSDS format: space packet primary header of 6 bytes (version, type, APID, sequence count, data length) + JSON data field.
+Values change over time (chamber pump-down and temperature cycling, orbit progress, battery charge and discharge). They imitate real equipment specifications and are not measured values.
 """
 from __future__ import annotations
 
@@ -48,42 +48,42 @@ import urllib.request
 T0 = time.time()
 NODE = os.environ.get("NODE", "?")
 
-# 포트
+# Ports
 EGSE_PORT = 5001     # CCSDS(TCP)
 FEP_PORT = 5100      # CCSDS(TCP)
 PLC_PORT = 502       # Modbus/TCP
-ACU_PORT = 5200      # 줄 명령(TCP)
-HTTP_PORT = 443      # 업무 서버 HTTP 자리표시(TLS 없음)
-SAT_TC_PORT = 8010   # 우주 링크 상향: FEP → 위성 TC(UDP)
-FEP_TM_PORT = 8011   # 우주 링크 하향: 위성 → FEP TM·비컨(UDP)
+ACU_PORT = 5200      # line commands (TCP)
+HTTP_PORT = 443      # business server HTTP placeholder (no TLS)
+SAT_TC_PORT = 8010   # space link uplink: FEP → satellite TC (UDP)
+FEP_TM_PORT = 8011   # space link downlink: satellite → FEP TM and beacon (UDP)
 SERVER_PORTS = {"egse": EGSE_PORT, "plc": PLC_PORT, "fep": FEP_PORT, "acu": ACU_PORT}
 
-# CCSDS APID. 웹 콘솔(console/dissect.py)이 TM APID에 이름을 붙인다
+# CCSDS APIDs. The web console (console/dissect.py) names the TM APIDs
 APID_CCS_TC = 0x081       # CCS → EGSE
 APID_MCS_TC = 0x0C1       # MCS → FEP
-APID_MANUAL_TC = 0x0FE    # 손으로 쓰는 명령(tc, udptc)
-APID_PROBE_TC = 0x0FF     # 흐름 프로브
-APID_EGSE_TM = 0x101      # 시험 대상 위성 버스
-APID_FEP_TM = 0x201       # 운용 위성 궤도·자세(FEP가 돌려준다)
-APID_SAT_BEACON = 0x301   # 위성 비컨
-APID_SAT_TM = 0x302       # 위성이 TC에 답한 TM
+APID_MANUAL_TC = 0x0FE    # manual commands (tc, udptc)
+APID_PROBE_TC = 0x0FF     # flow probe
+APID_EGSE_TM = 0x101      # satellite bus under test
+APID_FEP_TM = 0x201       # operational satellite orbit and attitude (returned by the FEP)
+APID_SAT_BEACON = 0x301   # satellite beacon
+APID_SAT_TM = 0x302       # TM the satellite sent in reply to a TC
 
-CLIENT_TIMEOUT_S = 8      # 장비 클라이언트의 접속·응답 대기
-ACU_TRACK_MIN_EL = 5      # 이보다 높은 앙각 명령이면 ACU가 TRACK, 아니면 STOW
+CLIENT_TIMEOUT_S = 8      # connection and reply timeout of the device clients
+ACU_TRACK_MIN_EL = 5      # ACU goes to TRACK for a commanded elevation above this, otherwise STOW
 
 
 def log(msg: str) -> None:
     print(f"{time.strftime('%H:%M:%S')} [{NODE}] {msg}", flush=True)
 
 
-# ---------------------------------------------------------------- CCSDS 우주 패킷
+# ---------------------------------------------------------------- CCSDS space packet
 
 def ccsds_pack(apid: int, is_tc: bool, seq: int, data: dict) -> bytes:
-    """1차 헤더 6바이트 + JSON 데이터 필드. 헤더의 데이터 길이 칸은 (데이터 바이트 수 − 1)이다."""
+    """6-byte primary header + JSON data field. The data length field of the header is (number of data bytes − 1)."""
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
-    # 첫 워드: 버전 0(3비트) · 형식(TC 1, TM 0) · 2차 헤더 없음 · APID(11비트)
+    # First word: version 0 (3 bits) · type (TC 1, TM 0) · no secondary header · APID (11 bits)
     word1 = (0 << 13) | ((1 if is_tc else 0) << 12) | (0 << 11) | (apid & 0x7FF)
-    # 둘째 워드: 분할 표시 0b11(분할 없음) · 순서번호(14비트)
+    # Second word: sequence flags 0b11 (unsegmented) · sequence count (14 bits)
     word2 = (0b11 << 14) | (seq & 0x3FFF)
     return struct.pack("!HHH", word1, word2, len(body) - 1) + body
 
@@ -93,7 +93,7 @@ def _ccsds_meta(word1: int, word2: int) -> dict:
 
 
 def recv_exact(sock: socket.socket, n: int) -> bytes | None:
-    """정확히 n바이트. 그 전에 연결이 닫히면 None."""
+    """Exactly n bytes. None if the connection closes before that."""
     buf = b""
     while len(buf) < n:
         chunk = sock.recv(n - len(buf))
@@ -104,7 +104,7 @@ def recv_exact(sock: socket.socket, n: int) -> bytes | None:
 
 
 def ccsds_read(sock: socket.socket) -> tuple[dict, dict] | None:
-    """TCP 스트림에서 패킷 하나: (헤더 정보, 데이터). 연결이 닫히면 None."""
+    """One packet from a TCP stream: (header info, data). None if the connection closes."""
     hdr = recv_exact(sock, 6)
     if not hdr:
         return None
@@ -116,7 +116,7 @@ def ccsds_read(sock: socket.socket) -> tuple[dict, dict] | None:
 
 
 def ccsds_unpack(data: bytes) -> tuple[dict, dict] | None:
-    """UDP 데이터그램 하나: (헤더 정보, 데이터). 짧거나 데이터가 JSON이 아니면 None."""
+    """One UDP datagram: (header info, data). None if it is short or the data is not JSON."""
     if len(data) < 7:
         return None
     word1, word2, length = struct.unpack("!HHH", data[:6])
@@ -127,15 +127,15 @@ def ccsds_unpack(data: bytes) -> tuple[dict, dict] | None:
     return _ccsds_meta(word1, word2), body
 
 
-# ---------------------------------------------------------------- 시간에 따라 변하는 상태
+# ---------------------------------------------------------------- state that changes over time
 
 def uptime() -> float:
-    """이 프로세스가 시작한 뒤 지난 초. 모의값(전압·궤도·챔버)의 시간축이다."""
+    """Seconds since this process started. Time axis of the simulated values (voltage, orbit, chamber)."""
     return time.time() - T0
 
 
 def satellite_bus() -> dict:
-    """시험 대상 위성(OT&E 클러스터 EGSE에 연결된 위성 본체) 전원·열 상태."""
+    """Power and thermal state of the satellite under test (satellite bus connected to the OT&E cluster EGSE)."""
     s = uptime()
     return {"bus_v": round(28.0 + 0.3 * math.sin(s / 7), 2),
             "batt_soc": round(80 + 15 * math.sin(s / 120), 1),
@@ -144,7 +144,7 @@ def satellite_bus() -> dict:
 
 
 def demo_orbit() -> dict:
-    """시나리오 파일이 없을 때 쓰는 운용 위성 궤도·전력 모의값. 저궤도 약 95분 주기를 빠르게(10분에 한 바퀴) 돌린다."""
+    """Simulated orbit and power of the operational satellite when there is no scenario file. Runs the low Earth orbit of about 95 min fast (one revolution in 10 min)."""
     s = uptime()
     phase = (s / 600) * 2 * math.pi
     return {"lat": round(97.5 * math.sin(phase) * 0.9, 2),
@@ -155,7 +155,7 @@ def demo_orbit() -> dict:
 
 
 def chamber() -> dict:
-    """열진공 챔버: 감압(로그 감소)과 온도 순환(15분 주기, -40 ↔ +70 °C)."""
+    """Thermal vacuum chamber: pump-down (log decrease) and temperature cycling (15 min period, -40 ↔ +70 °C)."""
     s = uptime()
     cycle = s % 900
     pressure = max(1e-5, 1013 * math.exp(-s / 90))
@@ -163,12 +163,12 @@ def chamber() -> dict:
     return {"pressure_mbar": pressure, "temp_c": temp, "shroud_c": temp - 15, "pump": 1 if pressure > 1e-4 else 2}
 
 
-# ---------------------------------------------------------------- 챔버 PLC 레지스터(Modbus 기능 3)
-# 0 압력 로그 눈금: (log10(mbar) + 6) × 1000 → 1e-6 ~ 1e4 mbar를 0 ~ 10000으로
-# 1 챔버 온도, 2 슈라우드 온도: (°C + 100) × 10
-# 3 진공 펌프(1 러핑, 2 고진공), 4 PLC 시각(초, 16비트), 5 예비
+# ---------------------------------------------------------------- chamber PLC registers (Modbus function 3)
+# 0 pressure, log scale: (log10(mbar) + 6) × 1000 → 1e-6 to 1e4 mbar as 0 to 10000
+# 1 chamber temperature, 2 shroud temperature: (°C + 100) × 10
+# 3 vacuum pump (1 roughing, 2 high vacuum), 4 PLC time (s, 16 bits), 5 spare
 
-MODBUS_READ_REGS = 3   # 기능 코드: 보유 레지스터 읽기
+MODBUS_READ_REGS = 3   # function code: read holding registers
 
 
 def mbar_to_reg(mbar: float) -> int:
@@ -201,16 +201,16 @@ PLC_REGS = [("챔버 압력", lambda v: f"{reg_to_mbar(v):.2e} mbar"),
             ("예비", str)]
 
 
-# ---------------------------------------------------------------- 우주 구간: 궤도(INET OrbitMath.h와 같은 식)
+# ---------------------------------------------------------------- space link: orbit (same equations as INET OrbitMath.h)
 
-R_E = 6378137.0         # 지구 반지름 m(구형 지구)
-MU_E = 3.986004418e14   # 지구 중력 상수 m³/s²
-W_E = 7.2921159e-5      # 지구 자전 각속도 rad/s
+R_E = 6378137.0         # Earth radius m (spherical Earth)
+MU_E = 3.986004418e14   # Earth gravitational constant m³/s²
+W_E = 7.2921159e-5      # Earth rotation rate rad/s
 SCENARIO = os.environ.get("SCENARIO", "/run/dtwin/scenario.json")
-BIAS_FILE = "/tmp/fds_bias"   # FDS 지향 방위 오차(bias 명령이 쓴다)
-DEFAULT_MASK_DEG = 5          # 시나리오에 차폐각이 없을 때
-AOS_STEP_S = 10               # 다음 AOS를 찾는 간격
-AOS_SEARCH_S = 3 * 3600       # 다음 AOS를 찾는 범위
+BIAS_FILE = "/tmp/fds_bias"   # FDS pointing azimuth error (written by the bias command)
+DEFAULT_MASK_DEG = 5          # when the scenario has no mask angle
+AOS_STEP_S = 10               # step for finding the next AOS
+AOS_SEARCH_S = 3 * 3600       # range for finding the next AOS
 
 
 def load_scenario() -> dict | None:
@@ -222,7 +222,7 @@ def load_scenario() -> dict | None:
 
 
 def scenario_time(sc: dict) -> float:
-    """지금(벽시계)의 시나리오 시각 s = 벽시계 − epoch."""
+    """Scenario time now (wall clock) s = wall clock − epoch."""
     return time.time() - float(sc["epoch"])
 
 
@@ -231,7 +231,7 @@ def horizon_mask(sc: dict) -> float:
 
 
 def orbit_ecef(sc: dict, tt: float) -> tuple[float, float, float]:
-    """시나리오 시각 tt의 위성 위치(지구 고정 좌표, m). 원궤도, 섭동 없음."""
+    """Satellite position at scenario time tt (Earth-fixed coordinates, m). Circular orbit, no perturbations."""
     o = sc["orbit"]
     a = R_E + o["altitude_km"] * 1000
     inc, raan = math.radians(o["inclination_deg"]), math.radians(o["raan_deg"])
@@ -239,12 +239,12 @@ def orbit_ecef(sc: dict, tt: float) -> tuple[float, float, float]:
     x = a * (math.cos(raan) * math.cos(u) - math.sin(raan) * math.sin(u) * math.cos(inc))
     y = a * (math.sin(raan) * math.cos(u) + math.cos(raan) * math.sin(u) * math.cos(inc))
     z = a * math.sin(u) * math.sin(inc)
-    th = W_E * tt   # 지구 자전각
+    th = W_E * tt   # Earth rotation angle
     return x * math.cos(th) + y * math.sin(th), -x * math.sin(th) + y * math.cos(th), z
 
 
 def orbit_azel(sc: dict, tt: float) -> tuple[float, float, float]:
-    """(방위 deg, 앙각 deg, 거리 m). 지상국 기준."""
+    """(azimuth deg, elevation deg, range m) from the ground station."""
     xe, ye, z = orbit_ecef(sc, tt)
     lat, lon = math.radians(sc["site"]["latitude_deg"]), math.radians(sc["site"]["longitude_deg"])
     cos_lat, sin_lat, cos_lon, sin_lon = math.cos(lat), math.sin(lat), math.cos(lon), math.sin(lon)
@@ -258,18 +258,18 @@ def orbit_azel(sc: dict, tt: float) -> tuple[float, float, float]:
 
 
 def elevation_now(sc: dict) -> float:
-    """지금(벽시계) 위성 앙각 deg. 지상국 기준."""
+    """Satellite elevation now (wall clock) in deg, from the ground station."""
     return orbit_azel(sc, scenario_time(sc))[1]
 
 
 def subpoint(sc: dict, tt: float) -> tuple[float, float]:
-    """위성 직하점(위도 deg, 경도 deg)."""
+    """Sub-satellite point (latitude deg, longitude deg)."""
     x, y, z = orbit_ecef(sc, tt)
     return math.degrees(math.asin(z / math.sqrt(x * x + y * y + z * z))), math.degrees(math.atan2(y, x))
 
 
 def next_aos(sc: dict, tt: float, mask: float) -> tuple[float, float] | None:
-    """tt 뒤 처음 앙각이 mask를 넘는 시각과 그때 방위. 3시간 안에 없으면 None."""
+    """First time after tt when elevation exceeds mask, and the azimuth then. None if none within 3 hours."""
     prev = orbit_azel(sc, tt)[1]
     for k in range(1, AOS_SEARCH_S // AOS_STEP_S + 1):
         t_k = tt + AOS_STEP_S * k
@@ -280,10 +280,10 @@ def next_aos(sc: dict, tt: float, mask: float) -> tuple[float, float] | None:
     return None
 
 
-# ---------------------------------------------------------------- 우주 구간: 위성 본체와 FEP 우주 링크
+# ---------------------------------------------------------------- space link: satellite bus and FEP space link
 
 def sat_state(sc: dict | None) -> dict:
-    """위성 TM: 시나리오가 있으면 그 궤도의 직하점, 없으면 모의 궤도."""
+    """Satellite TM: sub-satellite point of the scenario orbit if there is one, otherwise the simulated orbit."""
     if sc:
         lat, lon = subpoint(sc, scenario_time(sc))
         return {"lat": round(lat, 2), "lon": round(lon, 2), "alt_km": sc["orbit"]["altitude_km"],
@@ -292,7 +292,7 @@ def sat_state(sc: dict | None) -> dict:
 
 
 def sat_main(env: dict) -> None:
-    """위성 본체: TC(UDP 8010) → TM을 보낸 쪽으로. 비컨은 1초마다 FEP:8011로."""
+    """Satellite bus: TC (UDP 8010) → TM back to the sender. Beacon to FEP:8011 every second."""
     fep = (env["FEP"], FEP_TM_PORT)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("0.0.0.0", SAT_TC_PORT))
@@ -326,20 +326,20 @@ def sat_main(env: dict) -> None:
             log(f"TC {tc.get('cmd')} from {peer[0]}:{peer[1]} → TM 송신 실패: {e}")
 
 
-BEACON_WINDOW_S = 10   # 비컨 수를 세는 구간(LINK_STATUS의 beacons_10s)
-LOS_AFTER_S = 3        # 비컨이 이만큼 없으면 LOS
+BEACON_WINDOW_S = 10   # period for counting beacons (beacons_10s of LINK_STATUS)
+LOS_AFTER_S = 3        # LOS if no beacon for this long
 
 
 class FepLink:
-    """지상국 전단처리기의 우주 링크: TC를 UDP로 위성에 보내고, TM·비컨을 UDP 8011로 받는다."""
+    """Space link of the ground station front-end processor: sends TC to the satellite over UDP and receives TM and beacons on UDP 8011."""
 
     def __init__(self, sat_ip: str):
         self.sat = (sat_ip, SAT_TC_PORT)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("0.0.0.0", FEP_TM_PORT))
-        self.pending: dict[int, list] = {}   # TC 순서번호 → [도착 알림(Event), 받은 TM]
+        self.pending: dict[int, list] = {}   # TC sequence count → [arrival signal (Event), TM received]
         self.lock = threading.Lock()
-        self.beacons: list[float] = []       # 최근 비컨 도착 시각
+        self.beacons: list[float] = []       # time of the latest beacon arrival
         self.last_beacon = 0.0
         self.state = "LOS"
         threading.Thread(target=self._rx, daemon=True).start()
@@ -372,7 +372,7 @@ class FepLink:
                     slot[0].set()
 
     def _monitor(self):
-        """비컨이 끊기면 LOS로 바꾸고, AOS 동안은 10초마다 비컨 수를 기록한다."""
+        """Switches to LOS when beacons stop, and logs the beacon count every 10 s during AOS."""
         n = 0
         while True:
             time.sleep(1)
@@ -390,7 +390,7 @@ class FepLink:
                     "last_beacon_age_s": round(now - self.last_beacon, 1) if self.last_beacon else None}
 
     def relay(self, apid: int, seq: int, tc: dict, timeout: float = 2.5) -> dict | None:
-        """TC를 위성에 보내고 같은 순서번호의 TM을 timeout 동안 기다린다. 안 오면 None."""
+        """Sends a TC to the satellite and waits timeout for the TM with the same sequence count. None if it does not come."""
         slot = [threading.Event(), None]
         with self.lock:
             self.pending[seq] = slot
@@ -403,11 +403,11 @@ class FepLink:
                 self.pending.pop(seq, None)
 
 
-FEP_LINK: FepLink | None = None   # fep 역할이고 SAT가 있을 때 main()이 만든다
+FEP_LINK: FepLink | None = None   # made by main() for the fep role when SAT is set
 
 
 def antenna_command(az: float, el: float) -> str:
-    """ACU가 받은 지향각을 INET 지상국 안테나(ANTENNA=ip:port, UDP)에도 보낸다. 답의 err(위성 방향 오차)를 돌려준다."""
+    """Also sends the pointing angles the ACU received to the INET ground station antenna (ANTENNA=ip:port, UDP). Returns err (error to the satellite direction) from the reply."""
     target = os.environ.get("ANTENNA")
     if not target:
         return f"0.0{int(uptime()) % 9}"
@@ -422,10 +422,10 @@ def antenna_command(az: float, el: float) -> str:
             return "?"
 
 
-# ---------------------------------------------------------------- 서버
+# ---------------------------------------------------------------- servers
 
 class Handler(socketserver.BaseRequestHandler):
-    """TCP 장비 서버 연결 하나. egse·fep는 CCSDS, plc는 Modbus/TCP, acu는 줄 명령. 역할은 serve()가 정한다."""
+    """One TCP device server connection. egse and fep use CCSDS, plc uses Modbus/TCP, acu uses line commands. serve() sets the role."""
     role = ""
 
     def handle(self):
@@ -446,7 +446,7 @@ class Handler(socketserver.BaseRequestHandler):
         while (msg := ccsds_read(sock)) is not None:
             meta, tc = msg
             if self.role == "fep" and FEP_LINK is not None:
-                # 지상국: 우주 링크로 위성에 중계한다. 위성 TM이 안 오면 LOS를 알린다
+                # Ground station: relay to the satellite over the space link. Report LOS if no satellite TM comes
                 if tc.get("cmd") == "LINK_STATUS":
                     tm = FEP_LINK.status()
                 else:
@@ -466,7 +466,7 @@ class Handler(socketserver.BaseRequestHandler):
 
     def _serve_modbus(self, sock: socket.socket) -> None:
         while (hdr := recv_exact(sock, 7)) is not None:
-            tid, _, length, unit = struct.unpack("!HHHB", hdr)   # MBAP 머리: 트랜잭션·프로토콜·길이·장치
+            tid, _, length, unit = struct.unpack("!HHHB", hdr)   # MBAP header: transaction, protocol, length, unit
             pdu = recv_exact(sock, length - 1)
             fc = pdu[0]
             if fc == MODBUS_READ_REGS:
@@ -474,7 +474,7 @@ class Handler(socketserver.BaseRequestHandler):
                 vals = (chamber_registers() + [0] * 16)[start:start + qty]
                 resp = bytes([MODBUS_READ_REGS, 2 * len(vals)]) + struct.pack(f"!{len(vals)}H", *vals)
             else:
-                resp = bytes([fc | 0x80, 1])   # 예외 응답 1: 지원하지 않는 기능
+                resp = bytes([fc | 0x80, 1])   # exception response 1: function not supported
             sock.sendall(struct.pack("!HHHB", tid, 0, len(resp) + 1, unit) + resp)
 
     def _serve_acu(self, sock: socket.socket, peer: str) -> None:
@@ -498,10 +498,10 @@ def serve(role: str, port: int) -> None:
         srv.serve_forever()
 
 
-# ---------------------------------------------------------------- 클라이언트
+# ---------------------------------------------------------------- clients
 
 def ccsds_session(host: str, port: int, cmds: list[str], apid: int) -> list[dict]:
-    """TCP 접속 하나로 TC를 차례로 보내고 TM 데이터를 모은다. 연결이 끊기면 그때까지 받은 것만."""
+    """Sends TCs one after another over one TCP connection and collects the TM data. If the connection drops, only what was received so far."""
     out = []
     with socket.create_connection((host, port), timeout=CLIENT_TIMEOUT_S) as s:
         s.settimeout(CLIENT_TIMEOUT_S)
@@ -516,7 +516,7 @@ def ccsds_session(host: str, port: int, cmds: list[str], apid: int) -> list[dict
 
 
 def modbus_read(host: str, port: int = PLC_PORT, start: int = 0, count: int = 6) -> list[int]:
-    """보유 레지스터 읽기(기능 3) 한 번. 장치 번호 1."""
+    """One read of holding registers (function 3). Unit 1."""
     with socket.create_connection((host, port), timeout=CLIENT_TIMEOUT_S) as s:
         s.settimeout(CLIENT_TIMEOUT_S)
         tid = int(uptime()) & 0xFFFF
@@ -541,7 +541,7 @@ def http_get(host: str, port: int, path: str) -> str:
 
 
 def read_bias() -> float:
-    """bias 명령으로 넣은 FDS 지향 방위 오차(deg). 없으면 0."""
+    """FDS pointing azimuth error (deg) set with the bias command. 0 if none."""
     try:
         with open(BIAS_FILE) as f:
             return float(f.read().strip())
@@ -549,10 +549,10 @@ def read_bias() -> float:
         return 0.0
 
 
-# 장비 클라이언트의 한 차례(n: 몇 번째 차례인지). client_loop가 PERIOD마다 부른다
+# One round of a device client (n: round number). client_loop calls it every PERIOD
 
 def ccs_step(env: dict, n: int) -> None:
-    """EGSE에 TC 두 개(5번째마다 PWR_ON). 3번째마다 시험 업무 서버에 보고(O1)."""
+    """Two TCs to the EGSE (PWR_ON every 5th). Report to the test business server every 3rd (O1)."""
     tm = ccsds_session(env["EGSE"], EGSE_PORT, ["HK_REQ", "PWR_ON" if n % 5 == 0 else "TM_DUMP"], APID_CCS_TC)
     log(f"EGSE TM {tm}")
     if n % 3 == 0:
@@ -560,14 +560,14 @@ def ccs_step(env: dict, n: int) -> None:
 
 
 def scada_step(env: dict, n: int) -> None:
-    """챔버 PLC 레지스터를 읽어 압력·온도로 기록한다."""
+    """Reads the chamber PLC registers and logs them as pressure and temperature."""
     regs = modbus_read(env["PLC"])
     log(f"챔버 압력 {reg_to_mbar(regs[0]):.2e} mbar, 온도 {reg_to_celsius(regs[1]):.1f} °C, "
         f"슈라우드 {reg_to_celsius(regs[2]):.1f} °C, 펌프 {regs[3]}")
 
 
 def mcs_step(env: dict, n: int) -> None:
-    """FEP에 TC 두 개. 4번째마다 운용 업무 서버에서 승인 형상 조회(O4)."""
+    """Two TCs to the FEP. Every 4th, query the approved configuration from the operations business server (O4)."""
     tm = ccsds_session(env["FEP"], FEP_PORT, ["PING", "ADCS_STATUS"], APID_MCS_TC)
     if tm and all(x.get("link") == "LOS" for x in tm):
         log("위성 링크 없음(LOS): FEP가 위성 TM을 받지 못했다")
@@ -578,10 +578,10 @@ def mcs_step(env: dict, n: int) -> None:
 
 
 def fds_step(env: dict, n: int) -> None:
-    """ACU에 지향각을 보낸다: 위성이 보이면 위성 방향(+ 오차 주입), 지평선 아래면 다음 AOS 방향, 패스가 없으면 천정."""
+    """Sends pointing angles to the ACU: satellite direction if visible (+ injected error), next AOS direction if below the horizon, zenith if there is no pass."""
     sc = load_scenario()
     if not sc:
-        # 시나리오 파일이 없으면 모의 궤도로 대강 지향한다
+        # Without a scenario file, point roughly with the simulated orbit
         o = demo_orbit()
         az = (o["lon"] + 180) % 360
         el = max(-5.0, 60 * math.cos(math.radians(o["lat"])) - 20)
@@ -609,7 +609,7 @@ CLIENT_STEPS = {"ccs": ccs_step, "scada": scada_step, "mcs": mcs_step, "fds": fd
 
 
 def client_loop(role: str, env: dict) -> None:
-    """역할의 한 차례를 PERIOD(기본 3 s)마다 되풀이한다. 통신이 실패해도 다음 차례에 다시 한다."""
+    """Repeats one round of the role every PERIOD (default 3 s). If communication fails, it tries again in the next round."""
     step = CLIENT_STEPS[role]
     n = 0
     while True:
@@ -622,7 +622,7 @@ def client_loop(role: str, env: dict) -> None:
 
 
 def probe(kind: str, host: str, port: int, name: str = "") -> int:
-    """흐름 판정용 한 번 요청. 성공하면 결과를 출력하고 0을 돌려준다."""
+    """One request for flow verdicts. On success prints the result and returns 0."""
     try:
         if kind == "http":
             print(http_get(host, port, f"/{name}")[:120])
@@ -631,8 +631,8 @@ def probe(kind: str, host: str, port: int, name: str = "") -> int:
         elif kind == "modbus":
             print("registers", modbus_read(host, port))
         elif kind == "acu":
-            # 흐름 프로브가 운용 중인 안테나를 엉뚱한 곳으로 돌리지 않게, 위성이 보이면 지금 위성 방향을 지향한다
-            # (고정값 120°/30°로 보냈더니 바로 뒤 우주 링크 판정(S1)의 TC가 빔 밖으로 나가 사라졌다)
+            # So that a flow probe does not turn the operational antenna somewhere else, point at the current satellite direction when it is visible
+            # (with fixed values 120°/30°, the TC of the space link verdict (S1) right after went out of the beam and was lost)
             sc = load_scenario()
             az, el = 120.0, 30.0
             if sc:
@@ -653,7 +653,7 @@ def probe(kind: str, host: str, port: int, name: str = "") -> int:
         return 1
 
 
-# ---------------------------------------------------------------- 손으로 쓰는 명령(a: 명령 뒤 인자)
+# ---------------------------------------------------------------- manual commands (a: arguments after the command)
 
 def manual_tc(a: list[str]) -> int:
     host, port, cmds = a[0], int(a[1]), a[2:] or ["HK_REQ"]
@@ -769,8 +769,8 @@ def manual_bias(a: list[str]) -> int:
 
 
 def manual_nos3(a: list[str]) -> int:
-    """nos3 <COSMOS 주소> <포트> '<COSMOS 명령>': 운용자 명령을 COSMOS 명령 중계(live_ot/nos3/gsw_relay.rb)로 보낸다.
-    관제실에서 OMNeT++ 관제망을 지나 COSMOS로 가고, 거기서 CryptoLib → 우주 링크 → 위성으로 이어진다."""
+    """nos3 <COSMOS address> <port> '<COSMOS command>': sends an operator command to the COSMOS command relay (live_ot/nos3/gsw_relay.rb).
+    It goes from the control room through the OMNeT++ control network to COSMOS, and from there on CryptoLib → space link → satellite."""
     host, port, command = a[0], int(a[1]), " ".join(a[2:])
     if not command:
         raise ValueError("보낼 COSMOS 명령이 없다. 예: 'CFS_RADIO TO_NOOP'")
@@ -796,7 +796,7 @@ MANUAL_COMMANDS = {"tc": manual_tc, "regs": manual_regs, "point": manual_point, 
 
 
 def manual(cmd: str, a: list[str]) -> int:
-    """손으로 쓰는 명령. 실패하면 이유를 보이고 1을 돌려준다(방화벽에 막히면 보통 timed out)."""
+    """Manual commands. On failure shows the reason and returns 1 (usually timed out when blocked by a firewall)."""
     run = MANUAL_COMMANDS.get(cmd)
     if run is None:
         return 2

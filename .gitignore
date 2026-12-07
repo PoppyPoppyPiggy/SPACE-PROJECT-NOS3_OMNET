@@ -1,17 +1,17 @@
-# 실행 결과·기록·실행 중 상태: 크고(pcap·vec 수 GB) 실행할 때마다 다시 생긴다
+# Run results, logs and runtime state: large (pcap and vec files reach several GB) and recreated on every run
 results/
 logs/
 runtime/
 
-# 생성물: `scripts/run.sh gen`(SoT → NED·구성기·방화벽 규칙·net-up/down)이 다시 만든다
+# Generated files: `scripts/run.sh gen` (SoT → NED, configurator, firewall rules, net-up/down) recreates them
 **/simulations/generated/
 
-# 빌드 산출물(cd model/src && make MODE=release)
+# Build output (cd model/src && make MODE=release)
 out/
 *.so
 *.o
 
-# 도구의 지역 상태
+# Local tool state
 .claude/
 .qtenvrc
 .cmdenv-log

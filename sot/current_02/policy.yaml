@@ -1,4 +1,4 @@
-# 02 설계에는 방화벽·접근 정책이 없다(관로 0개). 흐름은 02 §5 표(F0–F7)의 호출 방향 그대로다.
+# Design 02 has no firewall or access policy (0 conduits). Flows follow the call directions in the 02 §5 table (F0–F7).
 conduits: []
 
 flows:

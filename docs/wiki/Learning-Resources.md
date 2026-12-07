@@ -27,8 +27,8 @@ The full list of CCSDS standards is in [CCSDS Blue Books](https://ccsds.org/publ
 | CryptoLib | <https://github.com/nasa/CryptoLib> | Link security processing. SDLS on TC and TM transfer frames |
 | 42 | <https://github.com/ericstoneking/42> | Orbit and attitude dynamics |
 | cFS CF | <https://github.com/nasa/CF> | CFDP file transfer app |
-| OMNeT++ | <https://omnetpp.org/documentation/> | Simulation engine of the network twin |
-| INET | <https://inet.omnetpp.org/docs/> | Protocol and radio models of the network twin |
+| OMNeT++ | <https://omnetpp.org/documentation/> | Simulation engine of the network model |
+| INET | <https://inet.omnetpp.org/docs/> | Protocol and radio models of the network model |
 | Wireshark | <https://www.wireshark.org/docs/> | Viewing the packet records of the observation points |
 
 ## Technique frameworks

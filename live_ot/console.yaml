@@ -1,4 +1,4 @@
-# 웹 콘솔 설정(console/run.sh --live live_ot)
+# Web console settings (console/run.sh --live live_ot)
 sot: sot/ot_target
 title: SOS
 pcaps:
@@ -13,9 +13,9 @@ pcaps:
   sat: {file: jn_sat_rf.pcap, label: Satellite communications payload}
   jn_sup: {file: jn_sup_sw.pcap, label: Mission operations control-room switch}
 drops: "*-drops.csv"
-# NOS3 연계 구간: 정책 흐름(O7·C1·S3·S4·C2)을 어느 관측점(pcaps 키)에서 세는지. 위에서 아래로 데이터가 지나는 순서다
+# NOS3 link segments: at which observation point (pcaps key) each policy flow (O7, C1, S3, S4, C2) is counted. Listed top to bottom in the order the data passes
 nos3:
-  script: nos3/nos3.sh            # 웹 콘솔의 NOS3 명령(NOOP·텔레메트리 송신 켜기·COSMOS 수신 집계·시각 차 측정)이 부르는 스크립트
+  script: nos3/nos3.sh            # script called by the NOS3 commands of the web console (NOOP, enable telemetry sending, COSMOS receive count, clock difference measurement)
   up:
     - {flow: O7, site: jn_sup, label: Mission control (MCS) → COSMOS operator command}
     - {flow: C1, site: jn_ctl, label: COSMOS → CryptoLib command}

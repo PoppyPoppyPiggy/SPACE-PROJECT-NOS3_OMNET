@@ -1,8 +1,8 @@
-# 주소 규칙: 10.<사이트>.<수준 코드>.0/24
-#   사이트: DT&E 클러스터 10, OT&E 클러스터 20, 임무 운용 30, WAN 10.0.x.0/30
-#   수준 코드: L4 = 40~42, L3.5 = 35, L3 = 30~31, L2 = 20, L1 = 10, L0(우주 구간) = 1~2
-# 주소만 보고 수준을 알 수 있게 해서 방화벽 규칙과 검토를 단순하게 한다.
-# 02 설계의 제안 주소(10.10.10/20/30 등)는 아직 할당 전이므로 이 규칙으로 바꾼다.
+# Address rule: 10.<site>.<level code>.0/24
+#   Sites: DT&E cluster 10, OT&E cluster 20, mission operations 30, WAN 10.0.x.0/30
+#   Level codes: L4 = 40~42, L3.5 = 35, L3 = 30~31, L2 = 20, L1 = 10, L0 (space link) = 1~2
+# The level can be read from the address alone, which keeps firewall rules and reviews simple.
+# The proposed addresses of design 02 (10.10.10/20/30 etc.) are not assigned yet, so they change to this rule.
 subnets:
   - {id: wan-core, prefix: 10.0.0.0/30}
   - {id: wan-core-b, prefix: 10.0.0.4/30}
@@ -48,16 +48,16 @@ interfaces:
   - {if: jn-fw-edge.eth0, addr: 10.0.3.2/30}
   - {if: wan-core2.eth3, addr: 10.0.3.5/30}
   - {if: jn-fw-edge.eth1, addr: 10.0.3.6/30}
-  # DT&E 클러스터
+  # DT&E cluster
   - {if: dj-fw.eth2, addr: 10.10.40.1/24}
   - {if: dj-fw.eth3, addr: 10.10.41.1/24}
   - {if: dj-fw.eth4, addr: 10.10.42.1/24}
   - {if: workload-driver.eth0, addr: 10.10.40.10/24}
-  - {if: atk-it.eth0, addr: 10.10.40.11/24}   # 공격자(보안 시험용)
+  - {if: atk-it.eth0, addr: 10.10.40.11/24}   # attacker (for security tests)
   - {if: dev-api.eth0, addr: 10.10.41.10/24}
   - {if: dev-objects.eth0, addr: 10.10.42.10/24}
   - {if: dev-db.eth0, addr: 10.10.42.20/24}
-  # OT&E 클러스터
+  # OT&E cluster
   - {if: gn-fw-edge.eth2, addr: 10.20.40.1/24}
   - {if: gn-fw-idmz.eth0, addr: 10.20.40.2/24}
   - {if: gn-fw-idmz.eth1, addr: 10.20.35.1/24}
@@ -74,7 +74,7 @@ interfaces:
   - {if: gn-scada.eth0, addr: 10.20.20.11/24}
   - {if: gn-egse.eth0, addr: 10.20.10.10/24}
   - {if: gn-tvac-plc.eth0, addr: 10.20.10.11/24}
-  # 임무 운용
+  # mission operations
   - {if: jn-fw-edge.eth2, addr: 10.30.40.1/24}
   - {if: jn-fw-idmz.eth0, addr: 10.30.40.2/24}
   - {if: jn-fw-idmz.eth1, addr: 10.30.35.1/24}
@@ -100,11 +100,11 @@ interfaces:
   - {if: jn-crypto.eth0, addr: 10.30.10.12/24}
   - {if: jn-nos3.eth0, addr: 10.30.1.11/24}
 
-# 단말 경로. Docker 컨테이너의 라우팅 표도 여기서 생성한다(INET 구성기는 컨테이너를 설정하지 않는다).
-# L3 앱 세그먼트 단말은 L2 감시망으로만 제어 방화벽(.2)을 거친다. L1로 가는 경로는 일부러 두지 않는다(G11).
+# Terminal routes. The routing tables of the Docker containers are generated from here too (the INET configurator does not configure containers).
+# L3 app segment terminals reach the control firewall (.2) only through the L2 supervision network. No route to L1 on purpose (G11).
 endpoints:
   - {node: workload-driver, gateway: 10.10.40.1}
-  - {node: atk-it, gateway: 10.10.40.1}   # 공격자(보안 시험용)
+  - {node: atk-it, gateway: 10.10.40.1}   # attacker (for security tests)
   - {node: dev-api, gateway: 10.10.41.1}
   - {node: dev-objects, gateway: 10.10.42.1}
   - {node: dev-db, gateway: 10.10.42.1}
@@ -122,10 +122,10 @@ endpoints:
   - {node: ops-db, gateway: 10.30.31.1}
   - {node: jn-mcs, gateway: 10.30.20.1}
   - {node: jn-fds, gateway: 10.30.20.1}
-  - {node: jn-fep, gateway: 10.30.10.1, routes: [{prefix: 10.30.1.0/24, via: 10.30.10.5}]}   # 위성은 지상국 안테나·RF를 거친다
+  - {node: jn-fep, gateway: 10.30.10.1, routes: [{prefix: 10.30.1.0/24, via: 10.30.10.5}]}   # the satellite is reached through the ground station antenna and RF
   - {node: jn-acu, gateway: 10.30.10.1}
   - {node: jn-sat, gateway: 10.30.1.1}
   - {node: jn-gsw, gateway: 10.30.20.1}
-  - {node: jn-crypto, gateway: 10.30.10.1, routes: [{prefix: 10.30.1.0/24, via: 10.30.10.5}]}   # 위성은 지상국 안테나·RF를 거친다
-  # NOS3 radio-sim은 기본 경로를 NOS3 위성 내부망에 둔다(attach: extra). 지상국으로 가는 경로만 INET으로 보낸다
+  - {node: jn-crypto, gateway: 10.30.10.1, routes: [{prefix: 10.30.1.0/24, via: 10.30.10.5}]}   # the satellite is reached through the ground station antenna and RF
+  # NOS3 radio-sim keeps its default route in the NOS3 satellite internal network (attach: extra). Only the route to the ground station goes through INET
   - {node: jn-nos3, gateway: 10.30.1.1, routes: [{prefix: 10.30.10.0/24, via: 10.30.1.1}]}

@@ -2,7 +2,7 @@
 
 [Wiki](Home.md) > Controls and limits
 
-This page summarises, as reference material, the firewall policy of the network twin, the result of comparing it with SPARTA countermeasures, and the scope the testbed does not cover. [Attack scenarios](Attack-Scenarios.md) do not address whether security controls block them.
+This page summarises, as reference material, the firewall policy of the network model, the result of comparing it with SPARTA countermeasures, and the scope the testbed does not cover. [Attack scenarios](Attack-Scenarios.md) do not address whether security controls block them.
 
 ## Relation to the scenarios
 
@@ -35,7 +35,7 @@ Each path to block carries the number of the principle on which the block is bas
 
 ## 19 paths to block
 
-These are the 19 of the network twin's 47 policy flows whose expected value is blocked. 'First blocking firewall' is the firewall that controls the first conduit the path has to pass. The SPARTA column is `sparta` in [`sot/ot_target/explain.yaml`](../../sot/ot_target/explain.yaml); the web console and Qtenv read the same source.
+These are the 19 of the network model's 47 policy flows whose expected value is blocked. 'First blocking firewall' is the firewall that controls the first conduit the path has to pass. The SPARTA column is `sparta` in [`sot/ot_target/explain.yaml`](../../sot/ot_target/explain.yaml); the web console and Qtenv read the same source.
 
 | Path | Source → destination | Port | Supply-chain stage | Principle | SPARTA | First blocking firewall · conduit |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -157,11 +157,11 @@ The testbed does not cover the items below. State these limits when using it in 
 5. **Command replay.** Replay itself is not reproduced. Whether the satellite accepts replayed commands is not measured.
 6. **Command allow list.** The COSMOS command relay accepts only NOOP, telemetry output on, resume and pause, and the commands of the mission operations scenario (star tracker power and use, attitude target and pointing mode, file downlink). The mission operations scenario commands change the satellite state, and the relay limits the range of their arguments. The four operations-path scenarios do not use commands that change the satellite state. The out-of-band management path, which accesses containers directly, is not subject to the firewall rules, the observation points or the command allow list.
 7. **Space link attacks.** The only device that can send to the satellite is the ground-station antenna/RF. No scenario corresponds to SPARTA link attack techniques (e.g. [DE-0002.02](https://sparta.aerospace.org/technique/DE-0002/02/) Jam Link Signal). In the eavesdropping scenario, the packet records of the observation points stand in for a radio receiving position.
-8. **Satellite internals in the network twin.** The operations-path scenarios do not change code inside the satellite. No scenario corresponds to SPARTA lateral movement techniques (e.g. [LM-0002](https://sparta.aerospace.org/technique/LM-0002/) Exploit Lack of Bus Segregation). Code changes inside the satellite are covered by the flight software scenarios in a separate environment.
+8. **Satellite internals in the network model.** The operations-path scenarios do not change code inside the satellite. No scenario corresponds to SPARTA lateral movement techniques (e.g. [LM-0002](https://sparta.aerospace.org/technique/LM-0002/) Exploit Lack of Bus Segregation). Code changes inside the satellite are covered by the flight software scenarios in a separate environment.
 9. **Other sub-techniques of the same parent technique.** No scenario corresponds to [IA-0001.01](https://sparta.aerospace.org/technique/IA-0001/01/) (Software Dependencies & Development Tools), [IA-0001.03](https://sparta.aerospace.org/technique/IA-0001/03/) (Hardware Supply Chain), [IA-0007.01](https://sparta.aerospace.org/technique/IA-0007/01/) (Compromise On-Orbit Update) or [EX-0001.02](https://sparta.aerospace.org/technique/EX-0001/02/) (Bus Traffic Replay).
 10. **Physical effects at the test facility.** The EGSE and the thermal vacuum chamber PLC are protocol emulators. The EGSE is not connected to a satellite under test and responds with values generated from formulas. The effect of changed test conditions is not measured. Modbus/TCP has no authentication, and equipment brought into the test site (transient cyber assets) is not in the model.
 11. **Comparison with no controls applied.** The attacker host is in only one place, the DT&E cluster business network, and every attempt on the paths that start at this host ends blocked. Paths with other sources are checked only with flow probes. Comparison with a run without the controls (E4b) is planned work.
-12. **Detection.** There is no means of detecting reconnaissance within the same zone. Intrusion detection (IDS) exists only as a plan (testbed plan §2). Information gathered outside the network (public sources, radio observation, contracts) does not appear in the network twin.
+12. **Detection.** There is no means of detecting reconnaissance within the same zone. Intrusion detection (IDS) exists only as a plan (testbed plan §2). Information gathered outside the network (public sources, radio observation, contracts) does not appear in the network model.
 13. **Mission phases.** P1–P4 are a proposal in design 05. The current run covers only one phase, pass operations.
 14. **Measurements for the operations-path scenarios.** The observation items of the operations-path scenarios are behaviour confirmed from the code and the hands-on exercise documents. There are no values measured from run records and no completed judgment test records yet (as of 2026-12-02).
 

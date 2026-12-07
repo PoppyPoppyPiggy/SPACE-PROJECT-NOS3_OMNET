@@ -1,4 +1,4 @@
-"""시나리오 탭 화면 데이터 조립(console/ivv_view.py): 출처 고르기, 관점 거르기, /api/ivv 본문."""
+"""Scenario tab screen data assembly (console/ivv_view.py): source selection, view filtering, /api/ivv body."""
 import os
 import sys
 from pathlib import Path
@@ -25,7 +25,7 @@ def test_operator_view_masks_withheld_flag():
     assert ivv_view.filter_chains([c], "operator")[0]["proc_cause"] is None
     assert ivv_view.filter_chains([c], "analyst")[0]["proc_withheld"] is True
     assert ivv_view.filter_chains([c], "analyst")[0]["proc_cause"] == "clock"
-    assert c.proc_withheld is True                                   # 원본은 건드리지 않는다
+    assert c.proc_withheld is True                                   # the original is not touched
 
 
 def test_same_pass_uses_tolerances():
@@ -42,7 +42,7 @@ def test_live_marker_of_this_run_beats_older_bundles(tmp_path):
     bundle.write(results / "old", td, "", {"chains": [], "tm": None}, {}, {"finished_unix": 1.0})
     bundle.write_active(runtime, {"test": "T-0117", "run": "now", "pid": os.getpid()})
     assert ivv_view.pick_source("T-0117", results / "now", results, runtime, td)[0] == "live"
-    assert ivv_view.pick_source("T-0117", results / "other", results, runtime, td)[0] == "bundle"   # 다른 실행의 진행 표시는 무시
+    assert ivv_view.pick_source("T-0117", results / "other", results, runtime, td)[0] == "bundle"   # ignore another run's progress marker
     bundle.clear_active(runtime)
     assert ivv_view.pick_source("T-0116", results / "now", results, runtime,
                                 testdef.load(REPO / "ivv/tests/T-0116.yaml"))[0] == "none"
@@ -60,7 +60,7 @@ def test_pick_source_prefers_this_runs_bundle_and_reports_folder(tmp_path):
 
 def test_live_record_uses_link_monitor_chains():
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
-    class Link:   # LinkMonitor에서 쓰는 것만
+    class Link:   # only what LinkMonitor uses
         tm_log = []
         def command_chains(self):
             return [{"t": 1120.3, "name": "CF CF_NOOP", "mid": 1, "fc": 0, "via": "operator",
@@ -104,7 +104,7 @@ def test_an_unread_profile_is_not_reported_as_missing():
 
 
 def test_a_bundle_keeps_the_dt_box_its_test_recorded(tmp_path):
-    # 지난 시험의 대조 기록을 지금 DB에서 읽은 값으로 바꾸지 않는다
+    # comparison records of past tests are not replaced with values read from the DB now
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     recorded = {"label": "불일치", "rows": [{"point": "ops", "what": "배포 목록", "ref": "m1", "seen": "m9"}], "note": None}
     folder = bundle.write(tmp_path / "r1", td, "", {"chains": [], "tm": None}, {},
@@ -149,7 +149,7 @@ def test_payload_from_bundle_takes_recorded_verdicts(tmp_path):
     assert p["chains"][0]["hidden"] == ["sat_rx", "proc"] and p["chains"][0]["sat_rx"] is None
     assert p["baseline_usable"] == [judge.baseline_usable(c, "operator") for c in data["record"]["chains"]]
     assert p["evidence"] is None and p["active"] is False
-    # 같은 실행이면 알림 없음, 분석자는 근거 묶음, 기록 없는 관점은 빈 판정
+    # same run: no notice; analyst: evidence bundle; a view without records: empty verdict
     assert ivv_view.payload(td, "operator", "bundle", data, None, 0.0, [], run="r1")["message"] is None
     pa = ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1")
     assert pa["evidence"]["pcaps"] == [{"file": "a.pcap"}] and "record.json" in pa["evidence"]["files"]
@@ -216,12 +216,12 @@ def test_operator_payload_never_carries_simulator_values(tmp_path):
         text = json.dumps(op, ensure_ascii=False)
         assert not any(s in text for s in sentinels), source
         assert all(c["proc_withheld"] is False for c in op["chains"])
-        for k in ("auto", "unplanned"):                      # 지상 구간은 남는다
+        for k in ("auto", "unplanned"):                      # the ground section remains
             assert op["classes"][k][0]["hops"]["S3@space"] == 1.2
             assert op["classes"][k][0]["hops"]["S3@sat"] is None
         an = json.dumps(ivv_view.payload(td, "analyst", source, data, None, 2000.0, [], run="r1"), ensure_ascii=False)
         assert all(s in an for s in sentinels), source
-        assert ldata["record"]["classes"]["auto"][0]["hops"]["S3@sat"] == 777.789   # 원본 불변
+        assert ldata["record"]["classes"]["auto"][0]["hops"]["S3@sat"] == 777.789   # original unchanged
         dev = ivv_view.payload(td, "developer", source, data, None, 2000.0, [], run="r1")
         assert dev["classes"] == {"auto": [], "unplanned": []}
 
@@ -230,7 +230,7 @@ def _hk(t, n, v=4):
     return {"t": t, "packet": "CF CF_HKPACKET", "seq": n % 16384, "values": {"CMDCOUNTER": v, "ERRCOUNTER": 0}}
 
 
-class _Link:   # LinkMonitor에서 live_record가 쓰는 것만
+class _Link:   # only what live_record uses in LinkMonitor
     tm_log = []
 
     def __init__(self, cmds):
@@ -244,11 +244,11 @@ _PASS = {"aos_sim": 1000.0, "los_sim": 1578.0, "tm_on_sim": 1030.0, "max_el": 64
 
 
 def test_live_state_check_waits_mid_pass_and_judges_after_los():
-    # F-C1: 기준과 같은 보고 흐름인데, 교신 중간에 다 차지 않은 구간으로 상태를 판정하면 '영향 확인'이 거짓으로 난다
+    # F-C1: the same report flow as the baseline, but judging the state from a window not yet filled in the middle of the pass gives a false 'impact confirmed'
     td = testdef.load(REPO / "ivv/tests/T-0117.yaml")
     cmds = [{"t": 1120.3, "name": "CFS_RADIO CF_NOOP", "mid": 1, "fc": 0, "via": "operator",
              "hops": {"S3@space": 1120.5, "S3@sat": 1120.6}}]
-    stream = [_hk(990.0 + i, i, 4 if 990.0 + i < 1121.0 else 5) for i in range(620)]   # 1초마다, 빠짐 없음
+    stream = [_hk(990.0 + i, i, 4 if 990.0 + i < 1121.0 else 5) for i in range(620)]   # every second, nothing missing
     base_chains, base_classes = chain.build_chains(td, 1000.0, 1578.0, cmds, stream, [], ivv_view.HOP_KEYS)
     base = {"manifest": {"run": "r0", "pass": {"max_el": 64.0, "length_s": 578.0}},
             "record": {"chains": base_chains, "classes": base_classes,
@@ -271,7 +271,7 @@ def test_live_state_check_waits_mid_pass_and_judges_after_los():
 
 
 def test_live_analyst_with_unread_events_never_reads_a_missing_processing_record():
-    # F-C2: 교신 중에는 탑재 처리 기록을 읽지 않는다. 읽지 않은 것을 '처리 기록이 없다'로 읽으면 안 된다
+    # F-C2: on-board processing records are not read during the pass. Not reading them must not be read as 'no processing record'
     import dataclasses
     td = testdef.load(REPO / "ivv/tests/T-0117.yaml")
     sched = list(td.schedule)
@@ -293,7 +293,7 @@ def test_live_analyst_with_unread_events_never_reads_a_missing_processing_record
     assert p["chains"][0]["proc_cause"] == "unread"
     op = ivv_view.payload(td, "operator", "live", {"active": {"test": "T-0117", "run": "r1", **_PASS}, "record": rec},
                           base, 1200.0, [])
-    assert op["chains"][0]["proc_cause"] is None and op["chains"][0]["proc_withheld"] is False   # 운용자는 ④를 못 본다
+    assert op["chains"][0]["proc_cause"] is None and op["chains"][0]["proc_withheld"] is False   # the operator does not see ④
 
 
 def _ot(seen, read_unix):
@@ -304,7 +304,7 @@ def _ot(seen, read_unix):
 
 
 def test_live_ot_box_is_the_later_of_the_runner_reading_and_the_seat_reading():
-    # F-I1: 판정에는 마지막 읽기를 쓴다
+    # F-I1: the verdict uses the last read
     td = testdef.load(REPO / "ivv/tests/T-0117.yaml")
     rec = {"chains": [], "tm": None, "classes": {"auto": [], "unplanned": []}}
     marker = {"test": "T-0117", "run": "r1", **_PASS, "mismatch": {"dt": {"label": "확인 안 됨", "rows": []},
@@ -312,15 +312,15 @@ def test_live_ot_box_is_the_later_of_the_runner_reading_and_the_seat_reading():
     def ot(settings):
         p = ivv_view.payload(td, "operator", "live", {"active": marker, "record": rec}, None, 0.0, [], settings=settings)
         return p["mismatch"]["ot"]
-    assert ot({"read_unix": 200.0, "pointing_bias_deg": 3.0})["rows"][0]["seen"] == 3.0      # [설정 읽기]가 나중
-    assert ot({"read_unix": 50.0, "pointing_bias_deg": 3.0})["rows"][0]["seen"] == 0.0       # 실행기 읽기가 나중
+    assert ot({"read_unix": 200.0, "pointing_bias_deg": 3.0})["rows"][0]["seen"] == 3.0      # [Read settings] comes later
+    assert ot({"read_unix": 50.0, "pointing_bias_deg": 3.0})["rows"][0]["seen"] == 0.0       # the runner read comes later
     assert ot(None)["rows"][0]["seen"] == 0.0
-    assert marker["mismatch"]["ot"]["rows"][0]["seen"] == 0.0                               # 진행 표시는 그대로
+    assert marker["mismatch"]["ot"]["rows"][0]["seen"] == 0.0                               # progress marker unchanged
     unread = {**marker, "mismatch": {"dt": {"label": "확인 안 됨", "rows": []},
                                      "ot": {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}}}
     p = ivv_view.payload(td, "operator", "live", {"active": unread, "record": rec}, None, 0.0, [],
                          settings={"read_unix": 50.0, "pointing_bias_deg": 3.0})
-    assert p["mismatch"]["ot"]["rows"][0]["seen"] == 3.0                                    # 실행기가 아직 읽기 전
+    assert p["mismatch"]["ot"]["rows"][0]["seen"] == 3.0                                    # before the runner has read
 
 
 def test_bundle_ot_box_is_what_the_verdict_used_and_none_reads_settings_without_profile(tmp_path):
@@ -365,13 +365,13 @@ def test_non_finite_reading_reads_as_unconfirmed():
         assert p["mismatch"]["ot"]["rows"][0]["seen"] is None and p["mismatch"]["ot"]["label"] == "확인 안 됨"
 
 
-# ---------------------------------------------------------------- 임무 성능(자세오차 · 파일 수신율)
+# ---------------------------------------------------------------- mission performance (attitude error · file reception)
 sys.path.insert(0, str(REPO / "tests" / "ivv"))
 from cfdp_packets import pdu_packet, tm_row  # noqa: E402
 
 
 def _attitude(peak, over=0.0):
-    """자세 과업의 기록. 값마다 다른 숫자를 써서 운용자 응답에 새지 않는지 찾을 수 있게 한다."""
+    """Records of the attitude task. Each value uses a different number so that leaks into the operator response can be found."""
     return {"w0": 1255.0, "w1": 1578.0, "limit_deg": 5.0, "tail_s": 60.0, "n": 300, "complete": True,
             "max": peak, "max_at": 1300.5, "tail_mean": peak - 0.0625, "over_s": over, "first": 1255.0, "last": 1578.0,
             "series": [[1000.0, 161.8125], [1255.0, peak - 0.125], [1578.0, peak - 0.25]],
@@ -443,9 +443,9 @@ def test_mission_payload_from_bundles_by_view(tmp_path):
     dev = ivv_view.payload(td, "developer", "bundle", data, base, 0.0, [], run="r1")
     assert (dev["mission"], dev["mission_base"], dev["mission_req"], dev["verdicts"]["mission"]) == (None, None, [], [])
 
-    alone = ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1")       # 기준 묶음을 찾지 못했다
+    alone = ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1")       # the baseline bundle was not found
     assert alone["mission_base"] is None and alone["mission_req"][0]["base"] == {"state": "hold", "note": "No baseline test", "values": None}
-    own = ivv_view.payload(base_td, "analyst", "bundle", base, None, 0.0, [], run="r0")    # 기준 시험 자신
+    own = ivv_view.payload(base_td, "analyst", "bundle", base, None, 0.0, [], run="r0")    # the baseline test itself
     assert [r["base"] for r in own["mission_req"]] == [None, None]
     assert [v["label"] for v in own["verdicts"]["mission"]] == ["요구조건 충족", "요구조건 충족"]
 
@@ -459,7 +459,7 @@ def test_live_mission_counts_file_data_received_so_far_and_leaves_attitude_for_a
                                 "file": {"pending": True, "min_pct": 100.0, "size": 1048576}}
 
     link = _Link([{"t": 1180.3, "name": "CF CF_TX_FILE", "mid": 0x18B3, "fc": 2, "via": "operator", "hops": {}}])
-    link.tm_log = [tm_row(1, 1170.0, pdu_packet("data", tsn=7, offset=0)),          # 전송 명령보다 앞선 전송은 세지 않는다
+    link.tm_log = [tm_row(1, 1170.0, pdu_packet("data", tsn=7, offset=0)),          # transfers before the transfer command are not counted
                    tm_row(2, 1181.0, pdu_packet("data", tsn=8, offset=0)),
                    tm_row(3, 1181.1, pdu_packet("data", tsn=8, offset=200))]
     rec = ivv_view.live_record(td, link, lambda log, pk: [], 1000.0, 1578.0, 1030.0, now=1200.0)
@@ -484,7 +484,7 @@ def test_a_bundle_recorded_under_an_older_definition_says_so_and_keeps_its_own_l
     data = _mission_bundle(tmp_path, "r1", td, {"attitude": _attitude(4.1875), "file": _file(100.0)})
     same = ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1")
     assert same["message"] is None and same["mission_req"][0]["need"] == "Within 5.0° in the evaluation window"
-    att = dataclasses.replace(td.mission.attitude, limit_deg=3.0)                      # 기록한 뒤에 허용 기준을 고쳤다
+    att = dataclasses.replace(td.mission.attitude, limit_deg=3.0)                      # the requirement was changed after recording
     edited = dataclasses.replace(td, mission=dataclasses.replace(td.mission, attitude=att))
     now = ivv_view.payload(edited, "analyst", "bundle", data, None, 0.0, [], run="r1")
     assert now["message"] == "The test definition changed after this evidence bundle was recorded."
@@ -505,14 +505,14 @@ def test_a_baseline_bundle_recorded_again_after_the_verdict_is_named(tmp_path):
     assert say() is None, "판정에 쓴 기준 묶음을 적지 않은 옛 묶음은 대조하지 않는다"
     data["manifest"]["baseline_finished_unix"] = base["manifest"]["finished_unix"]
     assert say() is None
-    base["manifest"]["finished_unix"] = 9.0                        # 같은 실행 폴더에서 기준 시험을 다시 실행했다
+    base["manifest"]["finished_unix"] = 9.0                        # the baseline test was run again in the same run folder
     assert say() == ("The evidence bundle of baseline test T-0120 was recorded again after this verdict. "
                      "The baseline test column is not the record used for the verdict.")
     assert ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1")["message"] is None
 
 
 def test_live_record_reads_an_unsent_command_from_the_capture_and_does_not_judge_the_file_task_from_it():
-    # 교신 중의 화면도 실행기와 같은 관측 기록으로 정한다: 진행 표시에 실행기의 응답을 적어 넘기지 않는다
+    # the screen during the pass is also set from the same observation record as the runner: the runner's response is not passed on in the progress marker
     td = testdef.load(REPO / "ivv/tests/T-0120.yaml")
     marker = {"test": "T-0120", "run": "r1", **_PASS}
     sent = _Link([{"t": 1180.3, "name": "CF CF_TX_FILE", "mid": 0x18B3, "fc": 2, "via": "operator", "hops": {}}])
@@ -535,8 +535,8 @@ def test_live_record_reads_an_unsent_command_from_the_capture_and_does_not_judge
 
 
 def test_the_link_monitor_and_the_chain_builder_read_the_same_command_name():
-    # 운용자 줄과 COSMOS 명령을 짝짓는 쪽(nos3_link)과 일정 칸에 맞추는 쪽(ivv.chain)이 명령 이름을 다르게 읽으면
-    # 한쪽에서 짝지어진 줄이 다른 쪽에서는 다른 이름이 된다
+    # If the side that pairs operator lines with COSMOS commands (nos3_link) and the side that fits them to schedule slots (ivv.chain) read command names differently,
+    # a line paired on one side gets a different name on the other
     import nos3_link
     lines = [p.command for name in ("T-0116", "T-0120") for p in testdef.load(REPO / f"ivv/tests/{name}.yaml").schedule]
     lines += ["CF CF_NOOP", "GENERIC_ADCS GENERIC_ADCS_SET_MODE_CC", "TO TO_ENABLE_OUTPUT", "X Y with A 'b with c'"]
@@ -556,7 +556,7 @@ def test_an_unusable_record_shows_its_reason_in_the_cells_and_is_not_a_usable_ba
     assert got["baseline_usable"] == [False]
     assert [(r["cmp"]["state"], r["cmp"]["note"]) for r in got["mission_req"]] == [("hold", why), ("hold", why)]
     assert got["mission_req"][0]["cmp"]["values"]["max"] == 1.1875, "읽은 값은 그대로 보인다"
-    # 비교 시험의 화면에서 기준 시험 칸도 그 이유로 유보한다
+    # on the comparison test screen the baseline test field is withheld for that reason too
     cmp_td = testdef.load(REPO / "ivv/tests/T-0121.yaml")
     cmp = _mission_bundle(tmp_path, "r2", cmp_td, {"attitude": _attitude(1.25), "file": _file(100.0)}, data)
     seen = ivv_view.payload(cmp_td, "analyst", "bundle", cmp, data, 0.0, [], run="r2")

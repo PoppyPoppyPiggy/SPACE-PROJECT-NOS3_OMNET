@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# rehearse-userns.sh가 사용자·네트워크 네임스페이스 안에서 부르는 리허설 본체. 직접 부르지 않는다.
+# Rehearsal body called by rehearse-userns.sh inside user and network namespaces. Do not call directly.
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/env.sh"
 GEN="$LIVE_GEN"
 SIM="$LIVE_ROOT/services/ot_sim.py"
 WORK="$(mktemp -d)"
 
-kill_tree() {  # 프로세스와 그 자식 전부
+kill_tree() {  # the process and all its children
     local p
     for p in $(ps -o pid= --ppid "$1" 2>/dev/null); do
         kill_tree "$p"
@@ -24,7 +24,7 @@ cleanup() {
 trap cleanup EXIT
 ip link set lo up
 
-# 실제 단말마다 네트워크 네임스페이스 하나(잠만 자는 프로세스가 붙들고 있다)
+# One network namespace per real terminal (held by a sleeping process)
 declare -A PID IP
 while read -r n a; do
     unshare --net sleep 100000 &
@@ -33,7 +33,7 @@ while read -r n a; do
 done < <(endpoints)
 sleep 0.5
 
-# net-up.sh는 docker inspect … NAME으로 컨테이너 PID를 묻는다. 가짜 docker가 이름에 맞는 네임스페이스 PID를 답한다
+# net-up.sh asks for the container PID with docker inspect … NAME. A fake docker answers with the namespace PID for the name
 mkdir -p "$WORK/bin"
 {
     echo '#!/usr/bin/env bash'
@@ -46,7 +46,7 @@ mkdir -p "$WORK/bin"
 chmod +x "$WORK/bin/docker"
 SUDO_USER=root PATH="$WORK/bin:$PATH" "$GEN/net-up.sh" | tail -1
 
-# 업무 서비스 대신 쓰는 HTTP 자리표시 서버(443)
+# HTTP placeholder server (443) in place of the business services
 cat > "$WORK/placeholder_http.py" <<'PY'
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
@@ -57,19 +57,19 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("0.0.0.0", 443), H).serve_forever()
 PY
 
-# 시나리오는 리허설 전용 폴더에 둔다(실제 실행 중인 컨테이너가 읽는 live_ot/runtime을 건드리지 않는다)
+# The scenario goes in a rehearsal-only folder (does not touch live_ot/runtime, which running containers read)
 export LIVE_RUNTIME="$WORK/runtime"
-in_ns() {  # 노드 네임스페이스에서 명령을 뒤로 띄운다. 기록: $WORK/노드.log
+in_ns() {  # Starts a command in the background in the node namespace. Log: $WORK/node.log
     local n="$1"; shift
     nsenter -t "${PID[$n]}" -n env NODE="$n" SCENARIO="$LIVE_RUNTIME/scenario.json" "$@" > "$WORK/$n.log" 2>&1 &
 }
 GS_IP="$(sotip jn-gs-rf.eth0)"
-# 리허설은 시작할 때 이미 패스 중이게 한다(시나리오 시각 200 s = 앙각 약 18°, 670 s까지 보인다)
+# The rehearsal starts already in a pass (scenario time 200 s = elevation about 18°, visible until 670 s)
 export LIVE_PASS_OFFSET="${LIVE_PASS_OFFSET:-200}"
 mkdir -p "$LIVE_RUNTIME"
 python3 "$LIVE_REPO/tools/space/space_scenario.py" runtime "$LIVE_ROOT/space.yaml" "$LIVE_RUNTIME/scenario.json" --offset "$LIVE_PASS_OFFSET" >/dev/null
 
-# 역할과 환경 변수는 run.sh up과 같다
+# Roles and environment variables are the same as run.sh up
 for n in "${!PID[@]}"; do
     case "$n" in
     workload-driver) ;;
@@ -80,7 +80,7 @@ while True: c,_=s.accept(); c.close()' ;;
     jn-fep) in_ns "$n" env SAT="${IP[jn-sat]}" python3 "$SIM" fep ;;
     jn-acu) in_ns "$n" env ANTENNA="$GS_IP:5201" python3 "$SIM" acu ;;
     jn-sat) in_ns "$n" env FEP="${IP[jn-fep]}" python3 "$SIM" sat ;;
-    jn-gsw|jn-crypto|jn-nos3) ;;   # NOS3 경계 노드: 리허설에서는 프로세스를 두지 않는다(NOS3 흐름은 건너뛴다)
+    jn-gsw|jn-crypto|jn-nos3) ;;   # NOS3 boundary nodes: no process in the rehearsal (NOS3 flows are skipped)
     gn-ccs) in_ns "$n" env EGSE="${IP[gn-egse]}" TEST_API="${IP[test-api]}" PERIOD=3 python3 "$SIM" ccs ;;
     gn-scada) in_ns "$n" env PLC="${IP[gn-tvac-plc]}" PERIOD=2 python3 "$SIM" scada ;;
     jn-mcs) in_ns "$n" env FEP="${IP[jn-fep]}" OPS_API="${IP[ops-api]}" PERIOD=3 python3 "$SIM" mcs ;;
@@ -89,7 +89,7 @@ while True: c,_=s.accept(); c.close()' ;;
     esac
 done
 
-# 시뮬레이션(Cmdenv)을 뒤로 띄우고 "Running simulation"이 찍힐 때까지 기다린다(최대 60 s)
+# Start the simulation (Cmdenv) in the background and wait until "Running simulation" is printed (at most 60 s)
 rm -f "$LIVE_ROOT/results/LATEST"
 LIVE_RUN_SUFFIX=-rehearsal "$LIVE_ROOT/scripts/run.sh" sim Cmdenv Run > "$WORK/sim-console.log" 2>&1 &
 SIMP=$!
@@ -103,7 +103,7 @@ for i in $(seq 1 60); do
     fi
     sleep 1
 done
-# L1 링 RSTP 수렴: migrateTime 3s + forwardDelay 6s × 2 = 15s. 그 전에는 링 포트가 프레임을 버린다
+# L1 ring RSTP convergence: migrateTime 3s + forwardDelay 6s × 2 = 15s. Before that the ring ports drop frames
 sleep 20
 echo "리허설 실행: $RUN_DIR"
 
@@ -117,6 +117,6 @@ echo "--- OT 장비 로그(마지막 줄) ---"
 for n in gn-ccs gn-scada jn-mcs jn-fds jn-fep jn-sat; do
     echo "$n: $(tail -1 "$WORK/$n.log" | cut -c1-150)"
 done
-mkdir -p "$RUN_DIR/devices" && cp "$WORK"/*.log "$RUN_DIR/devices/" 2>/dev/null || true   # 장비 로그 전체(AOS/LOS 등)
+mkdir -p "$RUN_DIR/devices" && cp "$WORK"/*.log "$RUN_DIR/devices/" 2>/dev/null || true   # all device logs (AOS/LOS, etc.)
 cp "$WORK/sim-console.log" "$RUN_DIR/console.log" 2>/dev/null || true
 exit $rc

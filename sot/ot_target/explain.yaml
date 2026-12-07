@@ -1,10 +1,10 @@
-# 화면 문구 원천. 같은 대상에는 같은 이름을 쓴다(장비 이름은 topology.yaml의 label, 용어는 GLOSSARY.md와 논문).
-#   - OMNeT++(Qtenv): 노드 말풍선(tt), 구역 판 라벨, 범례 (tools/gen/sot_to_omnet.py)
-#   - 웹 콘솔: 노드 상세 카드, 용어 풀이, 정책 표, 셸 자리 카드 (console/server.py → /api/model의 explain)
-# 문장 규칙: 표준 용어로 사실 하나를 적는다. 비유와 지어낸 풀어쓰기는 쓰지 않는다. 풀이가 필요한 용어는 glossary에 둔다.
-# 쉼표·세미콜론은 써도 된다(Qtenv용은 생성기가 바꿔 넣는다). 흐름 매핑({…}) 안에서 쉼표·콜론을 쓴 글은 큰따옴표로 감싼다.
+# Source of screen wording. The same object gets the same name (device names = label in topology.yaml, terms = GLOSSARY.md and the paper).
+#   - OMNeT++ (Qtenv): node tooltips (tt), zone plate labels, legend (tools/gen/sot_to_omnet.py)
+#   - Web console: node detail cards, glossary, policy table, shell seat cards (console/server.py → explain in /api/model)
+# Sentence rule: one fact in standard terms. No metaphors or coined paraphrases. Terms that need an explanation go in glossary.
+# Commas and semicolons are allowed (the generator replaces them for Qtenv). Text with commas or colons inside a flow mapping ({…}) is double-quoted.
 
-# Purdue 수준: 제어 시스템 망을 외부(L5)에서 장비(L0)까지 나눈 참조 모델. 숫자가 작을수록 실제 장비에 가깝다
+# Purdue levels: reference model that divides a control system network from the outside (L5) to the devices (L0). Smaller numbers are closer to the real devices
 levels:
   "5": {name: Carrier WAN, hint: Wide area network between organisations, about: The carrier wide area network that links the networks of the three organisations. It is outside the management scope of the testbed}
   "4": {name: Enterprise business network, hint: Business PCs and business servers, about: The zone with business PCs and business servers. It is the closest to the external network}
@@ -14,7 +14,7 @@ levels:
   "1": {name: Basic control network, hint: Controllers that control the equipment directly, about: "The zone with the controllers that control the equipment directly. It is a ring (RSTP), so communication continues when one link breaks"}
   "0": {name: Space segment, hint: Connected only by the RF link, about: The satellite. It is connected to the ground only by the S-band RF link}
 
-# 역할별 기본 풀이: systems에 따로 쓰지 않은 노드가 쓴다
+# Default text per role: used by nodes not listed in systems
 roles:
   router: {what: Router, does: Forwards packets to the next hop by destination IP, normal: Forwards packets without loss, watch: A thick link on this device means that traffic is concentrated there}
   switch: {what: Switch, does: Connects the devices in the same zone, normal: Devices in the same zone communicate directly, watch: "If no device in the zone can communicate, check this switch"}
@@ -22,7 +22,7 @@ roles:
   host: {what: Host, does: A computer that an operator uses or that controls equipment, normal: A green dot means that it is running and connected to the network, watch: "A red dot means stopped, an orange dot means no network connection"}
   server: {what: Server, does: Receives and processes requests from other devices, normal: A green dot means that it is running and connected to the network, watch: "A red dot means stopped, an orange dot means no network connection"}
 
-# 노드별 풀이. what = 무엇인가, does = 기능, normal = 정상 상태, watch = 이상 징후
+# Text per node. what = what it is, does = function, normal = normal state, watch = signs of anomaly
 systems:
   wan-core1: {what: Core router 1 of the carrier WAN, does: Forwards traffic between the three organisations. It is redundant with core 2, normal: Business packets between organisations pass, watch: "If both cores are cut, all communication between organisations stops"}
   wan-core2: {what: Core router 2 of the carrier WAN, does: Forwards traffic between the three organisations. It is redundant with core 1, normal: Business packets between organisations pass, watch: "If both cores are cut, all communication between organisations stops"}
@@ -65,10 +65,10 @@ systems:
   jn-sat: {what: On-board computer protocol emulator, does: Replies to ground commands and sends a beacon every second, normal: Exchanges commands and replies with the ground station front-end processor (FEP) during a pass, watch: "If there is no reply during a pass, check the antenna pointing"}
   jn-nos3: {what: Radio emulator of the NOS3 satellite, does: Connects the NASA NOS3 satellite (cFS flight software) to the space link, normal: Sends telemetry continuously, watch: The satellite keeps sending even when the ground does not receive (normal outside a pass)}
 
-# 웹 콘솔 용어 풀이. 화면에 나오는 순서와 비슷하게 둔다
-# term은 화면(explain.js term())이 영문 낱말로도 찾는다: Follow, Mask angle, Pass, Ground track, Contact range
+# Web console glossary. Kept roughly in the order shown on screen
+# term is also looked up by English words on screen (explain.js term()): Follow, Mask angle, Pass, Ground track, Contact range
 glossary:
-  - {term: Digital twin, plain: "A software reproduction of a real facility. Here OMNeT++ simulates the network, and the servers and DBs run as real programs"}
+  - {term: Network model, plain: "The ground and link segments simulated by OMNeT++/INET. The servers and DBs connected to it run as real programs"}
   - {term: M&S simulation / OMNeT++, plain: "Modelling and simulation (M&S). OMNeT++ is the simulator that computes the devices, links and delays of the network. Open its window with [Start M&S simulation] and run it with ▶▶"}
   - {term: Real container, plain: A server program that actually runs (Docker container). It is shown with a green dot}
   - {term: INET simulation, plain: "A device that OMNeT++ simulates with a model, without a program (switches, routers, etc.)"}
@@ -96,9 +96,9 @@ glossary:
   - {term: NOS3, plain: The small satellite simulator released by NASA. It runs the flight software (cFS) together with device models}
   - {term: cFS, plain: The satellite flight software framework of NASA. It processes commands on the satellite and produces telemetry}
   - {term: COSMOS, plain: Ground control software that sends commands to the satellite and displays telemetry}
-  - {term: "42", plain: The dynamics simulator in NOS3 that computes the orbit and attitude of the satellite. It runs with the same orbit and time as the network twin (Follow)}
+  - {term: "42", plain: The dynamics simulator in NOS3 that computes the orbit and attitude of the satellite. It runs with the same orbit and time as the network model (Follow)}
   - {term: Clock offset, plain: The difference between the NOS3 satellite time and the real time. Within 0.1 s is normal}
-  - {term: Network connection, plain: "The state in which a container is connected to the network twin (OMNeT++). When it is cut, the packets of that container cannot cross the network"}
+  - {term: Network connection, plain: "The state in which a container is connected to the network model (OMNeT++). When it is cut, the packets of that container cannot cross the network"}
   - {term: Follow, plain: "An automatic procedure: when a new run (▶▶) starts, NOS3 is restarted at that orbit time, and telemetry output is turned on when the elevation exceeds 8° during a pass"}
   - {term: In-band / out-of-band, plain: "The two paths a command can take. In-band = the path from mission control through the control-room network to COSMOS (it passes firewalls and observation points). Out-of-band = a management path that does not cross the network, such as docker exec (it passes no firewall or observation point)"}
   - {term: IT / OT, plain: "IT = office and business systems and networks. OT = operational technology systems that control equipment (PLCs, ground station equipment, etc.)"}
@@ -112,10 +112,10 @@ glossary:
   - {term: Operational configuration, plain: The record of the software versions and settings approved for satellite operations}
   - {term: PK / FK / XR, plain: "Notation of the ERD in the Data tab. PK = primary key, FK = foreign key that references another table in the same DB, XR = a column matched by the same value in the DB of another organisation"}
 
-# NOS3 연계 단계. 키 = 흐름@관측점(console.yaml nos3: up·down과 같다)
-#   title = 구간(송신 측 → 수신 측), spec = 프로토콜·내용, from/to = 그래프 노드
-#   view = 이 관측점을 현실에서 누가 관측할 수 있나: ground(지상 관측점) · sim(시뮬레이터만, 위성 탑재)
-#   expected_drop = 감소가 정상인 이유(있을 때만)
+# NOS3 link steps. key = flow@observation point (same as nos3: up and down in console.yaml)
+#   title = segment (sending side → receiving side), spec = protocol and content, from/to = graph nodes
+#   view = who can observe this observation point in reality: ground (ground observation point) · sim (simulator only, on board the satellite)
+#   expected_drop = why a drop is normal (only when there is one)
 nos3_steps:
   "O7@jn_sup": {title: Mission control (MCS) → COSMOS, spec: "TCP 7701 · operator command (one line of text)", from: jn-mcs, to: jn-gsw, view: ground}
   "C1@jn_ctl": {title: COSMOS → CryptoLib, spec: "UDP 6010 · TC packets (plaintext)", from: jn-gsw, to: jn-crypto, view: ground}
@@ -125,9 +125,9 @@ nos3_steps:
   "S4@space": {title: Ground station RF → CryptoLib, spec: "UDP 8011 · TM transfer frames", from: jn-gs-rf, to: jn-crypto, view: ground, expected_drop: Received only during a pass}
   "C2@jn_ctl": {title: CryptoLib → COSMOS, spec: "UDP 6011 · TM packets (decrypted)", from: jn-crypto, to: jn-gsw, view: ground}
 
-# 콘솔 전용 사전은 explain.yaml 밖에 둔다: views·nos3_commands·db_values → console/static/plain_text.js, nos3_apps → nos3_apps.js. Qtenv는 읽지 않는다.
+# Console-only dictionaries are kept outside explain.yaml: views, nos3_commands, db_values → console/static/plain_text.js, nos3_apps → nos3_apps.js. Qtenv does not read them.
 
-# Qtenv 범례(왼쪽 위 상자). [글자색, 문장]
+# Qtenv legend (box at the top left). [text colour, sentence]
 qtenv_legend:
   - ["#24292F", "Hover over a device to see its role and normal state. The plate colour is the Purdue level (L5 carrier WAN → L0 space segment)"]
   - ["#1F6FEB", "Line colour: blue = business requests (HTTP 443) · green = DB (PostgreSQL 5432) · purple = OT and satellite commands (CCSDS · Modbus · antenna pointing)"]
@@ -135,17 +135,17 @@ qtenv_legend:
   - ["#1A7F37", "Green text and dot = real container (Docker). Grey text = device simulated by OMNeT++"]
   - ["#E16F24", "Orange dotted line = ground station–satellite S-band link. Text next to the satellite = azimuth · elevation · whether contact is possible"]
 
-# 정책 흐름의 설계 근거(공급망 보안). 판단 문서: docs/design/reviews/2026-11-18-architecture-assessment.md §4
-# principles: 막아야 할 경로를 차단하는 근거가 되는 원칙. flows: 흐름마다 공급망 단계(stage)와 이유(why),
-#   막아야 할 경로(차단)면 원칙 번호(p)와 차단에 실패했을 때의 영향(impact, 한 문장. 영향만 쓰고 공격 절차는 쓰지 않는다)
+# Design basis of the policy flows (supply chain security). Assessment document: docs/design/reviews/2026-11-18-architecture-assessment.md §4
+# principles: principles that justify blocking the paths to block. flows: per flow, supply chain stage (stage) and reason (why),
+#   and for paths to block (blocked), the principle number (p) and the impact if blocking fails (impact, one sentence. Only the impact, no attack procedure)
 principles:
   "1": {name: No approval bypass, plain: Drops connections that skip the order development → manufacturing and test → development approval → operations}
   "2": {name: No DMZ bypass, plain: "Transfers between organisations go through the DMZ. The outside or the DMZ cannot start connections inward (internal servers fetch from the DMZ), and the inside does not connect directly to other organisations either"}
   "3": {name: No IT → OT intrusion, plain: The business and operations management networks (L4–L3) cannot start connections to the supervisory and control equipment (L2–L1). Connections that controllers start outward are also dropped}
   "4": {name: Satellite commands pass through the security device, plain: "Mission control (MCS) does not send directly to the satellite, and COSMOS does not bypass CryptoLib"}
   "5": {name: Assumed compromised internal host, plain: "Assumes that business network PCs of the development organisation (work request terminal, attacker host) are compromised, and drops direct connections from these PCs to the DMZs of other organisations"}
-# 정책표 묶음: 위성이 개발 → 시험 입고 → 지상 시험 → 배포 → 운용 → 우주 링크로 가는 단계.
-# 단계마다 정상 운용 연결(허용)과 막아야 할 경로(차단)를 함께 둔다. P1–P4는 운용 단계(설계 05)다.
+# Policy table groups: the stages the satellite goes through, development → test intake → ground test → release → operations → space link.
+# Each stage holds both normal operations connections (allow) and paths to block (blocked). P1–P4 are operations stages (design 05).
 stages:
   - {key: dev, name: "Development", plain: "The development organisation develops the flight and ground software and approves releases"}
   - {key: intake, name: "Test intake (development → manufacturing)", plain: "The release before approval is passed to the test DMZ, and the internal test business server fetches it from the DMZ. The test result is reported to the development organisation through the DMZ"}
@@ -182,11 +182,11 @@ flows:
   C2: {stage: operations, why: CryptoLib passes the decrypted telemetry to COSMOS}
   S3: {stage: space_link, why: Command frames secured by CryptoLib reach the NOS3 satellite radio through the ground station RF}
   S4: {stage: space_link, why: Telemetry frames sent by the NOS3 satellite radio reach CryptoLib through the ground station RF}
-  # why = 이 연결이 무엇인가(출발 노드가 도착 노드에 하는 일). 장비 이름은 topology.yaml의 label을 쓴다.
-  # impact = 차단에 실패했을 때의 영향 한 문장(정책 표 카드의 머리, 셸 공격자 자리의 경로 줄).
-  #   누가 무엇을 할 수 있게 되는지 쓴다. 비유(길·통로)는 쓰지 않는다. 지역 이름 대신 기관(개발기관·제조·시험기관·운용기관)을 쓴다.
-  # 막아야 할 경로의 touches = 차단에 실패했을 때 시나리오 탭에서 확인하는 곳:
-  #   dt = 불일치 판정의 배포본 불일치(A), impact = 영향 판정(계획에 없는 명령), none = 대조 대상 없음(차단 기록으로만 확인)
+  # why = what this connection is (what the source node does to the destination node). Device names use the label in topology.yaml.
+  # impact = one sentence on the impact if blocking fails (head of the policy table card, path line of the shell attacker seat).
+  #   Says who becomes able to do what. No metaphors (road, passage). Organisations (development, manufacturing and test, operations organisation) instead of region names.
+  # touches of a path to block = where the Scenarios tab checks it if blocking fails:
+  #   dt = release mismatch (A) in the mismatch verdict, impact = impact verdict (unplanned commands), none = nothing to compare (checked only in the drop log)
   N1: {stage: intake, p: "2", touches: dt, why: The development business server sends requests directly to the test business server (DMZ bypass),
        impact: "If the development organisation is compromised, an attacker can bypass the DMZ and access the test business server directly"}
   N2: {stage: intake, p: "2", touches: none, why: The test business server connects directly to the development file store (DMZ bypass),
@@ -226,14 +226,14 @@ flows:
   N19: {stage: ground_test, p: "3", touches: none, why: A compromised business network PC connects to the thermal vacuum chamber PLC (altering test conditions),
         impact: "The settings of the thermal vacuum chamber PLC could be changed from a business network PC, so the test conditions and results cannot be trusted"}
 
-# SPARTA(The Aerospace Corporation, 우주 시스템 공격 전술·기법 체계)와의 대응. 차단 흐름이 어떤 공격 기법에 대응하는지 적는다.
-# 기법 번호·이름은 MITRE D3FEND의 SPARTA 재게시본으로 확인했다(2026-11-18). sparta.aerospace.org는 TLS 인증서 오류로 직접 확인하지 못했다.
-# tactics: 기법 번호 앞부분 → 전술. techniques: 번호 → 원래 이름(en)·설명(ko 열쇠, 영문판은 영문 설명). flows: 차단 흐름 → 대응 기법들.
-# attacks: 공격자 호스트(atk-it)의 공격 단계. flow가 있으면 그 차단 흐름의 결과가 이 단계의 차단 여부다.
+# Mapping to SPARTA (The Aerospace Corporation, framework of tactics and techniques for attacks on space systems). States which attack technique each blocked flow corresponds to.
+# Technique numbers and names were checked in the SPARTA republication in MITRE D3FEND (2026-11-18). sparta.aerospace.org could not be checked directly because of a TLS certificate error.
+# tactics: technique number prefix → tactic. techniques: number → original name (en) and description (ko key; the English edition has English descriptions). flows: blocked flow → corresponding techniques.
+# attacks: attack stages of the attacker host (atk-it). If flow is set, the result of that blocked flow is whether this stage is blocked.
 sparta:
   source: SPARTA (The Aerospace Corporation) techniques
   url: https://sparta.aerospace.org/technique/{id}/
-  attacker: atk-it   # 아래 attacks를 수행하는 공격자 호스트
+  attacker: atk-it   # attacker host that carries out the attacks below
   tactics: {REC: Reconnaissance, IA: Initial access, EX: Execution, PER: Persistence, LM: Lateral movement, EXF: Exfiltration, DE: Defense evasion, IMP: Impact}
   techniques:
     REC-0003: {en: Gather Spacecraft Communications Information, ko: Gathering satellite communications information (identifying the ground station and command paths)}
@@ -276,7 +276,7 @@ sparta:
     - {technique: IA-0007.02, flow: N17, title: Connecting to the COSMOS command relay}
     - {technique: EX-0001.01, flow: N18, title: Injecting telecommands into the ground station front-end processor (FEP)}
 
-# DB 사이 참조(외래키가 아니라 번호·해시값으로 대응한다). ERD에서 점선으로 그린다. flow = 이 값을 전달하는 정책 흐름
+# References between DBs (matched by number or hash, not by foreign key). Drawn as dashed lines in the ERD. flow = policy flow that carries this value
 db_links:
   - {from: "dev-db.workflows.test_request_id", to: "test-db.test_requests.test_request_id", what: Test request number, flow: F1}
   - {from: "dev-db.artifacts.object_digest", to: "test-db.test_jobs.input_digest", what: File hash (same file or not), flow: F2a}
@@ -286,15 +286,15 @@ db_links:
   - {from: "dev-db.releases.manifest_digest", to: "ops-db.handoffs.manifest_digest", what: Release manifest hash, flow: F6b}
   - {from: "ops-db.handoffs.receipt_id", to: "dev-db.handoff_receipts.remote_ref", what: Acceptance confirmation number, flow: F7}
 
-# 인수 점검: 인계 지점에서 대조하는 두 해시값(db_links에 있는 쌍)과 그 값을 전달하는 정책 흐름.
-# 시나리오 탭의 배포본 불일치(DT&E) 표가 이 목록으로 DB를 읽는다(console/acceptance.py, ivv/ledger.py)
+# Acceptance check: the two hashes compared at the handover point (pairs in db_links) and the policy flows that carry them.
+# The release mismatch (DT&E) table on the Scenarios tab reads the DBs from this list (console/acceptance.py, ivv/ledger.py)
 acceptance:
   - {point: Intake, stage: intake, flow: F2a, left: "dev-db.artifacts.object_digest", right: "test-db.test_jobs.input_digest",
      plain: "Compares the hash of the test input received by the manufacturing and test organisation with the hash of the file registered by the development organisation"}
   - {point: Release acceptance, stage: release, flow: F6b, left: "dev-db.releases.manifest_digest", right: "ops-db.handoffs.manifest_digest",
      plain: "Compares the hash of the release manifest received by the operations organisation with the value sent by the development organisation"}
 
-# 업무 단계 → 그 단계가 쓰는 정책 흐름. [데이터] 탭의 업무 추적이 그래프에 경로를 그린다. 키는 DB에 기록된 단계 이름이다(그대로 둔다)
+# Work step → policy flows used by that step. The work trace on the [Data] tab draws the path on the graph. Keys are the step names recorded in the DB (keep them as they are)
 workflow_steps:
   패키지 등록: [F0a, F0b, F0c]
   시험 요청 송신: [F1]
@@ -314,9 +314,9 @@ workflow_steps:
   인수 확인 수신: [F7]
   운용 형상 등록: [F6e, O4]
 
-# 셸 자리: 셸 탭에서 이 노드를 고르면 셸 위에 나오는 카드. 이 역할이 이 시험에서 하는 일과 사용할 수 있는 근거.
-# 기관·구역 이름은 쓰지 않는다(화면이 SoT 라벨로 붙인다). 콘솔만 읽는다(생성기는 읽지 않는다).
-# paths의 name은 대상 노드의 label이다(그래프와 같은 이름). meaning의 열쇠(차단·차단 실패)는 화면이 비교하는 값이라 그대로 둔다.
+# Shell seat: card shown above the shell when this node is picked on the Shell tab. What this role does in this test and the evidence it can use.
+# No organisation or zone names (the screen adds them from SoT labels). Read only by the console (not by the generator).
+# name in paths is the label of the target node (same name as in the graph). The keys of meaning (차단, 차단 실패) are values the screen compares, so they stay as they are.
 seats:
   jn-mcs:
     role: Operator

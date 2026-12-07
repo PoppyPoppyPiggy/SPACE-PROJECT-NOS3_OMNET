@@ -1,9 +1,9 @@
-"""업무 DB 예시 데이터(live_ot/services/db/*.sql). 데이터 탭이 테이블·열 설명(COMMENT)과 행을 그대로 보인다.
+"""Work DB sample data (live_ot/services/db/*.sql). The data tab shows table and column descriptions (COMMENT) and rows as they are.
 
-PostgreSQL은 띄우지 않는다. 표준 SQL 부분(create table · insert · delete)만 SQLite로 실행해 행을 확인하고,
-PostgreSQL 전용 문장(set · create function · comment on)은 실행하지 않고 글자만 읽는다.
-잡는 것: 값 개수 불일치, 외래키 위반, 다시 넣은 뒤 남는 이전 행, 설명이 없는 열, 이전 낱말.
-못 잡는 것: PostgreSQL에서만 나는 문법·형식 오류.
+PostgreSQL is not started. Only the standard SQL parts (create table · insert · delete) are run in SQLite to check rows;
+PostgreSQL-only statements (set · create function · comment on) are not run, only their text is read.
+Catches: value count mismatch, foreign key violations, old rows left after reloading, columns without a description, old words.
+Does not catch: syntax or type errors that occur only in PostgreSQL.
 """
 import hashlib
 import re
@@ -26,7 +26,7 @@ def code(sql: str) -> str:
 
 
 def statements(sql: str) -> list[str]:
-    """세미콜론으로 가른다. 작은따옴표 글 안의 세미콜론은 가르지 않는다."""
+    """Splits on semicolons. Semicolons inside single-quoted text do not split."""
     out, buf, quoted = [], "", False
     for ch in code(sql):
         quoted ^= ch == "'"
@@ -39,7 +39,7 @@ def statements(sql: str) -> list[str]:
 
 
 def new_db() -> sqlite3.Connection:
-    db = sqlite3.connect(":memory:", isolation_level=None)   # begin·commit은 SQL 파일의 것을 그대로 실행한다
+    db = sqlite3.connect(":memory:", isolation_level=None)   # begin and commit are run as written in the SQL file
     db.execute("pragma foreign_keys = on")
     db.create_function("dt_digest", 1, lambda t: hashlib.sha256(t.encode("utf-8")).hexdigest())
     return db
@@ -64,15 +64,15 @@ def test_seeding_twice_gives_the_same_rows(node):
     db = new_db()
     seed(db, node)
     once = dump(db)
-    assert all(once.values())   # 모든 테이블에 예시 행이 있다
+    assert all(once.values())   # every table has sample rows
     seed(db, node)
     assert dump(db) == once
 
 
 @pytest.mark.parametrize("node", NODES)
 def test_reseeding_replaces_rows_of_an_earlier_wording(node):
-    """문구가 다른 이전 판을 넣은 DB에 다시 넣어도 새 DB에 넣은 것과 같다. 단계 이름이 기본키라, 지우지 않으면
-    이전 단계 이름의 행이 새 행 옆에 남는다. 예시 업무가 아닌 행은 그대로 둔다."""
+    """Reloading into a DB that holds an older version with different wording gives the same result as loading into a new DB. The step name is the primary key, so without deleting,
+    rows with old step names stay next to the new rows. Rows that are not sample work are left alone."""
     fresh = new_db()
     seed(fresh, node)
     db = new_db()
@@ -92,7 +92,7 @@ def test_reseeding_replaces_rows_of_an_earlier_wording(node):
 
 
 def test_step_names_are_the_keys_of_the_flow_mapping():
-    """데이터 탭은 단계 이름으로 그 단계가 쓰는 정책 흐름을 찾는다(explain.yaml workflow_steps)."""
+    """The data tab finds the policy flows a step uses by its step name (explain.yaml workflow_steps)."""
     ex = yaml.safe_load((SOT / "explain.yaml").read_text(encoding="utf-8"))
     steps = set()
     for node in NODES:
@@ -103,7 +103,7 @@ def test_step_names_are_the_keys_of_the_flow_mapping():
 
 
 def test_site_values_are_the_site_names_of_the_sot():
-    """site 값은 그 DB가 속한 사이트의 SoT 이름이다. 데이터 탭이 이 이름으로 사이트 색을 찾는다."""
+    """The site value is the SoT name of the site the DB belongs to. The data tab finds the site colour by this name."""
     topo = yaml.safe_load((SOT / "topology.yaml").read_text(encoding="utf-8"))
     site = {z["id"]: z["site"] for z in topo["zones"]}
     name = {s["id"]: s["name"] for s in topo["sites"]}
@@ -116,7 +116,7 @@ def test_site_values_are_the_site_names_of_the_sot():
 
 @pytest.mark.parametrize("node", NODES)
 def test_every_table_and_column_has_a_comment(node):
-    """설명이 없으면 데이터 탭이 테이블·열의 영문 이름을 그대로 보인다."""
+    """Without a description, the data tab shows the English table and column names as they are."""
     db = new_db()
     seed(db, node)
     cols = {(t, r[1]) for t in tables(db) for r in db.execute(f"pragma table_info({t})")}
@@ -130,7 +130,7 @@ OLD_WORDS = ("지문", "까닭", "창구", "장부", "열쇠", "사이트", "보
 
 @pytest.mark.parametrize("node", NODES)
 def test_visible_text_uses_the_standard_terms(node):
-    """설명과 예시 값에 이전 낱말(지문·까닭·창구 등)이 돌아오지 않게 한다. 글자를 그대로 찾을 뿐이다."""
+    """Old words (지문·까닭·창구 and others) must not come back in descriptions and sample values. This is a plain text search."""
     shown = re.findall(r"'([^']*)'", code(SQL[node]))
     assert [(w, s) for s in shown for w in OLD_WORDS if w in s] == []
-    assert [s for s in shown if re.search(r"(^| )때$", s)] == []   # 시각을 '때'로 쓰지 않는다
+    assert [s for s in shown if re.search(r"(^| )때$", s)] == []   # time is not written as '때'

@@ -1,28 +1,28 @@
-// [위성] 탭의 상태값 추이: 패스(텔레메트리가 이어서 들어온 구간) 하나를 골라 작은 선 그래프를 위아래로 둔다.
-// 그래프마다 세로축은 하나다(단위가 같은 값끼리만 겹친다). 명령 수는 펼쳐 두고 전원·온도는 접어 두되,
-// 접힌 줄에도 색 표시와 마지막 값을 써서 범례 겸 요약이 된다. 마우스를 올리면 그 시각의 값을 보인다.
-// 자료는 /api/nos3/trends(console/satstatus.py Trends). 시각은 시뮬레이션 시각(pcap)이다.
+// status value trends of the [Satellite] tab: choose one pass (span of continuous telemetry) and stack small line charts vertically.
+// one vertical axis per chart (only values with the same unit share one). Command counts are unfolded and power and temperature folded,
+// but folded rows still show the colour marker and last value, so they serve as legend and summary. Hovering shows the values at that time.
+// data come from /api/nos3/trends (console/satstatus.py Trends). Times are simulation times (pcap).
 import { el, svg, svgText, pad2 } from "./dom.js";
 
-const H = 132;                                 // 그래프 높이(px)
-const PAD = { l: 46, t: 10, b: 22 };           // 오른쪽 여백은 줄 끝 이름 길이로 정한다(chartSvg)
-const MIN_SPAN = { V: 1, "°C": 4, 건: 4, msg: 4 };      // 값이 거의 평평해도 작은 흔들림을 크게 그리지 않는 최소 세로 폭
-const BREAK_S = 30;                            // 점 사이가 이보다 멀면 선을 끊는다(못 받은 구간)
-const LABEL_GAP_PX = 13;                       // 줄 끝 이름이 이보다 가까우면 위아래로 벌린다
+const H = 132;                                 // chart height (px)
+const PAD = { l: 46, t: 10, b: 22 };           // the right margin is set by the length of the line end names (chartSvg)
+const MIN_SPAN = { V: 1, "°C": 4, 건: 4, msg: 4 };      // minimum vertical range so small jitter is not drawn large when the values are almost flat
+const BREAK_S = 30;                            // break the line where points are farther apart than this (span not received)
+const LABEL_GAP_PX = 13;                       // line end names closer than this are spread up and down
 const X_STEPS = [30, 60, 120, 300, 600, 1200, 1800, 3600];
-const SERIES = ["var(--s1)", "var(--s2)"];     // 줄 색(dataviz 범주 1·2번, 두 화면 모두 검증)
-const CHART_INSET_PX = 22;                     // 접는 칸(details)의 안쪽 여백(app.css .tr-chart)
+const SERIES = ["var(--s1)", "var(--s2)"];     // line colours (dataviz categories 1 and 2, checked on both screens)
+const CHART_INSET_PX = 22;                     // inner padding of the folding cell (details) (app.css .tr-chart)
 
-const OPEN = { cmd: true };   // 처음에 펼칠 그래프. 여닫으면 기억한다
-let SEG = null;               // 고른 패스 번호(null이면 늘 마지막 패스)
-let SIG = "";                 // 마지막으로 그린 자료의 서명. 같으면 다시 그리지 않는다(마우스를 올린 상태가 유지된다)
+const OPEN = { cmd: true };   // charts unfolded at first. Opening and closing is remembered
+let SEG = null;               // chosen pass number (null means always the last pass)
+let SIG = "";                 // signature of the last drawn data. Not redrawn if the same (the hover state is kept)
 
-export function simClock(t) {   // 시뮬레이션 초 → "1:02:05"(머리 줄 시뮬레이션 시계와 같은 꼴)
+export function simClock(t) {   // simulation seconds → "1:02:05" (same form as the simulation clock in the header row)
   const s = Math.max(0, Math.round(t));
   return `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
 }
 
-// 명령 수의 단위: 서버(console/satstatus.py CHARTS)가 보내는 "건"을 비교에 그대로 쓰고, 영문 서버의 "msg"도 받는다. 화면에는 "msg"
+// unit of command counts: the "건" sent by the server (console/satstatus.py CHARTS) is used as is for comparison, and "msg" from an English server is accepted too. The screen shows "msg"
 const isCount = (unit) => unit === "건" || unit === "msg";
 const unitText = (unit) => (isCount(unit) ? "msg" : unit);
 const fmtValue = (v, unit) => (isCount(unit) ? `${v} msg` : `${v.toFixed(unit === "V" ? 2 : 1)} ${unit}`);
@@ -32,7 +32,7 @@ function niceStep(span, n) {
   return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
 }
 
-// 고른 패스 안의 점. 명령 수(계단)는 바뀐 때만 점이 있으므로 패스 앞의 마지막 값(없으면 0)에서 시작해 패스 끝까지 잇는다
+// points within the chosen pass. Command counts (steps) have points only when they change, so the line starts at the last value before the pass (0 if none) and runs to the end of the pass
 function linesIn(c, seg) {
   return c.lines.map((l, i) => {
     let pts = l.points.filter(([t]) => t >= seg.t0 && t <= seg.t1);
@@ -45,7 +45,7 @@ function linesIn(c, seg) {
   });
 }
 
-function valueAt(pts, t, step) {   // 계단이면 t 앞의 마지막 값, 아니면 가장 가까운 점(BREAK_S 안)
+function valueAt(pts, t, step) {   // for steps the last value before t, otherwise the nearest point (within BREAK_S)
   if (!pts.length) return null;
   if (step) {
     const p = pts.filter(([x]) => x <= t).pop();
@@ -56,7 +56,7 @@ function valueAt(pts, t, step) {   // 계단이면 t 앞의 마지막 값, 아�
   return best && Math.abs(best[0] - t) <= BREAK_S ? best[1] : null;
 }
 
-function pathOf(pts, X, Y, step) {   // 계단(누적 수)은 바뀐 때만 점이 있으니 끊지 않는다
+function pathOf(pts, X, Y, step) {   // steps (cumulative counts) have points only when they change, so they are not broken
   let d = "";
   pts.forEach(([t, v], i) => {
     const x = X(t).toFixed(1), y = Y(v).toFixed(1);
@@ -66,7 +66,7 @@ function pathOf(pts, X, Y, step) {   // 계단(누적 수)은 바뀐 때만 점�
   return d;
 }
 
-function spreadLabels(items) {   // 줄 끝 이름이 겹치지 않게 세로로 벌린다
+function spreadLabels(items) {   // spread line end names vertically so they do not overlap
   items.sort((a, b) => a.y - b.y);
   for (let i = 1; i < items.length; i++) {
     if (items[i].y - items[i - 1].y < LABEL_GAP_PX) {
@@ -78,7 +78,7 @@ function spreadLabels(items) {   // 줄 끝 이름이 겹치지 않게 세로로
   return items;
 }
 
-// 줄 끝 이름의 대강 폭(11px 글꼴: 한글 11px, 그 밖 6.5px)
+// rough width of the line end names (11px font: Hangul 11px, others 6.5px)
 const nameWidth = (text) => [...text].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 11 : 6.5), 0);
 
 function chartSvg(c, seg, lines, W) {
@@ -99,7 +99,7 @@ function chartSvg(c, seg, lines, W) {
   const Y = (v) => PAD.t + ih - ((v - lo) / (hi - lo || 1)) * ih;
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "tr-svg", role: "img",
     "aria-label": `${c.title}: ${lines.map((l) => `${l.label} ${l.pts.length ? fmtValue(l.pts[l.pts.length - 1][1], c.unit) : "no value"}`).join(", ")}` });
-  for (let v = lo; v <= hi + ys / 2; v += ys) {   // 가로 눈금선과 값(옅게)
+  for (let v = lo; v <= hi + ys / 2; v += ys) {   // horizontal grid lines and values (faint)
     const y = Y(v).toFixed(1);
     s.append(svg("line", { x1: PAD.l, x2: PAD.l + iw, y1: y, y2: y, class: v === lo ? "tr-base" : "tr-grid" }),
       svgText({ x: PAD.l - 6, y: Number(y) + 3.5, class: "tr-tick", "text-anchor": "end" },
@@ -124,7 +124,7 @@ function chartSvg(c, seg, lines, W) {
   return { node: s, X, Y, t0, t1, iw };
 }
 
-// 마우스를 올린 시각의 값: 세로선, 줄마다 점, 글 상자
+// values at the hovered time: vertical line, a dot per line, text box
 function attachHover(wrap, c, lines, g) {
   const cross = svg("line", { y1: PAD.t, y2: H - PAD.b, class: "tr-cross hidden" });
   const dots = lines.map((l) => svg("circle", { r: 4, class: "tr-dot hidden", style: `fill:${l.color}` }));
@@ -186,10 +186,10 @@ function segLabel(s, i) {
   return `Pass ${i + 1} (${hm(s.t0)}–${hm(s.t1)})`;
 }
 
-// trends: /api/nos3/trends. 자료와 폭이 그대로면 다시 그리지 않는다
+// trends: /api/nos3/trends. Not redrawn if the data and width are unchanged
 export function renderTrends(box, trends) {
   const width = box.clientWidth;
-  if (!width) return;   // 탭이 보이지 않는다
+  if (!width) return;   // the tab is not visible
   const segs = (trends && trends.segments) || [];
   const sig = JSON.stringify([width, SEG, segs, (trends && trends.charts || []).map((c) => c.lines.map((l) => l.points.length + ":" + (l.points.at(-1) || []).join(",")))]);
   if (sig === SIG) return;

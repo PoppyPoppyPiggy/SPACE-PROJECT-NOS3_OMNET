@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""우주 구간 시나리오(live_ot/space.yaml)를 INET 설정과 컨테이너용 JSON으로 옮긴다.
+"""Converts the space link scenario (live_ot/space.yaml) into INET settings and JSON for the containers.
 
-    space_scenario.py ini SPACE_YAML OUT_INI                    INET 파라미터(궤도·지상국 위치·무선 매체)
+    space_scenario.py ini SPACE_YAML OUT_INI                    INET parameters (orbit, ground station position, radio medium)
     space_scenario.py runtime SPACE_YAML OUT_JSON [--offset S] [--keep]
-                                                          epoch(지금 − offset)를 넣은 시나리오 JSON. epoch를 출력한다.
-                                                          --keep: 파일이 있으면 그 epoch를 지키고 나머지만 space.yaml로 고친다
+                                                          scenario JSON with epoch (now − offset). Prints the epoch.
+                                                          --keep: if the file exists, keep its epoch and update only the rest from space.yaml
 """
 from __future__ import annotations
 
@@ -44,21 +44,21 @@ def ini(sc: dict) -> str:
 
 
 def runtime(sc: dict, out: Path, offset: float | None, keep: bool) -> float:
-    """컨테이너가 읽는 시나리오 JSON을 쓰고 epoch를 돌려준다. epoch = 지금 − offset(기본: pass_offset_s)."""
+    """Writes the scenario JSON read by the containers and returns the epoch. epoch = now − offset (default: pass_offset_s)."""
     if offset is None:
         offset = sc.get("pass_offset_s", 0)
     epoch = time.time() - offset
     if keep and out.exists():
-        # epoch만 지킨다. 지상국·궤도·차폐각은 space.yaml에서 다시 쓴다(안 그러면 space.yaml을 고쳐도 INET만 바뀐다)
+        # Keep only the epoch. Ground station, orbit and mask angle are rewritten from space.yaml (otherwise editing space.yaml would change only INET)
         try:
             epoch = float(json.loads(out.read_text(encoding="utf-8"))["epoch"])
         except (ValueError, KeyError, OSError):
-            pass                                  # 깨진 파일이면 새 epoch로 쓴다
+            pass                                  # if the file is broken, write with a new epoch
     data = {"epoch": epoch, "epoch_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch)),
             "site": sc["site"], "orbit": sc["orbit"], "horizon_mask_deg": sc["horizon_mask_deg"]}
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(out)   # 컨테이너가 읽는 도중에 반쯤 쓴 파일을 보지 않게
+    tmp.replace(out)   # so that a container reading it never sees a half-written file
     return epoch
 
 
@@ -75,7 +75,7 @@ def main() -> int:
     if args.action == "ini":
         args.out.write_text(ini(sc), encoding="utf-8")
     else:
-        print(f"{runtime(sc, args.out, args.offset, args.keep):.3f}")   # run.sh가 이 epoch를 받는다
+        print(f"{runtime(sc, args.out, args.offset, args.keep):.3f}")   # run.sh receives this epoch
     return 0
 
 

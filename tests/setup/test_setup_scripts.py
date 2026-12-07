@@ -1,4 +1,4 @@
-"""설치 도구 시험: 격리 INET 빌드 스크립트의 미리 보기, 설치 점검(doctor), env.sh의 설치 안내 경로."""
+"""Setup tool tests: preview of the isolated INET build script, install check (doctor), install guide path in env.sh."""
 import os
 import re
 import subprocess
@@ -8,13 +8,13 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def run(argv, env=None):
-    """저장소 루트에서 명령 하나를 돌린다. env는 지금 환경 위에 덮어쓴다."""
+    """Runs one command from the repository root. env is laid over the current environment."""
     return subprocess.run(argv, cwd=REPO, env={**os.environ, **(env or {})},
                           capture_output=True, text=True, timeout=120)
 
 
 def test_build_script_dry_run_points_at_repo_patches(tmp_path):
-    """미리 보기는 저장소의 INET 패치 폴더와 패치 목록을 보이고, 사본 폴더를 만들지 않는다."""
+    """The preview shows the repository's INET patch folder and patch list, and does not create the copy folder."""
     r = run(["bash", "tools/setup/build-inet-emu.sh", "--dry-run"], env={"LIVE_INET_EMU": str(tmp_path / "emu")})
     assert r.returncode == 0, r.stderr
     assert str(REPO / "tools" / "inet-patches") in r.stdout
@@ -23,7 +23,7 @@ def test_build_script_dry_run_points_at_repo_patches(tmp_path):
 
 
 def test_doctor_reports_missing_omnet_and_keeps_going(tmp_path):
-    """OMNeT++가 없어도 멈추지 않고 뒤 항목(Python)까지 본 뒤 1로 끝난다."""
+    """Without OMNeT++ it does not stop, checks the later items (Python) too, and ends with 1."""
     r = run(["bash", "tools/setup/doctor.sh"],
             env={"LIVE_OMNET_ROOT": str(tmp_path / "x"), "LIVE_INET_EMU": str(tmp_path / "y"),
                  "NOS3_DIR": str(tmp_path / "z")})
@@ -34,7 +34,7 @@ def test_doctor_reports_missing_omnet_and_keeps_going(tmp_path):
 
 
 def test_doctor_accepts_fake_installs(tmp_path):
-    """setenv·Version·libINET.so가 있는 폴더는 설치된 것으로 본다(판 번호는 Version 파일)."""
+    """A folder with setenv, Version and libINET.so counts as installed (version number from the Version file)."""
     omnet, inet = tmp_path / "omnetpp", tmp_path / "inet"
     omnet.mkdir()
     (omnet / "setenv").write_text("")
@@ -48,7 +48,7 @@ def test_doctor_accepts_fake_installs(tmp_path):
 
 
 def _env_hint(env):
-    """env.sh를 source했을 때 설치가 없다고 멈추며 안내하는 스크립트 경로."""
+    """Path of the script that env.sh, when sourced, stops with and points to when nothing is installed."""
     r = run(["bash", "-c", "source live_ot/scripts/env.sh"], env=env)
     assert r.returncode != 0
     m = re.search(r"([\w./-]+\.sh)", r.stderr)

@@ -1,441 +1,441 @@
-# 웹 통제 콘솔
+# Web console
 
-실제 Docker 컨테이너의 트래픽이 망 트윈을 경유하는 과정을 브라우저 한 화면에서 관측하고 조작한다. 기본 대상은 [live_ot](../live_ot/README.md)(OT 구조, 56노드)이고, 다른 대상은 `--live <폴더>`로 지정한다.
+Observe and control, on one browser screen, how the traffic of real Docker containers goes through the network model. The default target is [live_ot](../live_ot/README.md) (OT structure, 56 nodes). Choose another target with `--live <folder>`.
 
 ```bash
-./console/run.sh   # 저장소 루트에서
+./console/run.sh   # from the repository root
 ```
 
-- `run.sh`는 `웹 콘솔(live_ot, sot/ot_target): http://localhost:8080/?token=…`을 출력하고, 서버가 요청을 받기 시작하면 이 주소를 기본 브라우저(WSL에서는 Windows 브라우저)로 연다.
-- 같은 포트에서 실행 중인 이전 콘솔은 다른 터미널에서 실행한 것이라도 먼저 종료한다.
-- 브라우저를 열지 않으려면 `CONSOLE_OPEN_CMD=true ./console/run.sh`로 실행한다.
-- `--live` 폴더의 `console.yaml`이 단일 원천(`sot`), 제목, 관측점 pcap(`pcaps`), 방화벽 차단 기록(`drops`)을 지정한다.
-- 기본 테마는 어두운 화면이고 [밝게]·[어둡게]로 전환한다. 색과 상태 표시는 우주 운용 소프트웨어의 관례(짙은 남색 바탕, 여섯 단계 상태 색)를 따른다.
-- 창 너비가 1200px 이상이면 네트워크 그래프와 패널을 함께 표시한다. 그보다 좁으면 그래프를 숨기고 M&S 창 옆의 패널(패킷·판정·셸)로 쓴다. [그래프]나 `g`로 전환하고, 주소의 `?view=full`·`?view=panel`로도 지정한다.
-- 테마와 그래프 표시 선택은 브라우저에 저장된다.
+- `run.sh` prints `Web console (live_ot, sot/ot_target): http://localhost:8080/?token=…` and, once the server starts taking requests, opens this address in the default browser (on WSL, the Windows browser).
+- An earlier console on the same port is stopped first, even if it was started from another terminal.
+- To not open a browser, run `CONSOLE_OPEN_CMD=true ./console/run.sh`.
+- `console.yaml` in the `--live` folder names the source of truth (`sot`), the title, the observation point pcaps (`pcaps`) and the firewall drop logs (`drops`).
+- The default theme is dark. Switch with [Light]·[Dark]. Colours and status display follow the conventions of space operations software (dark navy background, six status colours).
+- When the window is 1200 px wide or more, the network graph and the panel are shown together. When narrower, the graph is hidden and the console works as a panel (packets, verdicts, shell) next to the M&S window. Switch with [Graph] or `g`, or set it in the address with `?view=full`·`?view=panel`.
+- The theme and graph choices are stored in the browser.
 
-### 화면을 고치면서 볼 때
+### Previewing screen changes
 
 ```bash
 ./console/preview.sh
 ```
 
-- 작업 미리보기 콘솔을 18081 포트에 실행하고 브라우저로 연다. 운용 중인 콘솔(8080)은 그대로 둔다.
-- `console/static/`의 파일을 고치면 열린 화면이 1초 안에 스스로 다시 읽고, 보던 탭·시험·관점·스크롤 위치로 돌아온다.
-- 화면 왼쪽 아래에 `작업 미리보기 · 반영 hh:mm:ss`가 표시된다. 시각은 화면을 마지막으로 다시 읽은 때다.
-- 파이썬 파일(`console/`, `ivv/`)을 고쳤으면 `./console/preview.sh`를 다시 실행한다. 앞의 토큰을 이어받으므로 열려 있는 화면이 그대로 이어지고 브라우저를 다시 열지 않는다.
-- 미리보기 탭을 닫았으면 `./console/preview.sh --open`으로 실행한다. 같은 토큰으로 브라우저를 다시 연다.
-- 토큰은 명령줄과 파일에 남기지 않고 환경 변수 `CONSOLE_TOKEN`으로 넘긴다.
+- Runs a work preview console on port 18081 and opens it in the browser. The operational console (8080) is left as it is.
+- When you change a file in `console/static/`, the open screen reloads itself within one second and returns to the tab, test, perspective and scroll position you were on.
+- The bottom left of the screen shows `Work preview · updated hh:mm:ss`. The time is when the screen last reloaded.
+- If you changed a Python file (`console/`, `ivv/`), run `./console/preview.sh` again. It takes over the earlier token, so the open screen carries on and the browser is not opened again.
+- If you closed the preview tab, run `./console/preview.sh --open`. It opens the browser again with the same token.
+- The token is passed in the environment variable `CONSOLE_TOKEN` and is not left on the command line or in files.
 
-## 화면
+## Screen
 
-| 영역 | 내용 |
+| Area | Contents |
 | --- | --- |
-| [임무 상태 줄](#임무-상태-줄) | 제목과 실행 폴더 이름, 시뮬레이션 시계, 위성 교신 시계, 동작 버튼 |
-| [관제 현황](#관제-현황) | 최근 사건 한 줄과 상태 타일 다섯 개 |
-| [우주 구간](#우주-구간) | 교신 구간 요약, 교신 띠(앙각의 시간 변화), 하늘 지도 |
-| [네트워크 그래프](#네트워크-그래프) | 구역·노드·링크, 실시간 트래픽, 사건 목록 |
-| [패킷 탭](#패킷-탭) | 관측점에서 기록한 패킷 목록과 계층별 해석 |
-| [시나리오 탭](#시나리오-탭) | 시나리오별 공격 흐름(Attack Flow), 임무 영향 평가(측정 기록), 판정 시험의 두 판정(불일치 판정, 영향 판정), 망 정책 표 |
-| [노드 탭](#노드-탭) | 실제 컨테이너 목록과 노드 상세 |
-| [위성 탭](#위성-탭) | 운용 모드, 현재 위치, 텔레메트리 최신값, 교신 구간별 추이 |
-| [NOS3 탭](#nos3-탭) | 상향·하향 경로의 구간별 집계, 명령별 진행 |
-| [데이터 탭](#데이터-탭) | 세 기관의 업무 DB: V모델과 단계별 기록, 공정 흐름, DB 구조(ERD), DB별 내용 |
-| [셸 탭](#셸-탭) | 컨테이너별 자리 화면(V모델의 단계, 대조 지점, 시나리오, 송수신 패킷), 컨테이너 셸, 빠른 명령, 발신 연결 |
-| [위키 탭](#위키-탭) | `docs/wiki` 문서와, 시나리오 문서의 경로를 이 실행에서 관측한 값 |
+| [Mission status bar](#mission-status-bar) | Title and run folder name, simulation clock, satellite pass clock, action buttons |
+| [Status board](#status-board) | One line with the latest event, and five status tiles |
+| [Space segment](#space-segment) | Pass summary, pass band (elevation over time), sky map |
+| [Network graph](#network-graph) | Zones, nodes and links, live traffic, event list |
+| [Packets tab](#packets-tab) | List of packets recorded at observation points, and decoding by layer |
+| [Scenarios tab](#scenarios-tab) | Attack flow by scenario (Attack Flow), mission impact assessment (measured record), the two verdicts of judgment tests (mismatch verdict, impact verdict), network policy table |
+| [Nodes tab](#nodes-tab) | List of real containers and node details |
+| [Satellite tab](#satellite-tab) | Operating mode, current position, latest telemetry values, trend by pass |
+| [NOS3 tab](#nos3-tab) | Counts by segment on the uplink and downlink paths, progress by command |
+| [Data tab](#data-tab) | Business DBs of the three organisations: V-model and records by stage, workflow, DB structure (ERD), contents by DB |
+| [Shell tab](#shell-tab) | Seat screen for each container (V-model stage, check points, scenarios, packets sent and received), container shell, quick commands, outgoing connections |
+| [Wiki tab](#wiki-tab) | `docs/wiki` pages, and the values observed in this run for the paths in scenario pages |
 
-### 임무 상태 줄
+### Mission status bar
 
-- **제목과 실행 폴더 이름.** `console.yaml`의 제목과 현재 실행 폴더(`live_ot/results/<실행>`)의 이름이다.
-- **시뮬레이션 시계.**
-  - 상태: `시뮬레이션 실행 중` · `시뮬레이션 멈춤` · `시뮬레이션 종료` · `시뮬레이션 꺼짐`.
-  - 시뮬레이션 시각과 시간 한도(`omnetpp.ini`의 `sim-time-limit`)까지의 진행.
-  - [M&S 시뮬레이션 켜기]: M&S 창을 연다. 창에서 ▶▶를 눌러 실행한다.
-  - [창 없이 켜기]: 창 없이 바로 실행한다.
-  - [정지]: 실행 중인 시뮬레이션을 정지한다.
-  - 상태에 따른 조치 안내 한 줄.
-- **상태 판정 기준.** 프로세스가 실행 중이어도 10초 넘게 새 패킷 기록이 없으면 `시뮬레이션 멈춤`, 시간 한도에 도달하면 `시뮬레이션 종료`다.
-- **켤 수 없는 경우.** 컨테이너가 꺼져 있거나 망 트윈에 연결되지 않았으면 두 켜기 버튼을 비활성화하고 버튼 옆에 이유를 표시한다(`/api/status`의 `sim_block`). 이때 조치 안내는 표시하지 않는다. 켠 뒤 시작 스크립트가 3초 안에 중단되면 로그의 마지막 줄을 같은 위치에 표시한다.
-- **위성 교신 시계.** 교신 중이면 교신 종료까지, 아니면 다음 교신까지 남은 시간이다.
-- **동작 버튼.** [용어], [밝게]·[어둡게], [그래프], [업무 트래픽 켜기]. [업무 트래픽 켜기]는 정상 운용 연결을 1.5초 간격으로 반복 송신하며, 막아야 할 경로는 송신하지 않는다.
+- **Title and run folder name.** The title from `console.yaml` and the name of the current run folder (`live_ot/results/<run>`).
+- **Simulation clock.**
+  - State: `Simulation running` · `Simulation stalled` · `Simulation ended` · `Simulation off`.
+  - Simulation time, and progress up to the time limit (`sim-time-limit` in `omnetpp.ini`).
+  - [Start M&S simulation]: opens the M&S window. Press ▶▶ in the window to run.
+  - [Start without window]: runs straight away without a window.
+  - [Stop]: stops the running simulation.
+  - One line telling what to do in the current state.
+- **How the state is decided.** Even while the process is running, the state is `Simulation stalled` when there is no new packet record for more than 10 seconds, and `Simulation ended` when the time limit is reached.
+- **When it cannot start.** If containers are stopped or not attached to the network model, both start buttons are disabled and the reason is shown next to them (`sim_block` in `/api/status`). The line telling what to do is then not shown. If the start script stops within 3 seconds after starting, the last line of its log is shown in the same place.
+- **Satellite pass clock.** During a pass, the time until the pass ends. Otherwise, the time until the next pass.
+- **Action buttons.** [Terms], [Light]·[Dark], [Graph], [Start business traffic]. [Start business traffic] sends the normal operations connections repeatedly every 1.5 seconds. It does not send paths to block.
 
-### 관제 현황
+### Status board
 
-최근 사건 한 줄(`방금`) 아래에 타일 다섯 개를 표시한다. 타일 = 표지(상태 색), 이름, 상태 낱말, 근거 한 문장. 대조 지점 타일은 A·B마다 표지와 판정 낱말을 따로 표시한다. 왼쪽의 줄 셋 단추(햄버거)나 `방금` 줄을 선택하면 타일을 접거나 편다. 접으면 `방금` 줄 오른쪽에 타일마다 상태 등과 상태 낱말만 남는다.
+Five tiles are shown under one line with the latest event (`Just now`). Tile = marker (status colour), name, state word, one sentence of evidence. The check point tile shows a marker and a verdict word for A and B separately. Selecting the three-line button (hamburger) on the left or the `Just now` line collapses or expands the tiles. When collapsed, only the status light and state word of each tile remain to the right of the `Just now` line.
 
-| 타일 | 상태 낱말 | 문장 |
+| Tile | State word | Sentence |
 | --- | --- | --- |
-| M&S 망 | `실제 패킷 통과 중` · `시뮬레이션 꺼짐` · `시뮬레이션 멈춤` · `망 연결 실패 N대` · `패킷 수신 끊김` | 망 트윈에 연결된 컨테이너 수, 패킷을 기록 중인 관측점 수, 초당 패킷 수. 오른쪽 그래프 = 최근 60초의 초당 패킷 수 |
-| 경계 통제 | `차단 N건` · `차단 실패 N경로` · `차단 기록 없음` | 차단한 방화벽 수와 가장 최근의 차단(시각, 방화벽, 출발 → 도착). 선택하면 패킷 탭이 차단 패킷만 표시한다 |
-| 대조 지점 | `A 일치 · B 확인 안 됨`처럼 두 불일치 판정 | 선택한 시험의 승인 기준(릴리스, 임무 프로파일). 선택하면 시나리오 탭을 연다 |
-| 위성 연동(NOS3) | `동기화됨` · `시각 차 확인 필요` · `42 궤도 재동기화 중` · `42 궤도 불일치` | NOS3 시각 차, 42 궤도 동기화 상태, 따라가기 실행 여부, 지상국 안테나·RF가 교신 구간 밖이라 전달하지 않은 패킷 수 |
-| 업무 트래픽 | `송신 중` · `꺼짐` | 성공 수와 실패 수 |
+| M&S network | `Real packets passing` · `Simulation off` · `Simulation stalled` · `Not connected: N` · `Packet feed lost` | Number of containers attached to the network model, number of observation points recording packets, packets per second. Graph on the right = packets per second over the last 60 seconds |
+| Boundary control | `Blocked N` · `Block failed: N` · `No block records` | Number of firewalls that blocked, and the latest block (time, firewall, source → destination). Selecting it makes the Packets tab show only blocked packets |
+| Check points | The two mismatch verdicts, such as `A Match · B Not checked` | Approved baseline of the selected test (release, mission profile). Selecting it opens the Scenarios tab |
+| Satellite link (NOS3) | `Synced` · `Check clock offset` · `42 orbit resyncing` · `42 orbit mismatch` | NOS3 clock offset, 42 orbit sync state, whether the follower is running, number of packets the ground station antenna/RF did not forward because they were outside the pass |
+| Business traffic | `Sending` · `Off` | Number of successes and failures |
 
-- 색 = 상태: 초록 정상, 파랑 관측됨, 노랑 주의, 빨강 위험, 회색 꺼짐·미확인.
-- 방화벽의 차단은 통제가 동작한 기록이므로 파랑(관측됨)으로 표시한다. 빨강은 막아야 할 경로의 차단 실패뿐이다.
-- 지상국 안테나·RF의 미전달은 교신 구간 밖의 패킷이며 방화벽 차단 수에 포함하지 않는다.
+- Colour = state: green normal, blue observed, yellow caution, red danger, grey off or not checked.
+- A firewall block is a record that the control worked, so it is shown in blue (observed). Red is only for a path to block whose blocking failed.
+- Packets not forwarded by the ground station antenna/RF are packets outside the pass and are not counted as firewall blocks.
 
-### 우주 구간
+### Space segment
 
-네트워크 그래프 아래에 표시한다. `--live` 폴더에 시나리오(`runtime/scenario.json`)가 있을 때만 표시하며, 궤도 식은 비행역학(FDS) 컨테이너와 같은 `live_ot/services/ot_sim.py`를 쓴다.
+Shown under the network graph. It appears only when the `--live` folder has a scenario (`runtime/scenario.json`). The orbit equations are those of `live_ot/services/ot_sim.py`, the same as the flight dynamics (FDS) container.
 
-![우주 구간의 교신 띠(교신 중)](../docs/diagrams/console_pass_strip.png)
+![Pass band of the space segment (during a pass)](../docs/diagrams/console_pass_strip.png)
 
-- **교신 구간 요약(왼쪽).** 지상국 이름, 최고 앙각, 방위 변화(AOS → 최고 앙각 → LOS), AOS·LOS 시각, 현재 앙각. 현재 앙각이 지평선 아래이거나 차폐각 미만이면 함께 표기한다.
-- **교신 띠(가운데).**
-  - 위 = 하늘, 아래 = 지면. 지평선(0°)과 차폐각(5°)을 선으로 표시한다.
-  - 지평선 위는 제곱근 눈금이므로 저앙각 구간이 넓게 표시된다.
-  - 앙각 궤적 전체 = 흐린 점선, 차폐각 위(교신 구간) = 청록색 선과 음영.
-  - 교신 구간마다 AOS 시각과 "최고 X°"를 표시하고, 현재 위치에 위성 표지를 둔다.
-  - 표시 범위는 현재 시각 −30분 ~ +2시간 30분이다. 다음 교신이 범위 밖이면 띠를 끊고 "N시간 M분 생략" 뒤에 그 교신의 전후 15분을 이어 표시한다.
-  - 3시간 안에 교신이 없으면 36시간 앞까지 탐색한다.
-- **하늘 지도(오른쪽).** 현재 교신(없으면 다음 교신)의 위성 궤적을 방위·앙각으로 표시한다. 동심원 = 앙각 0°·30°·60°, 원 = AOS 지점, 화살표 = LOS 방향.
-- **[다음 교신으로].** 궤도 시각을 다음 교신(최고 앙각 15° 이상)의 약 90초 전으로 옮긴다. 시뮬레이션 실행 중이고, 교신 중이 아니며, 다음 교신까지 2분 넘게 남았을 때만 표시한다. 판정 시험 실행 중에는 숨기고 서버도 요청을 거부한다.
-- **그래프의 지상국 안테나–위성 링크.** 같은 상태를 표시한다. 교신 중이면 움직이는 점선과 "교신 중, 앙각 N°", 아니면 정지한 점선과 "지평선 아래"다. 상태 글은 지상국 안테나·RF 오른쪽에 붙는다.
+- **Pass summary (left).** Ground station name, maximum elevation, azimuth change (AOS → maximum elevation → LOS), AOS and LOS times, current elevation. When the current elevation is below the horizon or below the mask angle, that is noted too.
+- **Pass band (centre).**
+  - Top = sky, bottom = ground. The horizon (0°) and the mask angle (5°) are drawn as lines.
+  - Above the horizon the scale is square root, so low-elevation parts are shown wider.
+  - Whole elevation track = faint dotted line. Above the mask angle (pass) = teal line and shading.
+  - Each pass shows its AOS time and "max X°", and a satellite marker sits at the current position.
+  - The range shown is current time −30 minutes to +2 hours 30 minutes. If the next pass is outside the range, the band is cut and, after "N h M min skipped", the 15 minutes before and after that pass are shown.
+  - If there is no pass within 3 hours, the search goes up to 36 hours ahead.
+- **Sky map (right).** The satellite track of the current pass (or the next one if there is none) in azimuth and elevation. Concentric circles = elevation 0°·30°·60°, circle = AOS point, arrow = LOS direction.
+- **[Next pass].** Moves the orbit time to about 90 seconds before the next pass (maximum elevation 15° or more). Shown only while the simulation is running, not during a pass, and with more than 2 minutes to the next pass. It is hidden while a judgment test is running, and the server also refuses the request.
+- **Ground station antenna – satellite link in the graph.** Shows the same state. During a pass, a moving dashed line and "in contact, elevation N°". Otherwise, a still dashed line and "below the horizon". The state text sits to the right of the ground station antenna/RF.
 
-### 네트워크 그래프
+### Network graph
 
-- **배치.** 사업자 WAN을 위에 두고, 그 아래에 기관을 왼쪽부터 DT&E 클러스터, OT&E 클러스터, 임무 운용 순서로 나란히 둔다. 기관 안의 행 = WAN에서부터 통과한 방화벽 수이며, 방화벽은 행 사이에 둔다. 단말이 없는 중계 구역(기업망 백본)은 행을 따로 두지 않고, 그 스위치를 다음 방화벽과 같은 줄에 둔다.
-- **표시.** 구역 = 실선 상자(이름은 상자 안 왼쪽 위), 단말 = 구역 안에 한 열로 쌓은 칩, 스위치 = 구역 왼쪽의 작은 네모(그 스위치에 달린 칩을 줄기로 잇는다). 칩의 점 색 = 컨테이너 상태(실행 중 · 망 연결 없음 · 꺼짐). 기관 이름표는 링크보다 위에 그린다.
-- **글자 크기.** 전체 맞춤 상태에서 장비 이름이 읽히도록 배치한다. 창이 1400×900이면 약 9px, 1920×1000이면 약 12px다. 창이 더 작으면 휠로 확대해 읽는다.
-- **링크.** WAN 장비와 기관의 경계 방화벽 사이는 WAN 상자 아래의 가로줄을 따라 잇고, 스위치와 방화벽 사이는 구역 왼쪽 틈의 세로줄로 잇는다. 패킷이 통과하면 프로토콜 색으로 표시하고 점이 경로를 따라 이동한다. 최근 트래픽이 많을수록 굵다. 트래픽이 많은 링크 14개에는 초당 패킷 수를 1초마다 표시한다.
-- **우주 링크.** 지상국 안테나·RF(안테나 표지)와 우주 구간(L0) 사이의 굵은 점선이다. 그 옆에 현재 상태(`지평선 아래`, `교신 중, 앙각 …°`)를 적는다. 교신 중에는 선과 우주 구간의 테두리가 하늘색이 된다. 우주 구간은 하늘 바탕으로 지상 구역과 구분한다.
-- **방화벽.** 차단 수 배지를 표시하고, 차단 시점에 붉은 고리를 표시한다.
-- **실패 표시.** 결과가 차단 실패·연결 실패인 정책 흐름의 양 끝 노드를 붉은 테두리로 표시한다.
-- **포인터.** 노드에 올리면 이웃 노드와 링크만 강조하고 장비의 종류와 기능을 표시한다. 구역에 올리면 Purdue 수준의 설명을 표시한다. 정책 흐름 줄이나 패킷 행에 올리면 그 경로를 표시한다(정책 흐름은 결과 색).
-- **선택.** 노드를 선택하면 노드 탭의 상세가 열린다.
-- **조작.** 휠 = 확대·축소, 끌기 = 이동, [맞춤] 또는 빈 곳 더블클릭 = 전체 맞춤. [맞춤]·[+]·[−]는 그래프 오른쪽 위에 있다.
-- **사건 목록(왼쪽 아래).** 방화벽 차단(방화벽별 5초 묶음), 시뮬레이션 상태 변화, 위성 교신 시작(AOS)·종료(LOS), 차단 실패·연결 실패, 대역 내·대역 외 명령과 위성 도달 지연, 판정 변화.
+- **Layout.** The provider WAN is at the top. Under it, the organisations sit side by side from the left: DT&E cluster, OT&E cluster, mission operations. A row inside an organisation = the number of firewalls passed from the WAN, and firewalls sit between rows. Transit zones with no end devices (enterprise backbone) get no row of their own. Their switch sits on the same line as the next firewall.
+- **Display.** Zone = solid box (name inside at the top left), end device = chip stacked in one column inside the zone, switch = small square to the left of the zone (a stem connects it to the chips attached to it). Chip dot colour = container state (running · not connected · off). Organisation labels are drawn above the links.
+- **Text size.** Laid out so device names can be read in the fit-all view. With a 1400×900 window it is about 9 px, with 1920×1000 about 12 px. In smaller windows, zoom in with the wheel to read.
+- **Links.** WAN devices and the organisations' boundary firewalls are connected along the horizontal line under the WAN box. Switches and firewalls are connected by vertical lines in the gap left of the zone. When packets pass, the link takes the protocol colour and a dot moves along the path. The more recent traffic, the thicker. The 14 links with the most traffic show packets per second, updated every second.
+- **Space link.** The thick dashed line between the ground station antenna/RF (antenna marker) and the space segment (L0). Its current state (`below the horizon`, `in contact, elevation …°`) is written next to it. During a pass, the line and the border of the space segment turn sky blue. The space segment has a sky background to set it apart from the ground zones.
+- **Firewalls.** Show a block count badge and a red ring at the moment of a block.
+- **Failure marking.** The nodes at both ends of a policy flow whose result is block failed or connection failed get a red border.
+- **Pointer.** Hovering over a node highlights only its neighbour nodes and links and shows the device type and function. Hovering over a zone shows the Purdue level description. Hovering over a policy flow line or a packet row shows its path (policy flows in the result colour).
+- **Selection.** Selecting a node opens its details in the Nodes tab.
+- **Controls.** Wheel = zoom, drag = pan, [Fit] or double-click on empty space = fit all. [Fit]·[+]·[−] are at the top right of the graph.
+- **Event list (bottom left).** Firewall blocks (grouped per firewall in 5 seconds), simulation state changes, satellite pass start (AOS) and end (LOS), block failed and connection failed, in-band and out-of-band commands and their arrival delay at the satellite, verdict changes.
 
-### 패킷 탭
+### Packets tab
 
-- **필터.** 관측점, 노드, 검색어.
-- **종류 토글.** HTTP, PostgreSQL, OT 장비, NOS3, NOS3 유휴 프레임, 방화벽 차단, 기타 TCP, 기타 UDP·IP, ICMP, ARP. 토글의 숫자는 브라우저가 보관한 패킷 수다. NOS3 유휴 프레임과 ARP는 기본으로 꺼져 있다.
-- **행(두 줄).** 출발 → 도착, 막아야 할 경로 표시, 내용. 정책 흐름 번호는 툴팁에만 표시한다. 방화벽 차단은 빨간 행이다.
-- **[일시정지].** 일시정지 중 수신한 패킷 수를 버튼에 표시한다.
-- **[pcap 받기].** 모든 관측점의 패킷을 pcap 파일 하나로 내려받는다.
-- **패킷 상세.** 행을 선택하면 계층별 필드와 원본 바이트(16진수)를 표시한다. 그 패킷의 정책 흐름에 대응하는 SPARTA 기법도 표시한다.
-- **해석하는 계층.** Ethernet, ARP, IPv4(둘째 이후 IP 단편 포함), ICMP, TCP, UDP, HTTP, PostgreSQL, **CCSDS**(OT 장비), **Modbus/TCP**(레지스터 값을 압력·온도로 변환), **ACU 명령**, **NOS3**(cFS 명령·텔레메트리, TC·TM 전송 프레임, SDLS 보안 헤더, COSMOS 정의로 해석한 필드).
+- **Filters.** Observation point, node, search text.
+- **Type toggles.** HTTP, PostgreSQL, OT equipment, NOS3, NOS3 idle frames, firewall blocks, other TCP, other UDP/IP, ICMP, ARP. The number on a toggle is the packet count the browser holds. NOS3 idle frames and ARP are off by default.
+- **Row (two lines).** Source → destination, path-to-block marker, content. The policy flow number is shown only in the tooltip. Firewall blocks are red rows.
+- **[Pause].** The button shows the number of packets received while paused.
+- **[Download pcap].** Downloads the packets of all observation points as one pcap file.
+- **Packet details.** Selecting a row shows the fields by layer and the raw bytes (hex). It also shows the SPARTA technique that matches the packet's policy flow.
+- **Layers decoded.** Ethernet, ARP, IPv4 (including second and later IP fragments), ICMP, TCP, UDP, HTTP, PostgreSQL, **CCSDS** (OT equipment), **Modbus/TCP** (register values converted to pressure and temperature), **ACU commands**, **NOS3** (cFS commands and telemetry, TC and TM transfer frames, SDLS security header, fields decoded with the COSMOS definitions).
 
-### 시나리오 탭
+### Scenarios tab
 
-위에서 아래로 시나리오 묶음(시나리오 선택 줄, 고른 시나리오의 공격 흐름, 그 시나리오의 임무 영향 평가), 판정 시험, 망 정책 표를 표시한다. 2026-12-04까지는 이름이 '판정' 탭이었다.
+From top to bottom it shows the scenario group (scenario bar, the attack flow of the chosen scenario, the mission impact assessment of that scenario), judgment tests, and the network policy table. Until 2026-12-04 it was named the Verdict tab.
 
-**시나리오 묶음(시나리오 1 · 2를 나눈다)**
+**Scenario group (splits scenarios 1 · 2)**
 
-- 맨 위의 시나리오 선택 줄에서 시나리오를 고른다(시나리오 1: 자세 제어, 시나리오 2: 데이터 전달). 아래의 공격 흐름과 임무 영향 평가는 고른 시나리오의 것만 표시한다. 고른 시나리오는 브라우저에 기억한다.
-- 선택 줄은 이 묶음을 읽는 동안 탭 위쪽에 붙어 있다. 임무 영향 평가를 읽다가 시나리오를 바꾸면 그 칸의 머리가 제자리에 있게 스크롤을 맞춘다(흐름 차트의 높이가 시나리오마다 다르다).
-- 흐름을 받지 못하면(선택 줄이 없으면) 임무 영향 평가는 두 시나리오를 모두 표시한다.
-- 시나리오를 나눠 표시할 때 임무 영향 평가의 항목은 머리(시나리오 이름과 판정 표지)를 적지 않는다. 시나리오 이름은 선택 줄에, 판정 표지는 흐름 차트의 OT&E 점검 상자에 있다.
+- Choose a scenario in the scenario bar at the top (scenario 1: attitude control, scenario 2: data delivery). The attack flow and mission impact assessment below show only the chosen scenario. The chosen scenario is remembered in the browser.
+- The bar stays at the top of the tab while you read this group. When you change the scenario while reading the mission impact assessment, the scroll is adjusted so the head of that section stays in place (the height of the flow chart differs by scenario).
+- If the flows are not received (no scenario bar), the mission impact assessment shows both scenarios.
+- When scenarios are shown separately, the mission impact assessment items have no head (scenario name and verdict marker). The scenario name is in the bar, and the verdict marker is on the OT&E check box of the flow chart.
 
-**시나리오별 공격 흐름(Attack Flow)**
+**Attack flow by scenario (Attack Flow)**
 
-- 흐름은 시나리오마다 하나다(시나리오 1: 자세 제어, 시나리오 2: 데이터 전달). 시나리오 선택 줄에서 고른 시나리오의 흐름을 표시한다.
-- `docs/wiki/attack-flow/`의 Attack Flow Builder 파일(`.afb`)을 서버가 읽어(`attackflow.py`, `/api/attack-flow`) 콘솔이 논문 그림의 형식으로 그린다(`attackflow.js`의 `chart`). 2026-12-06에 빌더가 내보낸 그림을 이 차트로 바꿨다(그림은 위키 문서에 남아 있다).
-  - 전술(SPARTA ST 번호)마다 가로 칸을 두고, 가운데 열에 행위와 조건을 연결의 차례대로 실선 화살표로 잇는다. 조건은 앞 행위의 칸에 든다.
-  - 행위 상자 = 옅은 강조색 바탕에 이름과 SPARTA 기법 번호. 위키 문서가 있으면 누르면 위키 탭에서 그 시나리오 문서를 연다. 조건 상자 = 카드 바탕. 흐름의 끝 조건 = 결과 상태(붉은 테두리, 끝 괄호의 측정값은 둘째 줄).
-  - 오른쪽 열 = 그 조건을 점검하는 상자(빌더의 점검 상자, 점선 화살표). 대조 지점 A(DT&E)는 모서리 마름모 표지와 낱말이 현재 불일치 판정을 따르고, 누르면 아래의 대조 지점 카드로 간다. 임무 영향 평가(OT&E)는 그 시나리오 측정 기록의 판정 표지를 붙인다.
-  - 자산 상자는 싣지 않는다(논문 그림과 같다). 상자의 글은 모두 빌더 파일의 것이다.
-- 차트 아래에 범례(행위, 조건, 결과 상태, 점검, 조건 점검)와 파일 링크가 있다. [빌더 파일(.afb)]은 파일을 내려받는다. [Attack Flow Builder 열기]는 외부 사이트다. 빌더에서 수정한 파일을 같은 자리에 두면 콘솔을 새로 고칠 때 차트가 따라 바뀐다.
-- 파일의 구성과 수정 방법은 [`docs/wiki/Attack-Flow.md`](../docs/wiki/Attack-Flow.md)에 있다.
+- There is one flow per scenario (scenario 1: attitude control, scenario 2: data delivery). The flow of the scenario chosen in the scenario bar is shown.
+- The server reads the Attack Flow Builder files (`.afb`) in `docs/wiki/attack-flow/` (`attackflow.py`, `/api/attack-flow`), and the console draws them in the format of the paper figure (`chart` in `attackflow.js`). On 2026-12-06 the image exported by the builder was replaced with this chart (the images remain in the wiki pages).
+  - Each tactic (SPARTA ST number) gets a horizontal lane. In the middle column, actions and conditions are connected with solid arrows in the order of their links. A condition sits in the lane of the action before it.
+  - Action box = light accent background with the name and SPARTA technique number. If there is a wiki page, clicking it opens that scenario page in the Wiki tab. Condition box = card background. The end condition of the flow = resulting state (red border, the measured value in the closing parentheses on a second line).
+  - Right column = the box that checks that condition (the builder's check box, dashed arrow). For check point A (DT&E), the corner diamond marker and word follow the current mismatch verdict, and clicking it goes to the check point card below. Mission impact assessment (OT&E) carries the verdict marker of that scenario's measured record.
+  - Asset boxes are left out (as in the paper figure). All text in the boxes comes from the builder file.
+- Under the chart there is a legend (Action, Condition, Resulting state, Check, Check of a condition) and file links. [Builder file (.afb)] downloads the file. [Open Attack Flow Builder] is an external site. If you put a file edited in the builder in the same place, the chart follows when the console is reloaded.
+- The file layout and how to edit it are in [`docs/wiki/Attack-Flow.md`](../docs/wiki/Attack-Flow.md).
 
-**판정 시험**
+**Judgment tests**
 
-시험 한 건의 두 판정을 근거와 함께 관점별로 표시한다.
+Shows the two verdicts of one test with their evidence, by perspective.
 
-**시험 선택과 실행**
+**Test selection and running**
 
-- 시험 선택 목록과 [시험 시작]이 맨 위에 있다. [시험 시작]은 판정 시험 실행기(`ivv/run.py`)를 시작한다.
-- 실행기는 실행 중인 시뮬레이션의 궤도 시각을 시험의 교신 구간에 맞추고, 일정에 따라 명령을 송신한다.
-- 비교 시험이면 실행기가 지향 방위 오차를 설정하고 종료할 때 해제한다. 해제하지 못하면 진행 표시를 남겨 다음 시험을 막고, 비행역학(FDS) 설정을 확인하도록 안내한다.
-- 실행 중에는 버튼이 `실행 중`으로 바뀌고 비활성화된다. 종료하면 그 아래에 "마지막 시험 T-0117: …" 한 줄을 표시한다.
-- 관점 선택: 개발 담당자 / 운용자 · 교신 중 / 사후 분석자. 개발 담당자 관점에는 배포본 불일치(A)만 표시하고, 운용 설정 불일치(B)와 명령·위성 보고 기록은 나머지 두 관점에서 표시한다.
-- 시험 단위 항목: 승인 기준, 바꾼 조건, 교신 구간, 판정 기준.
+- The test list and [Start test] are at the top. [Start test] starts the judgment test runner (`ivv/run.py`).
+- The runner moves the orbit time of the running simulation to the pass of the test and sends commands on schedule.
+- For a comparison test, the runner sets the pointing azimuth error and clears it when it ends. If it cannot clear it, it leaves a progress marker that blocks the next test and tells you to check the flight dynamics (FDS) setting.
+- While running, the button changes to `Running` and is disabled. When it ends, one line such as "Last test T-0117: …" is shown under it.
+- Perspective choice: developer / operator · during pass / post-run analyst. The developer perspective shows only release mismatch (A). Operational configuration mismatch (B) and the command and satellite report records are shown in the other two perspectives.
+- Test unit items: approved baseline, changed condition, pass, verdict criteria.
 
-**1. 불일치 판정**
+**1. Mismatch verdict**
 
-대조 지점 두 곳을 카드로 표시한다. 카드 = 제목과 불일치 판정(일치 · 불일치 · 확인 안 됨), 위험, 대조(읽은 값의 표), 근거(영향 판정에 쓰는 기록). 판정한 시험이 없어도 시험 단위 항목과 이 두 카드는 표시한다. 대조는 업무 DB와 장비에서 읽은 값으로 하므로 교신 기록이 필요하지 않다.
+The two check points are shown as cards. Card = title and mismatch verdict (match · mismatch · not checked), risk, comparison (table of values read), evidence (records used for the impact verdict). The test unit items and these two cards are shown even when no test has been judged. The comparison uses values read from the business DBs and the equipment, so it needs no pass record.
 
-- `A · 배포본 불일치(DT&E)`: 승인본의 해시값을 기준으로 빌드 서버, AIT 시험 입력의 해시값을 대조하고, 운용 인수는 배포 목록 해시값을 개발기관의 값과 대조한다.
-  - 값은 업무 DB에서 읽는다(`explain.yaml`의 `acceptance`, `console/acceptance.py`, `ivv/ledger.py`). 업무 서버가 자리표시자이므로 파일 대신 DB에 기록된 해시값을 대조한다.
-  - 시험 기록이 없으면 콘솔이 15초마다 DB를 다시 읽는다. 진행 중인 시험과 지난 시험은 그 시험이 기록한 표를 표시한다.
-- `B · 운용 설정 불일치(OT&E)`: 승인 임무 프로파일(운용 DB의 `mission_profiles`)과 교신 전에 읽은 지향 방위 오차의 대조. 판정에는 마지막으로 읽은 값을 쓴다.
-  - 승인 임무 프로파일은 데이터 탭의 [예시 업무 데이터 넣기]로 운용 DB에 넣는다. 기록이 없으면 기준 칸이 비고 판정은 확인 안 됨이다.
+- `A · Release mismatch (DT&E)`: with the hash of the approved baseline as reference, compares the hashes of the build server and the AIT test input. For the operations handover, it compares the release list hash with the development organisation's value.
+  - The values are read from the business DBs (`acceptance` in `explain.yaml`, `console/acceptance.py`, `ivv/ledger.py`). The business servers are placeholders, so the hashes recorded in the DB are compared instead of files.
+  - If there is no test record, the console reads the DB again every 15 seconds. A running test and past tests show the table that test recorded.
+- `B · Operational configuration mismatch (OT&E)`: compares the approved mission profile (`mission_profiles` in the operations DB) with the pointing azimuth error read before the pass. The verdict uses the last value read.
+  - Insert the approved mission profile into the operations DB with [Insert sample data] in the Data tab. Without that record, the reference cell is empty and the verdict is not checked.
 
-**2. 영향 판정**
+**2. Impact verdict**
 
-- 불일치 판정과 따로 판정한다.
-- 명령 표의 열: 지상 송신 · 위성 수신 · 탑재 처리 · 위성 보고 · 지상 수신. 운용자 관점에서는 시뮬레이터 시점의 칸(위성 수신·탑재 처리)을 "교신 중 관측 불가"로 표시한다.
-- 표 아래의 근거 줄에는 명령 처리 지연, 지상 관측 왕복시간, 상태 확인 보고의 수신·누락 건수를 적는다.
-- 판정 줄 = 배지, 항목, 문장. 문장은 근거가 뒷받침하는 범위만 적는다. 관점을 바꿔 판정이 달라진 줄에는 "판정 유보에서 바뀜"처럼 이전 판정을 표시한다.
-- 기준 시험은 영향 판정 대신 명령별로 `기준 사용 가능` / `기준 사용 불가`를 표시한다.
-- 임무 과업이 정의된 시험(T-0120, T-0121)은 명령 표 아래에 `임무 성능`을 표시한다.
-  - 운용 요구조건 표: 과업(자세 제어, 데이터 전달)별 지표, 운용 요구조건, 기준 시험의 값과 이 시험의 값. 요구조건을 충족하지 못한 값은 붉은 글자다.
-  - 추이 그래프: 자세오차(평가 구간, 허용 기준선)와 파일 수신율(누적, 요구조건선, 전송 명령의 송신 시각). 가로축은 교신 시작부터의 시간이며 기준 시험의 추이를 함께 표시한다.
-  - 판정 줄에 `자세 제어`와 `데이터 전달`이 추가된다. 기준 시험에는 `요구조건 충족` / `요구조건 미충족`을, 비교 시험에는 영향 판정을 표시한다.
-  - 자세오차는 시뮬레이터(42)의 자세 기록으로 산출한다. 운용자 관점에서는 값을 "교신 중 관측 불가"로 표시하고 판정을 유보한다. 서버는 운용자 관점의 응답에 이 값을 싣지 않는다.
-  - 파일 수신율은 지상 관측이므로 교신 중에도 현재까지의 값을 표시한다. 자세오차는 교신이 끝나고 실행기가 기록을 수집한 뒤에 표시한다.
-  - 과업이 시작되지 않은 경우에는 그 과업의 판정을 유보하고 근거를 판정 문장에 적는다. 과업의 명령이 위성으로 송신되지 않은 경우와, 자세오차가 허용 기준을 넘었는데 과업을 시작할 때 별 추적기가 유효했다는 위성 보고가 없는 경우다. 과업을 시작하는 명령이 위성에 도달하지 않은 기록이 있으면 유보하지 않고 판정한다. 조건은 [기본 운용](../docs/wiki/Basic-Operations.md#mission-performance-and-operational-requirements)에 있다.
-  - 표의 값은 판정과 어긋나 보이지 않는 방향으로 소수 첫째 자리까지 표시한다. 자세오차는 올림(5.04° → 5.1°), 파일 수신율은 내림(99.98 % → 99.9 %)이다.
-- 교신 중에는 실시간 기록으로 표시한다. 상태 확인은 교신 구간이 끝난 뒤 판정한다. 실행기가 근거 묶음을 기록하면 그 묶음을 표시한다.
-- 사후 분석자 관점에는 "이 판정의 근거 원본"(시험 실행기 기록, 패킷 캡처 참조, 근거 묶음의 파일)이 접힌 상태로 있다.
+- Judged separately from the mismatch verdict.
+- Columns of the command table: ground send · satellite receive · on-board processing · satellite report · ground receive. In the operator perspective, the simulator-viewpoint cells (satellite receive, on-board processing) show "Not observable in contact".
+- The evidence line under the table gives the command processing delay, the ground-observed round trip, and the number of status check reports received and missed.
+- Verdict line = badge, item, sentence. The sentence states only what the evidence supports. When changing the perspective changes a verdict, the line shows the previous verdict, as in "changed from Verdict withheld".
+- A baseline test shows `Baseline usable` / `Baseline not usable` per command instead of an impact verdict.
+- Tests with a defined mission task (T-0120, T-0121) show `Mission performance` under the command table.
+  - Operational requirement table: indicator by task (attitude control, data delivery), operational requirement, the value of the baseline test and the value of this test. Values that do not meet the requirement are in red.
+  - Trend graphs: attitude error (evaluation window, requirement line) and file reception (cumulative, requirement line, send times of the transfer commands). The horizontal axis is time from the start of the pass, and the baseline test trend is shown with it.
+  - `Attitude control` and `Data delivery` are added to the verdict lines. The baseline test shows `Requirement met` / `Requirement not met`, and the comparison test shows the impact verdict.
+  - Attitude error is computed from the simulator (42) attitude record. In the operator perspective the value shows "Not observable in contact" and the verdict is withheld. The server does not include this value in the operator perspective response.
+  - File reception is a ground observation, so the value so far is shown even during the pass. Attitude error is shown after the pass ends and the runner has collected the records.
+  - If a task did not start, its verdict is withheld and the reason is written in the verdict sentence. This happens when the task's command was not sent to the satellite, and when the attitude error went above the requirement but there is no satellite report that the star tracker was valid when the task started. If there is a record that the command starting the task did not arrive at the satellite, the verdict is given, not withheld. The conditions are in [Basic operations](../docs/wiki/Basic-Operations.md#mission-performance-and-operational-requirements).
+  - Table values are shown to one decimal place, rounded in the direction that cannot seem to contradict the verdict. Attitude error is rounded up (5.04° → 5.1°), file reception rounded down (99.98 % → 99.9 %).
+- During a pass, live records are shown. The status check is judged after the pass ends. Once the runner records the evidence bundle, that bundle is shown.
+- The post-run analyst perspective has "Raw evidence for this verdict" (test runner record, packet capture reference, files of the evidence bundle), collapsed.
 
-**임무 영향 평가(측정 기록)**
+**Mission impact assessment (measured record)**
 
-- 비행 소프트웨어 시나리오에서 측정한 임무 성능의 변화다(`console/static/scenarios.js`). 망 트윈과 분리한 NOS3 시험의 기록이며 이 실행의 관측이 아니다.
-- 항목마다 원형 계기, 상태, 조건별 값(정상, 공격, 공격·대응의 1회차와 2회차), 한 문장을 표시한다. 운용 요구조건을 벗어난 조건의 값을 크게 적는다.
-- 자세오차의 계기는 가운데가 목표 자세이고 반지름이 오차다. 원 하나가 한 회차이며, 노란 점선 원이 허용 기준, 옅은 붉은 바탕이 기준을 넘는 영역이다. 가운데에서 공격 조건의 원까지 바늘을 긋는다.
-- 파일 수신율의 계기는 한 바퀴가 100 %다. 12시에서 시계 방향으로 수신율만큼 호를 그리며, 호 하나가 한 회차다.
-- 계기의 값은 결과 문서(`docs/wiki/Data-Manipulation.md`, `docs/wiki/Resource-Contention.md`)의 표와 같다.
-- 고른 시나리오의 항목만 표시한다. 요구사항 점검도 그 시나리오의 항목만 표시하고, 충족 수를 그 시나리오 기준으로 적는다.
-- [결과 워크북 가져오기]로 측정 결과 워크북(xlsx)을 올리면 그 측정값으로 바뀐다(`console/results_import.py`가 읽는다, 실행이 아니다). 시나리오마다 계기와 세기별 측정값 표, 그리고 요구사항 점검(조건·반복·포함 규칙·탑재 추정·별 추적기·부하 비율·버스트 주기·SB 계수의 충족 여부)을 함께 표시한다. [저장된 기록으로]는 다시 저장된 값으로 되돌린다. 올린 결과는 `runtime/impact_import.json`에 남아 화면을 다시 열어도 이어진다(원본 워크북은 남기지 않는다).
-- [위키 문서 보기]와 [공격 시나리오 전체 보기]는 위키 탭에서 해당 문서를 연다.
+- The change in mission performance measured in the flight software scenarios (`console/static/scenarios.js`). These are records of NOS3 tests separated from the network model, not observations of this run.
+- Each item shows a round instrument, a state, values by condition (normal, attack, attack with response, runs 1 and 2) and one sentence. The value of a condition outside the operational requirement is written large.
+- In the attitude error instrument, the centre is the target attitude and the radius is the error. Each circle is one run, the yellow dashed circle is the requirement, and the light red background is the area above the requirement. A needle is drawn from the centre to the circle of the attack condition.
+- In the file reception instrument, one full turn is 100 %. An arc is drawn clockwise from 12 o'clock for the reception, one arc per run.
+- The instrument values are the same as the tables in the result pages (`docs/wiki/Data-Manipulation.md`, `docs/wiki/Resource-Contention.md`).
+- Only the items of the chosen scenario are shown. The requirement check also shows only that scenario's items and counts what is met for that scenario.
+- Uploading a measured results workbook (xlsx) with [Import results workbook] replaces the values with those measurements (`console/results_import.py` reads it; nothing is run). For each scenario it shows the instruments, the table of measured values by strength, and the requirement check (whether condition, repetition, inclusion rule, on-board estimate, star tracker, load ratio, burst period and SB counter are met). [Back to stored record] returns to the stored values. The uploaded result stays in `runtime/impact_import.json` and carries on when the screen is opened again (the original workbook is not kept).
+- [View wiki page] and [View all attack scenarios] open the page in the Wiki tab.
 
-**망 정책 표**
+**Network policy table**
 
-- 시나리오 탭 맨 아래에 접힌 상태로 있다. 제목에 정상 운용 연결 수와 막아야 할 경로 수를 표시하며, 펼침 상태는 브라우저에 저장된다.
-- 망 경계 통과 여부만 확인한다. 운용 영향은 영향 판정에서 다룬다.
-- 사용자가 셸에서 직접 시도한 결과와 대조할 때 편다.
-- 요약 문장(맨 위):
-  - 첫 문장: 막아야 할 경로 가운데 차단에 실패하면 배포본 불일치(A)의 대조 대상이 되는 경로 수, 영향 판정에서 확인하는 경로 수, 차단 기록으로만 확인하는 경로 수(`explain.yaml`의 `flows.<ID>.touches`).
-  - 시험한 경로가 없으면 이번 실행에서 방화벽이 기록한 차단 수를 방화벽별로 적는다.
-  - 차단 실패가 있으면 그 경로(출발 → 도착 외 N곳)를 적는다.
-  - 차단 실패가 없으면 시험한 경로가 모두 차단됐다는 사실과 확인하지 못한 경로 수를 적는다.
-  - 실패한 정상 운용 연결이 있으면 그 연결을 적는다.
-- [모두 보내 보기]: 정책 흐름 47개를 출발 컨테이너에서 실제로 송신해 결과를 낸다. 공격자 호스트에서 송신한 연결도 그 노드의 발신 연결에 남는다.
-- [실패만 다시 보내기]: 결과가 차단 실패·연결 실패인 정책 흐름만 하나씩 다시 송신한다. 두 버튼 중 하나가 실행 중이면 다른 버튼은 비활성화된다.
-- 단계 칩: 공급망 단계(개발, 시험 입고, 지상 시험, 배포, 위성 운용, 우주 링크)로 목록을 거른다. 칩에 정책 흐름 수와 차단 실패·연결 실패 수를 표시한다.
-- **정상 운용 연결**(한 줄): 출발 → 도착과 포트, 이유, 결과(연결됨 · 연결 실패 · 결과 전 · 건너뜀), [보내 보기].
-- **막아야 할 경로**(카드):
-  1. 차단 실패 시 영향 한 문장(`explain.yaml` flows의 `impact`).
-  2. 원칙(승인 우회 금지, DMZ 우회 금지, IT → OT 침투 금지, 위성 명령은 보안 장치를 거친다, 침해된 내부 호스트 가정)과 대응 **SPARTA** 기법(전술 · 번호, SPARTA 기법 페이지로 연결).
-  3. 출발 → 도착과 포트.
-  4. 결과(차단 · 차단 실패 · 결과 전 · 건너뜀)와 근거, [보내 보기].
-- 문구의 원천은 `explain.yaml`의 flows·principles·sparta이다.
-- 근거 줄: 카드에는 항상 표시한다. 정상 운용 연결에는 연결 실패·건너뜀일 때만 표시하고, 연결됨이면 결과 칩의 툴팁에 둔다.
-  - 송신 시각과 소요 시간을 적는다. 차단 실패 = "수신 측이 응답했다", 연결 실패 = "도달하지 못했다", 건너뜀 = "송신하지 못했다"(송신 시각 대신 결과 시각만 적는다).
-  - NOS3 정책 흐름은 흐름 프로브를 송신할 수 없으므로 최근 120초 안의 관측점 기록으로 결과를 낸다. 근거는 "관측점 기록에 있다"·"없다", 건너뜀이면 "확인하지 못했다"다.
-  - 명령 출력 원문과 정책 흐름 번호는 툴팁에만 표시한다.
-- [보내 보기]: 송신하는 동안 그래프에 그 경로를 표시하고, 결과를 받으면 결과 색으로 약 2초 표시한 뒤 지운다. 차단 실패로 바뀐 카드는 붉은 강조를 한 번 표시한다(동작 줄이기 설정에서는 표시하지 않는다). 서버 오류로 송신하지 못하면 결과로 기록하지 않고 사건 목록에 남긴다.
-- 우주 링크 정책 흐름은 위성이 가시 범위 밖이면 건너뛴다.
-- 방화벽별 차단 수: 선택하면 그 방화벽이 차단한 패킷을 패킷 탭에 표시한다.
-- 시뮬레이션이 실행 중이 아니면 경고 줄을 표시한다. 연결이 망 트윈을 통과하지 못하므로 그때의 결과는 유효하지 않다.
+- At the bottom of the Scenarios tab, collapsed. The title shows the number of normal operations connections and paths to block, and the expanded state is stored in the browser.
+- It checks only whether traffic crosses network boundaries. Operational impact is handled in the impact verdict.
+- Expand it to compare with what the user tried directly in a shell.
+- Summary sentences (at the top):
+  - First sentence: of the paths to block, the number that become comparison targets of release mismatch (A) if blocking fails, the number checked in the impact verdict, and the number checked only by block records (`flows.<ID>.touches` in `explain.yaml`).
+  - If no path was tested, the number of blocks the firewalls recorded in this run, per firewall.
+  - If there is a block failure, that path (source → destination and N more).
+  - If there is no block failure, the fact that all tested paths were blocked and the number of paths not checked.
+  - If a normal operations connection failed, that connection.
+- [Send all]: actually sends the 47 policy flows from their source containers and produces the results. Connections sent from the attacker host also remain in that node's outgoing connections.
+- [Resend failed]: resends, one by one, only the policy flows whose result is block failed or connection failed. While one of the two buttons is running, the other is disabled.
+- Stage chips: filter the list by supply chain stage (development, test intake, ground test, release, satellite operations, space link). The chips show the number of policy flows and of block failed and connection failed.
+- **Normal operations connections** (one line each): source → destination and port, reason, result (connected · connection failed · before result · skipped), [Send].
+- **Paths to block** (cards):
+  1. One sentence on the effect if blocking fails (`impact` in flows of `explain.yaml`).
+  2. Principle (no approval bypass, no DMZ bypass, no IT → OT intrusion, satellite commands go through the security device, assume a compromised internal host) and the matching **SPARTA** technique (tactic · number, linked to the SPARTA technique page).
+  3. Source → destination and port.
+  4. Result (blocked · block failed · before result · skipped) and evidence, [Send].
+- The wording comes from flows, principles and sparta in `explain.yaml`.
+- Evidence line: always shown on cards. For normal operations connections it is shown only for connection failed and skipped. For connected it is in the tooltip of the result chip.
+  - It gives the send time and duration. Block failed = "the receiver replied", connection failed = "not delivered", skipped = "could not send" (only the result time instead of the send time).
+  - NOS3 policy flows cannot send a flow probe, so the result comes from observation point records within the last 120 seconds. The evidence is "seen"·"not seen in observation point records", and for skipped "not checked".
+  - The raw command output and the policy flow number are shown only in tooltips.
+- [Send]: while sending, the graph shows that path. When the result comes back, it is shown in the result colour for about 2 seconds and then cleared. A card that changes to block failed is highlighted in red once (not with the reduced motion setting). If it cannot be sent because of a server error, it is not recorded as a result and is left in the event list.
+- Space link policy flows are skipped when the satellite is out of view.
+- Block count per firewall: selecting it shows the packets that firewall blocked in the Packets tab.
+- If the simulation is not running, a warning line is shown. Connections cannot cross the network model then, so the results are not valid.
 
-### 노드 탭
+### Nodes tab
 
-- **실제 컨테이너 표.** 기관별로 묶어 컨테이너, 구역, 주소, 상태, 송신·수신 패킷 수와 [상세]·[셸]·[패킷]을 표시한다. 상태 = 실행 중 · 망 연결 없음 · 꺼짐 · 컨테이너 없음. docker의 원래 상태 문자열은 툴팁에 표시한다.
-- **노드 상세.** [상세]나 그래프의 노드를 선택하면 열린다. 스위치와 방화벽은 그래프에서 선택한다.
-  - 장비 설명 카드: 장비의 종류, `기능`, `Purdue 수준`. 망 정책 표를 폈을 때만 `정상 상태`와 `이상 시 확인`도 표시한다(차단 대상을 미리 알려 주는 내용이기 때문이다). 원천은 `sot/ot_target/explain.yaml`이며 Qtenv 툴팁과 같은 문장이다.
-  - 주소·MAC·게이트웨이·TAP.
-  - 셸 명령(실제 컨테이너만): 셸 탭의 빠른 명령과 같은 목록이다.
-  - 발신 연결.
-  - 종류별 송신·수신 패킷 수와 바이트.
-  - 통신 상대(모델 외부 주소 포함).
-  - 망 정책 표를 폈을 때만: 그 노드가 출발지나 도착지인 정책 흐름과 [보내 보기].
-  - DB 노드에는 [DB 내용 보기]가 있다.
-- **발신 연결.**
-  - 그 노드가 시작한 연결을 수신 주소·L4·포트 단위로 묶어 결과를 표시한다.
-  - 결과 = `통과` · `차단` · `확인 안 됨`. 항목 = 위치(차단한 방화벽), 흐름, 근거, 의미.
-  - 근거: `차단`은 차단 기록의 사유, `통과`는 관측한 관측점 또는 응답 수신, `확인 안 됨`은 응답 없음 · 응답 대기 · 도달 불가 · 경유 장비가 응답함(경로 추적)이다.
-  - 수신 측이 TCP RST나 ICMP로 거부한 연결은 방화벽이 차단한 것이 아니므로 `통과`다.
-  - 새로 시도한 연결의 응답은 시뮬레이션 시각으로 3초까지 기다린다. 그동안은 이전 시도의 결과를 유지하고(예: 1초마다 새로 연결하는 비행역학(FDS) → 안테나 제어기(ACU)), 이전 결과가 없으면 "응답 대기"다.
-  - 결과는 관측점 pcap과 방화벽 차단 기록만으로 정한다(`console/conns.py`). 흐름과 의미 항목은 망 정책에서 가져온다(`console/result.py`).
-  - 경과 시간은 시뮬레이션 시각 기준이다.
+- **Real container table.** Grouped by organisation: container, zone, address, state, packets sent and received, and [Details]·[Shell]·[Packets]. State = running · not connected · off · no container. Docker's original status string is in the tooltip.
+- **Node details.** Opens from [Details] or by selecting a node in the graph. Select switches and firewalls in the graph.
+  - Device card: device type, `Function`, `Purdue level`. `Normal state` and `Check when abnormal` are shown only when the network policy table is expanded, because they tell in advance what is blocked. The source is `sot/ot_target/explain.yaml`, with the same sentences as the Qtenv tooltips.
+  - Address, MAC, gateway, TAP.
+  - Shell commands (real containers only): the same list as the quick commands in the Shell tab.
+  - Outgoing connections.
+  - Packets and bytes sent and received, by type.
+  - Peers (including addresses outside the model).
+  - Only when the network policy table is expanded: the policy flows with this node as source or destination, and [Send].
+  - DB nodes have [View DB content].
+- **Outgoing connections.**
+  - Connections the node opened, grouped by destination address, L4 and port, with their result.
+  - Result = `Pass` · `Blocked` · `Not checked`. Items = location (the firewall that blocked), flow, evidence, meaning.
+  - Evidence: for blocked, the reason in the drop log; for pass, the observation point that saw it or a response received; for not checked, no response · waiting for response · unreachable · a device on the path answered (traceroute).
+  - A connection the receiver refused with TCP RST or ICMP was not blocked by a firewall, so it is pass.
+  - For a newly tried connection, the response is awaited for up to 3 seconds of simulation time. Meanwhile the result of the previous attempt is kept (for example flight dynamics (FDS) → antenna control unit (ACU), which connects anew every second). Without a previous result it is "waiting for response".
+  - The result is decided only from observation point pcaps and firewall drop logs (`console/conns.py`). The flow and meaning items come from the network policy (`console/result.py`).
+  - Elapsed time is in simulation time.
 
-### 위성 탭
+### Satellite tab
 
-우주 구간이 있는 `--live` 폴더에서만 표시한다.
+Shown only for `--live` folders with a space segment.
 
-- **위성 상태 줄.** NOS3 운용 모드(▲ 안전 모드 / ● 임무 수행), 탑재 컴퓨터 부팅 횟수와 비정상 재부팅 횟수. 텔레메트리 송신이 꺼져 있으면 그 사실을 표시한다.
-- **현재 위치.** 위성의 방위·앙각과 교신 가능 여부, 다음 교신의 시각·최고 앙각·방위 변화를 문장으로 표시한다. 일조 여부는 트윈 궤도와 태양 위치로 계산한다.
-- **지상 궤적.**
-  - 지상 궤적, 위성, 지상국, 교신 가능 범위, 밤 지역, GPS 보고 위치와 이전 보고(10초 간격)를 표시한다.
-  - 같은 시각의 GPS 보고 위치와 트윈 계산 위치의 거리(중앙값·최대, `space.gps_vs_twin`)를 표시한다.
-  - [지구 전체] / [지상국 주변]으로 범위를 전환한다.
-- **지상국 하늘 지도.**
-  - 중심 = 천정, 외곽 원 = 지평선, 점선 = 차폐각.
-  - 선 = 현재 또는 다음 교신의 위성 궤적, 점 = 1분 간격. AOS·LOS 시각을 함께 표시한다.
-  - 시뮬레이션 실행 중에는 안테나(ACU)의 지향 방향(십자)과 지향 오차(ACU 응답의 `err`)를 표시한다. 지향 오차가 빔 반폭 3.2°를 넘으면 십자를 빨간 점선으로 바꾸고 경고 문장을 표시한다.
-- **텔레메트리 최신값.** 지상국이 마지막으로 수신한 NOS3 텔레메트리 값을 물리 단위로 표시한다(배터리 전압·온도, 태양전지 전압, 전원 버스 전압, GPS 위치·고도·속도, 각속도, 일조 여부, 반작용 휠, 거부된 명령 수, 임무 경과 시간). 단위 변환은 COSMOS 정의의 READ_CONVERSION을 따른다(`console/satstatus.py`).
-- **교신 구간별 추이.**
-  - 텔레메트리를 연속 수신한 구간(교신 구간)을 선택해 그래프로 표시한다. 그래프마다 세로축은 하나다.
-  - 명령: 위성 수신 명령 수와 거부된 명령 수(누적).
-  - 전력: 배터리·태양전지 전압(V).
-  - 온도: 배터리·EPS 온도(°C).
-  - 명령 그래프는 펼친 상태, 전력·온도 그래프는 접힌 상태가 기본이다. 접힌 줄에도 마지막 값을 표시한다. 포인터를 올리면 그 시각의 값을 표시한다.
-  - 수락한 명령 수는 표시하지 않는다. 자세 결정·제어(ADCS) 앱은 탑재 스케줄러가 송신한 명령도 계수해 HK마다 값이 증가하므로 지상 명령과 구분할 수 없다.
+- **Satellite status line.** NOS3 operating mode (▲ safe mode / ● mission), on-board computer boot count and abnormal reboot count. When telemetry output is off, that is shown.
+- **Current position.** The satellite azimuth and elevation and whether contact is possible, and the time, maximum elevation and azimuth change of the next pass, as sentences. Sunlight is computed from the network model orbit and the sun position.
+- **Ground track.**
+  - Shows the ground track, satellite, ground station, contact range, night area, GPS reported position and earlier reports (every 10 seconds).
+  - Shows the distance between the GPS reported position and the network model computed position at the same time (median and maximum, `space.gps_vs_twin`).
+  - Switch the range with [Whole Earth] / [Around ground station].
+- **Ground station sky map.**
+  - Centre = zenith, outer circle = horizon, dashed line = mask angle.
+  - Line = satellite track of the current or next pass, dots = 1-minute intervals. AOS and LOS times are shown.
+  - While the simulation is running, the antenna (ACU) pointing direction (cross) and the pointing error (`err` in the ACU response) are shown. When the pointing error exceeds the beam half-width of 3.2°, the cross becomes a red dashed line and a warning sentence is shown.
+- **Latest telemetry values.** The NOS3 telemetry values last received by the ground station, in physical units (battery voltage and temperature, solar array voltage, power bus voltage, GPS position, altitude and velocity, angular rate, sunlight, reaction wheels, rejected command count, mission elapsed time). Unit conversion follows READ_CONVERSION in the COSMOS definitions (`console/satstatus.py`).
+- **Trend by pass.**
+  - Select a span of continuously received telemetry (a pass) to show it as graphs. Each graph has one vertical axis.
+  - Commands: commands received by the satellite and rejected commands (cumulative).
+  - Power: battery and solar array voltage (V).
+  - Temperature: battery and EPS temperature (°C).
+  - The command graph is expanded and the power and temperature graphs are collapsed by default. Collapsed lines still show the last value. Hovering shows the value at that time.
+  - The accepted command count is not shown. The attitude determination and control (ADCS) app also counts commands sent by the on-board scheduler, so its value goes up with every HK and cannot be told apart from ground commands.
 
-### 시점 표시
+### Viewpoint badges
 
-값마다 실제 운용에서 그 값을 알 수 있는 주체를 배지로 표시한다.
+Each value carries a badge for who can know it in real operations.
 
-| 배지 | 뜻 |
+| Badge | Meaning |
 | --- | --- |
-| `지상국` | 지상국과 지상 관측점에서 관측하거나 계산할 수 있는 값(방위·앙각·다음 교신·지상 패킷) |
-| `시뮬레이터` | 시뮬레이터만 아는 실제값(위성의 실제 위치, 위성 탑재 관측점) |
-| `위성 보고` | 위성이 텔레메트리로 보고한 값. 지상국이 수신한 시점의 값이다 |
+| `Ground station` | Values that can be observed or computed at the ground station and ground observation points (azimuth, elevation, next pass, ground packets) |
+| `Simulator` | Ground truth only the simulator knows (actual satellite position, on-board observation points) |
+| `Satellite report` | Values the satellite reported in telemetry, as of when the ground station received them |
 
-우주 구간의 교신 띠는 지상국 시점이며, 시각은 실제 시각이다.
+The pass band of the space segment is in the ground station viewpoint, and its times are real time.
 
-### NOS3 탭
+### NOS3 tab
 
-- **요약 수치.** 명령(최근)과 경로별 수, 위성 도달과 평균 지연, 위성 송신 텔레메트리, 지상국 수신, COSMOS 수신, 프레임 손실.
-- **상향·하향 경로.** 노드와 구간을 traceroute 형식으로 차례로 표시한다.
-  - 상향: 위성 임무관제(MCS) → COSMOS → CryptoLib → 지상국 안테나·RF ⟿ 우주 링크 ⟿ 위성 통신 탑재체 → NOS3 위성 무선(radio-sim).
-  - 하향: NOS3 위성 무선(radio-sim) → 위성 통신 탑재체 ⟿ 우주 링크 ⟿ 지상국 안테나·RF → CryptoLib → COSMOS.
-  - 구간마다 누적 · 초당 · 이전 구간 대비 · 손실 · 최근 관측과 관측점의 시점(`지상국`·`시뮬레이터`)을 표시한다.
-  - 구간을 선택하면 상세가 열린다: 초당 패킷 수 추이(최근 3분), 그 관측점의 최근 패킷, [그래프에 경로 표시], [이 구간 패킷만 보기].
-- **명령별 진행.** 명령마다 경로(`대역 내` · `대역 외`), 도달 구간(통과 순서 번호 1, 2, 3 …, 구간 이름은 툴팁), 위성 도달 지연(ms)을 표시한다.
-  - 대역 내: 임무관제(MCS) 셸·콘솔 → 망 트윈 관제망 → COSMOS 중계.
-  - 대역 외: docker exec로 COSMOS 컨테이너에서 실행(망 트윈 외부).
-- **버튼.**
-  - [NOOP 명령 송신]과 [텔레메트리 송신 켜기]는 대역 내 명령 경로(`nos3.sh send`·`send-tm-on`)로 송신한다.
-  - [COSMOS 수신 집계]는 COSMOS가 수신한 텔레메트리를 종류별로 집계한다.
-  - [시각·궤도 차 측정]은 NOS3 위성의 시각·궤도와 망 트윈의 차이를 측정한다.
+- **Summary figures.** Commands (recent) and counts by path, arrival at the satellite and mean delay, telemetry sent by the satellite, received by the ground station, received by COSMOS, frame loss.
+- **Uplink and downlink paths.** Nodes and segments shown in order, in traceroute style.
+  - Uplink: satellite mission control (MCS) → COSMOS → CryptoLib → ground station antenna/RF ⟿ space link ⟿ satellite communication payload → NOS3 satellite radio (radio-sim).
+  - Downlink: NOS3 satellite radio (radio-sim) → satellite communication payload ⟿ space link ⟿ ground station antenna/RF → CryptoLib → COSMOS.
+  - Each segment shows cumulative · per second · against the previous segment · loss · last observation, and the viewpoint of the observation point (`Ground station`·`Simulator`).
+  - Selecting a segment opens its details: packets per second over time (last 3 minutes), recent packets at that observation point, [Show path on graph], [Show only this segment's packets].
+- **Progress by command.** For each command: path (`In-band` · `Out-of-band`), segment reached (pass order number 1, 2, 3 …, segment name in the tooltip), arrival delay at the satellite (ms).
+  - In-band: mission control (MCS) shell or console → network model control network → COSMOS relay.
+  - Out-of-band: run in the COSMOS container with docker exec (outside the network model).
+- **Buttons.**
+  - [Send NOOP command] and [Turn on telemetry output] send over the in-band command path (`nos3.sh send`·`send-tm-on`).
+  - [COSMOS reception count] counts the telemetry COSMOS received, by type.
+  - [Measure clock and orbit offset] measures the clock and orbit difference between the NOS3 satellite and the network model.
 
-### 데이터 탭
+### Data tab
 
-세 기관의 업무 DB(`dev-db`·`test-db`·`ops-db`)를 읽기 전용으로 표시한다. DB는 `docker exec … psql`로 직접 조회하므로 시뮬레이션이 멈춰 있어도 표시된다.
+Shows the business DBs of the three organisations (`dev-db`·`test-db`·`ops-db`) read-only. The DBs are queried directly with `docker exec … psql`, so they are shown even when the simulation is stopped.
 
-- **V모델과 단계별 기록.** 논문 그림 2의 V모델이다(`static/vmodel.js`). 왼쪽은 임무 목적에서 구성요소 설계로 내려가고, 오른쪽은 빌드·구성에서 임무 타당성 확인으로 올라간다.
-  - 대조 지점 A는 통합시험에, B는 임무 타당성 확인에 있다. 표지의 색은 현재 불일치 판정이고, 선택하면 시나리오 탭의 대조 지점 카드로 이동한다.
-  - 점선 상자 = 이 테스트베드에 기록이 없는 단계(보안 요구사항, 인터페이스 설계, 구성요소 설계, 구성요소 시험).
-  - 상자 아래의 한 줄 = 그 상자에 해당하는 테스트베드의 단계와 그 단계까지 기록된 업무 수.
-  - 배포본 불일치(A): 인계 지점 넷(승인본 → 빌드 서버 → AIT 시험 입력 → 운용 인수)의 해시값과 대조 결과를 왼쪽에서 오른쪽으로 잇는다. 해시값은 시나리오 탭의 A 표와 같은 값이다.
-  - 운용 설정 불일치(B): 승인 임무 프로파일과 교신 전에 장비에서 읽은 설정.
-  - 운용 요구조건과 측정 기록: 임무 목적의 운용 요구조건과 시나리오 1 · 2의 측정값(정상 조건, 공격 조건).
-  - 업무별 진행: 업무마다 빌드·구성 · 통합시험 · 체계 검증 · 임무 타당성 확인에 기록된 단계 수. 반려된 업무는 그 단계에 `반려`로 표시한다. 행을 선택하면 공정 흐름에서 그 업무를 편다.
-  - 테스트베드의 단계와 V모델 상자의 대응: 개발 → 빌드·구성, 시험 입고 → 통합시험, 지상 시험·배포 → 체계 검증, 위성 운용·우주 링크 → 임무 타당성 확인(`vmodel.js`의 `STAGE_BOX`).
-  - 상자를 선택하면 공정 흐름에서 그 단계의 업무 단계만 짙게 표시한다.
+- **V-model and records by stage.** The V-model of Figure 2 of the paper (`static/vmodel.js`). The left side goes down from mission objectives to component design, and the right side goes up from build and configuration to mission validation.
+  - Check point A is at the integration test and B at mission validation. The marker colour is the current mismatch verdict, and selecting it moves to the check point card in the Scenarios tab.
+  - Dashed box = a stage with no record in this testbed (security requirements, interface design, component design, component test).
+  - The line under a box = the testbed stage that matches the box and the number of workflows recorded up to that stage.
+  - Release mismatch (A): connects the hashes of the four handover points (approved baseline → build server → AIT test input → operations handover) and the comparison results from left to right. The hashes are the same values as in table A of the Scenarios tab.
+  - Operational configuration mismatch (B): the approved mission profile and the setting read from the equipment before the pass.
+  - Operational requirements and measured record: the operational requirements of the mission objectives and the measured values of scenarios 1 · 2 (normal condition, attack condition).
+  - Progress by workflow: for each workflow, the number of steps recorded in build and configuration · integration test · system verification · mission validation. A rejected workflow is marked `Rejection` at that stage. Selecting a row expands that workflow in the workflow view.
+  - Mapping of testbed stages to V-model boxes: development → build and configuration, test intake → integration test, ground test and release → system verification, satellite operations and space link → mission validation (`STAGE_BOX` in `vmodel.js`).
+  - Selecting a box highlights only the workflow steps of that stage in the workflow view.
 
-- **공정 흐름.** 업무 번호별로 세 DB의 `workflow_events`를 시간순으로 연결해 개발기관 → 제조·시험기관 → 운용기관으로 전달된 과정을 위에서 아래로 표시한다.
-  - 원 = 단계, 원과 선의 색 = 수행 기관. 수행 기관이 바뀌는 곳에 기관 이름을 표시한다.
-  - 단계마다 DB에 기록된 내용과 그 단계의 패킷 흐름(출발 → 도착, 프로토콜·포트, 그 연결이 하는 일)을 적는다. 패킷 흐름에 포인터를 올리면 그래프에 경로를 표시한다.
-  - `대조 지점 A` 표지 = 배포본 불일치(A)의 해시값을 대조하는 단계(입력 파일 검증, 릴리스, 배포본 검증).
-  - 단계 이름 옆의 표지 = 그 업무 단계가 속한 V모델의 단계(`datatab.js`의 `STEP_BOX`).
-- **DB 구조(ERD)와 DB 간 참조.**
-  - 세 DB(시험 · 개발 · 운용 순)의 테이블 = 상자, 같은 DB 안의 외래키 = 실선, 다른 기관 DB와 번호·해시값으로 대응하는 열 = 점선.
-  - 점선의 번호 = 그 값을 전달하는 정책 흐름. 정책 흐름 번호는 툴팁에 표시한다.
-  - 상자에는 기본키·외래키·DB 간 참조 열만 표시하고, 상자를 선택하면 모든 열을 편다.
-- **DB별 내용.** DB 카드 → 테이블(한국어 설명·행 수) → 행. 열 이름은 한국어 COMMENT를 쓰고, 시각·해시값·상태 값은 읽기 쉬운 형식으로 표시한다.
-- **[예시 업무 데이터 넣기].** `live_ot/services/db/<DB>.sql`(설계 data-workflow-review 7절의 테이블, 업무 세 건)을 기록한다. 다시 실행해도 결과가 같다.
+- **Workflow.** For each workflow number, connects `workflow_events` of the three DBs in time order and shows, top to bottom, how it was passed from the development organisation → manufacturing and test organisation → operations organisation.
+  - Circle = step, circle and line colour = the organisation that performed it. The organisation name is shown where the performing organisation changes.
+  - Each step lists what was recorded in the DB and the packet flow of that step (source → destination, protocol and port, what the connection does). Hovering over a packet flow shows its path on the graph.
+  - `Check point A` marker = steps that compare the hashes of release mismatch (A) (input file verification, release, release verification).
+  - Marker next to the step name = the V-model stage the workflow step belongs to (`STEP_BOX` in `datatab.js`).
+- **DB structure (ERD) and references between DBs.**
+  - Tables of the three DBs (in the order test · development · operations) = boxes, foreign keys inside one DB = solid lines, columns that correspond by number or hash to another organisation's DB = dashed lines.
+  - Number on a dashed line = the policy flow that carries the value. The policy flow number is shown in the tooltip.
+  - Boxes show only the primary key, foreign key and cross-DB reference columns. Selecting a box expands all columns.
+- **Contents by DB.** DB card → table (Korean description, row count) → rows. Column names use the Korean COMMENT, and time, hash and state values are shown in a readable format.
+- **[Insert sample data].** Writes `live_ot/services/db/<DB>.sql` (tables from section 7 of design data-workflow-review, three workflows). Running it again gives the same result.
 
-### 셸 탭
+### Shell tab
 
-컨테이너 하나가 자리다. 자리를 선택하면 그 시스템의 자리 화면이 표시되고, [셸 열기]는 컨테이너 내부의 실제 셸(xterm.js)을 연다. 셸은 노드마다 탭으로 연다.
+One container is one seat. Selecting a seat shows the seat screen of that system, and [Open shell] opens a real shell inside the container (xterm.js). Shells open as tabs per node.
 
-- **침해 가정.** 맨 위의 단추 넷(DT&E 침해 · OT&E 침해 · 임무 운용 침해 · 위성 침해)은 공격자가 이미 확보했다고 가정하는 영역이다(`static/scenarios.js`의 `COMPROMISES`). DT&E 침해(공격자 자리 atk-it)의 전제는 논문 3.6절의 공격자다: 개발·릴리스 권한을 가진 상태에서 변경 모듈이 승인 기준선과 대조되지 않은 채 배포본에 들어가 위성에 탑재되게 하는 시나리오 1 · 2의 출발점이며, 식별은 대조 지점 A와 임무 영향 평가(OT&E)다. 하나를 선택하면 가정 카드(전제, 목표, 그 영역의 자리, 그 가정에서 수행하는 위키 시나리오 문서, 식별하는 대조 지점과 임무 영향 평가)를 자리 카드 위에 표시하고, 그래프의 그 영역 구역에 붉은 점선 테두리를 치며, 지금 자리가 그 영역 밖이면 가정의 기본 자리로 옮긴다. 그 영역에서 출발하는 막아야 할 경로는 수만 적고 망 정책 표로 잇는다. 같은 단추를 다시 누르면 끈다.
-- **자리 선택.** 클러스터별로 묶은 목록에서 선택한다. 처음에는 운용자 자리(위성 임무관제)가 선택돼 있다. 선택한 자리는 네트워크 그래프에 표시된다. 화면의 셸은 자리 카드와 같은 자리의 것이며, 다른 자리의 열린 셸은 셸 탭 줄의 단추로 돌아간다.
-- **자리 화면.** 모든 컨테이너에 같은 순서로 표시한다.
-  - 자리 카드(셸 위): 이름, 컨테이너 상태(노드 탭과 같은 낱말), 구역과 주소, 기능 한 문장(`explain.yaml`의 `systems`).
-  - V모델: 데이터 탭과 같은 그림을 이름만 넣어 작게 표시한다. 이 자리가 속한 단계의 상자를 칠한다. 단계는 이 자리에서 출발하거나 도착하는 정상 운용 연결의 단계(`explain.yaml`의 `flows`)를 V모델의 상자로 옮긴 것이다. 표지 A·B는 대조 지점이고 색은 현재 불일치 판정이다. 이 자리가 값을 보유한 대조 지점은 표지를 채운다. 표지를 선택하면 시나리오 탭의 그 대조 지점 카드로 이동한다. 그 아래 한 줄에 단계 이름을 적는다.
-  - 대조 지점(셸 아래): 값을 보유한 자리에만 표시한다. 개발 DB·시험 DB·운용 DB는 A · 배포본 불일치(DT&E)의 해당 행, 운용 DB와 비행역학(FDS)은 B · 운용 설정 불일치(OT&E)다. 시나리오 탭의 대조 지점 카드와 같은 문장(위험 · 대조)과 표를 쓰고, 그 대조 지점이 식별하는 시나리오를 '시나리오별 영향' 문서(`Impact-By-Scenario.md`)의 '대조 지점' 행에서 읽어 표시한다.
-  - 시나리오(셸 아래): 이 자리에서 수행하는 운용 경로 시나리오(전술, 제목, 영향성 평가 링크). NOS3 위성 무선 자리에는 비행 소프트웨어 시나리오(시나리오 1 · 2)의 측정 기록(작은 원형 계기와 조건별 값)과 시나리오 탭의 흐름으로 가는 링크를 표시한다. 공격자 자리에는 먼저 '시나리오 1 · 2'를 표시한다: 단추로 시나리오를 고르면 그 시나리오의 공격 흐름 차트(시나리오 탭과 같은 차트: 전술 칸의 행위·조건, 대조 지점 A의 현재 판정, 임무 영향 평가의 판정)와 영향성 지표의 측정 기록(원형 계기와 조건별 값, 가져온 결과가 있으면 그 값)이 바뀐다. 시나리오 선택은 시나리오 탭의 선택과 같다. 그 아래 위키의 공격 시나리오 색인을 전술별로 표시한다: 제목을 선택하면 위키 문서가 열리고, 점은 시나리오 1 · 2의 공격 흐름에 있는 행위, 글자 A·B는 그 시나리오를 식별하는 대조 지점, 자리 이름 단추는 수행 위치다. 수행 위치는 `static/scenarios.js`의 `OPS_SCENARIOS`에 있다. 절차와 명령은 싣지 않는다.
-  - 송수신 패킷(셸 아래): 통신 상대별 송신·수신 개수와 최근 패킷. 같은 내용이 이어지면 한 줄로 묶고 개수를 붙인다. 패킷이 들어오면 갱신한다.
-  - 탭이 넓으면(그래프를 접었을 때) 왼쪽에 자리 카드·대조 지점·시나리오, 오른쪽에 셸과 관측을 둔다.
+- **Compromise assumption.** The four buttons at the top (DT&E compromise · OT&E compromise · mission operations compromise · satellite compromise) are the area the attacker is assumed to have already taken (`COMPROMISES` in `static/scenarios.js`). The premise of DT&E compromise (attacker seat atk-it) is the attacker of section 3.6 of the paper: with development and release access, a changed module goes into the release without being compared with the approved baseline and is loaded on the satellite. This is the starting point of scenarios 1 · 2, and identification is by check point A and mission impact assessment (OT&E). Selecting one shows the assumption card (premise, goal, seats in that area, wiki scenario pages carried out under that assumption, the check point and mission impact assessment that identify it) above the seat card, draws a red dashed border around the zones of that area in the graph, and moves to the default seat of the assumption if the current seat is outside the area. Paths to block that start in that area are only counted and linked to the network policy table. Pressing the same button again turns it off.
+- **Seat selection.** Choose from the list grouped by cluster. At first, the operator seat (satellite mission control) is selected. The selected seat is shown on the network graph. The shell on screen belongs to the same seat as the seat card. Open shells of other seats are reached with the buttons on the shell tab row.
+- **Seat screen.** Shown in the same order for every container.
+  - Seat card (above the shell): name, container state (same words as the Nodes tab), zone and address, one sentence on its function (`systems` in `explain.yaml`).
+  - V-model: the same figure as in the Data tab, small and with names only. The box of the stage this seat belongs to is filled. The stage is the stage of the normal operations connections that start or end at this seat (`flows` in `explain.yaml`), mapped to V-model boxes. Markers A·B are the check points and their colour is the current mismatch verdict. A check point for which this seat holds values has a filled marker. Selecting a marker moves to that check point card in the Scenarios tab. The stage name is written on one line below.
+  - Check points (below the shell): shown only for seats that hold values. The development, test and operations DBs show their row of A · Release mismatch (DT&E). The operations DB and flight dynamics (FDS) show B · Operational configuration mismatch (OT&E). They use the same sentences (risk · comparison) and table as the check point cards in the Scenarios tab, and show the scenarios that check point identifies, read from the 'check point' row of the Impact by scenario page (`Impact-By-Scenario.md`).
+  - Scenarios (below the shell): the operations path scenarios carried out at this seat (tactic, title, impact assessment link). The NOS3 satellite radio seat shows the measured record of the flight software scenarios (scenarios 1 · 2: small round instruments and values by condition) and a link to the flow in the Scenarios tab. The attacker seat first shows 'scenarios 1 · 2': choosing a scenario with the buttons changes the attack flow chart of that scenario (the same chart as in the Scenarios tab: actions and conditions in tactic lanes, current verdict of check point A, verdict of the mission impact assessment) and the measured record of the impact indicator (round instrument and values by condition, or the imported values if there are any). The scenario choice is shared with the Scenarios tab. Below that, the wiki's attack scenario index is shown by tactic: selecting a title opens the wiki page, a dot marks an action in the attack flow of scenarios 1 · 2, the letters A·B are the check points that identify the scenario, and the seat name buttons are where it is carried out. The locations are in `OPS_SCENARIOS` in `static/scenarios.js`. Procedures and commands are not included.
+  - Packets sent and received (below the shell): counts sent and received per peer, and recent packets. Consecutive identical content is folded into one line with a count. It updates as packets arrive.
+  - When the tab is wide (graph collapsed), the seat card, check points and scenarios are on the left, and the shell and observations on the right.
 
-- **빠른 명령.**
-  - 종류별로 묶는다: 정상 운용 연결 · 네트워크 점검 · 장비 명령·직접 송신.
-  - 줄마다 [복사], 실제 주소가 들어간 명령, 설명이 있다. 명령을 선택하면 셸에 입력되고 Enter로 실행한다.
-  - 네트워크 점검 명령: 주소·경로·이웃(ip/arp), 초기 TTL, 게이트웨이 왕복 시간(ping), 홉 추적(traceroute, TTL을 1씩 증가), 포트 도달 여부(nc). 그 컨테이너에 실제로 있는 도구로만 구성한다.
-  - 정상 운용 연결이 없는 노드(예: 공격자 호스트)의 점검 명령에는 같은 구역의 실제 컨테이너 주소를 넣는다.
-  - 셸 시작 안내문(`live_ot/tools/node_banner.py`)과 빠른 명령에는 정책이 차단하는 상대나 연결을 넣지 않는다. 차단 위치는 사용자가 직접 시도해 확인한다.
-- **발신 연결.** 셸 아래에 그 노드의 발신 연결(노드 상세와 같은 목록)을 1.5초마다 갱신한다.
-- **운용자·공격자 자리.** 운용자(`jn-mcs`)와 공격자(`atk-it`)의 자리 카드에는 역할, 요약 한 문장, 단계(운용자) 또는 경로(공격자), 사용할 수 있는 근거 한 줄이 더 있다(원천은 `explain.yaml`의 `seats`).
-  - 운용자 단계 1, 교신 전 [설정 읽기]: 콘솔이 비행역학(FDS)의 지향 방위 오차를 읽는다. 셸이 닫혀 있어도 동작하며, 결과는 시나리오 탭의 운용 설정 불일치(B)에 표시된다.
-  - 운용자 단계 2, 교신 중 [NOOP 명령 송신]·[텔레메트리 송신 켜기]: 명령을 셸에 입력만 한다.
-  - 운용자 단계 3: 위성 보고로 명령 처리 여부를 확인한다.
-  - 시험 실행 중에는 운용자 카드가 명령마다 송신 시각과 상태(확인됨 · 거부됨 · 처리 기록 없음 · 응답 없음 · 기다리는 중)를 표시한다.
-  - 공격자 경로: 참고 자료라 '막아야 할 경로 N개(참고)'로 접어 둔다. 펴면 `atk-it`에서 시작하는 막아야 할 경로마다 [시도] 버튼(셸에 도달 확인 명령 한 줄만 입력한다), 차단 실패 시 영향, 시나리오 탭에서 확인할 항목(불일치 판정 · 영향 판정 · 없음), 결과 배지(차단 · 차단 실패 · 확인 안 됨 · 결과 전)를 표시한다. 차단에 실패한 경로가 있으면 접힌 상태에서도 그 수를 표시한다.
-- **'방금' 카드(셸 아래).**
-  - 운용자: 마지막 명령의 지상 송신 → 위성 보고 → 지상 수신과 판정 배지(기준 시험이면 기준 사용 가능 여부), [시나리오 탭에서 이 명령 보기].
-  - 공격자: 송신 → 차단 기록(차단한 방화벽) → 미도달과 결과 배지, [차단 기록 원문].
+- **Quick commands.**
+  - Grouped by type: normal operations connections · network check · equipment commands and direct sending.
+  - Each line has [Copy], the command with real addresses, and a description. Selecting a command types it into the shell. Press Enter to run it.
+  - Network check commands: address, route and neighbours (ip/arp), initial TTL, gateway round-trip time (ping), hop trace (traceroute, TTL increased by 1), port reachability (nc). Built only from tools that are actually in that container.
+  - For nodes with no normal operations connection (for example the attacker host), the check commands use the address of a real container in the same zone.
+  - The shell start banner (`live_ot/tools/node_banner.py`) and quick commands do not include peers or connections the policy blocks. The user finds the block locations by trying.
+- **Outgoing connections.** Under the shell, the node's outgoing connections (the same list as in node details), updated every 1.5 seconds.
+- **Operator and attacker seats.** The seat cards of the operator (`jn-mcs`) and the attacker (`atk-it`) also have the role, a one-sentence summary, steps (operator) or paths (attacker), and one line on the evidence available (source: `seats` in `explain.yaml`).
+  - Operator step 1, before the pass, [Read settings]: the console reads the pointing azimuth error of flight dynamics (FDS). It works even with the shell closed, and the result is shown under operational configuration mismatch (B) in the Scenarios tab.
+  - Operator step 2, during the pass, [Send NOOP command]·[Turn on telemetry output]: the command is only typed into the shell.
+  - Operator step 3: check from the satellite report whether the command was processed.
+  - While a test is running, the operator card shows the send time and state of each command (confirmed · rejected · no processing record · no response · waiting).
+  - Attacker paths: reference material, folded as 'Paths to block: N (reference)'. Expanded, each path to block that starts at `atk-it` shows a [Try] button (it types only one reachability check command into the shell), the effect if blocking fails, the item to check in the Scenarios tab (mismatch verdict · impact verdict · none), and a result badge (blocked · block failed · not checked · before result). If a path failed to be blocked, the count is shown even when folded.
+- **'Just now' card (below the shell).**
+  - Operator: ground send → satellite report → ground receive of the last command and the verdict badge (for a baseline test, whether the baseline is usable), [View this command in the Scenarios tab].
+  - Attacker: send → block record (the firewall that blocked) → not delivered, and the result badge, [Raw block record].
 
-### 위키 탭
+### Wiki tab
 
-- `docs/wiki`의 문서를 콘솔 안에서 표시한다(`console/wiki.py`, `/api/wiki`). 처음 열면 시작하기(`Home.md`)를 표시한다.
-- 넓게 읽기(기본)에서는 네트워크 그래프를 접고 세 칸으로 표시한다: 문서 목록, 본문, 이 문서의 절. 문서 목록은 `docs/wiki/_Sidebar.md`의 나무를 그대로 쓴다(시작 문서, 공격 시나리오와 전술별 시나리오, 영향성 평가, 참고). [그래프와 함께 보기]를 누르면 옆 패널로 돌아가고, 이때는 문서를 선택 상자로 고른다. 고른 방식은 기억한다.
-- 문서 목록에서 지금 읽는 문서 아래에는 그 문서의 절이 하위 항목으로 펴진다. `_Sidebar.md`에서 문서 줄 아래에 들여 쓴 절 링크(문서 이름 뒤에 `#절`)가 하위 항목이 되며, DVD 위키의 옆 목록과 같은 모양이다. 누르면 그 절로 간다.
-- [뒤로]가 있다. 문서 간 링크는 탭 안에서 이동한다. 저장소의 다른 파일로 가는 링크는 열지 않고 경로만 툴팁으로 표시한다.
-- 공격 시나리오 문서(전술 색인)의 첫 표는 전술별 세로줄로 표시하고, 이 실행 환경에서 수행하는 운용 경로 시나리오에 표시를 단다. 시나리오 문서의 풀이는 접어 두고 누르면 단계가 펴진다.
-- 시나리오 탭 '임무 영향 평가(측정 기록)'의 [위키 문서 보기]는 '시나리오별 영향' 문서의 해당 시나리오로 가고, 셸 탭 자리 화면의 시나리오 제목은 시나리오 문서를, [영향성 평가]는 '시나리오별 영향' 문서의 해당 시나리오를 연다. 운용 경로 시나리오 문서의 '수행 위치' 줄에 있는 [이 자리 열기]는 셸 탭의 그 자리로 간다.
-- **관측 칸.** '시나리오별 영향' 문서(`Impact-By-Scenario.md`)에서 운용 경로 시나리오(명령·텔레메트리 도청, 계획에 없는 명령 송신, 텔레메트리 송신 중단, 교신 전 지향 설정 변경)의 제목 아래에 '이 실행에서의 관측'을 표시한다. 시나리오 문서 자체에는 절차(설명, 자원, 풀이)만 둔다.
-  - 항목마다 상태, 문장 하나, 값의 출처 배지를 표시한다. 항목은 교신, 안테나 지향, 운용 설정(B), 대역 내 명령, 위성 송신, 지상국 수신, 명령 일정 대조, 관측점 수집이며 문서마다 해당하는 항목만 표시한다(`console/static/scenarios.js`의 `OPS_SCENARIOS`).
-  - 값은 콘솔이 이미 받고 있는 상태에서 읽는다: 교신 구간과 안테나 응답(`/api/space`), NOS3 구간 집계(`/api/nos3`), 판정 상태(`/api/ivv`). 마지막 프레임 뒤 지난 시간은 콘솔의 시뮬레이션 시각으로 계산한다.
-  - 콘솔은 이 칸에서 명령을 송신하지 않는다. 운용 설정(B)의 [설정 읽기]는 비행역학(FDS)의 지향 방위 오차를 읽기만 한다. 명령은 문서의 풀이에 따라 셸 탭에서 사용자가 송신한다.
-  - 비행 소프트웨어 시나리오는 망 트윈의 관측이 없으므로, 측정값이 있는 두 시나리오(자세값 변경, 텔레메트리 플러딩)의 제목 아래에 측정 결과 요약과 원형 계기, 조건별 값만 표시한다.
+- Shows the pages of `docs/wiki` inside the console (`console/wiki.py`, `/api/wiki`). When first opened, it shows Home (`Home.md`).
+- In wide view (default), the network graph is collapsed and three columns are shown: page list, body, sections of this page. The page list uses the tree of `docs/wiki/_Sidebar.md` as it is (entry pages, attack scenarios and scenarios by tactic, impact assessment, reference). Pressing [With graph] returns to the side panel, where the page is chosen from a select box. The chosen mode is remembered.
+- In the page list, the sections of the page being read open as sub-items under it. Section links indented under a page line in `_Sidebar.md` (page name followed by `#section`) become sub-items, shaped like the side list of the DVD wiki. Clicking one goes to that section.
+- There is [Back]. Links between pages move inside the tab. Links to other files in the repository are not opened; only the path is shown as a tooltip.
+- The first table of the attack scenarios page (tactic index) is shown as vertical columns per tactic, and the operations path scenarios carried out in this environment are marked. The walkthrough of a scenario page is folded, and clicking it opens the steps.
+- [View wiki page] in 'Mission impact assessment (measured record)' of the Scenarios tab goes to that scenario on the 'Impact by scenario' page. In the seat screen of the Shell tab, the scenario title opens the scenario page and [Impact assessment] opens that scenario on the 'Impact by scenario' page. [Open this seat] on the 'location' line of an operations path scenario page goes to that seat in the Shell tab.
+- **Observation section.** On the 'Impact by scenario' page (`Impact-By-Scenario.md`), 'observations in this run' is shown under the titles of the operations path scenarios (command and telemetry eavesdropping, unplanned commanding, telemetry output stop, pre-pass pointing setting change). The scenario pages themselves hold only the procedure (description, resources, walkthrough).
+  - Each item shows a state, one sentence and a badge for the value's source. The items are pass, antenna pointing, operational configuration (B), in-band command, satellite output, ground station reception, command schedule comparison and observation point collection. Each page shows only the items that apply (`OPS_SCENARIOS` in `console/static/scenarios.js`).
+  - Values are read from state the console already receives: pass and antenna response (`/api/space`), NOS3 segment counts (`/api/nos3`), verdict state (`/api/ivv`). The time since the last frame is computed from the console's simulation time.
+  - The console sends no command from this section. [Read settings] for operational configuration (B) only reads the pointing azimuth error of flight dynamics (FDS). Commands are sent by the user in the Shell tab, following the walkthrough on the page.
+  - Flight software scenarios have no network model observations, so under the titles of the two scenarios with measured values (modify on-board values, telemetry flooding) only a summary of the measured results, a round instrument and values by condition are shown.
 
-### 단축키
+### Keyboard shortcuts
 
-| 키 | 동작 |
+| Key | Action |
 | --- | --- |
-| `1`–`8` | 탭 전환(패킷 · 판정 · 노드 · 위성 · NOS3 · 데이터 · 셸 · 위키) |
-| `g` | 그래프 표시 전환 |
-| `?` | 용어 풀이 |
-| `/` | 패킷 검색 |
-| 스페이스 | 패킷 일시정지 |
-| `Esc` | 용어 풀이·노드 상세 닫기 |
+| `1`–`8` | Switch tab (Packets · Scenarios · Nodes · Satellite · NOS3 · Data · Shell · Wiki) |
+| `g` | Toggle the graph |
+| `?` | Terms |
+| `/` | Search packets |
+| Space | Pause packets |
+| `Esc` | Close terms and node details |
 
-입력 칸과 셸 안에서는 단축키가 동작하지 않는다.
+Shortcuts do not work inside input fields and the shell.
 
-### 용어 풀이
+### Terms
 
-- [용어] 또는 `?`로 연다. 원천은 `explain.yaml`의 `glossary`다(앙각·방위·차폐각·교신 구간·AOS/LOS·TC/TM·CCSDS·CryptoLib·cFS·COSMOS·TTL·DMZ·Purdue 수준 등).
-- 화면에서 점선 밑줄이 있는 용어에 포인터를 올려도 풀이를 표시한다.
+- Open with [Terms] or `?`. The source is `glossary` in `explain.yaml` (elevation, azimuth, mask angle, pass, AOS/LOS, TC/TM, CCSDS, CryptoLib, cFS, COSMOS, TTL, DMZ, Purdue level and others).
+- Hovering over a term with a dotted underline on screen also shows its explanation.
 
-## Wireshark 연동
+## Wireshark integration
 
-- **내려받기**: 패킷 탭의 [pcap 받기]로 모든 관측점을 합친 pcap을 내려받아 Wireshark로 연다.
-  - 형식은 pcap(LINKTYPE_ETHERNET)이다.
-  - 관측점은 `console.yaml`의 `pcaps`다. live_ot는 10곳이다: WAN 코어 2대, 방화벽 5대(DT&E 클러스터 경계, OT&E 클러스터·임무 운용의 DMZ와 제어망), 임무 운용 관제망 스위치, 우주 구간 2곳(지상국 안테나·RF와 위성 통신 탑재체의 유선 측).
-  - 위성 통신 탑재체의 pcap에는 무선 구간을 통과한 상향 TC만, 지상국 안테나·RF의 pcap에는 무선 구간을 통과한 하향 TM만 기록된다.
-  - OT 포트: 502는 Wireshark가 Modbus/TCP로 해석한다. CCSDS(5001·5100)와 ACU(5200)는 TCP 데이터로 표시된다. CCSDS 데이터 필드는 JSON 문자열이므로 바이트 창에서 읽을 수 있다. 헤더까지 해석하려면 웹 콘솔의 패킷 상세를 쓴다.
-- **실시간**: Windows에 Wireshark를 설치한 뒤 PowerShell에서 다음 형식의 명령을 실행한다(`wan1` 자리에 `console.yaml`의 관측점 키를 넣는다). `curl.exe -sN "http://localhost:8080/pcap/wan1/live?token=…" | & "C:\Program Files\Wireshark\Wireshark.exe" -k -i -`
-- **443 해석**: 이 테스트베드의 443은 TLS를 쓰지 않는 자리표시자 HTTP다. 분석 → Decode As…에서 TCP 443을 HTTP로 지정하거나, [decode_as_entries](static/wireshark/decode_as_entries)를 설정 프로필 폴더에 복사한다.
-- **FCS**: INET pcap에는 FCS 4바이트가 포함된다. 필요하면 Ethernet 설정에서 "Assume packets have FCS"를 켠다.
+- **Download**: download a pcap that combines all observation points with [Download pcap] in the Packets tab and open it in Wireshark.
+  - The format is pcap (LINKTYPE_ETHERNET).
+  - The observation points are `pcaps` in `console.yaml`. live_ot has 10: 2 WAN cores, 5 firewalls (DT&E cluster boundary, DMZ and control network of the OT&E cluster and of mission operations), the mission operations control network switch, and 2 in the space segment (the wired side of the ground station antenna/RF and of the satellite communication payload).
+  - The satellite communication payload pcap records only uplink TC that crossed the radio segment, and the ground station antenna/RF pcap records only downlink TM that crossed the radio segment.
+  - OT ports: Wireshark decodes 502 as Modbus/TCP. CCSDS (5001·5100) and ACU (5200) show as TCP data. The CCSDS data field is a JSON string, so it can be read in the bytes pane. To decode the headers, use the packet details of the web console.
+- **Live**: install Wireshark on Windows and run a command of the following form in PowerShell (put an observation point key from `console.yaml` in place of `wan1`). `curl.exe -sN "http://localhost:8080/pcap/wan1/live?token=…" | & "C:\Program Files\Wireshark\Wireshark.exe" -k -i -`
+- **Decoding 443**: 443 in this testbed is placeholder HTTP without TLS. Set TCP 443 to HTTP in Analyze → Decode As…, or copy [decode_as_entries](static/wireshark/decode_as_entries) into the configuration profile folder.
+- **FCS**: INET pcaps include the 4-byte FCS. If needed, turn on "Assume packets have FCS" in the Ethernet settings.
 
-## 보안
+## Security
 
-웹 콘솔은 컨테이너 셸을 제공하므로 접근을 다음 세 가지로 제한한다.
+The web console provides container shells, so access is limited in three ways.
 
-- `127.0.0.1`에서만 수신한다.
-- 실행할 때마다 토큰을 새로 생성한다. 토큰이 없는 요청은 401로 거부한다. 토큰은 주소(`?token=`), 쿠키, `X-DT-Token` 헤더 중 하나로 전달한다. 첫 화면 응답이 토큰을 httponly 쿠키로 설정한다.
-- 웹소켓은 Origin이 `http://localhost:<포트>`나 `http://127.0.0.1:<포트>`일 때만 허용한다. 그 밖의 Origin은 403으로 거부한다. 브라우저에 열린 다른 웹페이지가 localhost의 셸에 연결하는 것을 차단하기 위해서다.
+- It listens only on `127.0.0.1`.
+- A new token is generated on every start. Requests without the token are refused with 401. The token is passed in the address (`?token=`), a cookie or the `X-DT-Token` header. The first page response sets the token as an httponly cookie.
+- WebSockets are allowed only when the Origin is `http://localhost:<port>` or `http://127.0.0.1:<port>`. Other Origins are refused with 403. This stops other web pages open in the browser from connecting to the shell on localhost.
 
-## 구성
+## Files
 
-| 파일 | 역할 |
+| File | Role |
 | --- | --- |
-| `run.sh` | 실행 스크립트. 같은 포트의 이전 콘솔을 종료하고, 저장소 루트에서 `server.py`를 실행하며(인자는 그대로 전달한다), 출력된 주소를 브라우저로 연다 |
-| `preview.sh` | 작업 미리보기 실행 스크립트. `run.sh --dev`를 18081 포트로 실행하고, 다시 실행하면 앞의 토큰을 이어받는다 |
-| `static/dev_reload.js` | 작업 미리보기에서만 싣는 스크립트. 화면 파일이 바뀌거나 서버가 다시 실행되면 화면을 다시 읽는다 |
-| `server.py` | aiohttp 서버 |
-| `space.py` | 우주 구간 상태(`/api/space`): 앙각 표본, 교신 구간(AOS·LOS 이분법 0.5 s), NOS3 동기화 상태, 마지막 ACU 응답(안테나 지향). 실행 시작 궤도 시각(`sim.log`)과 NOS3 GPS–트윈 궤도 거리 |
-| `satstatus.py` | 위성 텔레메트리의 물리 단위 변환(`/api/nos3`의 status)과 교신 구간별 추이(`/api/nos3/trends`, `Trends`가 `LinkMonitor.tm_log`·`tc_log`를 한 번씩 읽는다) |
-| `nos3_link.py` | NOS3 연계 해석과 집계(`/api/nos3`): 우주 패킷, TC·TM 전송 프레임(ASM·SDLS 헤더·유휴 패킷), COSMOS 정의(`$NOS3_DIR/gsw/cosmos`의 `cmd_tlm/*.txt`)에서 읽는 패킷 이름·필드, 구간별 수·비율·명령 도달·텔레메트리 끊김 |
-| `dissect.py` | 계층별 해석기. 외부 라이브러리를 쓰지 않는다. CLI 패킷 콘솔(`tools/pcap/packet_console.py`)도 OT 해석에 이 코드를 쓴다 |
-| `ivv_view.py` | 시나리오 탭 화면 데이터(`/api/ivv`): 근거 출처 선택(교신 중 실시간 기록, 근거 묶음, 없음), 관점별 필터, 본문 조립. 판정 규칙과 기록 형식은 `ivv/` 패키지가 담당한다. [시험 시작]은 `/api/ivv/run/{시험}`, [설정 읽기]는 `/api/ivv/read-settings`다 |
-| `seats.py` | 셸 자리 카드(`/api/node/{노드}/seat`): `explain.yaml`의 `seats`에 실제 빠른 명령과 경로별 마지막 결과를 결합한다 |
-| `attackflow.py` | 시나리오 탭의 Attack Flow(`/api/attack-flow`): `docs/wiki/attack-flow/`의 빌더 파일(`.afb`)을 상자와 연결로 읽는다. `/api/attack-flow/{파일}`은 빌더 파일, 그림, STIX 묶음을 그대로 준다 |
-| `results_import.py` | 임무 영향 평가의 [결과 워크북 가져오기] 단추(`/api/impact/import`): 사용자가 올린 측정 결과 워크북(xlsx)을 읽어 시나리오별 측정값·세기별 표·요구사항 점검으로 바꾼다. 읽기만 하고 실행하지 않는다. `/api/impact`는 올린 결과, `/api/impact/clear`는 저장된 기록으로 되돌리기다. 열 이름 규약은 `docs/paper/figures/pptx/check_results.py`와 같다 |
-| `static/` | 화면(index.html, app.js, app.css). 시나리오 탭은 judge.js(임무 성능의 표와 추이 그래프는 mission.js), 셸 탭의 자리 화면은 seat.js, 임무 영향 평가의 원형 계기와 조건별 값은 impact.js, 시나리오 탭의 Attack Flow는 attackflow.js, V모델은 vmodel.js |
-| `static/vendor/` | xterm.js 5.5.0, addon-fit 0.10.0, Pretendard 글꼴 1.3.9. npm에서 받아 고정했고 sha256은 [VERSIONS.md](static/vendor/VERSIONS.md)에 있다. 브라우저는 CDN에 접속하지 않는다 |
+| `run.sh` | Start script. Stops an earlier console on the same port, runs `server.py` from the repository root (passing arguments through), and opens the printed address in the browser |
+| `preview.sh` | Work preview start script. Runs `run.sh --dev` on port 18081 and takes over the earlier token when run again |
+| `static/dev_reload.js` | Script loaded only in the work preview. Reloads the screen when a screen file changes or the server restarts |
+| `server.py` | aiohttp server |
+| `space.py` | Space segment state (`/api/space`): elevation samples, passes (AOS and LOS by bisection to 0.5 s), NOS3 sync state, last ACU response (antenna pointing). Orbit time at run start (`sim.log`) and NOS3 GPS – network model orbit distance |
+| `satstatus.py` | Physical unit conversion of satellite telemetry (status in `/api/nos3`) and trend by pass (`/api/nos3/trends`; `Trends` reads `LinkMonitor.tm_log`·`tc_log` once each) |
+| `nos3_link.py` | NOS3 decoding and counting (`/api/nos3`): space packets, TC and TM transfer frames (ASM, SDLS header, idle packets), packet names and fields read from the COSMOS definitions (`cmd_tlm/*.txt` in `$NOS3_DIR/gsw/cosmos`), counts and ratios by segment, command arrival, telemetry gaps |
+| `dissect.py` | Layer decoder. Uses no external library. The CLI packet console (`tools/pcap/packet_console.py`) also uses this code for OT decoding |
+| `ivv_view.py` | Scenarios tab screen data (`/api/ivv`): choice of evidence source (live record during the pass, evidence bundle, none), filtering by perspective, assembling the body. The verdict rules and record formats are in the `ivv/` package. [Start test] is `/api/ivv/run/{test}`, [Read settings] is `/api/ivv/read-settings` |
+| `seats.py` | Shell seat cards (`/api/node/{node}/seat`): combines `seats` in `explain.yaml` with the real quick commands and the last result per path |
+| `attackflow.py` | Attack Flow in the Scenarios tab (`/api/attack-flow`): reads the builder files (`.afb`) in `docs/wiki/attack-flow/` as boxes and links. `/api/attack-flow/{file}` serves the builder file, image and STIX bundle as they are |
+| `results_import.py` | The [Import results workbook] button of the mission impact assessment (`/api/impact/import`): reads a measured results workbook (xlsx) uploaded by the user and turns it into measured values by scenario, tables by strength and the requirement check. It only reads and runs nothing. `/api/impact` is the uploaded result, `/api/impact/clear` returns to the stored record. The column name convention is the same as `docs/paper/figures/pptx/check_results.py` |
+| `static/` | Screen (index.html, app.js, app.css). Scenarios tab in judge.js (mission performance table and trend graphs in mission.js), Shell tab seat screen in seat.js, round instruments and values by condition of the mission impact assessment in impact.js, Attack Flow of the Scenarios tab in attackflow.js, V-model in vmodel.js |
+| `static/vendor/` | xterm.js 5.5.0, addon-fit 0.10.0, Pretendard font 1.3.9. Fetched from npm and pinned, with sha256 in [VERSIONS.md](static/vendor/VERSIONS.md). The browser does not connect to a CDN |
 
-## 확인 결과 (2026-11-10)
+## Check results (2026-11-10)
 
-live_ot(리허설 결과로 확인):
+live_ot (checked with the rehearsal results):
 
-- **모델:** SoT의 노드·정책 흐름 전체(현재 56노드·47흐름)를 표시했다. 노드 이름은 SoT의 한국어 이름이고, 구역 이름은 Qtenv 바닥판 이름과 같다.
-- **패킷:** CCSDS·Modbus·ACU를 해석했다. 예: `레지스터 응답 · 챔버 압력 8.36e+02 mbar, 챔버 온도 25.9 °C`, `TC HK_REQ (APID 0x081, seq 160)`.
-- **차단:** 차단 기록 70건(DT&E 클러스터 경계 28, OT&E 클러스터 DMZ 21, OT&E 클러스터 제어망 14, 임무 운용 DMZ 7)을 정책 흐름 ID(N1 등)와 함께 빨간 행으로 표시했다.
-- **화면:** 헤드리스 Chromium에서 패킷·흐름·노드 탭을 렌더링했고 JS 오류는 0개였다(당시의 흐름 탭은 현재 시나리오 탭의 망 정책 표다).
+- **Model:** showed all nodes and policy flows of the SoT (currently 56 nodes, 47 flows). Node names are the Korean names in the SoT, and zone names are the same as the Qtenv plate names.
+- **Packets:** decoded CCSDS, Modbus and ACU. Examples: `Register response · Chamber pressure 8.36e+02 mbar, Chamber temperature 25.9 °C`, `TC HK_REQ (APID 0x081, seq 160)`.
+- **Blocks:** showed 70 block records (DT&E cluster boundary 28, OT&E cluster DMZ 21, OT&E cluster control network 14, mission operations DMZ 7) as red rows with the policy flow ID (N1 and so on).
+- **Screen:** rendered the Packets, Flows and Nodes tabs in headless Chromium with 0 JS errors (the Flows tab of that time is now the network policy table of the Scenarios tab).
 
-live_02(이전 단계, 저장소에서 뺐다):
+live_02 (earlier stage, removed from the repository):
 
-- **흐름:** 콘솔 API로 시뮬레이션을 시작했고 흐름 14/14가 통과했다. 연속 트래픽 121건이 모두 성공했다.
-- **패킷 스트림:** 실제 SQL을 해석했다. 예: `dev-api → dev-db [F0c] SQL select 'flow-F0c'`
-- **셸:** 웹소켓 셸에서 INET을 경유한 요청의 응답을 확인했다.
-- **보안:** 토큰이 없는 요청은 401, 다른 Origin의 요청은 403으로 거부됐다.
-- **화면:** 헤드리스 Chromium에서 렌더링했고 JS 오류는 0개였다.
+- **Flows:** started the simulation through the console API, and 14/14 flows passed. All 121 continuous traffic requests succeeded.
+- **Packet stream:** decoded real SQL. Example: `dev-api → dev-db [F0c] SQL select 'flow-F0c'`
+- **Shell:** checked the response to a request through INET in the WebSocket shell.
+- **Security:** requests without the token were refused with 401, and requests from another Origin with 403.
+- **Screen:** rendered in headless Chromium with 0 JS errors.
 
-시험: `python3 -m pytest -q tests/pcap` (우주 구간: `tests/pcap/test_console_space.py`)
+Tests: `python3 -m pytest -q tests/pcap` (space segment: `tests/pcap/test_console_space.py`)

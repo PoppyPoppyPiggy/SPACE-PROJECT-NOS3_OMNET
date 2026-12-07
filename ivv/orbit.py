@@ -1,4 +1,4 @@
-"""같은 교신 구간 다시 맞추기: 시험이 쓸 교신의 기하, 재생 시각, 시나리오 파일 쓰기, NOS3 맞춤 확인."""
+"""Matching the same pass again: geometry of the pass the test will use, replay time, writing the scenario file, checking the NOS3 match."""
 from __future__ import annotations
 
 import json
@@ -20,7 +20,7 @@ _AOS_TOL_S = 30
 
 
 def pass_geometry(azel, sc: dict, aos_tt: float, tm_enable_el: float) -> dict:
-    """aos_tt 근처(30초 안)에서 시작하는 교신의 시작·끝·원격측정 켜짐 시각. 없으면 ValueError."""
+    """Start, end and telemetry-on time of the pass starting near aos_tt (within 30 s). ValueError if none."""
     mask = sc.get("horizon_mask_deg", 5)
     found = [p for p in space.passes(azel, sc, aos_tt - _WINDOW_BEFORE_S, aos_tt + _WINDOW_AFTER_S, mask)
              if abs(p["aos"] - aos_tt) <= _AOS_TOL_S]
@@ -42,17 +42,17 @@ def pass_geometry(azel, sc: dict, aos_tt: float, tm_enable_el: float) -> dict:
 
 
 def replay_epoch(aos_tt: float, now: float, lead_s: float = LEAD_S) -> float:
-    """지금부터 lead_s 초 뒤에 궤도 시각 aos_tt가 오도록 하는 시나리오 epoch."""
+    """Scenario epoch that makes orbit time aos_tt come lead_s seconds from now."""
     return now + lead_s - aos_tt
 
 
 def to_sim(tt: float, epoch: float, clock0: float) -> float:
-    """궤도 시각 tt를 시뮬레이션 시각으로."""
+    """Orbit time tt to simulation time."""
     return epoch + tt - clock0
 
 
 def apply_epoch(path: Path, epoch: float, now: float, test_id: str) -> dict:
-    """시나리오 파일의 epoch를 바꾸고 jumps에 남긴다(임시 파일 + 이름 바꾸기). clock0_unix가 없으면 고치지 않는다."""
+    """Changes the epoch in the scenario file and records it in jumps (temporary file + rename). Not changed if clock0_unix is missing."""
     path = Path(path)
     sc = json.loads(path.read_text(encoding="utf-8"))
     if "clock0_unix" not in sc:
@@ -73,7 +73,7 @@ def apply_epoch(path: Path, epoch: float, now: float, test_id: str) -> dict:
 
 
 def nos3_synced(time_json: dict | None, epoch: float) -> bool:
-    """NOS3 시각 파일의 epoch가 epoch와 EPOCH_MATCH_S 안이면 참."""
+    """True if the epoch in the NOS3 time file is within EPOCH_MATCH_S of epoch."""
     if not time_json or "epoch" not in time_json:
         return False
     try:

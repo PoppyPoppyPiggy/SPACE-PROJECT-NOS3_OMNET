@@ -1,4 +1,4 @@
-"""같은 교신 구간 다시 맞추기: 교신 기하, 재생 시각, 시나리오 파일 쓰기, NOS3 맞춤."""
+"""Matching the same pass again: pass geometry, replay time, writing the scenario file, NOS3 match."""
 import importlib.util
 import json
 import sys

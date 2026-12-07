@@ -1,7 +1,7 @@
-# 파일럿 A: 실제 Docker 컨테이너 두 개가 INET 시뮬레이션 망(스위치 2·라우터 1)으로만 통신하는지 확인한다.
-# 근거: docs/design/02_docker_network_workflow_design.md §4(Docker↔INET 접속 계약), §11 A
-# A3 링크는 일부러 100 Mb/s·100 km로 둔다. 처리량이 100 Mb/s 아래로 묶이고 왕복 지연이 1 ms 이상 늘면
-# 트래픽이 INET을 지났다는 독립 근거가 된다(호스트 veth로 우회하면 수 Gb/s, 수십 µs가 나온다).
+# Pilot A: checks that two real Docker containers communicate only through the INET simulated network (2 switches, 1 router).
+# Basis: docs/design/02_docker_network_workflow_design.md §4 (Docker↔INET attachment contract), §11 A
+# Link A3 is set to 100 Mb/s and 100 km on purpose. If throughput is capped below 100 Mb/s and the round-trip delay grows by 1 ms or more,
+# that is independent evidence that the traffic went through INET (a bypass over the host veth gives several Gb/s and tens of µs).
 meta:
   name: pilot_a
   status: proposal

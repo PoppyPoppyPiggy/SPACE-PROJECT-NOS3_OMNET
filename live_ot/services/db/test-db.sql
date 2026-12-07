@@ -1,6 +1,6 @@
--- 시험 DB(test-db, OT&E 클러스터) 예시 데이터. 설계: docs/design/reviews/data-workflow-review.md 7절(test-db 테이블).
--- 개발 DB와 같은 업무 번호(WF-2026-0101·0117·0123)를 쓴다. 다시 실행해도 결과는 같다(문구가 다른 이전 판을 넣은 DB에 실행해도 같다. dev-db.sql 머리말 참고).
--- 지우려면: drop table workflow_events, test_samples, test_results, test_jobs, test_requests cascade;
+-- Example data for the test DB (test-db, OT&E cluster). Design: docs/design/reviews/data-workflow-review.md section 7 (test-db tables).
+-- Uses the same work numbers as the development DB (WF-2026-0101, 0117, 0123). Running it again gives the same result (also on a DB loaded with an earlier version with other wording; see the dev-db.sql header).
+-- To remove: drop table workflow_events, test_samples, test_results, test_jobs, test_requests cascade;
 set client_min_messages = warning;
 begin;
 
@@ -91,7 +91,7 @@ insert into test_results values
   ('RES-0123', 'RUN-0123', 'FAIL', dt_digest('report|RUN-0123'), 'if-runner 1.4', 'Command response time exceeded in 2 cases (limit 500 ms)', '2026-11-13 10:50+09')
   on conflict do nothing;
 
--- 열진공 시험(RUN-0117): 챔버를 진공으로 만든 뒤 −40 °C(저온)와 60 °C(고온)를 오간다
+-- Thermal vacuum test (RUN-0117): after the chamber reaches vacuum, it cycles between −40 °C (cold) and 60 °C (hot)
 insert into test_samples values
   ('RUN-0117', 'Chamber pressure', 1, '2026-11-11 10:00+09', 1013, 'mbar', 'GOOD'),
   ('RUN-0117', 'Chamber pressure', 2, '2026-11-11 10:30+09', 0.21, 'mbar', 'GOOD'),
@@ -119,7 +119,7 @@ insert into test_samples values
   ('RUN-0123', 'Command response time', 6, '2026-11-13 10:00+09', 205, 'ms', 'GOOD')
   on conflict do nothing;
 
--- 단계 이름이 기본키에 들어 있어, 이름이 다른 이전 판의 행은 새 행과 충돌하지 않고 남는다. 예시 업무 세 건의 행만 지우고 다시 넣는다
+-- The step name is part of the primary key, so rows of an earlier version with other names do not clash with the new rows and remain. Only the rows of the three example work items are deleted and inserted again
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values

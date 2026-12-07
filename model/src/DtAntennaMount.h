@@ -8,23 +8,23 @@
 namespace dtwin {
 
 /**
- * 지상국 안테나 받침(마운트). 위치는 고정이고, 방향(방위·앙각)은 명령으로 바뀐다.
- * 이 모듈의 방향이 파라볼라 안테나의 보어사이트(+X축)가 된다(INET AntennaBase가 mobilityModule로 읽는다).
+ * Ground station antenna mount. Position is fixed; direction (azimuth, elevation) changes by command.
+ * The direction of this module is the boresight (+X axis) of the parabolic antenna (INET AntennaBase reads it as mobilityModule).
  *
- * 방향을 정하는 길
- * - point(az, el): 안테나 제어기(ACU) 컨테이너가 보낸 지향 명령(DtAntennaControlApp이 부른다)
- * - autoTrack = true: 목표 위성 위치를 보고 trackInterval마다 스스로 지향(시험용 이상 추적). trackingBias로 오차를 넣는다
+ * Ways to set the direction
+ * - point(az, el): pointing command sent by the antenna control unit (ACU) container (called by DtAntennaControlApp)
+ * - autoTrack = true: points by itself every trackInterval from the target satellite position (ideal tracking for tests). trackingBias adds an error
  *
- * Qtenv: 노드 글자에 지향각과 위성 방향과의 오차를 보인다. 오차가 pointingTolerance보다 크면 빨간 글씨.
+ * Qtenv: node text shows the pointing angles and the error to the satellite direction. Red text when the error is above pointingTolerance.
  */
 class DtAntennaMount : public inet::StationaryMobility, public DtStatusSource
 {
   protected:
 
-    double azimuth = 0;              // deg, 북쪽에서 시계 방향
+    double azimuth = 0;              // deg, clockwise from north
     double elevation = 90;           // deg
     bool autoTrack = false;
-    double trackingBias = 0;         // deg, 방위에 더한다
+    double trackingBias = 0;         // deg, added to the azimuth
     double pointingTolerance = 3;    // deg
     omnetpp::simtime_t trackInterval;
     omnetpp::cMessage *trackTimer = nullptr;
@@ -40,7 +40,7 @@ class DtAntennaMount : public inet::StationaryMobility, public DtStatusSource
   public:
     virtual ~DtAntennaMount();
     void point(double azimuthDeg, double elevationDeg);
-    /** 위성 방향과 보어사이트 사이 각(deg). 목표가 없으면 NaN */
+    /** Angle between the satellite direction and the boresight (deg). NaN without a target */
     double pointingError() const;
     virtual std::string statusText() const override;
     virtual std::string statusColor() const override;

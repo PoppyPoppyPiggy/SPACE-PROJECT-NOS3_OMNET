@@ -1,13 +1,13 @@
 #ifndef DTWIN_PLAINWORDS_H
 #define DTWIN_PLAINWORDS_H
 
-// Qtenv 글자에 쓰는 쉬운 말. 웹 콘솔(console/space.py compass, console/static/sat.js)과 같은 말을 쓴다.
+// Plain words for Qtenv text. Same words as the web console (console/space.py compass, console/static/sat.js).
 
 #include <cmath>
 
 namespace dtwin {
 
-// 방위각(북쪽에서 시계 방향, 도) → 여덟 방향 말
+// Azimuth (clockwise from north, deg) → one of eight direction words
 inline const char *compassKo(double azimuthDeg)
 {
     static const char *names[] = {"북", "북동", "동", "남동", "남", "남서", "서", "북서"};

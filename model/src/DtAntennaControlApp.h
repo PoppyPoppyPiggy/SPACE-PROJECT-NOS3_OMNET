@@ -8,12 +8,12 @@
 namespace dtwin {
 
 /**
- * 지상국 안테나 지향 명령 수신(UDP). 안테나 제어기(ACU) 컨테이너가 보내는 줄 명령을 받아 DtAntennaMount를 돌린다.
+ * Receives ground station antenna pointing commands (UDP). Takes line commands from the antenna control unit (ACU) container and turns DtAntennaMount.
  *
- *   "POINT <방위 deg> <앙각 deg>"  → 마운트를 그 방향으로. 답: "ANT OK az=… el=… err=…"
- *   "STOW"                        → 천정(방위 0°, 앙각 90°)
+ *   "POINT <azimuth deg> <elevation deg>"  → mount to that direction. Reply: "ANT OK az=… el=… err=…"
+ *   "STOW"                        → zenith (azimuth 0°, elevation 90°)
  *
- * 실제 컨테이너가 보낸 바이트를 그대로 읽는다. 이 노드(지상국)의 자기 주소로 오는 관리 트래픽이므로 방화벽 전달 규칙과 무관하다.
+ * Reads the bytes the real container sent as they are. This is management traffic to this node's (the ground station's) own address, so firewall forwarding rules do not apply.
  */
 class DtAntennaControlApp : public omnetpp::cSimpleModule, public inet::UdpSocket::ICallback
 {

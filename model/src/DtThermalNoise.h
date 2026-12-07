@@ -7,10 +7,10 @@
 namespace dtwin {
 
 /**
- * 열잡음: 잡음 전력 밀도(dBm/Hz)에 수신기 대역폭을 곱한다. 우주 링크처럼 상향(1 MHz)·하향(4 MHz) 대역폭이 다른 수신기가
- * 한 매체에 있을 때 쓴다. INET IsotropicScalarBackgroundNoise는 처음 들은 수신기의 대역폭을 기억해, 대역폭이 다른
- * 수신기가 오면 "Background noise bandwidth doesn't match listening bandwidth"로 멈춘다.
- *   잡음 = powerDensity + 10·log10(대역폭) + noiseFigure   (예: −174 dBm/Hz + 66 dB + 2 dB = −106 dBm @ 4 MHz)
+ * Thermal noise: noise power density (dBm/Hz) times receiver bandwidth. Used when receivers with different bandwidths, such as uplink (1 MHz)
+ * and downlink (4 MHz) on the space link, share one medium. INET IsotropicScalarBackgroundNoise remembers the bandwidth of the first listening receiver,
+ * and stops with "Background noise bandwidth doesn't match listening bandwidth" when a receiver with another bandwidth comes.
+ *   noise = powerDensity + 10·log10(bandwidth) + noiseFigure   (e.g. −174 dBm/Hz + 66 dB + 2 dB = −106 dBm @ 4 MHz)
  */
 class DtThermalNoise : public omnetpp::cModule, public inet::physicallayer::IBackgroundNoise
 {

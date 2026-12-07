@@ -1,4 +1,4 @@
-"""실험 E1 기본 성능(experiments/e1_baseline.py) 시험: 규모·실행·시뮬레이션·관측 자료·흐름 판정 요약."""
+"""Tests of experiment E1 baseline performance (experiments/e1_baseline.py): summary of scale, run, simulation, observation data and flow verdicts."""
 import importlib.util
 import json
 import subprocess
@@ -20,7 +20,7 @@ e1 = _load("dt_e1", REPO / "experiments" / "e1_baseline.py")
 
 
 def make_run(tmp_path):
-    """manifest.json(컨테이너 25개), Run-#0.sca, sim.log, pcap 두 개(100 B, 30 B), 차단 기록 두 줄."""
+    """manifest.json (25 containers), Run-#0.sca, sim.log, two pcaps (100 B, 30 B), two drop record lines."""
     manifest = {"started_utc": "2026-11-19T02:20:30+00:00", "config": "Run", "ui": "Qtenv",
                 "host": {"platform": "Linux-6.6-WSL2", "python": "3.12.3"},
                 "inet_emu": {"path": "/x", "libINET_sha256": "ced2aec59eabcb511c453be4", "features": []},
@@ -42,7 +42,7 @@ def make_run(tmp_path):
 
 def test_summarize_reads_records(tmp_path):
     s = e1.summarize(make_run(tmp_path), runs.load_sot())
-    import yaml                                   # 수는 박지 않고 SoT 파일에서 센다(노드·흐름을 더해도 그대로다)
+    import yaml                                   # counts are not hard-coded but counted from the SoT files (unchanged when nodes or flows are added)
     topo = yaml.safe_load((REPO / "sot" / "ot_target" / "topology.yaml").read_text(encoding="utf-8"))
     policy = yaml.safe_load((REPO / "sot" / "ot_target" / "policy.yaml").read_text(encoding="utf-8"))
     types = [n["type"] for n in topo["nodes"]]
@@ -58,7 +58,7 @@ def test_summarize_reads_records(tmp_path):
     assert s["observation"]["pcap_files"] == 2 and s["observation"]["pcap_bytes"] == 130
     assert s["observation"]["largest"][0] == ["dj_fw.pcap", 100]
     assert s["observation"]["drop_rows"] == 2
-    assert s["flows"] is None                  # flows-once.json 없음
+    assert s["flows"] is None                  # no flows-once.json
 
 
 def test_missing_records_are_none(tmp_path):
@@ -69,7 +69,7 @@ def test_missing_records_are_none(tmp_path):
 
 
 def test_old_flows_once_without_skipped_key(tmp_path):
-    """2026-11-10 무렵의 flows-once.json에는 skipped 칸이 없다. 멈추지 않고 그 칸만 비운다."""
+    """flows-once.json from around 2026-11-10 has no skipped field. It does not stop; only that field is left empty."""
     run = make_run(tmp_path)
     old = {"checked_utc": "2026-11-10T09:32:00+00:00", "mode": "docker", "passed": 31, "total": 31,
            "deny_logged": 10, "results": [{"id": f"F{i}", "expect": "allow", "status": "PASS"} for i in range(31)]}
@@ -80,14 +80,14 @@ def test_old_flows_once_without_skipped_key(tmp_path):
 
 
 def test_flags_run_made_with_other_sot(tmp_path):
-    """manifest의 정책·주소 지문이 지금 SoT와 다르면, 규모·흐름 수가 지금 SoT 기준이라고 밝힌다."""
-    s = e1.summarize(make_run(tmp_path), runs.load_sot())     # make_run의 manifest에는 SoT 지문이 없다
+    """If the policy and address fingerprints in the manifest differ from the current SoT, it states that scale and flow counts are on the current SoT baseline."""
+    s = e1.summarize(make_run(tmp_path), runs.load_sot())     # the manifest of make_run has no SoT fingerprint
     assert s["sot_matches_run"] is False
     assert "지금과 다른 SoT" in e1.to_markdown(s)
 
 
 def test_cli_writes_reports_without_judgements(tmp_path):
-    """판정 기록이 없는 실행에서도 E1은 보고를 쓴다(흐름 판정 칸만 비운다)."""
+    """E1 writes a report even for a run without verdict records (only the flow verdict fields are left empty)."""
     out = tmp_path / "out"
     r = subprocess.run([sys.executable, "experiments/e1_baseline.py", "--run-dir", str(make_run(tmp_path)),
                         "--out", str(out)], cwd=REPO, capture_output=True, text=True, timeout=60)

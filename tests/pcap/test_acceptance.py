@@ -1,4 +1,4 @@
-"""인수 점검: 인계 지점에서 두 DB에 기록된 해시값을 대조한다(값이 하나라도 없으면 일치가 아니다)."""
+"""Acceptance check: compares the hashes stored in the two DBs at the handover point (if even one value is missing, it is not a match)."""
 import sys
 from pathlib import Path
 

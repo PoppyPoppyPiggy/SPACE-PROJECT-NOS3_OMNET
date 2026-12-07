@@ -1,21 +1,21 @@
-// 임무 영향 평가(측정 기록)의 그림: 영향성 지표의 원형 계기와 그 옆의 읽은 값. 선 하나가 회차 하나다.
-// 시나리오 탭의 칸, 위키 탭의 '측정 결과' 칸, 셸 탭의 자리 화면이 함께 쓴다.
-//   target: 각도 지표(자세오차). 가운데가 목표 자세, 반지름이 오차다. 노란 점선 원이 허용 기준이고 그 바깥은 기준을 넘는 영역이다.
-//   ring:   비율 지표(파일 수신율). 한 바퀴가 100 %다. 12시에서 시계 방향으로 수신율만큼 호를 그린다.
+// figures of the mission impact assessment (measured record): the round instrument of the impact indicator and the values read beside it. One line per run.
+// shared by the Scenario tab section, the 'measured result' section of the Wiki tab, and the seat screen of the Shell tab.
+//   target: angle indicator (attitude error). The centre is the target attitude, the radius is the error. The yellow dashed circle is the requirement; outside it is the area beyond the requirement.
+//   ring:   ratio indicator (file reception). One full turn is 100 %. An arc is drawn clockwise from 12 o'clock for the reception ratio.
 import { el, svg, svgText } from "./dom.js";
 import { tr } from "./i18n.js";
 
 const shown = (v, s) => `${v.toFixed(1)}${s.unit === "%" ? " %" : s.unit}`;
 const runsText = (c, s) => c.runs.map((v) => shown(v, s)).join(" · ");
 const limited = (s) => s.limit !== null && s.limit !== undefined;
-// 크게 적는 조건: 운용 요구조건을 벗어난 조건(없으면 마지막 조건)
+// condition written large: the condition outside the operational requirement (the last condition if none)
 const lead = (s) => s.conditions.find((c) => c.tone === "bad") || s.conditions[s.conditions.length - 1];
 
-// ------------------------------------------------------------------ 원형 계기
-const S = 168, C = S / 2, R = 66;   // 그림 좌표계(화면의 픽셀과 같다), 가운데, 눈금 끝의 반지름
+// ------------------------------------------------------------------ round instrument
+const S = 168, C = S / 2, R = 66;   // figure coordinate system (same as screen pixels), centre, radius at the tick ends
 
 const plotLabel = (s) => `${s.metric} by condition: ${s.conditions.map((c) => `${tr(c.name)} ${runsText(c, s)}`).join(", ")}${s.basis ? `, ${s.basis}` : ""}`;
-// 그림의 틀: 읽는 법은 툴팁에, 조건별 값은 화면 낭독기용 이름에 둔다
+// figure frame: how to read it goes in the tooltip, values per condition in the screen reader name
 function frame(s, how) {
   const g = svg("svg", { class: "ai-plot", viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": plotLabel(s) });
   const tip = svg("title");
@@ -33,7 +33,7 @@ function targetPlot(s) {
   const step = s.scale <= 12 ? 2 : s.scale <= 25 ? 5 : s.scale <= 60 ? 10 : 25;
   for (let v = step; v < s.scale; v += step) g.append(circle("tr-grid", rad(v)));
   g.append(circle("tr-base", R));
-  // 크게 적는 조건은 가운데에서 그 원까지 바늘을 긋는다: 반지름이 값이라는 것을 보인다. 가운데의 원들이 바늘 위에 오게 먼저 긋는다
+  // for the condition written large, a needle is drawn from the centre to its circle: shows that the radius is the value. Drawn first so the circles at the centre sit on top of the needle
   const first = lead(s), tip = rad(Math.max(...first.runs)), k = Math.SQRT1_2;
   g.append(svg("line", { class: `ai-hand ${first.tone}`, x1: C, y1: C, x2: (C + tip * k).toFixed(2), y2: (C - tip * k).toFixed(2) }));
   for (const c of s.conditions) for (const v of c.runs) g.append(circle(`ai-lap ${c.tone}`, Math.max(1, rad(v))));
@@ -42,18 +42,18 @@ function targetPlot(s) {
     g.append(circle("ai-need", rad(s.limit)),
       svgText({ class: "tr-tick ai-scale need", x: C, y: C - rad(s.limit) - 5, "text-anchor": "middle" }, `${s.limit}${s.unit}`));
   }
-  // 눈금 값은 세로축 아래쪽에, 선 위에 겹쳐 적는다(글자 둘레는 바탕색으로 지운다)
+  // tick values are written below on the vertical axis, over the line (the background colour clears around the text)
   for (let v = step; v < s.scale; v += step) g.append(svgText({ class: "tr-tick ai-scale", x: C, y: C + rad(v) + 4, "text-anchor": "middle" }, `${v}${s.unit}`));
   return g;
 }
 
 function ringPlot(s) {
   const g = frame(s, "A full turn is 100 %. Each arc is the measured value of one run.");
-  // 바깥에서 안으로: 크게 적는 조건, 그다음 나머지 조건. 조건마다 회차 둘
+  // from outside in: the condition written large, then the other conditions. Two runs per condition
   const first = lead(s), order = [first, ...s.conditions.filter((c) => c !== first).reverse()];
   let r = R;
   for (const c of order) {
-    const w = c === first ? 6 : 3;   // 크게 적는 조건의 호를 굵게 그린다
+    const w = c === first ? 6 : 3;   // the arc of the condition written large is drawn thick
     for (const v of c.runs) {
       const mid = r - w / 2, turn = { transform: `rotate(-90 ${C} ${C})`, pathLength: 100, "stroke-width": w };
       g.append(circle("ai-arc track", mid, { "stroke-width": w }),
@@ -62,7 +62,7 @@ function ringPlot(s) {
     }
     r -= 3;
   }
-  // 눈금: 12시가 0, 시계 방향으로 25 · 50 · 75
+  // ticks: 12 o'clock is 0, clockwise 25 · 50 · 75
   for (const [q, text] of [[0, `0 ${s.unit}`], [1, "25"], [2, "50"], [3, "75"]]) {
     const a = (q * Math.PI) / 2, dx = Math.sin(a), dy = -Math.cos(a);
     g.append(svg("line", { class: "tr-base", x1: C + dx * (R + 2), y1: C + dy * (R + 2), x2: C + dx * (R + 6), y2: C + dy * (R + 6) }),
@@ -75,7 +75,7 @@ export function impactPlot(s) {
   return s.plot === "ring" ? ringPlot(s) : targetPlot(s);
 }
 
-// 계기 옆의 읽은 값: 운용 요구조건을 벗어난 조건을 크게, 나머지 조건과 비교 기준을 그 아래에 적는다
+// values read beside the instrument: the condition outside the operational requirement large, the other conditions and the reference below it
 export function impactRead(s) {
   const first = lead(s);
   const sw = (c) => el("i", { class: `ai-sw ${c.tone}`, "aria-hidden": "true" });
@@ -88,7 +88,7 @@ export function impactRead(s) {
     el("span", { class: `ai-basis${limited(s) ? " limited" : ""}`, ...(s.basisNote ? { title: s.basisNote } : {}) }, s.basis));
 }
 
-// 계기와 읽은 값을 나란히 둔 묶음(위키 탭의 '측정 결과' 칸, 셸 탭의 자리 화면)
+// group with the instrument and the values read side by side (the 'measured result' section of the Wiki tab, the seat screen of the Shell tab)
 export function impactMeter(s) {
   return el("div", { class: "ai-meter" }, impactPlot(s), impactRead(s));
 }

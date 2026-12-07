@@ -1,6 +1,6 @@
-"""nos3.sh relay: 옛 중계를 끝내고, 새 중계가 포트를 열었을 때만 띄웠다고 알린다.
+"""nos3.sh relay: stops the old relay and reports a start only when the new relay has opened its port.
 
-docker는 가짜로 바꿔 실제 컨테이너를 건드리지 않는다. 가짜는 받은 인자를 적어 두고, 폴더에 둔 상태 파일대로 답한다.
+docker is replaced by a fake, so no real container is touched. The fake writes down the arguments it got and answers from the state files in a folder.
 """
 import json
 import os
@@ -82,7 +82,7 @@ def box(tmp_path):
     (state / "line").write_text(STARTED, encoding="utf-8")
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_DOCKER_BOX": str(state),
            "NOS3_DIR": str(nos3), "LIVE_RUNTIME": str(tmp_path / "runtime"),
-           "DOCKER_HOST": "unix:///nonexistent/docker.sock"}           # 진짜 docker가 불려도 닿을 곳이 없다
+           "DOCKER_HOST": "unix:///nonexistent/docker.sock"}           # if the real docker is called, it has nothing to reach
     return SimpleNamespace(dir=state, env=env)
 
 
@@ -93,7 +93,7 @@ def relay(box):
 
 
 def test_relay_reports_the_start_only_after_the_new_relay_opened_its_port(box):
-    (box.dir / "running").write_text("1")                                   # 옛 중계가 실행 중이다
+    (box.dir / "running").write_text("1")                                   # the old relay is running
     p, calls = relay(box)
     assert p.returncode == 0 and p.stderr == ""
     assert p.stdout.strip() == "COSMOS 명령 중계를 띄웠다(TCP 7701, 로그: docker logs jn-gsw)"
@@ -106,7 +106,7 @@ def test_relay_reports_the_start_only_after_the_new_relay_opened_its_port(box):
 
 
 def test_relay_looks_for_the_process_without_a_shell(box):
-    # sh -c로 감싸면 그 셸의 명령줄에 찾는 글자가 있어 늘 찾은 것으로 나온다. 실행기(ivv/equip.py)와 같은 정규식을 쓴다
+    # Wrapped in sh -c, that shell's command line holds the searched text, so it is always found. Uses the same regex as the runner (ivv/equip.py)
     _p, calls = relay(box)
     finds = [c for c in calls if "pgrep" in c or "pkill" in c]
     assert finds and all(c[:3] in (PROC[:3], ["exec", "jn-gsw", "pkill"]) for c in finds)
@@ -115,14 +115,14 @@ def test_relay_looks_for_the_process_without_a_shell(box):
 
 
 def test_relay_fails_when_the_new_relay_did_not_stay_up(box):
-    (box.dir / "mode").write_text("dies")                                   # 문법 오류 따위로 바로 끝났다
+    (box.dir / "mode").write_text("dies")                                   # ended at once, e.g. from a syntax error
     p, _calls = relay(box)
     assert p.returncode == 1 and p.stdout == ""
     assert p.stderr.strip() == "COSMOS 명령 중계가 뜨지 못했다. docker logs jn-gsw 에서 이유를 확인한다"
 
 
 def test_relay_fails_when_the_relay_ends_before_it_opens_its_port(box):
-    # 중계는 COSMOS를 읽어 들인 뒤에 포트를 연다: 그 전에 살아 있는 것만으로는 띄운 것이 아니다
+    # the relay opens its port after it has loaded COSMOS: being alive before that does not mean it started
     (box.dir / "mode").write_text("late")
     (box.dir / "ends_after").write_text("2")
     p, calls = relay(box)
@@ -131,7 +131,7 @@ def test_relay_fails_when_the_relay_ends_before_it_opens_its_port(box):
 
 
 def test_relay_does_not_take_an_older_start_record_for_this_start(box):
-    # 가짜는 --since를 보지 않으므로, 새 중계가 기록을 남기지 않은 경우로 꾸민다: 옛 기록은 since보다 앞이라 docker가 내지 않는다
+    # the fake ignores --since, so this models the case where the new relay left no log: the old log is before since, so docker does not return it
     (box.dir / "mode").write_text("late")
     (box.dir / "ends_after").write_text("0")
     (box.dir / "log").write_text("")

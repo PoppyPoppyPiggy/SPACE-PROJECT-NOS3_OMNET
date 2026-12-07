@@ -1,8 +1,8 @@
-"""L1 링 RSTP 회귀 시험(Docker 없이 INET 안에서).
+"""L1 ring RSTP regression test (inside INET, no Docker).
 
-live 실행과 같은 fcsMode=computed에서 BPDU가 올바르게 직렬화되어(FCS 일치) 링이 수렴하고,
-수렴 뒤 링 위 장비에 손실 없이 닿는지 확인한다. INET 원본 4.5.4는 BPDU 본문을 쓰지 않아
-링이 루프(브로드캐스트 폭주)가 된다. tools/inet-patches/0001-bpdu-cfg-serializer.patch가 고친다.
+With fcsMode=computed as in the live run, BPDUs are serialised correctly (FCS matches), the ring converges,
+and after convergence traffic reaches devices on the ring without loss. The original INET 4.5.4 does not write the BPDU body,
+so the ring becomes a loop (broadcast storm). tools/inet-patches/0001-bpdu-cfg-serializer.patch fixes this.
 """
 import re
 import struct
@@ -14,9 +14,9 @@ import pytest
 from toolchain import NO_DTWIN_BUILD, REPO, have_dtwin_build, read_sca_files, run_cmdenv, scalar_reader
 
 TEST = REPO / "model" / "test" / "ring"
-PCAP_FILE_HEADER = 24     # pcap 파일 머리 길이(바이트)
-PCAP_RECORD_HEADER = 16   # 프레임마다 붙는 기록 머리 길이(바이트). 오프셋 8의 4바이트(incl_len)가 저장된 길이
-STP_MULTICAST = bytes.fromhex("0180c2000000")   # BPDU 목적지 MAC
+PCAP_FILE_HEADER = 24     # pcap file header length (bytes)
+PCAP_RECORD_HEADER = 16   # record header length per frame (bytes). The 4 bytes at offset 8 (incl_len) are the stored length
+STP_MULTICAST = bytes.fromhex("0180c2000000")   # BPDU destination MAC
 
 pytestmark = pytest.mark.skipif(not have_dtwin_build(), reason=NO_DTWIN_BUILD)
 
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(not have_dtwin_build(), reason=NO_DTWIN_BUILD)
 @pytest.fixture(scope="module")
 def run(tmp_path_factory):
     out = tmp_path_factory.mktemp("ring")
-    # 루프가 생기면 이벤트가 폭증해 끝나지 않는다. 시간 제한으로 실패를 드러낸다
+    # with a loop, events explode and the run never ends. The time limit exposes the failure
     p = run_cmdenv(TEST, f"--result-dir={out}", timeout=120)
     scalar = scalar_reader(read_sca_files(out), "RingTest")
     events = int(re.findall(r"event #(\d+)", p.stdout)[-1])
@@ -32,7 +32,7 @@ def run(tmp_path_factory):
 
 
 def frames(pcap: Path):
-    """pcap 파일의 프레임 바이트를 차례로 내놓는다."""
+    """Yields the frame bytes of a pcap file in order."""
     data = pcap.read_bytes()[PCAP_FILE_HEADER:]
     while len(data) >= PCAP_RECORD_HEADER:
         captured_len = struct.unpack("<I", data[8:12])[0]
@@ -46,8 +46,8 @@ def test_bpdu_fcs_matches_serialized_bytes(run):
     assert bpdus, "BPDU가 기록되지 않았다"
     for f in bpdus:
         assert zlib.crc32(f[:-4]) & 0xFFFFFFFF == struct.unpack("<I", f[-4:])[0]
-        assert f[14:17] == b"\x42\x42\x03" and f[20] == 0x00     # LLC STP, BPDU 유형 CFG
-        assert struct.unpack(">H", f[22:24])[0] == 32768          # 루트 우선순위가 실제로 쓰였다
+        assert f[14:17] == b"\x42\x42\x03" and f[20] == 0x00     # LLC STP, BPDU type CFG
+        assert struct.unpack(">H", f[22:24])[0] == 32768          # the root priority was actually used
 
 
 def test_ring_converges_without_storm(run):

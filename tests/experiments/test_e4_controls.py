@@ -1,4 +1,4 @@
-"""실험 E4 통제 효과성(experiments/e4_controls.py) 시험: 차단·기록 비율, 방화벽별, SPARTA 기법별, 암호 경로, 시나리오."""
+"""Tests of experiment E4 control effectiveness (experiments/e4_controls.py): block and record ratios, per firewall, per SPARTA technique, encrypted path, scenarios."""
 import csv
 import importlib.util
 import json
@@ -36,9 +36,9 @@ def _result(fid, src, dst, port, expect, status, logged=None):
 
 def make_run(tmp_path, nos3_status="PASS", bypass_status="PASS", bypass_logged=True, n16=("PASS", False),
              manifest=None):
-    """flows-once.json(차단 N12·N15·N16, NOS3 C1·C2·S3·S4), 차단 CSV, scenario-SC2.json이 있는 실행 폴더.
+    """Run folder with flows-once.json (blocked N12·N15·N16, NOS3 C1·C2·S3·S4), a drop CSV and scenario-SC2.json.
 
-    n16 = (판정, 방화벽 기록), manifest = manifest.json에 쓸 사전(없으면 쓰지 않는다)."""
+    n16 = (verdict, firewall record), manifest = dict to write to manifest.json (not written if absent)."""
     results = [_result("N12", "jn-gsw", "jn-nos3", 8010, "deny", bypass_status, bypass_logged),
                _result("N15", "atk-it", "test-gw", 443, "deny", "PASS", True),
                _result("N16", "atk-it", "rel-gw", 443, "deny", n16[0], n16[1]),
@@ -75,7 +75,7 @@ def test_summarize_counts_and_sources(tmp_path):
     assert s["deny"] == {"total": 19, "total_source": "지금 SoT", "judged": 3, "blocked": 3, "logged": 2,
                          "blocked_logged": 2, "block_rate": 1.0, "log_rate": pytest.approx(2 / 3),
                          "blocked_logged_rate": pytest.approx(2 / 3)}
-    assert s["sot_matches_run"] is None                      # manifest가 없다
+    assert s["sot_matches_run"] is None                      # no manifest
     assert s["by_firewall"] == {"jn_fw_ctl": 1, "gn_fw_edge": 1}
     assert s["sdls"]["ok"] is True
     assert s["sparta"]["IA-0001.02"] == {"flows": ["N16"], "blocked_logged": 0}
@@ -91,26 +91,26 @@ def test_sdls_not_ok_when_nos3_skipped(tmp_path):
 
 
 def test_sdls_not_ok_when_bypass_not_blocked(tmp_path):
-    """암호기를 건너뛰는 N12가 막히지 않으면, NOS3 구간이 다 보여도 암호 경로를 입증하지 못한다."""
+    """If N12, which bypasses the encryptor, is not blocked, the encrypted path is not shown even if all NOS3 segments are visible."""
     s = e4.summarize(make_run(tmp_path, bypass_status="FAIL"), runs.load_sot(), IP)
     assert s["sdls"]["ok"] is False
 
 
 def test_bypass_without_firewall_log_does_not_prove_sdls(tmp_path):
-    """N12가 실패(rc ≠ 0)해도 방화벽 기록이 없으면 막혔다는 증거가 아니다(망이 꺼져 있었을 수 있다)."""
+    """Even if N12 failed (rc ≠ 0), without a firewall record it is no evidence of blocking (the network may have been down)."""
     s = e4.summarize(make_run(tmp_path, bypass_logged=False), runs.load_sot(), IP)
     assert s["sdls"]["ok"] is False
 
 
 def test_by_firewall_counts_only_blocked_and_logged(tmp_path):
-    """연결이 된(FAIL) 차단 흐름은 기록이 있어도 '막고 기록한' 방화벽 수에 넣지 않는다."""
+    """A path to block that connected (FAIL) is not counted among firewalls that 'blocked and recorded', even with a record."""
     s = e4.summarize(make_run(tmp_path, n16=("FAIL", True)), runs.load_sot(), IP)
     assert "jn_fw_idmz" not in s["by_firewall"]
     assert s["deny"]["blocked_logged"] == 2
 
 
 def test_run_made_with_other_sot_uses_its_own_deny_count(tmp_path):
-    """그 실행 뒤 정책이 바뀌었으면, 분모는 지금 SoT(19)가 아니라 그 실행이 판정한 차단 흐름 수(3)다."""
+    """If the policy changed after that run, the denominator is the number of paths to block that run judged (3), not the current SoT (19)."""
     s = e4.summarize(make_run(tmp_path, manifest={"inputs": {"sot/ot_target/policy.yaml": "0" * 64}}),
                      runs.load_sot(), IP)
     assert s["sot_matches_run"] is False
@@ -123,7 +123,7 @@ def test_markdown_uses_explain_names(tmp_path):
     sot = runs.load_sot()
     md = e4.to_markdown(e4.summarize(make_run(tmp_path), sot, IP), sot["explain"])
     assert md.startswith("# E4 통제 효과성")
-    assert "inserting a forged copy into the software distribution path" in md     # IA-0001.02의 설명(explain.yaml의 ko 칸)
+    assert "inserting a forged copy into the software distribution path" in md     # description of IA-0001.02 (the ko field of explain.yaml)
 
 
 def test_cli_without_judgements_exits_2(tmp_path):
@@ -133,7 +133,7 @@ def test_cli_without_judgements_exits_2(tmp_path):
 
 def test_cli_writes_reports(tmp_path):
     out = tmp_path / "out"
-    bindings = tmp_path / "bindings.json"   # 생성물에 기대지 않는다(새로 받은 저장소에도 있게)
+    bindings = tmp_path / "bindings.json"   # does not rely on generated files (so it is there in a fresh clone too)
     bindings.write_text(json.dumps({"endpoints": [{"node": n, "ip": a} for n, a in IP.items()]}), encoding="utf-8")
     r = cli("--run-dir", str(make_run(tmp_path)), "--out", str(out), "--bindings", str(bindings))
     assert r.returncode == 0, r.stderr

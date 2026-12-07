@@ -1,10 +1,10 @@
-# 네트워크 구조도
+# Network diagrams
 
-| 파일 | 내용 |
+| File | Contents |
 | --- | --- |
-| [network.drawio](network.drawio) | draw.io 파일. 페이지 2개: ① 파일럿 A·B 구조(02 설계, 24노드) ② OT/ICS 목표 구조 v0(56노드·61링크, 실제 컨테이너 25) |
+| [network.drawio](network.drawio) | draw.io file. Two pages: ① pilot A·B structure (design 02, 24 nodes) ② OT/ICS target structure v0 (56 nodes, 61 links, 25 real containers) |
 
-**생성물이다. 그림을 직접 수정하지 않는다.** 장비, 링크, 주소, 구역, 흐름은 `sot/<이름>/`의 topology·ipam·policy에서 생성한다. 화면 배치만 `sot/<이름>/view.yaml`에 있다. 수정할 내용은 원본에 반영하고 다시 생성한다. 생성기는 장비 수와 링크 수가 원본과 같은지 확인하고, 구역 바닥판이 겹치면 경고한다.
+**This is a generated file. Do not edit the drawing by hand.** Devices, links, addresses, zones and flows are generated from topology, ipam and policy in `sot/<name>/`. Only the screen layout is in `sot/<name>/view.yaml`. Make changes in the source and generate again. The generator checks that the device and link counts match the source, and warns when zone plates overlap.
 
 ```bash
 python3 tools/gen/sot_to_drawio.py sot/current_02 sot/ot_target -o docs/diagrams/network.drawio
@@ -13,36 +13,36 @@ python3 tools/gen/render_drawio.py docs/diagrams/network.drawio --page 1 -o docs
 python3 -m pytest -q tests/gen
 ```
 
-## 범례
+## Legend
 
-- **아이콘**: draw.io의 Citrix(legacy) 라이브러리 아이콘을 쓴다. draw.io 기본 Network 라이브러리 아이콘은 평면형이어서 참고 이미지와 같은 입체 표현이 되지 않는다.
-- **구역 바닥판 색** = Purdue 수준. L5 회색, L4 파랑, DMZ 주황, L3 초록, L2 노랑, L1 빨강.
-- **단말 라벨**
-  - `● Docker` = 실제 컨테이너. 업무 TCP 트래픽이 망 트윈을 경유한다.
-  - `○ INET 시뮬레이션` = 트래픽 모델을 정하기 전까지 구조 검증에만 쓰는 단말.
-- **점선 화살표** = 허용 업무 흐름. 화살표 방향은 연결을 시작하는 방향이고, 라벨은 원본의 흐름 ID다.
-  - 파랑 = 기관 간
-  - 청록 = 기관 내부 구역 간
-  - 보라 = OT 내부(확장 범위)
-- **회색 점선과 L0 아이콘** = 모델 밖 맥락(위성 본체, 챔버, 안테나).
+- **Icons**: icons from the draw.io Citrix (legacy) library. The default draw.io Network library icons are flat and do not give the same 3D look as the reference image.
+- **Zone plate colour** = Purdue level. L5 grey, L4 blue, DMZ orange, L3 green, L2 yellow, L1 red.
+- **End-device labels**
+  - `● Docker` = real container. Its business TCP traffic goes through the network model.
+  - `○ INET 시뮬레이션` (INET simulation) = an end device used only to check the structure until its traffic model is decided.
+- **Dashed arrows** = allowed business flows. The arrow points in the direction that opens the connection. The label is the flow ID from the source.
+  - Blue = between organisations
+  - Teal = between zones inside one organisation
+  - Purple = inside OT (extended scope)
+- **Grey dashed lines and L0 icons** = context outside the model (satellite body, chamber, antenna).
 
-## 레이어
+## Layers
 
-draw.io에서 `보기 → 레이어`(Ctrl+Shift+L)로 켜고 끈다.
+Turn them on and off in draw.io with `View → Layers` (Ctrl+Shift+L). The layer names in the file are in Korean.
 
-| 레이어 | 기본 |
+| Layer | Default |
 | --- | --- |
-| 구역 바닥판(Purdue 수준) | 켜짐 |
-| 링크 | 켜짐 |
-| 장비 | 켜짐 |
-| 허용 업무 흐름 | 켜짐 |
-| 차단 확인(N 흐름) | **꺼짐**. 켜면 차단 흐름(N1–N19)을 빨간 ✕로 표시한다 |
-| 제목·범례·모델 밖 맥락 | 켜짐 |
+| Zone plates, Purdue level (`구역 바닥판(Purdue 수준)`) | On |
+| Links (`링크`) | On |
+| Devices (`장비`) | On |
+| Allowed business flows (`허용 업무 흐름`) | On |
+| Block check, N flows (`차단 확인(N 흐름)`) | **Off**. When on, it shows the blocked flows (N1–N19) as red ✕ |
+| Title, legend, context outside the model (`제목·범례·모델 밖 맥락`) | On |
 
-## 열기
+## Opening
 
-draw.io 데스크톱이나 app.diagrams.net에서 `network.drawio`를 연다. 미리보기 PNG는 `render_drawio.py`가 헤드리스 Chromium과 draw.io 공식 뷰어(viewer.diagrams.net)로 생성한다. 따라서 다시 렌더링하려면 인터넷 연결이 필요하다. 이 묶음에는 미리보기 PNG를 넣지 않았다.
+Open `network.drawio` in draw.io desktop or app.diagrams.net. `render_drawio.py` generates the preview PNGs with headless Chromium and the official draw.io viewer (viewer.diagrams.net), so rendering again needs an internet connection. The preview PNGs are not included in this bundle.
 
-## 한계
+## Limits
 
-이 그림은 **설계 구조**이며 실제 관측 트래픽이 아니다. 파일럿 A·B에서 실제 Docker 트래픽을 캡처하면 관측한 경로를 이 그림에 겹쳐 표시할 수 있다. 그때는 02 §8의 원칙에 따라 예정 경로는 점선, 관측한 구간은 실선으로 구분한다.
+This drawing is the **design structure**, not observed traffic. Once real Docker traffic is captured in pilot A·B, the observed paths can be overlaid on this drawing. Planned paths are then dashed and observed segments solid, following the principle in §8 of design 02.

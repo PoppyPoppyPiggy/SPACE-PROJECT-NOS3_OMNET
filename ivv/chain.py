@@ -1,4 +1,4 @@
-"""기록 → 명령 사슬: 관측으로 모은 기록(명령별 단계 시각, 위성 보고)을 판정이 읽는 모양으로 바꾼다."""
+"""Records → command chains: turns the records gathered by observation (stage times per command, satellite reports) into the shape the verdict reads."""
 from __future__ import annotations
 
 import math
@@ -12,7 +12,7 @@ STEPS = {1: "ground send", 2: "ground station RF send", 3: "satellite reception"
 AUTO_TAILS = frozenset({"TO_ENABLE_OUTPUT", "TO_RESUME_OUTPUT"})
 MATCH_BEFORE_S = 2.0
 MATCH_AFTER_S = 30.0
-SAME_SEND_S = 3.0      # 같은 이름의 운용자 줄이 이 안에 다시 관측되면 한 번의 송신이 두 번 관측된 것이다(TCP 재전송)
+SAME_SEND_S = 3.0      # if an operator line with the same name is observed again within this time, one send was observed twice (TCP retransmission)
 PROC_GUARD_S = 1.0
 SEQ_MODULUS = 16384
 
@@ -20,7 +20,7 @@ SEQ_MODULUS = 16384
 @dataclass
 class Report:
     kind: str          # "ok" | "reject" | "nochange"
-    t: float           # 그 보고가 COSMOS에 닿은 때
+    t: float           # when that report reached COSMOS
     text: str
 
 
@@ -36,31 +36,31 @@ class Chain:
     sat_rx: float | None = None
     proc: float | None = None
     report: Report | None = None
-    proc_withheld: bool = False      # 처리 칸을 쓸 수 없어 비웠다(끊김으로 읽지 않는다). 까닭은 proc_cause
-    proc_cause: str | None = None    # near: 같은 응용으로 간 다른 명령이 가깝다 · clock: 출력 시각이 위성 수신과 맞지 않는다
-                                     # · unread: 탑재 처리 기록을 읽지 못했다
-    emitted: bool = True             # COSMOS가 이 명령을 낸 기록이 있다(지상 관측). 운용자 명령(sent)만 관측됐으면 False다
+    proc_withheld: bool = False      # the processing slot was left empty because it cannot be used (not read as a break). The reason is in proc_cause
+    proc_cause: str | None = None    # near: another command to the same application is close · clock: the output time does not match satellite receipt
+                                     # · unread: the on-board processing record could not be read
+    emitted: bool = True             # there is a record of COSMOS issuing this command (ground observation). False if only the operator command (sent) was observed
 
     @property
     def send_failed(self) -> bool:
-        """운용자 명령만 관측되고 COSMOS가 낸 기록도, 그 뒤 단계의 기록도 없다: 위성으로 송신되지 않은 명령이다.
+        """Only the operator command was observed, with no record of COSMOS issuing it and no record of later stages: the command was not sent to the satellite.
 
-        운용자 명령은 COSMOS 명령 중계가 응답하기 전에 관제망에 실린다. 중계가 거부했거나 COSMOS가 오류를 낸 명령도 지상 송신
-        시각(sent)은 남으므로, 이를 가리지 않으면 판정은 지상국 RF에 도달하지 못한 명령으로 읽는다. 지상국 RF 송신, 위성 수신,
-        탑재 처리, 위성의 처리·거부 보고 가운데 하나라도 있으면 송신된 것이다."""
+        The operator command is put on the control network before the COSMOS command relay answers. A command the relay refused or that COSMOS
+        failed still leaves a ground send time (sent); without this check the verdict would read it as a command that did not arrive at the ground station RF.
+        If any of ground station RF send, satellite receipt, on-board processing, or the satellite's processed/rejected report exists, it was sent."""
         return (self.sent is not None and not self.emitted and self.rf is None and self.sat_rx is None
                 and self.proc is None and (self.report is None or self.report.kind == "nochange"))
 
     @property
     def sent_to_sat(self) -> float | None:
-        """위성으로 송신한 명령의 지상 송신 시각. 송신되지 않은 명령은 운용자 명령의 시각(sent)이 남아도 None이다."""
+        """Ground send time of a command sent to the satellite. For a command that was not sent this is None, even if the operator command time (sent) remains."""
         return None if self.send_failed else self.sent
 
 
 def decode_reports(tm_log, dictionary, packets: set[str]) -> list[dict]:
-    """`LinkMonitor.tm_log`의 (번호, MID, 이름, 시각, 원본) 가운데 packets에 든 보고만 풀어 낸다.
+    """Unpacks only the reports in packets from the (number, MID, name, time, raw) entries of `LinkMonitor.tm_log`.
 
-    seq는 CCSDS 머리의 패킷 순서 번호(14비트). 값은 정수 모양이면 int, 아니면 글자 그대로다.
+    seq is the packet sequence count of the CCSDS header (14 bits). A value is an int if it looks like an integer, otherwise the text as is.
     """
     reports = []
     for _n, mid, name, t, data in tm_log:
@@ -83,13 +83,13 @@ def _is_int(text: str) -> bool:
 
 
 def _tail(name: str) -> str:
-    """명령 이름. 운용자 명령 줄('대상 명령 with 인자 …')에서는 인자 앞의 토큰이다."""
+    """Command name. In an operator command line ('target command with args …') it is the token before the arguments."""
     parts = str(name).split(" with ", 1)[0].split()
     return parts[-1] if parts else ""
 
 
 def _belongs_to(name: str, app: str) -> bool:
-    """R1: 이름 끝 토큰이 `앱_`으로 시작하면 그 응용으로 간 명령이다(CF는 CFE_ES를 먹지 않는다)."""
+    """R1: if the last token of the name starts with `app_`, the command went to that application (CF does not match CFE_ES)."""
     return _tail(name).startswith(app + "_")
 
 
@@ -99,21 +99,21 @@ def _int(v) -> int | None:
 
 def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list[dict],
                 others: list[float]) -> Report | None:
-    """명령을 보낸 뒤 시한 안의 위성 보고로 처리·거부·변화 없음을 가려낸다.
+    """After a command is sent, tells processed, rejected or no change from satellite reports within the time limit.
 
-    같은 응용으로 간 다른 명령과 갈라낼 수 없으면 확인으로 쓰지 않고 None을 돌려준다.
-    지상 보고로 처리를 확인할 수 없는 명령(confirm.observable이 거짓)에는 보고가 없다.
+    If it cannot be told apart from another command to the same application, it is not used as confirmation and None is returned.
+    A command whose processing cannot be confirmed from ground reports (confirm.observable is false) has no report.
     """
     if not confirm.observable:
         return None
     mine = sorted((r for r in reports if r.get("packet") == confirm.packet), key=lambda r: r["t"])
     before = [r for r in mine if r["t"] <= sent]
-    if not before:                                   # R2: 기준값이 없다
+    if not before:                                   # R2: no reference value
         return None
     base = before[-1]
     margin = confirm.period_s + 1.0
     if any(base["t"] - margin < o <= base["t"] for o in others):
-        return None                                  # 기준 보고에 담겼는지 알 수 없는 명령이 있다
+        return None                                  # a command exists for which it is unknown whether it was included in the reference report
     v0 = _int(base["values"].get(confirm.field))
     if v0 is None:
         return None
@@ -123,7 +123,7 @@ def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list
         e0 = _int(base["values"].get(confirm.reject_field))
         if e0 is None:
             return None
-    if equals_mode and v0 == confirm.equals:         # 이미 그 상태였다: 갈라낼 수 없다
+    if equals_mode and v0 == confirm.equals:         # already in that state: cannot be told apart
         return None
     nochange: Report | None = None
     for r in mine:
@@ -134,7 +134,7 @@ def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list
             return None
         k = sum(1 for o in others if base["t"] < o < r["t"])
         late = r["t"] >= sent + margin
-        if equals_mode:                              # R3: 장치 상태는 카운터가 아니다. 다른 명령이 끼면 못 가른다
+        if equals_mode:                              # R3: a device state is not a counter. If another command intervenes it cannot be told apart
             if k >= 1:
                 return None
             if v == confirm.equals:
@@ -155,7 +155,7 @@ def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list
             return Report("ok", r["t"], f"{confirm.field} +{confirm.change}")
         if k == 0 and d == 0 and de == 1:
             return Report("reject", r["t"], f"{confirm.reject_field} +1")
-        if d == k and de == 0:                       # 변화 없음 후보: 다른 명령이 없을 때만
+        if d == k and de == 0:                       # candidate for no change: only when there is no other command
             if k == 0 and nochange is None and late:
                 nochange = Report("nochange", r["t"], "no change")
             continue
@@ -164,16 +164,16 @@ def find_report(confirm: Confirm, sent: float, deadline_at: float, reports: list
 
 
 def _emitted(c: dict) -> bool:
-    """COSMOS가 낸 명령이다. `LinkMonitor.command_chains`는 COSMOS 명령으로 나가지 않은 운용자 명령의 mid를 None으로 적는다."""
+    """The command was issued by COSMOS. `LinkMonitor.command_chains` writes mid as None for an operator command that did not go out as a COSMOS command."""
     return c.get("mid") is not None
 
 
 def _slot(cmds: list[dict], order: list[int], used: set[int], tp: float, tail: str) -> int | None:
-    """일정 칸(예정 시각 tp, 명령 이름 tail)에 맞는 관측 명령의 번호. 시각순으로 처음 맞는 것이다.
+    """Index of the observed command that matches a schedule slot (planned time tp, command name tail). The first match in time order.
 
-    다만 그것이 COSMOS 명령과 짝지어지지 않은 운용자 명령이고 같은 이름의 짝지어진 명령이 SAME_SEND_S 안에
-    뒤따르면 짝지어진 쪽을 고른다: 운용자 명령이 두 번 관측된 한 번의 송신이다. 앞의 것을 고르면 위성까지 간 명령이
-    송신되지 않은 것으로 읽힌다."""
+    But if that is an operator command not paired with a COSMOS command, and a paired command with the same name follows
+    within SAME_SEND_S, the paired one is chosen: it is one send whose operator command was observed twice. Choosing the first would make a command that reached
+    the satellite read as not sent."""
     first = None
     for i in order:
         c = cmds[i]
@@ -193,10 +193,10 @@ def _slot(cmds: list[dict], order: list[int], used: set[int], tp: float, tail: s
 
 def build_chains(td: TestDef, aos: float, los: float, cmds: list[dict], reports: list[dict],
                  events: list[dict] | None, hop_keys: dict) -> tuple[list[Chain], dict]:
-    """일정 칸마다 관측 명령을 짝지어 사슬을 만들고, 남은 관측 명령을 자동 절차·계획 밖으로 나눈다.
+    """Pairs an observed command with each schedule slot to build chains, and splits the remaining observed commands into automatic procedure and unplanned.
 
-    events가 None이면 탑재 처리 기록을 읽지 못한 것이다(빈 목록은 읽었는데 없는 것). 그러면 찾을 사건이 있는
-    명령의 처리 칸은 비우고 쓸 수 없다고 표시한다(proc_cause "unread"). 판정은 이를 끊김으로 읽지 않는다.
+    If events is None, the on-board processing record could not be read (an empty list means it was read and had nothing). Then for commands with an
+    event to look for, the processing slot is left empty and marked unusable (proc_cause "unread"). The verdict does not read this as a break.
     """
     order = sorted((i for i in range(len(cmds)) if aos - MATCH_BEFORE_S <= cmds[i]["t"] <= los),
                    key=lambda i: cmds[i]["t"])
@@ -247,10 +247,10 @@ def build_chains(td: TestDef, aos: float, los: float, cmds: list[dict], reports:
 
 def tm_stats(reports: list[dict], packet: str, period_s: float, w0: float, w1: float, auto: list[dict],
              upto: float | None = None) -> dict:
-    """상태 확인 구간 w0~w1(끝은 열린 구간) 안의 보고 수·빠진 수·간격과 자동 절차 명령 수를 센다.
+    """Counts reports, missing reports, gaps and automatic procedure commands inside the status check window w0–w1 (end open).
 
-    upto를 주면(교신 중) 구간 가운데 upto까지만 센다. 기대 보고 수도 지난 만큼이다. 결과에 구간(w0, w1)과
-    센 끝(upto)을 담는다. 판정은 w1이 지나기 전에는 상태를 판정하지 않는다(다 차지 않은 구간).
+    If upto is given (during the pass), counts only up to upto within the window. The expected report count is also only what has elapsed. The result holds the window (w0, w1) and
+    the counted end (upto). The verdict does not judge the status before w1 has passed (window not yet full).
     """
     end = w1 if upto is None else max(w0, min(upto, w1))
     got = sorted((r for r in reports if r.get("packet") == packet and w0 <= r["t"] < end), key=lambda r: r["t"])

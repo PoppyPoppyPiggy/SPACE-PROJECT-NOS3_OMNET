@@ -1,5 +1,5 @@
-"""콘솔 전용 쉬운-말 사전(console/static/plain_text.js): 시점 배지(VIEWS)·NOS3 명령(NOS3_COMMANDS)·DB 상태 값(DB_VALUES).
-Qtenv와 공유하는 explain.yaml에서 빠졌고(한 군데에만 있음), 화면에 보이는 글에 정책 흐름 번호가 섞이지 않는지 본다."""
+"""Console-only plain-wording dictionary (console/static/plain_text.js): view badges (VIEWS) · NOS3 commands (NOS3_COMMANDS) · DB state values (DB_VALUES).
+It was taken out of explain.yaml, which is shared with Qtenv (it lives in one place only); checks that no policy flow numbers mix into text shown on the screen."""
 import re
 from pathlib import Path
 
@@ -20,7 +20,7 @@ def _keys(name):
 
 def test_dicts_kept_their_entries():
     assert set(_keys("VIEWS")) == {"sim", "ground", "sat"}
-    assert '{ name: "Simulator"' in JS  # {name, plain} 꼴이 살아 있다(viewBadge가 둘 다 쓴다)
+    assert '{ name: "Simulator"' in JS  # the {name, plain} form is kept (viewBadge uses both)
     cmds = set(_keys("NOS3_COMMANDS"))
     assert {"NOOP", "ENABLE_OUTPUT", "DISABLE"} <= cmds and len(cmds) >= 5
     vals = set(_keys("DB_VALUES"))
@@ -28,8 +28,8 @@ def test_dicts_kept_their_entries():
 
 
 def test_every_command_the_judgment_tests_send_has_a_plain_name():
-    # 시나리오 탭의 명령 표는 명령을 한국어 이름으로 표시한다. 이름을 찾는 규칙은 explain.js commandPlain과 같다:
-    # 인자 앞의 명령 이름이 키와 같거나 "_키"로 끝난다.
+    # The command table in the scenario tab shows commands by their Korean name. The rule for finding the name is the same as explain.js commandPlain:
+    # the command name before the arguments equals the key or ends in "_key".
     keys = _keys("NOS3_COMMANDS")
     for path in sorted((REPO / "ivv" / "tests").glob("T-*.yaml")):
         for item in yaml.safe_load(path.read_text(encoding="utf-8"))["schedule"]:
@@ -38,7 +38,7 @@ def test_every_command_the_judgment_tests_send_has_a_plain_name():
 
 
 def test_visible_text_has_no_flow_codes():
-    # 따옴표 값 = 화면에 보이는 쉬운 말(explain.js 주석엔 따옴표 문자열이 없다)
+    # quoted values = plain wording shown on the screen (explain.js comments have no quoted strings)
     for s in re.findall(r'"([^"]+)"', JS):
         assert not FLOW_CODE.search(s), s
 
@@ -48,4 +48,4 @@ def test_tables_live_only_in_the_console_module():
         assert not re.search(r"(?m)^" + key + r":", YAML), key
     assert 'from "./plain_text.js"' in EXPLAIN_JS
     for d in ("VIEWS", "NOS3_COMMANDS", "DB_VALUES"):
-        assert f"{d.lower()}: {d}" in EXPLAIN_JS, d  # EX 기본값으로 쓴다
+        assert f"{d.lower()}: {d}" in EXPLAIN_JS, d  # used as the EX default

@@ -1,10 +1,10 @@
-// 화면 공통 도우미: DOM·SVG 만들기, 서버 호출, 숫자 형식, 기억하기
+// shared screen helpers: building DOM and SVG, server calls, number formats, remembering
 export const TOKEN = new URLSearchParams(location.search).get("token") || "";
 export const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const $ = (s) => document.querySelector(s);
 
-// 문장 끝의 괄호 메모를 문장과 가른다: "…한다 (메모)" → ["…한다", "(메모)"], 메모가 없으면 [글, ""]
+// splits a parenthetical note at the end of a sentence from the sentence: "… (note)" → ["…", "(note)"], [text, ""] if there is no note
 export function splitNote(text) {
   const m = /^(.*\S)\s*(\([^()]*\))$/.exec(text || "");
   return m ? [m[1], m[2]] : [text || "", ""];
@@ -16,7 +16,7 @@ export function el(tag, attrs = {}, ...kids) {
     if (k === "class") {
       e.className = v;
     } else if (k.startsWith("on")) {
-      e[k] = v;   // onclick 같은 처리기는 속성이 아니라 속성값(함수)으로 단다
+      e[k] = v;   // handlers such as onclick are attached as property values (functions), not attributes
     } else {
       e.setAttribute(k, v);
     }
@@ -55,7 +55,7 @@ export function fmtBytes(b) {
   return `${b} B`;
 }
 
-// localStorage가 막혀 있으면(사생활 보호 모드 등) 기억하지 않고 넘어간다
+// if localStorage is blocked (private mode etc.), skip remembering
 export function loadPref(key) {
   try {
     return localStorage.getItem(key);
@@ -67,10 +67,10 @@ export function loadPref(key) {
 export function savePref(key, value) {
   try {
     localStorage.setItem(key, value);
-  } catch (_) { /* 기억하지 못해도 화면은 같다 */ }
+  } catch (_) { /* the screen is the same even without remembering */ }
 }
 
-// 클립보드에 복사하는 작은 버튼. 누르면 잠깐 "복사함"으로 바뀐다
+// small button that copies to the clipboard. Briefly changes to "copied" when pressed
 export function copyButton(text, label = "Copy") {
   const btn = el("button", { class: "copy", type: "button", title: "Copy to clipboard" }, label);
   btn.onclick = async (e) => {
@@ -79,21 +79,21 @@ export function copyButton(text, label = "Copy") {
       await navigator.clipboard.writeText(text);
       btn.textContent = "Copied";
     } catch (_) {
-      btn.textContent = "Copy failed";   // 클립보드를 막아 둔 브라우저
+      btn.textContent = "Copy failed";   // browser with the clipboard blocked
     }
     setTimeout(() => (btn.textContent = label), 1400);
   };
   return btn;
 }
 
-// 글자가 바뀐 칸을 잠깐 강조한다(값이 같으면 아무것도 하지 않는다)
+// briefly highlights a cell whose text changed (does nothing if the value is the same)
 export function setText(node, text) {
   if (node.textContent === text) return false;
   const first = node.textContent === "";
   node.textContent = text;
   if (!first && !REDUCED_MOTION) {
     node.classList.remove("changed");
-    void node.offsetWidth;   // 같은 애니메이션을 다시 시작시킨다
+    void node.offsetWidth;   // restart the same animation
     node.classList.add("changed");
   }
   return true;

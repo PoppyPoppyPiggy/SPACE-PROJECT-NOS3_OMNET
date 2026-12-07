@@ -1,13 +1,13 @@
 #ifndef DTWIN_ORBITMATH_H
 #define DTWIN_ORBITMATH_H
 
-// 원궤도 위성의 위치를 지상국 기준 동·북·위(ENU) 좌표로 계산한다.
-// 같은 식을 live_ot/services/ot_sim.py(orbit_ecef·orbit_azel)가 쓴다. 두 구현은 tests/space에서 대조한다.
+// Computes the position of a circular-orbit satellite in east-north-up (ENU) coordinates from the ground station.
+// live_ot/services/ot_sim.py (orbit_ecef, orbit_azel) uses the same equations. tests/space compares the two implementations.
 //
-// 가정(시나리오용 단순화, 실측 궤도 아님):
-// - 구형 지구(반지름 6,378,137 m), 원궤도, 섭동 없음(J2·대기 항력 없음)
-// - 지구 자전은 t=0에서 관성계와 지구고정계가 일치한다고 둔다
-// - 위성 위치는 시각 t(초)의 함수다. t의 기준(epoch)은 시나리오가 정한다
+// Assumptions (simplified for the scenario, not a measured orbit):
+// - Spherical Earth (radius 6,378,137 m), circular orbit, no perturbations (no J2, no atmospheric drag)
+// - Earth rotation: the inertial and Earth-fixed frames coincide at t=0
+// - Satellite position is a function of time t (s). The base of t (epoch) is set by the scenario
 
 #include <cmath>
 
@@ -21,8 +21,8 @@ constexpr double EARTH_ROTATION = 7.2921159e-5;  // rad/s
 struct Elements {
     double altitude = 550e3;   // m
     double inclination = 0;    // rad
-    double raan = 0;           // rad, 승교점 적경
-    double argLatitude0 = 0;   // rad, t=0의 위도 인수(원궤도이므로 근점 인수 + 진근점 이각)
+    double raan = 0;           // rad, right ascension of the ascending node
+    double argLatitude0 = 0;   // rad, argument of latitude at t=0 (circular orbit, so argument of perigee + true anomaly)
 };
 
 struct Site {
@@ -38,7 +38,7 @@ inline double meanMotion(const Elements& el)
     return std::sqrt(EARTH_MU / (a * a * a));
 }
 
-// 시각 t의 위성 위치(지상국 기준 ENU, m)
+// Satellite position at time t (ENU from the ground station, m)
 inline Enu enuAt(const Elements& el, const Site& site, double t)
 {
     double a = EARTH_RADIUS + el.altitude;
@@ -48,12 +48,12 @@ inline Enu enuAt(const Elements& el, const Site& site, double t)
     double x = a * (cO * std::cos(u) - sO * std::sin(u) * ci);
     double y = a * (sO * std::cos(u) + cO * std::sin(u) * ci);
     double z = a * std::sin(u) * si;
-    double th = EARTH_ROTATION * t;   // 관성계 → 지구고정계
+    double th = EARTH_ROTATION * t;   // inertial frame → Earth-fixed frame
     double xe = x * std::cos(th) + y * std::sin(th);
     double ye = -x * std::sin(th) + y * std::cos(th);
     double cl = std::cos(site.latitude), sl = std::sin(site.latitude);
     double cL = std::cos(site.longitude), sL = std::sin(site.longitude);
-    double dx = xe - EARTH_RADIUS * cl * cL;   // 지상국에서 위성으로 가는 벡터(지구고정계)
+    double dx = xe - EARTH_RADIUS * cl * cL;   // Vector from the ground station to the satellite (Earth-fixed frame)
     double dy = ye - EARTH_RADIUS * cl * sL;
     double dz = z - EARTH_RADIUS * sl;
     Enu r;
@@ -63,7 +63,7 @@ inline Enu enuAt(const Elements& el, const Site& site, double t)
     return r;
 }
 
-inline double azimuthDeg(const Enu& p)   // 북쪽에서 시계 방향, 0–360
+inline double azimuthDeg(const Enu& p)   // Clockwise from north, 0–360
 {
     double a = std::atan2(p.e, p.n) * 180 / M_PI;
     return a < 0 ? a + 360 : a;

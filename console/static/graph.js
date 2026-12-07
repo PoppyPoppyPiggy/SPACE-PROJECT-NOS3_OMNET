@@ -1,36 +1,36 @@
-// 네트워크 그래프: 기관을 나란히, 그 안은 방화벽 깊이로 배치한 구역·노드·링크, 확대·이동, 패킷 움직임, 상태·경로 표시.
-// 배치(layout)는 DOM 없이 좌표만 만들고, createGraph가 그것을 그린다
+// network graph: organisations side by side, inside them zones, nodes and links laid out by firewall depth, zoom and pan, packet motion, state and path display.
+// layout builds only coordinates without the DOM, and createGraph draws them
 import { el, svg, REDUCED_MOTION } from "./dom.js";
 
-// 치수(px, 확대 1배 기준). 기본 화면(맞춤)에서 글자가 읽히도록 칩을 촘촘히 쌓는다
+// dimensions (px, at zoom 1). Chips are stacked tightly so the text is readable in the default (fit) view
 const D = {
-  chipH: 24, rowGap: 5, hostMin: 92, hostMax: 214,   // 단말 칩: 높이, 줄 사이, 폭(이름 길이에 맞춘다)
-  font: 13,                                          // 칩 글자 크기(app.css의 .g-node와 같다)
-  rail: 20, dot: 12,                                 // 구역 왼쪽의 스위치 자리(점과 줄기)와 스위치 점
+  chipH: 24, rowGap: 5, hostMin: 92, hostMax: 214,   // end device chip: height, row gap, width (fitted to the name length)
+  font: 13,                                          // chip font size (same as .g-node in app.css)
+  rail: 20, dot: 12,                                 // switch slot left of the zone (dot and stem) and the switch dot
   zonePad: 8, zoneTop: 22, zoneGap: 12, colGap: 14,
-  gutter: 36,                                        // 행 사이 틈(방화벽 자리)
-  skyGap: 34,                                        // 지상국 안테나·RF와 우주 구간 사이에 더 두는 틈(우주 링크와 그 상태 글의 자리)
-  chain: 20,                                         // 같은 틈에 나란히 놓는 방화벽·중계 스위치 사이
+  gutter: 36,                                        // gap between rows (firewall slot)
+  skyGap: 34,                                        // extra gap between the ground station antenna and RF and the space segment (room for the space link and its state text)
+  chain: 20,                                         // spacing between firewalls and relay switches placed side by side in the same gap
   sitePad: 10, siteGap: 16, siteTab: 26, bandGap: 12,
   corner: 5,
 };
-const MAX_COMETS = 40;      // 한꺼번에 움직이는 점 수
-const FLASH_MS = 1400;      // 패킷이 지난 링크를 물들이는 시간
+const MAX_COMETS = 40;      // number of dots moving at once
+const FLASH_MS = 1400;      // time a link stays tinted after a packet passed
 const COMET_SPEED = 0.85;   // px/ms
-const LOAD_DECAY = 0.6;     // 1초마다 링크 부하에 곱한다
+const LOAD_DECAY = 0.6;     // multiplied into the link load every second
 const ZOOM_MIN = 0.25, ZOOM_MAX = 2.5;
 
 const isInfra = (n) => n.role === "switch" || n.role === "router";
-const isGate = (n) => n.role === "firewall" || !n.zone;   // 구역에 속하지 않고 구역 사이에 서는 장비
+const isGate = (n) => n.role === "firewall" || !n.zone;   // devices that belong to no zone and stand between zones
 
-// 한글은 전각, 나머지는 반각으로 어림한 글자 폭
+// character width estimate: full width for Hangul, half width for the rest
 function textWidth(text, size = 12) {
   let w = 0;
   for (const ch of text) w += ch.charCodeAt(0) > 0x2e80 ? size : size * 0.64;
   return w;
 }
 
-// 구역 메타. 예전 서버는 zone_info가 없어 구역 이름("OT&E 클러스터 · L3.5 DMZ")에서 읽는다
+// zone metadata. Older servers have no zone_info, so it is read from the zone name ("OT&E 클러스터 · L3.5 DMZ")
 function zoneMeta(model, id) {
   const info = model.zone_info && model.zone_info[id];
   const name = (model.zones && model.zones[id]) || id;
@@ -39,7 +39,7 @@ function zoneMeta(model, id) {
   return m ? { site: m[1], site_name: m[1], level: +m[2], name } : { site: null, site_name: null, level: 9, name };
 }
 
-// 사이트 이름을 뺀 짧은 이름: 칸 제목에 이미 사이트가 있다
+// short name without the site name: the column title already has the site
 function shortLabel(label, siteName) {
   if (!siteName) return label;
   for (const lead of [`${siteName} · `, `${siteName} `]) {
@@ -48,11 +48,11 @@ function shortLabel(label, siteName) {
   return label;
 }
 
-// ---------------------------------------------------------------- 배치
-// 기관(사이트)을 왼쪽에서 오른쪽으로 나란히 두고, 사업자 WAN은 그 위에 둔다. 기관 안의 행 = WAN에서부터 지나온 방화벽 수이고
-// 방화벽은 행 사이 틈에 놓는다. 구역 안에서는 단말 칩을 한 열로 쌓고, 스위치는 구역 왼쪽의 점으로 그려 줄기로 칩을 잇는다.
-// 단말이 없는 중계 구역(기업망 백본)은 행을 따로 두지 않고, 그 스위치를 다음 방화벽과 같은 틈에 놓는다.
-// 돌려주는 것: { size: [W, H], nodes: Map(id → 자리), zones: [], sites: [], links: [{id, a, b, d, start}] }
+// ---------------------------------------------------------------- layout
+// organisations (sites) side by side from left to right, the provider WAN above them. Rows inside an organisation = firewalls passed from the WAN;
+// firewalls sit in the gaps between rows. Inside a zone, end device chips are stacked in one column, and the switch is drawn as a dot left of the zone with a stem joining the chips.
+// a relay zone without end devices (enterprise backbone) gets no row of its own; its switch sits in the same gap as the next firewall.
+// returns: { size: [W, H], nodes: Map(id → slot), zones: [], sites: [], links: [{id, a, b, d, start}] }
 export function layout(model) {
   const N = new Map(model.nodes.map((n) => [n.id, { n, id: n.id, nbr: [] }]));
   for (const l of model.links) {
@@ -66,7 +66,7 @@ export function layout(model) {
     return zmeta.get(zid);
   };
 
-  // 깊이 = 뿌리(WAN)에서 지나온 방화벽 수
+  // depth = firewalls passed from the root (WAN)
   let roots = [...N.values()].filter((r) => r.n.zone && metaOf(r.n.zone).site === null);
   if (!roots.length) roots = [...N.values()].filter((r) => r.n.role === "router");
   if (!roots.length) roots = [...N.values()].slice(0, 1);
@@ -85,9 +85,9 @@ export function layout(model) {
       }
     }
   }
-  for (const r of N.values()) if (!Number.isFinite(r.depth)) r.depth = 1;   // 이어지지 않은 노드
+  for (const r of N.values()) if (!Number.isFinite(r.depth)) r.depth = 1;   // unconnected nodes
 
-  // 구역과 사이트 묶기
+  // grouping zones and sites
   const zones = new Map();
   for (const r of N.values()) {
     if (isGate(r.n)) continue;
@@ -118,7 +118,7 @@ export function layout(model) {
       r.depth = Math.max(1, r.depth);
       sites.get(site).gates.push(r);
     } else if (rootZones.length) {
-      rootZones[0].members.push(r);   // 사이트에 닿지 않는 장비는 WAN 상자에 둔다
+      rootZones[0].members.push(r);   // devices that reach no site go into the WAN box
     }
   }
   for (const s of sites.values()) s.maxDepth = Math.max(...s.zones.map((z) => z.depth), ...s.gates.map((g) => g.depth));
@@ -130,7 +130,7 @@ export function layout(model) {
     return Math.max(D.hostMin, Math.min(D.hostMax, Math.round(textWidth(r.label, D.font) + 30)));
   };
 
-  // 구역 안: 칩을 한 열로 쌓는다. 스위치는 왼쪽 자리의 점이고, 그 스위치에 달린 칩이 점 아래로 이어진다. 좌표는 구역 왼쪽 위 기준
+  // inside a zone: chips stacked in one column. The switch is a dot in the left slot, and the chips attached to it continue below the dot. Coordinates relative to the zone's top left
   function layoutZone(z, siteName) {
     const dots = z.members.filter(isDot);
     const chips = z.members.filter((r) => !isDot(r));
@@ -141,7 +141,7 @@ export function layout(model) {
     const taken = new Set();
     const groups = dots.map((d) => {
       const rows = chips.filter((r) => !taken.has(r) && r.nbr.includes(d.id));
-      rows.sort((a, b) => (a.n.role === "router" ? 0 : 1) - (b.n.role === "router" ? 0 : 1));   // 라우터가 위(위쪽 방화벽을 본다)
+      rows.sort((a, b) => (a.n.role === "router" ? 0 : 1) - (b.n.role === "router" ? 0 : 1));   // router on top (faces the firewall above)
       rows.forEach((r) => taken.add(r));
       return { head: d, rows };
     });
@@ -161,7 +161,7 @@ export function layout(model) {
     z.w = Math.max(D.rail + Math.max(colW, 24) + D.zonePad, z.labelW + 22);
     z.h = y - D.rowGap + D.zonePad;
   }
-  // WAN 상자: 장비를 가로로 늘어놓는다
+  // WAN box: devices laid out horizontally
   function layoutRoot(z) {
     z.label = z.meta.name;
     let x = D.zonePad;
@@ -180,19 +180,19 @@ export function layout(model) {
   const deep = all.filter((s) => s.maxDepth > 1);
   const rowH = (list, d) => Math.max(0, ...list.flatMap((s) => s.zones.filter((z) => z.depth === d && !z.inline).map((z) => z.h)));
 
-  // 사이트 상자 안 자리(상자 왼쪽 위 기준). 방화벽은 그 깊이의 행 위 틈에 놓는다
+  // slots inside the site box (relative to the box's top left). Firewalls sit in the gap above the row of their depth
   function layoutSite(s, peers) {
     const rows = [];
     for (let d = 1; d <= s.maxDepth; d++) {
       const zs = s.zones.filter((z) => z.depth === d).sort((a, b) => b.meta.level - a.meta.level);
-      const inline = d < s.maxDepth && zs.length > 0 && zs.every((z) => z.transit);   // 단말이 없는 중계 구역뿐인 행
+      const inline = d < s.maxDepth && zs.length > 0 && zs.every((z) => z.transit);   // row with only relay zones without end devices
       if (inline) zs.forEach((z) => (z.inline = true));
       rows.push({ d, zs, inline, w: inline ? 0 : zs.reduce((a, z) => a + z.w, 0) + D.zoneGap * Math.max(0, zs.length - 1) });
     }
     s.gates.forEach((g) => Object.assign(g, { w: chipW(g, s.name), h: D.chipH, gate: true }));
     const inner = Math.max(...rows.map((r) => r.w), 150);
     s.w = inner + 2 * D.sitePad;
-    let y = 0, carry = [];   // carry: 다음 행의 틈에 함께 놓을 것(앞 행의 방화벽과 중계 스위치)
+    let y = 0, carry = [];   // carry: what goes into the next row's gap together (the previous row's firewall and relay switch)
     for (const row of rows) {
       const gates = s.gates.filter((g) => g.depth === row.d);
       if (row.inline) {
@@ -200,7 +200,7 @@ export function layout(model) {
         continue;
       }
       const gateY = y + D.gutter / 2;
-      y += D.gutter + (row.zs.some((z) => z.meta.level === 0) ? D.skyGap : 0);   // 우주 구간(L0) 위에는 우주 링크의 자리를 둔다
+      y += D.gutter + (row.zs.some((z) => z.meta.level === 0) ? D.skyGap : 0);   // room for the space link above the space segment (L0)
       let x = D.sitePad + (inner - row.w) / 2;
       for (const z of row.zs) {
         Object.assign(z, { x, y });
@@ -212,11 +212,11 @@ export function layout(model) {
         Object.assign(g, { x: cx, y: gateY });
       }
       gates.sort((a, b) => a.x - b.x);
-      for (let i = 1; i < gates.length; i++) {   // 같은 틈의 방화벽이 겹치지 않게 민다
+      for (let i = 1; i < gates.length; i++) {   // push firewalls in the same gap apart so they do not overlap
         const min = gates[i - 1].x + (gates[i - 1].w + gates[i].w) / 2 + 12;
         if (gates[i].x < min) gates[i].x = min;
       }
-      if (carry.length) {   // 앞 행의 방화벽 → 중계 스위치 → 이 행의 방화벽을 한 줄로
+      if (carry.length) {   // previous row's firewall → relay switch → this row's firewall in one line
         const line = [...carry, ...gates];
         let edge = gates.length ? gates[0].x - gates[0].w / 2 : s.w / 2;
         for (const c of [...carry].reverse()) {
@@ -225,7 +225,7 @@ export function layout(model) {
           edge = c.x - w / 2;
           if (isDot(c)) s.inline.push(c);
         }
-        const shift = Math.max(0, D.sitePad - edge);   // 왼쪽으로 넘치면 줄 전체를 오른쪽으로 민다
+        const shift = Math.max(0, D.sitePad - edge);   // if it overflows to the left, push the whole line to the right
         if (shift) line.forEach((c) => (c.x += shift));
         const right = Math.max(...line.map((c) => c.x + c.w / 2)) + D.sitePad;
         if (right > s.w) s.w = right;
@@ -236,7 +236,7 @@ export function layout(model) {
     s.h = y + D.sitePad;
   }
 
-  // 구역 안 좌표를 사이트 좌표로 옮긴다
+  // move zone coordinates into site coordinates
   function settle(s, ox, oy) {
     Object.assign(s, { x: ox, y: oy });
     for (const z of s.zones) {
@@ -246,7 +246,7 @@ export function layout(model) {
       for (const r of z.members) {
         r.x += z.x;
         r.y += z.y;
-        if (r.rail) Object.assign(r, { gapX: z.x - 5, zTop: z.y, zBot: z.y + z.h });   // 구역 왼쪽 틈의 세로줄 하나를 함께 쓴다
+        if (r.rail) Object.assign(r, { gapX: z.x - 5, zTop: z.y, zBot: z.y + z.h });   // share one vertical line in the gap left of the zone
       }
     }
     for (const g of [...s.gates, ...s.inline]) {
@@ -259,10 +259,10 @@ export function layout(model) {
   const mainW = all.reduce((a, s) => a + s.w, 0) + D.siteGap * Math.max(0, all.length - 1);
   const rootW = rootZones.reduce((a, z) => a + z.w, 0) + D.zoneGap * Math.max(0, rootZones.length - 1);
 
-  // 위: 사업자 WAN(가운데)
+  // top: provider WAN (centre)
   let rx = Math.max(0, (mainW - rootW) / 2), bandH = 0;
   for (const z of rootZones) {
-    z.members.forEach((r, i) => {   // WAN 장비마다 상자 아래에 가로줄 하나: 기관의 경계 방화벽으로 가는 링크가 이 줄을 따라간다
+    z.members.forEach((r, i) => {   // one horizontal line below the box per WAN device: links to the organisations' boundary firewalls follow this line
       r.x += rx;
       Object.assign(r, { busY: z.h + 4 + i * 4, busI: i, busN: z.members.length });
     });
@@ -270,7 +270,7 @@ export function layout(model) {
     rx += z.w + D.zoneGap;
     bandH = Math.max(bandH, z.h);
   }
-  // 아래: 기관을 나란히
+  // bottom: organisations side by side
   let mx = Math.max(0, (rootW - mainW) / 2);
   const mainY = bandH + (bandH ? D.bandGap : 0) + D.siteTab;
   for (const s of all) {
@@ -301,10 +301,10 @@ export function layout(model) {
   return out;
 }
 
-// 링크 곡선. { d: 경로, start: 경로가 시작하는 노드 ID }
+// link curve. { d: path, start: node ID where the path starts }
 function route(a, b, dup, placed) {
   const r = D.corner;
-  // 1) 스위치 점과 그 줄기에 달린 칩: 점에서 내려와 칩 왼쪽으로 꺾는다
+  // 1) switch dot and the chips on its stem: down from the dot, turning left into the chip
   const [head, leaf] = a.parent === b.id ? [b, a] : b.parent === a.id ? [a, b] : [null, null];
   if (head) {
     const lx = leaf.x - leaf.w / 2;
@@ -312,13 +312,13 @@ function route(a, b, dup, placed) {
     const dir = Math.sign(leaf.y - head.y);
     return { start: head.id, d: `M${head.x},${head.y + dir * head.h / 2} L${head.x},${leaf.y - dir * r} Q${head.x},${leaf.y} ${head.x + r},${leaf.y} L${lx},${leaf.y}` };
   }
-  // 2) 같은 구역의 스위치 점끼리(링): 구역 왼쪽 바깥으로 휘는 호
+  // 2) between switch dots in the same zone (ring): an arc bending outside the left of the zone
   if (a.rail && b.rail && a.zone === b.zone) {
     const [u, v] = a.y < b.y ? [a, b] : [b, a];
     const x = u.x - u.w / 2, bulge = Math.min(15, 7 + (v.y - u.y) * 0.12);
     return { start: u.id, d: `M${x},${u.y} C${x - bulge},${u.y} ${x - bulge},${v.y} ${x},${v.y}` };
   }
-  // 3) 같은 줄: 사이에 다른 노드가 없으면 곧게, 있으면 위로 넘어간다
+  // 3) same row: straight if no other node lies between, otherwise over the top
   if (Math.abs(a.y - b.y) < 6) {
     const [p, q] = a.x <= b.x ? [a, b] : [b, a];
     const blocked = [...placed.values()].some((o) => o !== p && o !== q && Math.abs(o.y - p.y) < o.h && o.x > p.x && o.x < q.x);
@@ -330,14 +330,14 @@ function route(a, b, dup, placed) {
     return { start: p.id, d: `M${p.x},${y0} C${p.x},${yc} ${q.x},${yc} ${q.x},${q.y - q.h / 2}` };
   }
   const [u, v] = a.y < b.y ? [a, b] : [b, a];
-  // 4) WAN 장비 → 기관의 경계 방화벽: WAN 상자 아래의 가로줄을 따라가 방화벽 위에서 내려온다
+  // 4) WAN device → organisation's boundary firewall: along the horizontal line below the WAN box, then down onto the firewall
   if (u.busY !== undefined && v.gate) {
     const x = v.x + (u.busI - (u.busN - 1) / 2) * 8, y0 = u.y + u.h / 2, yv = v.y - v.h / 2, by = u.busY;
     const dir = Math.sign(x - u.x) || 1;
     if (Math.abs(x - u.x) < 2 * r) return { start: u.id, d: `M${u.x},${y0} L${x},${yv}` };
     return { start: u.id, d: `M${u.x},${y0} L${u.x},${by - r} Q${u.x},${by} ${u.x + dir * r},${by} L${x - dir * r},${by} Q${x},${by} ${x},${by + r} L${x},${yv}` };
   }
-  // 5) 위아래. 스위치 점은 줄기와 칩이 위아래를 막고 있으므로 구역 왼쪽 틈으로 드나든다
+  // 5) up and down. The stem and chips block above and below a switch dot, so it enters and leaves through the gap left of the zone
   let d, x1, y1, x2, y2, tail = "";
   if (u.rail) {
     d = `M${u.x - u.w / 2},${u.y} L${u.gapX + r},${u.y} Q${u.gapX},${u.y} ${u.gapX},${u.y + r} L${u.gapX},${u.zBot}`;
@@ -351,7 +351,7 @@ function route(a, b, dup, placed) {
     [x2, y2] = [v.gapX, v.zTop];
   } else {
     [x2, y2] = [v.x, v.y - v.h / 2];
-    // 구역의 첫 줄 칩으로 위에서 들어올 때는 구역 이름 오른쪽으로 들어간다(이름을 긋지 않는다)
+    // entering a zone's first-row chip from above goes in to the right of the zone name (does not strike through the name)
     const z = v.zone;
     if (z && z.labelW && y2 - z.y < D.zoneTop + 2) x2 = Math.max(x2, Math.min(v.x + v.w / 2 - 12, z.x + 8 + z.labelW + 12));
   }
@@ -359,13 +359,13 @@ function route(a, b, dup, placed) {
   return { start: u.id, d: `${d} C${x1},${my} ${x2},${my} ${x2},${y2}${tail}` };
 }
 
-// ---------------------------------------------------------------- 그리기
+// ---------------------------------------------------------------- drawing
 const GLYPH = {
   switch: "M3 6h9M9.5 3.5 12 6 9.5 8.5M13 10H4M6.5 7.5 4 10l2.5 2.5",
   router: "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 5v6M5 8h6",
   firewall: "M2.5 3.5h11v9h-11zM2.5 6.5h11M2.5 9.5h11M6 3.5v3M10 3.5v3M8 6.5v3M6 9.5v3M10 9.5v3",
-  dish: "M3 3.2a6.6 6.6 0 0 0 9.4 8.6M7.2 7.8 11.4 3.4M12.4 2.6v.1M7.6 11.4 6.4 13.8h4.6",       // 지상국 안테나
-  sat: "M6 6h4v4H6zM1.5 7h3.5v2H1.5zM11 7h3.5v2H11zM8 10v2.2M5.8 13.6a2.9 2.9 0 0 1 4.4 0",   // 위성(본체와 태양전지판)
+  dish: "M3 3.2a6.6 6.6 0 0 0 9.4 8.6M7.2 7.8 11.4 3.4M12.4 2.6v.1M7.6 11.4 6.4 13.8h4.6",       // ground station antenna
+  sat: "M6 6h4v4H6zM1.5 7h3.5v2H1.5zM11 7h3.5v2H11zM8 10v2.2M5.8 13.6a2.9 2.9 0 0 1 4.4 0",   // satellite (body and solar panels)
 };
 
 function glyph(kind) {
@@ -400,7 +400,7 @@ export function createGraph(host, model, opts = {}) {
         el("b", {}, name), rest.length ? el("i", {}, rest.join(" · ")) : "")));
   }
   for (const z of L.zones) {
-    const space = z.meta.level === 0;   // 우주 구간: 하늘 바탕과 위성 표지로 지상 구역과 구분한다
+    const space = z.meta.level === 0;   // space segment: a sky background and satellite marker set it apart from ground zones
     world.append(el("div", { class: `g-zone${z.meta.site === null ? " root" : ""}${space ? " space" : ""}`, "data-level": String(z.meta.level ?? ""),
       "data-zone": z.id, "data-site": z.meta.site || "",
       title: opts.zoneTitle ? opts.zoneTitle(z.id) : zoneName(z.id),
@@ -409,7 +409,7 @@ export function createGraph(host, model, opts = {}) {
   }
   world.append(edges);
 
-  const LINK = new Map();   // 링크 ID → { el, a, b, start, len, load, timer }
+  const LINK = new Map();   // link ID → { el, a, b, start, len, load, timer }
   for (const l of L.links) {
     const radio = /space|radio|rf/i.test(l.channel || "");
     const p = svg("path", { d: l.d, class: `g-link${radio ? " radio" : ""}`, "data-id": l.id });
@@ -421,7 +421,7 @@ export function createGraph(host, model, opts = {}) {
     LINK.set(l.id, { el: p, a: l.a, b: l.b, start: l.start, load: 0, width: 0, cnt: 0, pps: 0, tag: null, title: t, base: t.textContent });
   }
 
-  const NODE = new Map();   // 노드 ID → { el, badge, r(자리) }
+  const NODE = new Map();   // node ID → { el, badge, r (slot) }
   for (const r of L.nodes.values()) {
     const kind = kindOf(r.n);
     const badge = el("b", { class: "g-badge hidden" });
@@ -443,13 +443,13 @@ export function createGraph(host, model, opts = {}) {
   host.classList.add("graph");
   host.replaceChildren(world, tools, tip);
 
-  // ------------------------------------------------------------ 확대·이동
+  // ------------------------------------------------------------ zoom and pan
   const view = { k: 1, x: 0, y: 0, auto: true };
   const apply = () => (world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`);
 
   function fit(smooth) {
     const vw = host.clientWidth, vh = host.clientHeight;
-    if (!vw || !vh) return;   // 접혀 있으면 펼칠 때 다시 맞춘다
+    if (!vw || !vh) return;   // if folded, fit again when unfolded
     const k = Math.min((vw - 16) / W, (vh - 16) / H, 1.3);
     Object.assign(view, { k, x: (vw - W * k) / 2, y: (vh - H * k) / 2, auto: true });
     world.classList.toggle("smooth", !!smooth && !REDUCED_MOTION);
@@ -501,7 +501,7 @@ export function createGraph(host, model, opts = {}) {
     drag = null;
     host.classList.remove("dragging");
     if (moved) return;
-    if (node) pick(node.dataset.id);   // 끌지 않고 뗐으면 누른 것이다
+    if (node) pick(node.dataset.id);   // released without dragging means a click
     else pick(null);
   });
   host.addEventListener("dblclick", (e) => {
@@ -519,7 +519,7 @@ export function createGraph(host, model, opts = {}) {
     if (view.auto) fit(false);
   }).observe(host);
 
-  // ------------------------------------------------------------ 올려 보기·고르기
+  // ------------------------------------------------------------ hover and selection
   let selected = null;
 
   function hover(id) {
@@ -533,7 +533,7 @@ export function createGraph(host, model, opts = {}) {
     }
     const nd = NODE.get(id), n = nd.r.n;
     const where = n.realization === "docker" ? "Real container" : "INET simulation";
-    const plain = opts.describe ? opts.describe(id) : null;   // 쉬운 풀이(explain.yaml): 무엇·하는 일
+    const plain = opts.describe ? opts.describe(id) : null;   // plain explanation (explain.yaml): what it is and what it does
     tip.replaceChildren(
       el("b", {}, n.label || id),
       ...(plain && plain.what !== n.label ? [el("em", { class: "g-tip-what" }, plain.what)] : []),
@@ -559,8 +559,8 @@ export function createGraph(host, model, opts = {}) {
     if (opts.onSelect) opts.onSelect(selected);
   }
 
-  // ------------------------------------------------------------ 경로 표시(흐름·패킷 행)
-  function pathBetween(src, dst) {   // 너비 우선 최단 경로. 서버(networkx)와 같은 뜻이다
+  // ------------------------------------------------------------ path display (flow and packet rows)
+  function pathBetween(src, dst) {   // breadth-first shortest path. Same meaning as on the server (networkx)
     if (!NODE.has(src) || !NODE.has(dst)) return null;
     const prev = new Map([[src, null]]);
     const queue = [src];
@@ -608,11 +608,11 @@ export function createGraph(host, model, opts = {}) {
     for (const id of [src, dst]) if (NODE.has(id)) NODE.get(id).el.classList.add("end");
   }
 
-  // ------------------------------------------------------------ 패킷 움직임
+  // ------------------------------------------------------------ packet motion
   const comets = [];
   let ticking = false;
 
-  function restart(node, cls) {   // 같은 애니메이션을 처음부터 다시
+  function restart(node, cls) {   // restart the same animation from the beginning
     node.classList.remove(cls);
     void node.offsetWidth;
     node.classList.add(cls);
@@ -692,7 +692,7 @@ export function createGraph(host, model, opts = {}) {
     else ticking = false;
   }
 
-  // 링크 초당 패킷: 1초마다 센 수를 링크 가운데 꼬리표로. 바쁜 링크 RATE_TAGS개만 보인다(관제 화면처럼)
+  // packets per second per link: the count per second as a tag in the middle of the link. Only the RATE_TAGS busiest links show it (as on a control screen)
   const RATE_TAGS = 14;
   function rateTag(lk) {
     if (!lk.tag) {
@@ -721,7 +721,7 @@ export function createGraph(host, model, opts = {}) {
     });
   }, 1000);
 
-  // 최근 트래픽이 많은 링크일수록 굵다
+  // links with more recent traffic are thicker
   setInterval(() => {
     for (const lk of LINK.values()) {
       if (!lk.load && !lk.width) continue;
@@ -734,7 +734,7 @@ export function createGraph(host, model, opts = {}) {
     }
   }, 1000);
 
-  // ------------------------------------------------------------ 상태
+  // ------------------------------------------------------------ state
   function setStatus(s) {
     const drops = s.drops || {};
     for (const [id, nd] of NODE) {
@@ -755,11 +755,11 @@ export function createGraph(host, model, opts = {}) {
     }
   }
 
-  // 우주 링크: 위성이 지평선 위에 있을 때만 도달한다. 지상국 안테나·RF와 우주 구간 사이의 틈에 지금 상태를 적는다
+  // space link: reachable only when the satellite is above the horizon. The current state is written in the gap between the ground station antenna and RF and the space segment
   const radios = [...LINK.values()].filter((lk) => lk.el.classList.contains("radio"));
   const radioTags = radios.map((lk) => {
     const a = L.nodes.get(lk.a), b = L.nodes.get(lk.b), [up, low] = a.y <= b.y ? [a, b] : [b, a];
-    const gapTop = up.y + up.h / 2, gapBot = low.y - low.h / 2 - D.zoneTop;   // 위 노드의 아래 끝 ~ 아래 구역의 위 끝
+    const gapTop = up.y + up.h / 2, gapBot = low.y - low.h / 2 - D.zoneTop;   // bottom edge of the node above ~ top edge of the zone below
     const tag = el("span", { class: "g-linktag side", style: `left:${up.x + 14}px;top:${(gapTop + gapBot) / 2}px` });
     world.append(tag);
     return tag;
@@ -775,8 +775,8 @@ export function createGraph(host, model, opts = {}) {
     }
   }
 
-  // 침해 가정: 공격자가 확보했다고 가정하는 영역의 구역에 붉은 점선 테두리를 친다. a가 없으면 지운다
-  // a: { site, zone(그 구역만), skip: [뺄 구역] }
+  // compromise assumption: draws a red dashed border around the zones of the area the attacker is assumed to hold. Cleared when a is absent
+  // a: { site, zone (only that zone), skip: [zones to leave out] }
   function setBreach(a) {
     for (const z of world.querySelectorAll(".g-zone[data-zone]")) {
       const on = !!a && (a.zone ? z.dataset.zone === a.zone : z.dataset.site === a.site && !(a.skip || []).includes(z.dataset.zone));

@@ -1,9 +1,9 @@
--- 개발 DB(dev-db, DT&E 클러스터) 예시 데이터. 설계: docs/design/reviews/data-workflow-review.md 7절(dev-db 테이블).
--- 업무 세 건: WF-2026-0101(비행 SW 1.3.2, 운용 중) · WF-2026-0117(비행 SW 1.4.0, 운용 대기) · WF-2026-0123(안테나 지향표 0.9.0, 시험 불합격·반려).
--- 다시 실행해도 결과는 같다. 문구가 다른 이전 판을 넣은 DB에 실행해도 같다: 설명(COMMENT)은 덮어쓰고, 업무 단계 기록은
--- 예시 업무 세 건의 행을 지우고 다시 넣고, 승인 이유는 갱신한다. 그 밖의 예시 행은 이미 있으면 건너뛴다.
--- 지우려면: drop table workflow_events, handoff_receipts, handoffs, releases, approvals, received_results, workflows, artifacts cascade;
--- 웹 콘솔 [데이터] 탭이 테이블·열 설명(COMMENT)을 그대로 화면에 쓴다.
+-- Example data for the development DB (dev-db, DT&E cluster). Design: docs/design/reviews/data-workflow-review.md section 7 (dev-db tables).
+-- Three work items: WF-2026-0101 (flight SW 1.3.2, in operation) · WF-2026-0117 (flight SW 1.4.0, staged) · WF-2026-0123 (antenna pointing table 0.9.0, test failed, rejected).
+-- Running it again gives the same result, also on a DB loaded with an earlier version with other wording: descriptions (COMMENT) are overwritten, work step records
+-- of the three example work items are deleted and inserted again, and approval reasons are updated. Other example rows are skipped if they already exist.
+-- To remove: drop table workflow_events, handoff_receipts, handoffs, releases, approvals, received_results, workflows, artifacts cascade;
+-- The [Data] tab of the web console shows the table and column descriptions (COMMENT) as they are.
 set client_min_messages = warning;
 begin;
 
@@ -147,7 +147,7 @@ insert into handoff_receipts values
   ('RCPT-0117', 'HO-0117', 'JN-ACC-0117', dt_digest('manifest|REL-0117'), '2026-11-14 17:45+09')
   on conflict do nothing;
 
--- 단계 이름이 기본키에 들어 있어, 이름이 다른 이전 판의 행은 새 행과 충돌하지 않고 남는다. 예시 업무 세 건의 행만 지우고 다시 넣는다
+-- The step name is part of the primary key, so rows of an earlier version with other names do not clash with the new rows and remain. Only the rows of the three example work items are deleted and inserted again
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values

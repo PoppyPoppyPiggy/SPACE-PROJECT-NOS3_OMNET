@@ -1,7 +1,7 @@
-"""업무 DB의 기록으로 배포본 불일치(DT&E) 표와 승인 임무 프로파일을 읽는다.
+"""Reads the release mismatch (DT&E) table and the approved mission profile from the records of the business DBs.
 
-DB는 주입한 query(DB 노드, SQL) -> JSON으로 읽은 목록(읽지 못하면 None)으로만 읽는다. 모든 SQL은 select이며
-JSON 배열 하나를 돌려준다. 읽기는 관리 경로이며 망 트윈을 경유하지 않는다.
+The DBs are read only through the injected query(DB node, SQL) -> list read as JSON (None if not read). Every SQL is a select and
+returns one JSON array. Reading is a management path and does not go through the network model.
 """
 from __future__ import annotations
 
@@ -12,14 +12,14 @@ from . import judge
 
 Query = Callable[[str, str], "list | None"]
 
-NOTE = "The business servers are placeholders, so the hashes recorded in the DB are compared instead of the files"   # console/static/judge.js DT_NOTE와 같다(두 번 적지 않는다)
+NOTE = "The business servers are placeholders, so the hashes recorded in the DB are compared instead of the files"   # same as DT_NOTE in console/static/judge.js (not written twice)
 NOTE_NO_POINTS = "No acceptance check items are defined"
 ONE = "select coalesce(json_agg(v), '[]'::json) from ({sql} limit 1) t(v)"
 PROFILE_SQL = ("select coalesce(json_agg(json_build_array(item, approved_value) order by item), '[]'::json) "
                "from mission_profiles where profile_id = {id}")
-# 시험 입력은 개발 DB의 시험 요청 번호로 시험 DB를 읽는다
+# test input reads the test DB with the test request number from the development DB
 REQUEST_SQL = "select w.test_request_id from workflows w join approvals p using (workflow_id) where p.approval_id = {approval}"
-# "db.table.column" -> (DB 노드, 값 한 개를 읽는 SQL). {approval}·{release}·{request}는 따옴표로 감싼 번호다
+# "db.table.column" -> (DB node, SQL that reads one value). {approval}·{release}·{request} are quoted numbers
 SPECS = {
     "dev-db.approvals.artifact_digest": ("dev-db", "select artifact_digest from approvals where approval_id = {approval}"),
     "dev-db.artifacts.object_digest": (
@@ -42,7 +42,7 @@ def _one(query: Query, db: str, sql: str) -> str | None:
 
 
 def reader(query: Query, approved: dict) -> Callable[[str], str | None]:
-    """그 시험의 승인 번호·릴리스 번호로 "db.table.column" 값을 읽는 함수. 행이 없거나 DB를 읽지 못하면 None."""
+    """Function that reads a "db.table.column" value with the test's approval number and release number. None if there is no row or the DB cannot be read."""
     ids = {"approval": _lit(approved.get("approval")), "release": _lit(approved.get("release"))}
 
     def read(spec: str) -> str | None:
@@ -60,7 +60,7 @@ def reader(query: Query, approved: dict) -> Callable[[str], str | None]:
 
 
 def dt_box(check: Callable, points: list[dict], read: Callable[[str], str | None]) -> dict:
-    """배포본 불일치(DT&E) 표. 승인본 행은 기준이고, 판정은 나머지 세 행으로 한다."""
+    """Release mismatch (DT&E) table. The approved baseline row is the reference; the verdict uses the other three rows."""
     by_flow = {c["flow"]: c for c in check(points, read)}
     intake, handoff = by_flow.get("F2a"), by_flow.get("F6b")
     if intake is None or handoff is None:
@@ -76,7 +76,7 @@ def dt_box(check: Callable, points: list[dict], read: Callable[[str], str | None
 
 
 def profile(query: Query, profile_id: str | None) -> dict | None:
-    """승인 임무 프로파일의 항목별 승인 값(숫자). 번호가 없거나, 표나 행이 없거나, DB를 읽지 못하면 None."""
+    """Approved value (number) per item of the approved mission profile. None if there is no number, no table or row, or the DB cannot be read."""
     if not profile_id:
         return None
     rows = query("ops-db", PROFILE_SQL.format(id=_lit(profile_id)))

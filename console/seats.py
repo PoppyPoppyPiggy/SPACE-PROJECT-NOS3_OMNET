@@ -1,10 +1,10 @@
-"""셸 자리 카드: explain.yaml의 seats 내용에 실제 명령(노드 빠른 명령, 경로별 도달 확인)과
-경로별 마지막 결과를 붙인다. 공격 명령은 넣지 않는다. 경로마다 TCP 도달 확인 한 줄뿐이다."""
+"""Shell seat card: adds real commands (node quick commands, reachability check per path) and the last result per path
+to the seats content of explain.yaml. No attack commands are included. Each path has only one TCP reachability check line."""
 import netcmds
 
 
 def _button(b: dict, banner_cmds: list[dict]) -> dict | None:
-    """단추는 match를 담은 첫 빠른 명령으로 푼다. 없으면 None(그 단추만 뺀다)."""
+    """A button resolves to the first quick command containing match. None if there is none (only that button is dropped)."""
     for c in banner_cmds:
         if b["match"] in c["cmd"]:
             return {"label": b["label"], "cmd": c["cmd"]}
@@ -18,7 +18,7 @@ def _step(s: dict, banner_cmds: list[dict]) -> dict:
 
 
 def _last(flow: str, conns: list[dict]) -> dict | None:
-    """conns(최근 줄이 앞)에서 이 흐름의 가장 최근 줄의 fields."""
+    """fields of the most recent row of this flow in conns (most recent row first)."""
     for c in conns:
         f = c.get("fields") or {}
         if f.get("flow_id") == flow:
@@ -39,7 +39,7 @@ def seat_view(node: str, seat: dict, flows: list[dict], explain_flows: dict, bin
               tools: set[str], banner_cmds: list[dict], conns: list[dict]) -> dict:
     by_flow = {f["id"]: f for f in flows}
     return {"node": node, "role": seat["role"], "note": seat.get("note", ""), "lede": seat.get("lede", ""),
-            "can_see": seat.get("can_see", ""), "paths_note": seat.get("paths_note", ""),   # 경로 목록을 소개하는 문장(목록과 함께 접힌다)
+            "can_see": seat.get("can_see", ""), "paths_note": seat.get("paths_note", ""),   # sentence introducing the path list (folds together with the list)
             "steps": [_step(s, banner_cmds) for s in seat.get("steps") or []],
             "paths": [_path(p, by_flow, explain_flows, bindings, tools, conns) for p in seat.get("paths") or []],
             "meaning": seat.get("meaning") or {}}

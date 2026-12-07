@@ -1,4 +1,4 @@
-"""위성 상태: NOS3 텔레메트리의 마지막 값을 일반 사용자가 읽는 값으로 바꾼다."""
+"""Satellite state: turns the last NOS3 telemetry values into values a general user can read."""
 import sys
 from pathlib import Path
 
@@ -84,14 +84,14 @@ def test_mode_summary_for_the_headline():
 
 
 def test_telemetry_output_switch_is_reported_for_the_headline():
-    assert build()["tm_enabled"] is None                                   # TO 상태를 아직 못 받았다
+    assert build()["tm_enabled"] is None                                   # TO state not received yet
     to = {"name": "TO TO_HKPACKET", "age": 2.0, "fields": {"CMDCOUNTER": "2", "ERRCOUNTER": "0", "ENABLEDROUTES": "0"}}
     assert build({**LATEST, 0x0880: to})["tm_enabled"] is False
 
 
 def test_rejected_commands_add_every_app():
-    # 앱마다 거절한 명령 수를 더한다. 받아들인 명령 수는 더하지 않는다: 자세 제어(ADCS) 앱은 위성 안
-    # 스케줄러가 보내는 명령도 세어 하우스키핑마다 늘어나므로, 지상 명령과 구분할 수 없다
+    # Adds up the rejected command counts of each app. Accepted command counts are not added: the attitude control (ADCS) app also counts
+    # commands sent by the on-board scheduler, so they grow with every housekeeping packet and cannot be told apart from ground commands
     latest = {**LATEST,
               0x0884: {"name": "CFS CI_HKPACKET", "age": 2.0, "fields": {"CMDCOUNTER": "0", "ERRCOUNTER": "0"}},
               0x0880: {"name": "TO TO_HKPACKET", "age": 2.0, "fields": {"CMDCOUNTER": "2", "ERRCOUNTER": "0", "ENABLEDROUTES": "1"}},
@@ -103,7 +103,7 @@ def test_rejected_commands_add_every_app():
     assert all(r["label"] != "Accepted commands" for r in next(x for x in g if x["key"] == "comms")["readings"])
 
 
-# ---------------------------------------------------------------- 추이: 패스 동안 들어온 값을 시간 순으로
+# ---------------------------------------------------------------- trend: values received during the pass, in time order
 
 HOPS = {"up": [{"flow": "S3", "site": "sat"}], "down": [{"flow": "S4", "site": "sat"}, {"flow": "C2", "site": "ctl"}]}
 EPS_ID, GPS_ID, MGR_ID, TO_ID = 0x091A, 0x0871, 0x08F8, 0x0880
@@ -113,7 +113,7 @@ TABLE: dict[bytes, dict] = {}
 
 
 def tm(link, t, mid, fields):
-    """COSMOS 도착 구간(C2)에 텔레메트리 하나. 원본 자리에 표 열쇠를 넣고 decode가 그 필드를 돌려준다."""
+    """One telemetry packet in the COSMOS arrival section (C2). A table key goes in the raw slot and decode returns that field."""
     key = f"{mid}@{t}".encode()
     TABLE[key] = fields
     pkt = {"kind": "TM", "mid": mid, "name": NAMES[mid], "seq": len(TABLE) % 16384, "data": key}
@@ -154,22 +154,22 @@ def test_trends_split_passes_where_telemetry_stops():
 
 
 def tc(link, t, name="TO TO_NOOP"):
-    """위성 통신 탑재체가 받은 TC 프레임 하나(상향 마지막 구간)."""
+    """One TC frame received by the satellite communication payload (last uplink section)."""
     pkt = {"kind": "TC", "mid": 0x1880, "fc": 0, "seq": 0, "name": name}
     link.observe("S3", "sat", {"kind": "tc_frame", "packets": [pkt]}, t)
 
 
 def test_trends_count_commands_reaching_the_satellite_and_rejections():
-    # 닿은 명령: 위성 쪽 관측점에서 본 TC 프레임 수. 거절: 앱마다 거절 수가 처음 본 값에서 늘어난 만큼.
-    # 거절 수가 줄면 위성 컴퓨터가 다시 켜져 0부터 센 것으로 본다
+    # Delivered commands: TC frames seen at the satellite-side observation point. Rejected: how much each app's rejection count grew from its first seen value.
+    # If the rejection count drops, the satellite computer is taken to have restarted and counted from 0
     link = nos3_link.LinkMonitor(HOPS)
     tm(link, 1.0, TO_ID, {"CMDCOUNTER": "2", "ERRCOUNTER": "0"})
-    tm(link, 2.0, MGR_ID, dict(MGR, CMD_COUNT="1", CMD_ERR_COUNT="3"))       # 처음 본 값 3은 기준
+    tm(link, 2.0, MGR_ID, dict(MGR, CMD_COUNT="1", CMD_ERR_COUNT="3"))       # first seen value 3 is the baseline
     tc(link, 3.0)
     tc(link, 3.5)
-    tm(link, 4.0, MGR_ID, dict(MGR, CMD_COUNT="1", CMD_ERR_COUNT="4"))       # 거절 하나
-    tm(link, 5.0, TO_ID, {"CMDCOUNTER": "0", "ERRCOUNTER": "0"})             # 다시 켜짐
-    tm(link, 6.0, TO_ID, {"CMDCOUNTER": "0", "ERRCOUNTER": "1"})             # 거절 하나
+    tm(link, 4.0, MGR_ID, dict(MGR, CMD_COUNT="1", CMD_ERR_COUNT="4"))       # one rejection
+    tm(link, 5.0, TO_ID, {"CMDCOUNTER": "0", "ERRCOUNTER": "0"})             # restarted
+    tm(link, 6.0, TO_ID, {"CMDCOUNTER": "0", "ERRCOUNTER": "1"})             # one rejection
     reached, rejected = (line for line in chart(trends(link), "cmd")["lines"])
     assert (reached["label"], rejected["label"]) == ("Commands received by the satellite", "Rejected commands")
     assert reached["points"] == [[3.0, 1], [3.5, 2]]
@@ -182,7 +182,7 @@ def test_trends_read_each_packet_once_and_start_over_for_a_new_run():
     tr = trends(link)
     tr.update(link, decode)
     assert len(chart(tr, "power")["lines"][0]["points"]) == 1
-    tr.update(nos3_link.LinkMonitor(HOPS), decode)              # 새 실행: 집계기가 바뀌었다
+    tr.update(nos3_link.LinkMonitor(HOPS), decode)              # new run: the aggregator changed
     assert tr.json()["segments"] == [] and chart(tr, "power")["lines"][0]["points"] == []
 
 

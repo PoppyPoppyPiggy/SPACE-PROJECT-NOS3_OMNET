@@ -1,34 +1,34 @@
-"""위키 탭: docs/wiki의 Markdown 문서 목록과 본문을 꺼낸다(서버 없이 쓰는 순수 함수).
+"""Wiki tab: extracts the page list and bodies of the Markdown pages in docs/wiki (pure functions, no server needed).
 
-묶음은 문서가 스스로 밝힌다. 시나리오 문서의 경로 줄 `[위키](Home.md) > [공격 시나리오](Attack-Scenarios.md) > 전술 > 제목`에서
-전술을 읽고, 경로 줄이 색인을 거치지 않는 문서는 '안내'다. 안내 문서는 Home.md가 먼저고 그다음은 Home.md가 링크한 순서(= 읽는 순서)다.
-시나리오 문서의 순서는 색인(Attack-Scenarios.md)의 표를 따른다."""
+Pages state their own group. The tactic is read from a scenario page's path row `[Wiki](Home.md) > [Attack scenarios](Attack-Scenarios.md) > tactic > title`,
+and a page whose path row does not go through the index is a 'guide'. Guide pages start with Home.md, then follow the order Home.md links them (= reading order).
+Scenario pages follow the order of the table in the index (Attack-Scenarios.md)."""
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-INDEX, HOME = "Attack-Scenarios", "Home"   # 전술별 색인과 시작 문서
-GUIDE, OTHER = "Guide", "Other"                # 색인을 거치지 않는 문서 묶음, 경로 줄이 없는 문서 묶음
-# 한국어 본문을 그대로 둔 문서의 경로 줄·색인 표 머리에 남은 전술·묶음 이름 → 화면 이름(영문 색인 표 머리와 같다).
-# 영문 이름은 그대로 지난다. 묶음이 색인의 전술 이름과 맞아야 순서와 셸 자리의 전술 목록이 맞는다
+INDEX, HOME = "Attack-Scenarios", "Home"   # index per tactic and start page
+GUIDE, OTHER = "Guide", "Other"                # page groups that do not go through the index, page groups without a path row
+# tactic and group names left in the path rows and index table headers of pages that keep their Korean body → screen names (same as the English index table headers).
+# English names pass through unchanged. Groups must match the index's tactic names for the order and the tactic list of the shell seat to match
 GROUP_EN = {"정찰": "Reconnaissance", "자원 개발": "Resource development", "초기 접근": "Initial access", "실행": "Execution",
             "방어 회피": "Defense evasion", "영향": "Impact", "영향성 평가": "Impact assessment", "공격 시나리오": "Attack scenarios"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+")
 RE_CRUMB = re.compile(r"^\[[^\]]*\]\(Home\.md\)\s*>\s*(.+)$")
 RE_VIA = re.compile(r"\[([^\]]+)\]\([A-Za-z0-9._-]+\.md\)")
 RE_LINK = re.compile(r"\[[^\]]*\]\(([A-Za-z0-9._-]+)\.md(?:#[^)]*)?\)")
-LAST = 10 ** 6   # 순서를 모르는 문서는 묶음 끝에 이름순으로 둔다
-SIDEBAR = "_Sidebar"   # 문서 목록 나무(GitHub 위키의 옆 목록과 같은 파일)
+LAST = 10 ** 6   # pages of unknown order go at the end of the group, by name
+SIDEBAR = "_Sidebar"   # page list tree (the same file as the GitHub wiki's side list)
 RE_NAV = re.compile(r"^(\s*)[-*]\s+(?:\[([^\]]+)\]\(([A-Za-z0-9._-]+)\.md(?:#([^)\s]+))?\)|(.+?))\s*$")
-IMPACT = "Impact-By-Scenario"   # 시나리오별 영향: 시나리오 제목(### [제목](문서.md)) 아래 표에 '대조 지점' 행이 있다
+IMPACT = "Impact-By-Scenario"   # impact by scenario: the table below a scenario heading (### [title](page.md)) has a 'check point' row
 RE_SCEN = re.compile(r"^###\s+\[[^\]]+\]\(([A-Za-z0-9._-]+)\.md\)")
-RE_POINT = re.compile(r"^\|\s*(?:대조 지점|Check point)\s*\|\s*([AB])\b")   # 영문 위키 표도 읽는다
+RE_POINT = re.compile(r"^\|\s*(?:대조 지점|Check point)\s*\|\s*([AB])\b")   # English wiki tables are read too
 
 
 def group_of(name: str, text: str = "") -> str:
-    """문서 묶음: 색인과 Home은 '안내', 그 밖에는 경로 줄이 말한다. 색인을 거치면 전술, 다른 문서를 거치면 그 문서의 이름,
-    바로 아래면 '안내', 경로 줄이 없으면 '기타'."""
+    """Page group: the index and Home are 'guide'; otherwise the path row says. Through the index it is the tactic, through another page that page's name,
+    directly below it is 'guide', and without a path row it is 'other'."""
     if name in (INDEX, HOME):
         return GUIDE
     for line in text.splitlines()[:12]:
@@ -38,7 +38,7 @@ def group_of(name: str, text: str = "") -> str:
         parts = [p.strip() for p in m.group(1).split(" > ")]
         if len(parts) >= 3 and parts[0].endswith(f"({INDEX}.md)") and parts[1]:
             return GROUP_EN.get(parts[1], parts[1])
-        via = RE_VIA.fullmatch(parts[0]) if len(parts) >= 2 else None   # 예: [영향성 평가](Impact-Assessment.md) > 시나리오별 영향
+        via = RE_VIA.fullmatch(parts[0]) if len(parts) >= 2 else None   # e.g. [영향성 평가](Impact-Assessment.md) > 시나리오별 영향 (path row of a Korean page)
         return GROUP_EN.get(via.group(1), via.group(1)) if via else GUIDE
     return OTHER
 
@@ -48,7 +48,7 @@ def _cells(line: str) -> list[str]:
 
 
 def index_order(text: str) -> tuple[list[str], dict[str, int]]:
-    """색인의 첫 표에서 (열 머리 = 전술 이름, 문서 이름 → 표 안 순서). 순서는 열을 먼저, 그 안에서 위에서 아래로 센다."""
+    """From the first table of the index: (column header = tactic name, page name → order in the table). Order counts columns first, then top to bottom within each."""
     lines = text.splitlines()
     start = next((i for i, ln in enumerate(lines) if ln.startswith("|")), None)
     if start is None:
@@ -70,7 +70,7 @@ def index_order(text: str) -> tuple[list[str], dict[str, int]]:
 
 
 def link_order(text: str) -> dict[str, int]:
-    """글에서 처음 링크된 순서(문서 이름 → 순서)."""
+    """Order of first link in the text (page name → order)."""
     order: dict[str, int] = {}
     for m in RE_LINK.finditer(text):
         order.setdefault(m.group(1), len(order))
@@ -78,7 +78,7 @@ def link_order(text: str) -> dict[str, int]:
 
 
 def check_points(text: str) -> dict[str, str]:
-    """시나리오별 영향 문서에서 (시나리오 문서 이름 → 대조 지점 "A" 또는 "B"). 대조 지점이 없는 시나리오는 넣지 않는다."""
+    """From the impact-by-scenario page: (scenario page name → check point "A" or "B"). Scenarios without a check point are left out."""
     out: dict[str, str] = {}
     cur = None
     for line in text.splitlines():
@@ -93,7 +93,7 @@ def check_points(text: str) -> dict[str, str]:
 
 
 def tactics(wiki_dir: Path) -> list[str]:
-    """색인 문서의 첫 표에 있는 전술 이름을 차례대로. 색인이 없으면 빈 목록."""
+    """Tactic names in the first table of the index page, in order. Empty list without an index."""
     path = wiki_dir / f"{INDEX}.md"
     return index_order(path.read_text(encoding="utf-8", errors="replace"))[0] if path.is_file() else []
 
@@ -106,8 +106,8 @@ def title_of(text: str, stem: str) -> str:
 
 
 def list_pages(wiki_dir: Path) -> list[dict]:
-    """문서 목록: 안내(Home, 그다음 Home이 링크한 순서) → 색인 표의 전술 순서대로 시나리오 → 기타. `_`로 시작하는 파일은 뺀다.
-    point는 그 시나리오를 식별하는 대조 지점("A"·"B", 없으면 None)이다."""
+    """Page list: guide (Home, then the order Home links) → scenarios in the index table's tactic order → other. Files starting with `_` are left out.
+    point is the check point identifying that scenario ("A"·"B", None if none)."""
     if not wiki_dir.is_dir():
         return []
     texts = {}
@@ -131,16 +131,16 @@ def list_pages(wiki_dir: Path) -> list[dict]:
             return (3, "", 0, name)
         if group in tactics:
             return (1, f"{tactics.index(group):04d}", in_index.get(name, LAST), name)
-        return (2, group, in_index.get(name, LAST), name)   # 색인 표에 없는 전술 이름
+        return (2, group, in_index.get(name, LAST), name)   # tactic names not in the index table
 
     pages.sort(key=key)
     return pages
 
 
 def sidebar(wiki_dir: Path) -> list[dict]:
-    """문서 목록 나무: `_Sidebar.md`의 들여쓴 목록을 [{title, name, anchor, children}]으로 읽는다.
-    링크가 없는 줄은 묶음 이름이다(name이 빈 글자). 없는 문서를 가리키는 줄은 뺀다.
-    `[절](문서.md#절)`처럼 문서 안의 절을 가리키는 줄은 anchor에 그 절의 닻을 담는다(DVD 위키의 옆 목록과 같은 하위 항목)."""
+    """Page list tree: reads the indented list of `_Sidebar.md` into [{title, name, anchor, children}].
+    A line without a link is a group name (name is an empty string). Lines pointing to missing pages are left out.
+    A line pointing to a section inside a page, like `[section](page.md#section)`, puts that section's anchor in anchor (sub-items like the DVD wiki's side list)."""
     path = wiki_dir / f"{SIDEBAR}.md"
     if not path.is_file():
         return []
@@ -163,7 +163,7 @@ def sidebar(wiki_dir: Path) -> list[dict]:
 
 
 def page_path(wiki_dir: Path, name: str) -> Path | None:
-    """안전한 이름이면 문서 파일 경로, 아니면 None(폴더 밖이나 하위 폴더는 받지 않는다)."""
+    """Page file path for a safe name, otherwise None (paths outside the folder and subfolders are refused)."""
     if not isinstance(name, str) or not SAFE_NAME.fullmatch(name) or name in (".", ".."):
         return None
     base = wiki_dir.resolve()

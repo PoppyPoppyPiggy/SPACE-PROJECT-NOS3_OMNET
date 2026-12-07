@@ -1,8 +1,8 @@
-# 구조도 배치(화면 전용). 업무 식별자나 토폴로지는 여기 두지 않는다.
-# coords: uv — 등각 축 좌표. u가 커지면 화면 오른쪽 아래, v가 커지면 왼쪽 아래로 간다.
-# 구역 하나를 v 축을 따라 한 줄(계단 한 칸)로 놓고, 수준이 내려갈수록 u를 늘려 아래 계단에 둔다.
-# rows: 스위치에 붙은 단말을 start 위치부터 step 간격으로 한 줄로 놓는다(링크 순서).
-title: Space industry network digital twin · OT/ICS target structure v0
+# Structure diagram layout (screen only). No work identifiers or topology here.
+# coords: uv — isometric axis coordinates. Larger u goes to the lower right of the screen, larger v to the lower left.
+# One zone is laid out as one row (one stair step) along the v axis; lower levels get larger u and sit on lower steps.
+# rows: terminals attached to a switch are placed in one row from start at step intervals (link order).
+title: SOS testbed · ground and link segment structure v0
 page_name: OT target structure (v0, proposal)
 coords: uv
 grid: [95, 55]
@@ -11,12 +11,12 @@ plate_margin: 0.55
 place:
   wan-core1: [0, 0]
   wan-core2: [0, -2.5]
-  # DT&E 클러스터: 스위치 줄(u=-3)과 그 뒤 단말 줄(u=-4.3)
+  # DT&E cluster: switch row (u=-3) and terminal row behind it (u=-4.3)
   dj-fw: [-1.6, -1.2]
   dj-user-sw: [-3, 1.2]
   dj-app-sw: [-3, -0.4]
   dj-data-sw: [-3, -2.0]
-  # OT&E 클러스터: L4(u=2.5) → IDMZ 방화벽 → L3.5·L3(u=3.7·4.9) → 제어 방화벽 → L2·L1(u=7.3·8.5)
+  # OT&E cluster: L4 (u=2.5) → IDMZ firewall → L3.5 and L3 (u=3.7, 4.9) → control firewall → L2 and L1 (u=7.3, 8.5)
   gn-fw-edge: [1.4, 4]
   gn-ent-sw: [2.5, 4]
   gn-fw-idmz: [3.7, 4]
@@ -28,7 +28,7 @@ place:
   gn-ctl-sw1: [8.5, 4]
   gn-ctl-sw2: [8.5, 2.4]
   gn-ctl-sw3: [9.7, 3.2]
-  # 임무 운용: OT&E 클러스터과 같은 계단, v 쪽으로 옮김
+  # mission operations: same steps as the OT&E cluster, shifted along v
   jn-fw-edge: [1.4, -6.5]
   jn-ent-sw: [2.5, -6.5]
   jn-fw-idmz: [3.7, -6.5]
@@ -40,25 +40,25 @@ place:
   jn-ctl-sw1: [8.5, -6.5]
   jn-ctl-sw2: [8.5, -8.1]
   jn-ctl-sw3: [9.7, -7.3]
-  # 임무 운용 우주 구간(L0): 지상국 안테나·RF → 무선 → 위성 통신 탑재체 → 탑재 버스 → 위성 본체
+  # mission operations space link (L0): ground station antenna and RF → radio → satellite communication payload → on-board bus → satellite bus
   jn-gs-rf: [11.1, -7.0]
   jn-sat-rf: [13.1, -6.4]
   jn-sat-bus: [13.1, -8.0]
 
 rows:
-  dj-user-sw: {start: [-1.3, 0], step: [0, 1.4]}      # 둘째 단말(공격자 PC)이 업무망 스위치의 개발 서버와 겹치지 않게 바깥쪽으로
+  dj-user-sw: {start: [-1.3, 0], step: [0, 1.4]}      # moved outward so that the second terminal (attacker PC) does not overlap the development server on the business network switch
   dj-app-sw: {start: [-1.3, 0], step: [0, -1.4]}
   dj-data-sw: {start: [-1.3, 0], step: [0, -1.4]}
   gn-dmz-sw: {start: [0, -1.4], step: [0, -1.4]}
   gn-ops-app-sw: {start: [0, -1.4], step: [0, -1.4]}
   gn-ops-data-sw: {start: [0, 1.4], step: [0, 1.4]}
-  gn-sup-sw: {start: [0, 1.5], step: [0, 2.0]}   # 관제 단말 두 대: 이름과 주소 글자가 겹치지 않게 넓힌다
+  gn-sup-sw: {start: [0, 1.5], step: [0, 2.0]}   # two monitoring terminals: widened so that the name and address texts do not overlap
   gn-ctl-sw2: {start: [0, -1.4], step: [0, -1.4]}
   gn-ctl-sw3: {start: [0, -1.4], step: [0, -1.4]}
   jn-dmz-sw: {start: [0, -1.4], step: [0, -1.4]}
   jn-ops-app-sw: {start: [0, -1.4], step: [0, -1.4]}
   jn-ops-data-sw: {start: [0, 1.4], step: [0, 1.4]}
-  jn-sup-sw: {start: [0, 1.5], step: [0, 2.0]}   # 관제 단말 두 대: 이름과 주소 글자가 겹치지 않게 넓힌다
+  jn-sup-sw: {start: [0, 1.5], step: [0, 2.0]}   # two monitoring terminals: widened so that the name and address texts do not overlap
   jn-ctl-sw2: {start: [0, -1.4], step: [0, -1.4]}
   jn-ctl-sw3: {start: [0, -1.4], step: [0, -1.4]}
   jn-sat-bus: {start: [0, -1.4], step: [0, -1.4]}
@@ -82,7 +82,7 @@ plate_label:
   jn-sup: left
   jn-ent: left
   gn-ent: left
-# Qtenv 캔버스 범례(색은 live_ot/simulations/omnetpp.ini의 시각화 설정과 맞춘다)
+# Qtenv canvas legend (colours match the visualisation settings in live_ot/simulations/omnetpp.ini)
 omnet_legend:
   - ["#1F6FEB", "Blue: HTTP 443 business requests · green: PostgreSQL 5432 · purple: space and OT protocols (CCSDS 5001·5100, Modbus 502, antenna 5200)"]
   - ["#CF222E", "Red mark: packet dropped by a firewall · the 'allowed · dropped · connections' counts above a firewall icon are live totals"]

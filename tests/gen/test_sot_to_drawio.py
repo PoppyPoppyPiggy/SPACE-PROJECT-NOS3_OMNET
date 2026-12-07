@@ -1,4 +1,4 @@
-"""구조도 생성기 시험: 그림이 SoT와 어긋나지 않는지 본다."""
+"""Tests for the structure diagram generator: the drawing must not drift from the SoT."""
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -14,7 +14,7 @@ def generate(tmp_path, *sots):
     out = tmp_path / "net.drawio"
     r = subprocess.run([sys.executable, str(GEN), *map(str, sots), "-o", str(out)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "!" not in r.stdout, r.stdout  # 바닥판 겹침 등 배치 경고가 없어야 한다
+    assert "!" not in r.stdout, r.stdout  # no layout warnings such as overlapping base plates
     return ET.parse(out).getroot()
 
 
@@ -51,7 +51,7 @@ def test_deny_flows_are_on_hidden_layer(tmp_path):
 
 
 def test_deny_flow_labels_come_from_explain_when_present(tmp_path):
-    """차단 흐름의 글자는 화면 문구 원천(explain.yaml의 why)을 쓴다. explain.yaml이 없는 구조는 policy의 desc를 쓴다."""
+    """Text for blocked flows comes from the screen wording source (why in explain.yaml). A structure without explain.yaml uses the policy desc."""
     root = generate(tmp_path, REPO / "sot" / "current_02", REPO / "sot" / "ot_target")
     pilot, target = root.findall("diagram")
     explain = yaml.safe_load((REPO / "sot" / "ot_target" / "explain.yaml").read_text(encoding="utf-8"))

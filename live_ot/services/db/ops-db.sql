@@ -1,6 +1,6 @@
--- 운용 DB(ops-db, 임무 운용) 예시 데이터. 설계: docs/design/reviews/data-workflow-review.md 7절(ops-db 테이블).
--- 개발 DB와 같은 업무 번호를 쓴다. 다시 실행해도 결과는 같다(문구가 다른 이전 판을 넣은 DB에 실행해도 같다. dev-db.sql 머리말 참고).
--- 지우려면: drop table mission_profiles, workflow_events, configurations, handoffs cascade;
+-- Example data for the operations DB (ops-db, mission operations). Design: docs/design/reviews/data-workflow-review.md section 7 (ops-db tables).
+-- Uses the same work numbers as the development DB. Running it again gives the same result (also on a DB loaded with an earlier version with other wording; see the dev-db.sql header).
+-- To remove: drop table mission_profiles, workflow_events, configurations, handoffs cascade;
 set client_min_messages = warning;
 begin;
 
@@ -67,13 +67,13 @@ insert into configurations values
   ('CFG-0117', 'HO-0117', 'KSAT-1 flight software', '1.4.0', 'STAGED', 'CFG-0101', '2026-11-14 17:50+09')
   on conflict do nothing;
 
--- CFG-0117의 승인 임무 프로파일: 안테나 지향 방위 오차 0°(궤도 예측대로), 텔레메트리 송신을 켜는 앙각 8°
+-- Approved mission profile of CFG-0117: antenna pointing azimuth error 0° (as the orbit prediction), elevation 8° for enabling telemetry sending
 insert into mission_profiles values
   ('PRF-0117', 'CFG-0117', 'pointing_bias_deg', '0', '2026-11-14 18:00+09'),
   ('PRF-0117', 'CFG-0117', 'tm_enable_el_deg', '8', '2026-11-14 18:00+09')
   on conflict do nothing;
 
--- 단계 이름이 기본키에 들어 있어, 이름이 다른 이전 판의 행은 새 행과 충돌하지 않고 남는다. 예시 업무 세 건의 행만 지우고 다시 넣는다
+-- The step name is part of the primary key, so rows of an earlier version with other names do not clash with the new rows and remain. Only the rows of the three example work items are deleted and inserted again
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values

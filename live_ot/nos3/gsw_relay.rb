@@ -1,18 +1,18 @@
-# NOS3 지상 SW(COSMOS) 명령 중계. COSMOS 컨테이너(jn-gsw) 안에서 돈다.
+# NOS3 ground SW (COSMOS) command relay. Runs inside the COSMOS container (jn-gsw).
 #
-# 운용자 명령이 OMNeT++ 망을 지나 COSMOS에 닿게 한다:
-#   위성 임무관제(jn-mcs) 셸 ──TCP 7701(INET, 관제망)──▶ 이 중계 ──COSMOS 명령 API(127.0.0.1:7777)──▶ COSMOS
-#   ──UDP 6010(C1)──▶ CryptoLib ──우주 링크(S3)──▶ NOS3 radio-sim ──▶ cFS
-# COSMOS 명령 API는 컨테이너 안에서만 열려 있어(127.0.0.1:7777), 망 쪽 입구를 이 중계 하나로 둔다.
+# Lets operator commands reach COSMOS through the OMNeT++ network:
+#   satellite mission control (jn-mcs) shell ──TCP 7701 (INET, control network)──▶ this relay ──COSMOS command API (127.0.0.1:7777)──▶ COSMOS
+#   ──UDP 6010 (C1)──▶ CryptoLib ──space link (S3)──▶ NOS3 radio-sim ──▶ cFS
+# The COSMOS command API is open only inside the container (127.0.0.1:7777), so this relay is the only entry from the network.
 #
-# 한 연결에 한 줄: COSMOS 명령 문자열(예: "CFS_RADIO TO_NOOP"). 한 줄 JSON으로 답한다.
-# 허용 목록에 있는 명령만 받는다. 두 묶음이다.
-#   - 위성 상태를 바꾸지 않는 명령: 무선 경로 대상(*_RADIO)의 NOOP, 텔레메트리 내려보내기 켜기·다시 시작·멈춤
-#   - 임무 운용 시나리오의 명령(위성 상태를 바꾼다): 별 추적기 전원과 사용, 자세 목표와 지향 모드, 파일 하향 전송.
-#     판정 시험 T-0120·T-0121(ivv/tests)가 쓰는 명령이며, 인자의 범위까지 정해 둔다
-# 빈 연결(흐름 프로브)은 답 없이 닫는다. 받은 명령은 모두 표준 출력(docker logs jn-gsw)에 남는다.
+# One line per connection: a COSMOS command string (e.g. "CFS_RADIO TO_NOOP"). Replies with one line of JSON.
+# Only commands on the allow list are accepted. There are two groups.
+#   - Commands that do not change the satellite state: NOOP to radio path targets (*_RADIO), enable, resume and pause telemetry downlink
+#   - Commands of the mission operations scenario (change the satellite state): star tracker power and use, attitude target and pointing mode, file downlink.
+#     These are the commands used by judgment tests T-0120 and T-0121 (ivv/tests); their argument ranges are fixed too
+# Empty connections (flow probes) are closed without a reply. Every received command is written to standard output (docker logs jn-gsw).
 #
-#   nos3.sh relay        # 띄우기(nos3.sh up이 함께 띄운다)
+#   nos3.sh relay        # start (nos3.sh up starts it too)
 require 'socket'
 require 'json'
 require 'timeout'
@@ -21,16 +21,16 @@ require 'cosmos/script'
 
 PORT = Integer(ENV.fetch('DT_RELAY_PORT', '7701'))
 ALLOWED = [
-  /\A[A-Z0-9_]+_RADIO [A-Z0-9_]*NOOP(_CC)?\z/,                                   # 연결 확인(아무 동작 없음)
-  /\ACFS_RADIO TO_ENABLE_OUTPUT with DEST_IP 'radio-sim', DEST_PORT 5011\z/,     # 텔레메트리 내려보내기 켜기
-  /\ACFS_RADIO TO_(RESUME|PAUSE)_OUTPUT\z/,                                      # 다시 시작·멈춤
-  /\AGENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 1, STATE 'ON'\z/,  # 별 추적기 전원 켜기(전원 스위치 1)
-  /\AGENERIC_STAR_TRACKER_RADIO GENERIC_STAR_TRACKER_ENABLE_CC\z/,                # 별 추적기 사용
-  /\AGENERIC_ADCS_RADIO GENERIC_ADCS_INERTIAL_QUATERNION_CC with (?!GNC_INER_QUAT1 -?0(\.0+)?, GNC_INER_QUAT2 -?0(\.0+)?, GNC_INER_QUAT3 -?0(\.0+)?, GNC_INER_QUAT4 -?0(\.0+)?\z)GNC_INER_QUAT1 -?(0(\.\d{1,9})?|1(\.0{1,9})?), GNC_INER_QUAT2 -?(0(\.\d{1,9})?|1(\.0{1,9})?), GNC_INER_QUAT3 -?(0(\.\d{1,9})?|1(\.0{1,9})?), GNC_INER_QUAT4 -?(0(\.\d{1,9})?|1(\.0{1,9})?)\z/,   # 자세 목표(관성 기준 쿼터니언). 성분이 모두 0인 값은 회전이 아니어서 받지 않는다
-  /\AGENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE '(SUNSAFE_MODE|INERTIAL_MODE)'\z/,   # 지향 모드: 태양 지향·관성 지향
-  /\ACFS_RADIO CF_TX_FILE with CLASS 0, KEEP 1, CHAN_NUM 0, PRIORITY 0, DEST_ID 21, SRCFILENAME '\/data\/([A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)?', DSTFILENAME '\/tmp\/nos3\/data\/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)?'\z/   # 파일 하향 전송(비확인 모드, 원본 보존)
+  /\A[A-Z0-9_]+_RADIO [A-Z0-9_]*NOOP(_CC)?\z/,                                   # connection check (no action)
+  /\ACFS_RADIO TO_ENABLE_OUTPUT with DEST_IP 'radio-sim', DEST_PORT 5011\z/,     # enable telemetry downlink
+  /\ACFS_RADIO TO_(RESUME|PAUSE)_OUTPUT\z/,                                      # resume, pause
+  /\AGENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 1, STATE 'ON'\z/,  # star tracker power on (power switch 1)
+  /\AGENERIC_STAR_TRACKER_RADIO GENERIC_STAR_TRACKER_ENABLE_CC\z/,                # use star tracker
+  /\AGENERIC_ADCS_RADIO GENERIC_ADCS_INERTIAL_QUATERNION_CC with (?!GNC_INER_QUAT1 -?0(\.0+)?, GNC_INER_QUAT2 -?0(\.0+)?, GNC_INER_QUAT3 -?0(\.0+)?, GNC_INER_QUAT4 -?0(\.0+)?\z)GNC_INER_QUAT1 -?(0(\.\d{1,9})?|1(\.0{1,9})?), GNC_INER_QUAT2 -?(0(\.\d{1,9})?|1(\.0{1,9})?), GNC_INER_QUAT3 -?(0(\.\d{1,9})?|1(\.0{1,9})?), GNC_INER_QUAT4 -?(0(\.\d{1,9})?|1(\.0{1,9})?)\z/,   # attitude target (inertial quaternion). All-zero components are not a rotation and are rejected
+  /\AGENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE '(SUNSAFE_MODE|INERTIAL_MODE)'\z/,   # pointing mode: sun pointing, inertial pointing
+  /\ACFS_RADIO CF_TX_FILE with CLASS 0, KEEP 1, CHAN_NUM 0, PRIORITY 0, DEST_ID 21, SRCFILENAME '\/data\/([A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)?', DSTFILENAME '\/tmp\/nos3\/data\/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)?'\z/   # file downlink (unacknowledged mode, original kept)
 ].freeze
-LOCK = Mutex.new   # COSMOS 스크립트 API 연결은 하나를 같이 쓴다
+LOCK = Mutex.new   # one COSMOS script API connection is shared
 
 def stamp
   Time.now.strftime('%H:%M:%S')
@@ -39,8 +39,8 @@ end
 def handle(client)
   peer = client.peeraddr[3]
   line = Timeout.timeout(5) { client.gets }
-  command = line.to_s.scrub('?').strip       # 깨진 글자는 '?'로 바꾼다: 예외로 끊지 않고 허용 목록에서 거부한다
-  return if command.empty?                   # 흐름 프로브(연결만 하고 닫음)
+  command = line.to_s.scrub('?').strip       # broken characters become ? : rejected by the allow list instead of breaking off with an exception
+  return if command.empty?                   # flow probe (connects and closes)
 
   reply =
     if ALLOWED.any? { |re| re.match?(command) }

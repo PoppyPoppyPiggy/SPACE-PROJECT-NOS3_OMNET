@@ -1,4 +1,4 @@
-// 디지털 트윈 통제 콘솔 프런트엔드. 서버: console/server.py
+// SOS control console front end. Server: console/server.py
 
 import { $, el, svg, api, withToken, wsUrl, TOKEN, pad2, splitNote, fmtCount, fmtBytes, loadPref, savePref, setText, copyButton } from "./dom.js";
 import { createGraph } from "./graph.js";
@@ -15,7 +15,7 @@ import { renderSeat, renderLast, renderMore, renderFeed, renderAssume, seatClass
 import { initWiki, openWiki, openImpact, setWikiCtx, refreshWikiObs, leaveWiki, wikiPages, wikiTactics } from "./wiki.js";
 import { tr } from "./i18n.js";
 
-// 링크를 물들이고 점을 움직일 때 쓰는 프로토콜 색. 값은 app.css의 --p-* 토큰이고, 테마가 바뀌면 다시 읽는다
+// protocol colours used to tint links and move dots. Values are the --p-* tokens in app.css and are read again when the theme changes
 const PROTO_TOKEN = { http: "http", pg: "pg", ccsds: "ot", modbus: "ot", acu: "ot", nos3: "nos3", drop: "drop" };
 let protoColors = {};
 
@@ -30,30 +30,30 @@ const PROTO_LABEL = {
   arp: "ARP", drop: "Drop", other: "IP", nos3: "NOS3", udp: "UDP",
 };
 
-const MAX_PACKETS = 4000;   // 브라우저가 기억하는 패킷 수
-const PACKET_TRIM = 500;    // 넘치면 오래된 것부터 이만큼 버린다
-const MAX_ROWS = 500;       // 패킷 표에 그리는 행 수
+const MAX_PACKETS = 4000;   // number of packets the browser keeps
+const PACKET_TRIM = 500;    // when it overflows, drop this many, oldest first
+const MAX_ROWS = 500;       // number of rows drawn in the packet table
 
 let MODEL = null;      // /api/model
-const NODES = {};      // 노드 ID → 노드
+const NODES = {};      // node ID → node
 let packets = [];
 let paused = false;
 let selectedPkt = null;
-const flowResults = {};   // 흐름 ID → 마지막 결과
-// 화면에는 SoT의 한국어 이름(label)을 쓰고, ID는 툴팁·셸 프롬프트에 남긴다
+const flowResults = {};   // flow ID → last result
+// the screen uses the SoT's Korean name (label); the ID stays in tooltips and the shell prompt
 const L = (id) => (id && NODES[id] && NODES[id].label) || id || "?";
-// 패킷이 속한 정책 흐름(되돌아가는 쪽 표시 ↩는 떼고 찾는다). 코드는 보이는 글이 아니라 title에만 쓴다
+// policy flow the packet belongs to (looked up with the return marker ↩ removed). The code goes only in title, not in visible text
 const flowOfPacket = (p) => (p.flow ? MODEL.flows.find((f) => f.id === p.flow.replace("↩", "")) || null : null);
 const flowKindWord = (f) => (f.expect === "deny" ? "path to block" : "normal operations connection");
 const ZONE = (z) => (MODEL && MODEL.zones && MODEL.zones[z]) || z || "";
 const SITE = (k) => (MODEL.pcaps[k] || L(k));
 const isEndHost = (n) => n.role === "host" || n.role === "server";
 
-// ------------------------------------------------------------------ 사건(관제 알람 목록)
+// ------------------------------------------------------------------ events (control alarm list)
 const EVENTS = [];
 const EV_MAX = 60, EV_SHOW = 8;
 let evTotal = 0;
-const dropBurst = new Map();   // 방화벽 → {n, last, text, item}: 5초 안의 차단은 한 줄로 묶는다
+const dropBurst = new Map();   // firewall → {n, last, text, item}: drops within 5 s are grouped into one row
 
 function pushEvent(level, text, key) {
   const now = new Date();
@@ -69,7 +69,7 @@ function renderEvents() {
   $("#ev-count").textContent = fmtCount(evTotal);
   $("#ev-list").replaceChildren(...EVENTS.slice(0, EV_SHOW).map((e) => el("li", { class: `ev ${e.level}` },
     el("span", { class: "ev-at" }, e.at), el("span", { class: "ev-text" }, e.text))));
-  // "방금 무슨 일" 머리글: 가장 최근 사건 한 줄(숫자 띠는 접혀 있어도 이건 보인다)
+  // "just now" header: one line of the latest event (visible even when the number strip is folded)
   const now = EVENTS[0], nowText = $("#now-text");
   if (now && nowText) {
     nowText.textContent = now.text;
@@ -77,8 +77,8 @@ function renderEvents() {
   }
 }
 
-// 관제 현황 접기/펼치기. 줄 셋 단추(햄버거)와 사건 줄이 함께 접고 편다. 기본은 펼침이고 선택은 localStorage에 기억한다.
-// 접으면 사건 줄 오른쪽에 타일마다 상태 등과 낱말만 남긴다(요약 칸은 setTile이 타일과 함께 갱신한다)
+// fold/unfold the control status board. The three-line (hamburger) button and the event row fold and unfold together. Unfolded by default; the choice is kept in localStorage.
+// when folded, only a state lamp and word per tile remain to the right of the event row (setTile updates the summary cell together with the tile)
 function setupStatusStrip() {
   const btn = $("#status-now"), menu = $("#board-menu"), kpis = $("#kpis"), mini = $("#board-mini");
   if (!btn || !kpis) return;
@@ -88,7 +88,7 @@ function setupStatusStrip() {
     el("i", { "aria-hidden": "true" }), tile.querySelector(".pv-label").textContent, el("b", {}, tile.querySelector(".pv-val").textContent))));
   }
   let open = true;
-  try { open = localStorage.getItem("postureOpen") !== "0"; } catch (_) { /* 사생활 창 등: 펼친 상태로 둔다 */ }
+  try { open = localStorage.getItem("postureOpen") !== "0"; } catch (_) { /* private window etc.: leave it unfolded */ }
   const apply = () => {
     kpis.classList.toggle("collapsed", !open);
     $("#status-strip").classList.toggle("folded", !open);
@@ -99,7 +99,7 @@ function setupStatusStrip() {
   const toggle = () => {
     open = !open;
     apply();
-    try { localStorage.setItem("postureOpen", open ? "1" : "0"); } catch (_) { /* 저장 못 해도 화면은 돈다 */ }
+    try { localStorage.setItem("postureOpen", open ? "1" : "0"); } catch (_) { /* the screen works even if it cannot be saved */ }
   };
   btn.onclick = toggle;
   if (menu) menu.onclick = toggle;
@@ -124,8 +124,8 @@ function noteDrop(p) {
   dropBurst.set(fw, { n: 1, last: now, item: pushEvent("bad", `${L(fw)} blocked · ${what}`) });
 }
 
-// ------------------------------------------------------------------ 네트워크 그래프
-let GRAPH = null;   // graph.js가 그린 그래프(/api/model을 받은 뒤 만든다)
+// ------------------------------------------------------------------ network graph
+let GRAPH = null;   // graph drawn by graph.js (created after /api/model is received)
 
 function openShellTab(node) {
   openShell(node);
@@ -138,17 +138,17 @@ function showNodePackets(node) {
   tab("packets");
 }
 
-// ------------------------------------------------------------------ 패킷
-// 종류 거르개: 프로토콜을 화면에서 고르는 묶음으로 바꾼다. 개수는 브라우저가 기억하는 패킷 안에서 센다
-// 유휴 프레임: 실린 텔레메트리가 없는 TM 프레임. 지상국이 받는 프레임의 대부분이고 교신이 없어도 위성 쪽에 계속 찍혀
-// 목록을 덮으므로 기본으로 숨긴다(켜면 보인다)
+// ------------------------------------------------------------------ packets
+// kind filter: maps protocols to the groups chosen on screen. Counts are taken within the packets the browser keeps
+// idle frames: TM frames without telemetry. They are most of the frames the ground station receives and keep appearing on the satellite side even without a pass,
+// so they would cover the list and are hidden by default (shown when turned on)
 const KINDS = [
   ["http", "HTTP"], ["pg", "PostgreSQL"], ["ot", "OT equipment"], ["nos3", "NOS3"], ["idle", "NOS3 idle frames"],
   ["drop", "Firewall drops"], ["tcp", "Other TCP"], ["ip", "Other UDP/IP"], ["icmp", "ICMP"], ["arp", "ARP"],
 ];
 const DEFAULT_KINDS = KINDS.map(([k]) => k).filter((k) => k !== "arp" && k !== "idle");
 const kindOn = new Set(DEFAULT_KINDS);
-let pausedNew = 0;   // 일시정지한 뒤 들어온 패킷 수
+let pausedNew = 0;   // number of packets received since pausing
 
 function filterKey(proto) {
   if (proto === "ccsds" || proto === "modbus" || proto === "acu") return "ot";
@@ -179,7 +179,7 @@ function renderKinds() {
   }
 }
 
-// 차단된 패킷만 본다. text를 주면 그 방화벽 이름으로 더 거른다
+// show only blocked packets. If text is given, filter further by that firewall name
 function showDrops(text = "") {
   kindOn.clear();
   kindOn.add("drop");
@@ -191,7 +191,7 @@ function showDrops(text = "") {
   tab("packets");
 }
 
-// 초마다 들어온 패킷 수(최근 60초). 머리의 작은 그래프로 망이 살아 있는지 본다
+// packets received per second (last 60 s). The small chart in the header shows whether the network is alive
 const RATE = new Array(60).fill(0);
 let rateNow = 0;
 let RATE_TEXT = "0/s";
@@ -207,7 +207,7 @@ function tickRate() {
   $("#spark").replaceChildren(svg("polygon", { class: "area", points: `0,24 ${pts} 59,24` }), svg("polyline", { points: pts }));
 }
 
-let pktFlow = null;   // NOS3 구간에서 넘어온 걸러내기 {flow, site, title}. 검색 칸과 따로 둔다
+let pktFlow = null;   // filter carried over from the NOS3 segment {flow, site, title}. Kept separate from the search box
 
 function renderPktFlow() {
   const box = $("#f-pktflow");
@@ -229,7 +229,7 @@ function matches(p) {
   return true;
 }
 
-// 두 줄 행: 위는 출발 → 도착과 흐름 ID, 아래는 내용. 좁은 패널에서도 내용이 잘리지 않는다
+// two-line row: source → destination and flow ID on top, content below. Content is not cut off even in a narrow panel
 function packetRow(p) {
   const pf = flowOfPacket(p);
   const tr = el("tr", { "data-id": p.id, onclick: () => showPacket(p.id), class: p.proto === "drop" ? "drop" : "",
@@ -258,11 +258,11 @@ function stickBottom() {
   if (!paused) wrap.scrollTop = wrap.scrollHeight;
 }
 
-// 들어온 패킷은 모아 두었다가 PKT_FLUSH_MS마다 한 번에 그린다. 교신 중에는 우주 링크 프레임만 초당 수백 개라,
-// 패킷마다 표 행과 그래프 움직임을 만들면 화면이 멈췄다(2026-11-25)
+// incoming packets are collected and drawn at once every PKT_FLUSH_MS. During a pass the space link frames alone are hundreds per second,
+// and making a table row and graph motion for each packet froze the screen (2026-11-25)
 const PKT_FLUSH_MS = 200;
-const GRAPH_PER_FLUSH = 40;   // 한 번에 그래프에 움직임을 그리는 패킷 수(차단 패킷은 모두). 나머지는 표와 집계에만
-const byId = new Map();       // 패킷 ID → 패킷("seen"을 바로 찾는다)
+const GRAPH_PER_FLUSH = 40;   // number of packets animated on the graph at once (all blocked packets). The rest go only to the table and counts
+const byId = new Map();       // packet ID → packet (finds "seen" directly)
 let pktQueue = [];
 let pktFlushTimer = null;
 
@@ -336,18 +336,18 @@ async function showPacket(id) {
   box.append(el("pre", {}, d.hex.join("\n")));
 }
 
-// ------------------------------------------------------------------ 흐름
-// 분류: 위성의 생애 단계(explain.yaml stages·flows: 개발 → 시험 입고 → 지상 시험 → 배포 → 운용 → 우주 링크).
-// 단계마다 정상 운용 연결(허용)과 막아야 할 경로(차단)를 함께 보인다. 설명이 없는 흐름은 scope로 대강 묶는다.
-// 흐름 번호(F·O·S·C·N…)는 화면 글자로 내지 않고 툴팁에만 둔다
-let flowCat = "";    // 비우면 전체
-const flowBusy = new Set();   // 결과를 기다리는 흐름
-const shownVerdict = {};      // 흐름 ID → 마지막으로 그린 결과 글자(바뀐 칸을 잠깐 강조한다)
-const flowFlash = new Map();  // 흐름 ID → {at, breach}: 결과 글자가 바뀐 때. 다시 그려도 강조가 끊기지 않고 남은 만큼 이어 간다
-const FLASH_MS = 1600;        // 강조를 이어 가는 시간. app.css의 .changed(0.9 s)·.breach(1.4 s)보다 조금 길다
-let flowQuiet = true;         // 첫 상태 응답 전: 이미 있던 결과가 들어올 때는 '바뀜'으로 강조하지 않는다
-let rerunning = false;        // [실패만 다시 보내기]가 도는 중
-let runningAll = false;       // [모두 보내 보기]가 도는 중. 둘 중 하나가 도는 동안 다른 하나는 잠근다
+// ------------------------------------------------------------------ flows
+// grouping: the satellite's life-cycle stages (explain.yaml stages·flows: development → test intake → ground test → release → operations → space link).
+// each stage shows its normal operation connections (allowed) and paths to block (blocked) together. Flows without a description are roughly grouped by scope.
+// flow numbers (F·O·S·C·N…) are not shown as screen text, only in tooltips
+let flowCat = "";    // empty means all
+const flowBusy = new Set();   // flows waiting for a result
+const shownVerdict = {};      // flow ID → last drawn result text (briefly highlights changed cells)
+const flowFlash = new Map();  // flow ID → {at, breach}: when the result text changed. Redrawing does not cut the highlight; it continues for the remaining time
+const FLASH_MS = 1600;        // time the highlight lasts. Slightly longer than .changed (0.9 s) and .breach (1.4 s) in app.css
+let flowQuiet = true;         // before the first status response: results already present are not highlighted as 'changed'
+let rerunning = false;        // [Resend failed only] is running
+let runningAll = false;       // [Send all] is running. While one runs, the other is locked
 
 const flowRoute = (f) => `${L(f.src)} → ${L(f.dst)}`;
 const flowPort = (f) => `${f.proto ? String(f.proto).toUpperCase() : "Port"} ${f.port}`;
@@ -363,7 +363,7 @@ const flowCats = () => stages().map((s) => [s.key, s.name]);
 
 const flowStatus = (f) => (flowResults[f.id] || {}).status || "none";
 
-// tone은 그래프에 경로를 그릴 때의 색이다
+// tone is the colour used when drawing the path on the graph
 function flowVerdict(f, r) {
   if (!r) return { text: "No result", cls: "", tone: "idle" };
   if (r.status === "SKIP") return { text: "Skipped", cls: "SKIP", tone: "idle" };
@@ -372,22 +372,22 @@ function flowVerdict(f, r) {
   return { text, cls: pass ? "PASS" : "FAIL", tone: pass ? "ok" : "bad" };
 }
 
-// 단계 순서(같은 단계 안에서는 정책 파일 순서)로 늘어놓은 흐름. 요약 문장의 '첫 곳'도 이 순서로 고른다
+// flows ordered by stage (within a stage, policy file order). The 'first place' in the summary sentence is also chosen in this order
 function flowOrder() {
   const order = flowCats().map(([k]) => k);
   const at = (f) => { const i = order.indexOf(flowCatOf(f)); return i < 0 ? order.length : i; };
   return [...MODEL.flows].sort((a, b) => at(a) - at(b));
 }
 
-// 그래프의 '차단 실패·연결 실패' 표시. 보내 본 뒤에만 생긴다
+// the graph's 'block failed / connection failed' marks. They appear only after sending
 function renderVerdict() {
   if (!GRAPH) return;
   const failed = MODEL.flows.filter((f) => flowStatus(f) === "FAIL");
   GRAPH.setFailed(new Set(failed.flatMap((f) => [f.src, f.dst])));
 }
 
-// 망 정책 표(시나리오 탭 맨 아래 접힌 칸)를 폈는가. 접혀 있으면 노드의 '정상일 때·이상하면', 노드별 정책 연결을 숨긴다.
-// 무엇이 막히는지는 사용자가 셸에서 직접 해 보고 알아낸다. 고른 것은 기억한다
+// whether the network policy table (folded section at the bottom of the Scenario tab) is unfolded. When folded, the node's 'when normal / if abnormal' and per-node policy connections are hidden.
+// the user finds out what is blocked by trying it in the shell. The choice is remembered
 let POLICY_OPEN = false;
 
 function onPolicyToggle(remember) {
@@ -396,8 +396,8 @@ function onPolicyToggle(remember) {
   refreshNodeDetail();
 }
 
-// 정책 표 머리의 한두 문장: [톤, 문장]들. 시나리오 탭의 판정 말과 겹치지 않게 결과 낱말(차단·차단 실패·연결 실패)로만 말한다.
-// 차단·차단 실패는 보내서 결과가 난 것(PASS·FAIL)만 센다. 건너뜀은 결과를 내지 않은 것이라 '아직 확인하지 못한 경로'에 든다
+// one or two sentences in the policy table header: [tone, sentence] pairs. Uses only result words (blocked, block failed, connection failed) so as not to overlap the Scenario tab's verdict words.
+// blocked and block failed count only flows sent with a result (PASS, FAIL). Skipped produced no result, so it falls under 'paths not checked yet'
 function flowSummaryLines() {
   const flows = flowOrder();
   const deny = flows.filter((f) => f.expect === "deny"), allow = flows.filter((f) => f.expect !== "deny");
@@ -405,12 +405,12 @@ function flowSummaryLines() {
   const where = (list) => `${flowRoute(list[0])}${list.length > 1 ? ` and ${list.length - 1} more` : ""}`;
   const lines = [];
   const breached = deny.filter((f) => has(f, "FAIL"));
-  // 첫 줄은 경로가 뜻하는 것: 차단에 실패했을 때 어느 대조 지점·판정으로 이어지는가(explain.yaml의 touches)
+  // the first line is what the path means: which check point or verdict it leads to when blocking fails (touches in explain.yaml)
   const touch = (k) => deny.filter((f) => (flowWhy(f.id) || {}).touches === k).length;
   lines.push(["idle", `Of the ${deny.length} paths to block, ${touch("dt")} become comparison targets for release mismatch (A) if blocking fails. `
     + `${touch("impact")} are checked in the impact verdict as unplanned commands, and ${touch("none")} only through block records.`]);
   if (!deny.some((f) => has(f, "PASS", "FAIL"))) {
-    lines.push(["idle", observedDropsText()]);   // 시험한 경로가 없으면 이번 실행에서 방화벽이 실제로 기록한 것을 말한다
+    lines.push(["idle", observedDropsText()]);   // if no path was tested, state what the firewall actually recorded in this run
   } else if (breached.length) {
     lines.push(["bad", `Block failed: ${where(breached)}.`]);
   } else {
@@ -428,7 +428,7 @@ function renderFlowSummary() {
   $("#policy-sum").textContent = `Network policy table (normal operations connections ${allow}, paths to block ${deny}): checks only whether traffic crosses network boundaries. Operational impact is covered by the impact verdict above`;
   const lines = flowSummaryLines();
   const box = $("#flow-summary"), key = lines.map((x) => x.join(" ")).join("|");
-  if (box.dataset.key !== key) {   // 같은 말이면 그대로 둔다(aria-live가 같은 문장을 다시 읽지 않게)
+  if (box.dataset.key !== key) {   // leave the same wording as is (so aria-live does not read the same sentence again)
     box.dataset.key = key;
     box.replaceChildren(...lines.map(([tone, text]) => el("span", { class: `fs ${tone}` }, text)));
   }
@@ -450,7 +450,7 @@ function renderFlowSummary() {
   }
 }
 
-// 막아야 할 경로가 차단에 실패했을 때 시나리오 탭에서 확인하는 곳(explain.yaml의 flows.<id>.touches)
+// where to look in the Scenario tab when a path to block fails to be blocked (flows.<id>.touches in explain.yaml)
 const TOUCH = {
   dt: ["Check point A", "If blocking fails, the hash is compared at release mismatch (A) of the mismatch verdict"],
   impact: ["Impact verdict", "If blocking fails, the impact verdict checks whether unplanned commands were sent"],
@@ -461,15 +461,15 @@ function touchTag(key) {
   return t ? el("span", { class: `touch ${key}`, title: t[1] }, t[0]) : "";
 }
 
-// 막아야 할 경로가 막는 SPARTA 기법 꼬리표(망 정책 표의 카드가 쓴다)
+// SPARTA technique tags a path to block blocks (used by the cards of the network policy table)
 function spartaTags(flowId) {
   const techs = spartaOfFlow(flowId);
   return techs.length ? [el("span", { class: "sparta-tags", title: `Corresponding attack techniques (${spartaSource()})` },
     el("span", { class: "sp-label" }, "SPARTA"), ...techs.map((t) => spartaChip(t.id)))] : [];
 }
 
-// 결과 글자가 바뀌었으면 그때를 남기고, 아직 강조 중이면 {age(ms), breach}를 돌려준다. 첫 상태 응답 전에는 강조하지 않는다.
-// '결과 전'으로 돌아간 것(새 실행이 결과를 비움)은 강조하지 않는다: 47개가 한꺼번에 깜빡이면 소음이다
+// if the result text changed, record when, and while still highlighting return {age(ms), breach}. No highlight before the first status response.
+// no highlight for a return to 'no result yet' (a new run clears results): 47 blinking at once is noise
 function flowFlashOf(f, v) {
   if (!v.cls) {
     flowFlash.delete(f.id);
@@ -487,7 +487,7 @@ function flowFlashOf(f, v) {
   return { age, breach: fl.breach };
 }
 
-// 한 번만 도는 강조를 다시 그린 칸에서도 이어 간다: 지난 시간만큼 앞당겨 시작한다
+// a highlight that runs once continues in a redrawn cell: it starts advanced by the elapsed time
 function flashed(node, cls, fl) {
   if (!fl) return node;
   node.classList.add(cls);
@@ -495,10 +495,10 @@ function flashed(node, cls, fl) {
   return node;
 }
 
-// 결과 낱말 칩. 색만으로 말하지 않게 늘 낱말을 쓴다(차단·연결됨 / 차단 실패·연결 실패 / 결과 전·건너뜀). title = 줄로 내지 않은 근거
+// result word chip. Always uses a word so it does not rely on colour alone (blocked, connected / block failed, connection failed / no result yet, skipped). title = evidence not shown as a row
 const flowChip = (v, fl, title = "") => flashed(el("span", { class: `pf-chip ${v.cls || "IDLE"}`, ...(title ? { title } : {}) }, v.text), "changed", fl);
 
-// [보내 보기]: 단추마다 어느 연결인지 읽히게 이름을 붙인다(보이는 글자를 이름 앞에 둔다)
+// [Send]: each button gets a name saying which connection it is (the visible text comes before the name)
 function sendButton(f) {
   const busy = flowBusy.has(f.id);
   return el("button", { class: "pf-send", "data-send": f.id, "aria-label": `${busy ? "Sending" : "Send"}: ${flowRoute(f)}`,
@@ -506,10 +506,10 @@ function sendButton(f) {
   busy ? "Sending…" : "Send");
 }
 
-// 근거: 보낸 시각과 걸린 시간, 그리고 결과마다 쉬운 말 한마디. 명령 출력 원문(노드 ID·흐름 번호가 섞인다)은
-// 화면 글자로 내지 않고 title에만 둔다. 건너뜀은 보내지 않은 것이라 '보냄'과 걸린 시간을 쓰지 않는다.
-// NOS3 흐름(scope nos3)은 보내지 않고 관측점 pcap에 실제 NOS3 트래픽이 찍혔는지로 판정한다(live_ot/tools/flows.py):
-// '보냄'·걸린 시간 없이 관측점 기록에 보이는지만 말한다(NOS3 흐름은 모두 정상 운용 연결이다)
+// evidence: send time and duration, plus a short plain phrase per result. The raw command output (mixed with node IDs and flow numbers)
+// is not shown as screen text, only in title. Skipped was not sent, so 'sent' and duration are not written.
+// NOS3 flows (scope nos3) are not sent; they are judged by whether real NOS3 traffic appeared in the observation-point pcap (live_ot/tools/flows.py):
+// only whether it shows in the observation-point record, without 'sent' or duration (NOS3 flows are all normal operation connections)
 const EVIDENCE_WORD = { "Block failed": "the receiver replied", "Connection failed": "not delivered", "Skipped": "could not send" };
 
 function evidenceText(f, r, v) {
@@ -527,8 +527,8 @@ function evidenceLine(tag, f, r, v) {
   return el(tag, { class: tag === "span" ? "pc-ev" : "pf-ev", ...(r.output ? { title: r.output } : {}) }, evidenceText(f, r, v));
 }
 
-// 정상 운용 연결 한 줄: 출발 → 도착(포트), 이유, 결과 칩, [보내 보기]. 근거 줄은 연결 실패·건너뜀일 때만 붙이고,
-// 연결됨이면 근거를 칩의 title에 둔다(줄마다 근거가 붙으면 조용한 줄이 길어진다)
+// one normal operation connection row: source → destination (port), reason, result chip, [Send]. An evidence row is added only for connection failed or skipped;
+// when connected, the evidence goes into the chip's title (evidence on every row would make the quiet rows long)
 function allowRow(f, { r, v, fl }) {
   const why = flowWhy(f.id), passed = !!r && r.status === "PASS";
   return el("div", { class: `pf-row ${v.cls || "IDLE"}`, title: flowTitle(f), ...(flowBusy.has(f.id) ? { "aria-busy": "true" } : {}),
@@ -538,14 +538,14 @@ function allowRow(f, { r, v, fl }) {
   flowChip(v, fl, passed ? evidenceText(f, r, v) : ""), sendButton(f), passed ? "" : evidenceLine("div", f, r, v));
 }
 
-// 영향 문구 끝의 괄호(보이는 정도에 대한 메모)는 머리글보다 작게 붙인다
+// the parenthesis at the end of the impact text (a note on how visible it is) is attached smaller than the header
 function impactLine(text) {
   const [head, note] = splitNote(text);
   return el("p", { class: "pc-impact" }, head, ...(note ? [el("span", { class: "pc-note" }, note)] : []));
 }
 
-// 막아야 할 경로 카드: 차단 실패 시 영향(머리) → 이유(원칙·SPARTA) → 경로 → 결과 칩과 근거 한 줄, [보내 보기].
-// 흐름 설명(why)은 경로 줄의 title에만 둔다: 경로·원칙과 같은 사실을 문장으로 한 번 더 적지 않는다
+// path-to-block card: impact if blocking fails (header) → reason (principle, SPARTA) → path → result chip and one evidence line, [Send].
+// the flow description (why) goes only into the path row's title: the same facts as the path and principle are not written again as a sentence
 function denyCard(f, { r, v, fl }) {
   const why = flowWhy(f.id) || {};
   const pr = why.p ? principle(why.p) : null;
@@ -560,16 +560,16 @@ function denyCard(f, { r, v, fl }) {
   return fl && fl.breach ? flashed(card, "breach", fl) : card;
 }
 
-// 다시 그린 뒤 초점을 돌려줄 [보내 보기] {id, ring}. 보내는 동안은 꺼져 있어 초점을 못 받으니 결과가 온 뒤 돌려준다.
-// ring = 키보드로 왔을 때만 초점 테두리를 보인다(마우스로 누른 뒤에는 테두리 없이 초점만)
+// [Send] to give focus back to after redrawing {id, ring}. It is disabled while sending and cannot take focus, so focus is returned after the result arrives.
+// ring = show the focus outline only when reached by keyboard (after a mouse click, focus without outline)
 let flowFocus = null;
 
 function renderFlows() {
   renderFlowSummary();
   const box = $("#flow-list"), active = document.activeElement;
   if (active && box.contains(active) && active.dataset.send) flowFocus = { id: active.dataset.send, ring: active.matches(":focus-visible") };
-  else if (active && active !== document.body) flowFocus = null;   // 초점을 다른 곳으로 옮겼다
-  // 결과·강조는 거르기와 상관없이 모든 흐름에서 센다(가려 둔 동안 바뀐 것이 나중에 한꺼번에 깜빡이지 않게)
+  else if (active && active !== document.body) flowFocus = null;   // focus was moved elsewhere
+  // results and highlights are counted for all flows regardless of filtering (so changes made while hidden do not blink all at once later)
   const state = new Map(MODEL.flows.map((f) => {
     const r = flowResults[f.id], v = flowVerdict(f, r);
     return [f.id, { r, v, fl: flowFlashOf(f, v) }];
@@ -582,13 +582,13 @@ function renderFlows() {
     if (!flows.length) continue;
     const st = stages().find((s) => s.key === key);
     const allow = flows.filter((f) => f.expect !== "deny"), deny = flows.filter((f) => f.expect === "deny");
-    sections.push(el("section", { class: "pf-stage" },   // 제목 순서: 단계(h4) → 정상 운용 연결·막아야 할 경로(h5)
+    sections.push(el("section", { class: "pf-stage" },   // heading order: stage (h4) → normal operation connections / paths to block (h5)
       el("header", { class: "pf-stage-head" }, el("h4", {}, st ? st.name : key), st && st.plain ? el("p", {}, st.plain) : ""),
       allow.length ? el("div", { class: "pf-group" }, el("h5", {}, "Normal operations connections"), ...allow.map((f) => allowRow(f, state.get(f.id)))) : "",
       deny.length ? el("div", { class: "pf-group deny" }, el("h5", {}, "Paths to block"), ...deny.map((f) => denyCard(f, state.get(f.id)))) : ""));
   }
   box.replaceChildren(...(sections.length ? sections : [el("p", { class: "muted pad" }, "This stage has no policy flows.")]));
-  box.onmouseleave = leavePath;   // 줄을 다시 그리면 옛 줄의 mouseleave가 오지 않는다: 목록을 벗어날 때 마우스 경로를 지운다
+  box.onmouseleave = leavePath;   // redrawing rows loses the old rows' mouseleave: clear the mouse path when leaving the list
   const again = flowFocus && box.querySelector(`[data-send="${flowFocus.id}"]`);
   if (again && !again.disabled) {
     again.focus({ preventScroll: true, focusVisible: flowFocus.ring });
@@ -596,19 +596,19 @@ function renderFlows() {
   }
 }
 
-// 시나리오 탭 '임무 영향 평가(측정 기록)' 칸: 비행 소프트웨어 시나리오에서 측정한 임무 성능의 변화(console/static/scenarios.js).
-// 시나리오 묶음에서 고른 시나리오의 것만 표시한다(시나리오 1 · 2를 나눈다). 흐름을 받지 못했으면 전부 표시한다.
-// 한 항목 = 그 시나리오의 영향성 지표의 원형 계기(console/static/impact.js) + 상태 말 + 읽은 값 + 한 문장. 이 실행의 관측이 아니라 기록이다.
-let IMPACT_FLOW = "";   // 시나리오 묶음에서 고른 흐름(시나리오)의 id
+// 'mission impact assessment (measured record)' section of the Scenario tab: change in mission performance measured in the flight software scenarios (console/static/scenarios.js).
+// only the scenario chosen in the scenario group is shown (scenarios 1 · 2 are split). If the flows were not received, everything is shown.
+// one item = round instrument of that scenario's impact indicator (console/static/impact.js) + state word + value read + one sentence. This is a record, not an observation of this run.
+let IMPACT_FLOW = "";   // id of the flow (scenario) chosen in the scenario group
 function markImpactFlow(id) {
   if (!id || id === IMPACT_FLOW) return;
   IMPACT_FLOW = id;
   renderAttackImpact();
 }
 
-// 사용자가 올린 결과 워크북(/api/impact). 있으면 저장된 기록 대신 그 측정값과 세기별 값, 요구사항 점검을 표시한다.
+// results workbook uploaded by the user (/api/impact). If present, its measurements, per-strength values and requirement checks are shown instead of the stored record.
 let IMPACT_IMPORT = null;
-// 가져온 결과가 있으면 그 측정값을 시나리오에 얹는다(지표·읽은 값·세기별 표). 없으면 저장된 기록(scenarios.js).
+// if there is an imported result, its measurements are put on the scenario (indicator, value read, per-strength table). Otherwise the stored record (scenarios.js).
 function impactScenarios() {
   if (!IMPACT_IMPORT || !IMPACT_IMPORT.by_page) return SCENARIOS;
   return SCENARIOS.map((s) => {
@@ -617,7 +617,7 @@ function impactScenarios() {
   });
 }
 
-// 세기별 측정값 표(가져온 결과에만 있다). 첫 행이 열 이름, 첫 칸이 조건이다.
+// table of measurements per strength (only in imported results). The first row is the column names, the first cell the condition.
 function impactRowsTable(rows) {
   const [head, ...body] = rows;
   return el("table", { class: "ai-rows" },
@@ -629,8 +629,8 @@ function renderAttackImpact() {
   const box = $("#attack-impact-list"), sec = $("#attack-impact");
   if (!box || !sec || !SCENARIOS.length) return;
   const all = impactScenarios(), mine = all.filter((s) => s.flow === IMPACT_FLOW);
-  const shown = mine.length ? mine : all;   // 고른 시나리오의 것만. 고른 것이 없으면(흐름을 받지 못했으면) 전부
-  // 시나리오를 나눠 표시할 때는 시나리오 이름이 선택 줄에, 판정 표지가 공격 흐름 차트의 OT&E 점검 상자에 있으므로 항목의 머리(이름과 표지)는 적지 않는다
+  const shown = mine.length ? mine : all;   // only the chosen scenario. If none is chosen (flows not received), everything
+  // when scenarios are shown split, the scenario name is in the selection bar and the verdict marker is in the OT&E check box of the attack flow chart, so the item header (name and marker) is not written
   const split = mine.length === 1;
   box.replaceChildren(...shown.map((s) => {
     const url = scenarioUrl(s.page);
@@ -652,12 +652,12 @@ function renderAttackImpact() {
   const idx = $("#attack-impact-index"), idxUrl = scenarioUrl(SCENARIO_INDEX);
   if (idx) {
     if (idxUrl) { idx.href = idxUrl; idx.hidden = false; } else idx.hidden = true;
-    idx.onclick = (e) => { e.preventDefault(); showWiki(SCENARIO_INDEX); };   // 콘솔 안 위키 탭에서 연다
+    idx.onclick = (e) => { e.preventDefault(); showWiki(SCENARIO_INDEX); };   // opens in the Wiki tab inside the console
   }
   sec.hidden = false;
 }
 
-// 가져온 결과의 출처(파일 이름·시각)와 '저장된 기록으로' 단추. 가져온 결과가 없으면 저장된 기록을 쓴다고 알린다.
+// source of the imported result (file name, time) and the 'back to stored record' button. Without an imported result, states that the stored record is used.
 function renderImpactSource() {
   const src = $("#ai-src"), revert = $("#ai-revert");
   if (src) {
@@ -668,13 +668,13 @@ function renderImpactSource() {
   if (revert) revert.hidden = !IMPACT_IMPORT;
 }
 
-// 요구사항 점검(가져온 결과에만): 표시 중인 시나리오의 항목마다 충족 여부와 한 문장. 저장된 기록을 볼 때는 숨긴다.
+// requirement check (only for imported results): met or not and one sentence per item of the shown scenario. Hidden while viewing the stored record.
 function renderImpactChecks(shown) {
   const box = $("#ai-checks");
   if (!box) return;
   const every = (IMPACT_IMPORT && IMPACT_IMPORT.checks) || [];
   const pages = new Set(shown.map((s) => s.page));
-  // 항목에 시나리오 문서(page)가 적혀 있으면 표시 중인 시나리오의 것만 고른다(옛 형식의 결과는 전부 표시한다)
+  // if an item names a scenario page (page), pick only those of the shown scenario (old-format results are all shown)
   const checks = every.some((c) => c.page) ? every.filter((c) => pages.has(c.page)) : every;
   if (!checks.length) {
     box.hidden = true;
@@ -693,7 +693,7 @@ function renderImpactChecks(shown) {
   box.hidden = false;
 }
 
-// 결과 워크북 가져오기(파일 고르기 → 서버가 읽어 측정값·점검으로). 실행이 아니라 읽기다.
+// import results workbook (choose file → the server reads it into measurements and checks). Reading, not running.
 function setupImpactImport() {
   const file = $("#ai-file"), revert = $("#ai-revert"), src = $("#ai-src");
   if (file) {
@@ -718,14 +718,14 @@ function setupImpactImport() {
   }
   if (revert) {
     revert.onclick = async () => {
-      try { await fetch("/api/impact/clear", { method: "POST", headers: { "X-DT-Token": TOKEN } }); } catch { /* 저장된 기록으로 되돌린다 */ }
+      try { await fetch("/api/impact/clear", { method: "POST", headers: { "X-DT-Token": TOKEN } }); } catch { /* back to the stored record */ }
       IMPACT_IMPORT = null;
       renderAttackImpact();
     };
   }
 }
 
-// 화면을 열 때 서버에 가져온 결과가 남아 있으면 이어서 표시한다.
+// when the page opens and the server still holds an imported result, keep showing it.
 async function loadImpactImport() {
   try {
     const r = await api("/api/impact");
@@ -734,9 +734,9 @@ async function loadImpactImport() {
   renderAttackImpact();
 }
 
-// ------------------------------------------------------------------ 시나리오 탭
-// /api/ivv를 받아 시나리오 탭에 그린다. 탭이 보이면 2초마다, 안 보이면 시험이 도는 중일 때 5초마다, 아니면 30초마다(타이머는 하나).
-// 알림은 탭이 안 보여도 받을 때마다 비교한다: 판정 말이 지난번과 달라지면 '방금'에 한 줄 띄운다
+// ------------------------------------------------------------------ Scenario tab
+// receives /api/ivv and draws the Scenario tab. Every 2 s while the tab is visible, every 5 s while hidden and a test runs, otherwise every 30 s (one timer).
+// notices are compared on every receive even when the tab is hidden: if the verdict word differs from last time, one line appears in 'just now'
 const JUDGE = { test: "", view: "operator", runPending: false, runError: "", busy: false, seen: new Map(), runTimer: 0, loop: 0, okAt: "" };
 const judgeTabOpen = () => $("#tab-judge").classList.contains("active");
 
@@ -744,7 +744,7 @@ function judgeNotify(s) {
   const scope = `${s.test}|${s.view}`;
   const now = new Date(), hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
   const line = (label, text) => `${hhmm} ${label}: ${text}`;
-  // 기준 시험은 대조할 기준이 없어 판정이 항상 판정 유보다: 판정 대신 명령마다 기준 사용 가능 여부만 알린다(주의 아님)
+  // a baseline test has no baseline to compare, so its verdict is always verdict withheld: instead of a verdict, report per command only whether it can serve as a baseline (not a caution)
   const usable = Array.isArray(s.baseline_usable) ? s.baseline_usable : null;
   const items = (s.verdicts.commands || []).map((v, i) => {
     const n = (s.chains[i] || {}).index;
@@ -753,8 +753,8 @@ function judgeNotify(s) {
     return [`${s.test}-${n}`, shown, `Command #${n}`];
   });
   if (s.verdicts.state && !usable) items.push([`${s.test}-state`, s.verdicts.state, "State check"]);
-  const plain = new Set(usable ? items.map(([key]) => key) : []);   // 기준 사용 가능 여부 줄은 주의가 아니다
-  // 임무 과업(자세 제어 · 데이터 전달)의 판정은 기준 시험에서도 알린다: 운용 요구조건의 충족 여부다
+  const plain = new Set(usable ? items.map(([key]) => key) : []);   // the baseline availability row is not a caution
+  // verdicts of the mission tasks (attitude control · data delivery) are reported in baseline tests too: whether the operational requirement is met
   for (const v of s.verdicts.mission || []) items.push([`${s.test}-mission-${v.key}`, v, v.task]);
   const first = !JUDGE.seen.has(scope);
   const seen = JUDGE.seen.get(scope) || new Map();
@@ -766,7 +766,7 @@ function judgeNotify(s) {
     }
     seen.set(key, sig);
   }
-  JUDGE.seen.set(scope, seen);   // 처음 보는 판정은 알리지 않는다(탭을 열 때마다 묵은 판정이 쏟아지지 않게)
+  JUDGE.seen.set(scope, seen);   // a verdict seen for the first time is not reported (so stale verdicts do not pour in each time the tab opens)
 }
 
 let JUDGE_LAST = null;
@@ -791,9 +791,9 @@ async function pollJudge() {
         if (!JUDGE_LAST) drawJudge({ available: false }); else drawJudge(JUDGE_LAST);
         return;
       }
-      if (asked !== `${JUDGE.test}|${JUDGE.view}`) continue;   // 그사이 시험·관점을 바꿨다: 바로 다시 받는다
+      if (asked !== `${JUDGE.test}|${JUDGE.view}`) continue;   // the test or view changed meanwhile: fetch again right away
       if (s.error && !s.tests) {
-        if (JUDGE.test) {   // 없어진 시험을 골라 둔 채였다
+        if (JUDGE.test) {   // a test that no longer exists was still selected
           JUDGE.test = "";
           continue;
         }
@@ -803,14 +803,14 @@ async function pollJudge() {
       }
       JUDGE.stale = "";
       JUDGE.okAt = new Date().toTimeString().slice(0, 8);
-      if (s.active) {   // 시험이 도는 것이 보이면 단추는 이제 응답이 막는다
+      if (s.active) {   // once the test is seen running, the response now locks the button
         JUDGE.runPending = false;
         clearTimeout(JUDGE.runTimer);
       }
       JUDGE_LAST = s;
       renderCheckTile();
-      markFlowChecks();   // 시나리오 흐름의 대조 지점 표지
-      refreshWikiObs();   // 관측 칸의 대조 지점 표
+      markFlowChecks();   // check point markers of the scenario flow
+      refreshWikiObs();   // check point table of the observation section
       if (s.verdicts) judgeNotify(s);
       drawJudge(s);
       return;
@@ -822,9 +822,9 @@ async function pollJudge() {
 
 async function judgeLoop() {
   await pollJudge();
-  const wikiOpen = $("#tab-wiki").classList.contains("active");   // 관측 칸이 대조 지점의 값을 쓴다
+  const wikiOpen = $("#tab-wiki").classList.contains("active");   // the observation section uses the check point values
   const wait = judgeTabOpen() ? 2000 : (JUDGE_LAST && JUDGE_LAST.active) || wikiOpen ? 5000 : 30000;
-  clearTimeout(JUDGE.loop);   // 타이머는 늘 하나만 남긴다
+  clearTimeout(JUDGE.loop);   // always keep only one timer
   JUDGE.loop = setTimeout(judgeLoop, wait);
 }
 
@@ -851,7 +851,7 @@ async function judgeRun() {
       JUDGE.runPending = false;
       JUDGE.runError = r.error;
     } else {
-      JUDGE.runTimer = setTimeout(() => { JUDGE.runPending = false; drawJudge(JUDGE_LAST); }, 30000);   // 실행기가 곧바로 죽어도 단추가 영영 잠기지 않게
+      JUDGE.runTimer = setTimeout(() => { JUDGE.runPending = false; drawJudge(JUDGE_LAST); }, 30000);   // so the button is not locked forever even if the runner dies at once
     }
   } catch (_) {
     JUDGE.runPending = false;
@@ -861,7 +861,7 @@ async function judgeRun() {
   if (!JUDGE.runError) pollJudge();
 }
 
-// 흐름 결과가 바뀌었을 때 한 번에 다시 그린다
+// redraw once when flow results change
 const failSeen = new Set();
 function flowsChanged() {
   for (const f of MODEL.flows) {
@@ -876,13 +876,13 @@ function flowsChanged() {
   renderVerdict();
 }
 
-// 그래프 경로: [보내 보기] 하나를 누르면 보내는 동안 그 경로를 보이고, 결과가 오면 결과 색으로 잠깐(PATH_HOLD_MS) 둔 뒤 지운다.
-// 무엇을 그리나: 마우스를 올린 줄(그 줄이 고정한 경로면 고정한 색) > 가장 최근에 고정한 경로 > 없음.
-// 여러 개를 함께 보내면 경로마다 제 타이머가 있어 제 경로만 지운다. [모두 보내 보기]는 경로를 그리지 않는다(한꺼번에 47개는 소음이다)
+// graph path: clicking one [Send] shows that path while sending; when the result arrives it stays in the result colour briefly (PATH_HOLD_MS) and is then cleared.
+// what to draw: the hovered row (in the pinned colour if that row's path is pinned) > the most recently pinned path > nothing.
+// when several are sent together each path has its own timer and clears only its own path. [Send all] draws no paths (47 at once is noise)
 const PATH_HOLD_MS = 2000;
-const pathPins = new Map();   // 흐름 ID → {f, tone, timer}. Map은 넣은 순서를 지키므로 마지막이 가장 최근이다
-let pathHover = null;         // 마우스가 올라가 있는 줄의 흐름
-let pathScenario = null;      // 위키 탭에 열린 운용 경로 시나리오의 경로 {src, dst}(다른 경로가 없을 때 표시한다)
+const pathPins = new Map();   // flow ID → {f, tone, timer}. Map keeps insertion order, so the last is the most recent
+let pathHover = null;         // flow of the hovered row
+let pathScenario = null;      // path {src, dst} of the operational path scenario open in the Wiki tab (shown when there is no other path)
 
 function drawPath() {
   if (!GRAPH) return;
@@ -897,13 +897,13 @@ function drawPath() {
 function pinPath(f, tone, holdMs = 0) {
   const old = pathPins.get(f.id);
   if (old) clearTimeout(old.timer);
-  pathPins.delete(f.id);   // 지웠다 다시 넣어 가장 최근이 되게 한다
+  pathPins.delete(f.id);   // remove and re-insert so it becomes the most recent
   const pin = { f, tone, timer: 0 };
   if (holdMs) {
     pin.timer = setTimeout(() => {
-      if (pathPins.get(f.id) !== pin) return;   // 그사이 같은 흐름을 다시 보냈다: 새 고정이 맡는다
+      if (pathPins.get(f.id) !== pin) return;   // the same flow was sent again meanwhile: the new pin takes over
       pathPins.delete(f.id);
-      drawPath();   // 제 경로만 빠진다. 마우스를 올린 줄이나 다른 고정 경로가 있으면 그것을 다시 그린다
+      drawPath();   // only its own path is removed. If there is a hovered row or another pinned path, that is redrawn
     }, holdMs);
   }
   pathPins.set(f.id, pin);
@@ -924,21 +924,21 @@ async function runFlow(id) {
   const f = MODEL.flows.find((x) => x.id === id);
   flowBusy.add(id);
   renderFlows();
-  if (f) pinPath(f, "idle");   // 보내는 동안 그 경로를 보인다
+  if (f) pinPath(f, "idle");   // show the path while sending
   let r = null;
   try {
     r = await api(`/api/flow/${id}`, { method: "POST" });
   } catch (_) {
-    r = null;   // 서버 응답 없음
+    r = null;   // no server response
   } finally {
     flowBusy.delete(id);
   }
   const ok = !!(r && r.status);
-  if (ok) flowResults[id] = r;   // 오류 응답({error})이나 응답이 없는 것은 결과로 두지 않고 사건 한 줄만 남긴다
+  if (ok) flowResults[id] = r;   // an error response ({error}) or no response is not kept as a result; only one event line is left
   else if (f) pushEvent("warn", `Send failed: ${flowRoute(f)}`);
   flowsChanged();
   refreshNodeDetail();
-  if (f) pinPath(f, ok ? flowVerdict(f, r).tone : "idle", PATH_HOLD_MS);   // 결과 색으로 잠깐 두고 지운다
+  if (f) pinPath(f, ok ? flowVerdict(f, r).tone : "idle", PATH_HOLD_MS);   // keep briefly in the result colour, then clear
 }
 
 async function runAllFlows() {
@@ -947,7 +947,7 @@ async function runAllFlows() {
   btn.disabled = true;
   btn.textContent = "Sending…";
   MODEL.flows.forEach((f) => flowBusy.add(f.id));
-  renderFlows();   // 단추를 모두 '보내는 중…'으로, [실패만 다시 보내기]는 잠근다
+  renderFlows();   // all buttons to 'sending…', and lock [Resend failed only]
   let ok = false;
   try {
     const r = await api("/api/flows/all", { method: "POST" });
@@ -956,14 +956,14 @@ async function runAllFlows() {
       ok = true;
     }
   } catch (_) {
-    /* 서버 응답 없음: 아래에서 사건 한 줄만 남긴다 */
+    /* no server response: only one event line is left below */
   } finally {
     flowBusy.clear();
     runningAll = false;
     btn.textContent = "Send all";
   }
   if (!ok) pushEvent("warn", "Send all failed");
-  flowsChanged();   // 결과는 경로 없이 칩의 강조(.changed)로만 내려앉는다
+  flowsChanged();   // results land only as the chip highlight (.changed), without paths
 }
 
 async function rerunFailed() {
@@ -971,7 +971,7 @@ async function rerunFailed() {
   const failed = MODEL.flows.filter((f) => flowStatus(f) === "FAIL").map((f) => f.id);
   rerunning = true;
   btn.disabled = true;
-  $("#btn-all").disabled = true;   // 다시 보내는 동안 [모두 보내 보기]는 잠근다
+  $("#btn-all").disabled = true;   // lock [Send all] while resending
   try {
     for (let i = 0; i < failed.length; i++) {
       btn.textContent = `Resending ${i + 1}/${failed.length}`;
@@ -984,11 +984,11 @@ async function rerunFailed() {
   flowsChanged();
 }
 
-// 방화벽별 이번 실행의 차단 수. 누르면 그 방화벽의 차단 패킷을 표시한다
+// drops per firewall in this run. Clicking shows that firewall's dropped packets
 let dropsKey = "";
-let DROPS = {};   // 노드 ID → 이번 실행의 차단 수(/api/status)
+let DROPS = {};   // node ID → drops in this run (/api/status)
 
-// 구역 경계의 방화벽이 차단한 것과, 지상국 안테나·RF가 교신 구간 밖이라 전달하지 않은 것은 뜻이 다르다
+// a drop by a zone boundary firewall and a frame not forwarded by the ground station antenna and RF because it is outside the pass mean different things
 const isFirewall = (id) => !!NODES[id] && NODES[id].type === "DtFirewall";
 function dropSplit(drops = DROPS) {
   const fw = Object.entries(drops).filter(([k, n]) => isFirewall(k) && n > 0).sort((a, b) => b[1] - a[1]);
@@ -1010,7 +1010,7 @@ function renderDrops(s) {
   dropsKey = key;
   DROPS = s.drops || {};
   renderGuardTile();
-  if (MODEL) renderFlowSummary();   // 요약 문장이 차단 기록을 말한다
+  if (MODEL) renderFlowSummary();   // the summary sentence states the drop record
   const box = $("#fw-drops");
   box.classList.toggle("hidden", !drops.length);
   box.replaceChildren(el("span", { class: "muted" }, "Blocks by firewall"), ...drops.map(([k, n]) => el("button", {
@@ -1018,7 +1018,7 @@ function renderDrops(s) {
   }, isFirewall(k) ? L(k) : `${L(k)} (not forwarded outside the pass)`, el("span", { class: `n${isFirewall(k) ? " fail" : ""}` }, fmtCount(n)))));
 }
 
-const LOOP_INTERVAL_S = 1.5;   // 업무 트래픽을 되풀이해 보내는 간격(초)
+const LOOP_INTERVAL_S = 1.5;   // interval (s) for repeatedly sending business traffic
 
 async function toggleLoop() {
   const running = $("#btn-loop").textContent.includes("Stop");
@@ -1027,8 +1027,8 @@ async function toggleLoop() {
   poll();
 }
 
-// ------------------------------------------------------------------ 셸
-const shells = {};   // 노드 ID → { term, ws, box, btn, fit }
+// ------------------------------------------------------------------ shell
+const shells = {};   // node ID → { term, ws, box, btn, fit }
 
 function openShell(node) {
   if (shells[node]) {
@@ -1058,11 +1058,11 @@ function openShell(node) {
   const resize = () => {
     try {
       fit.fit();
-    } catch (_) { /* 크기를 잴 수 없으면 그대로 둔다 */ }
+    } catch (_) { /* leave as is if the size cannot be measured */ }
     send({ type: "resize", cols: term.cols, rows: term.rows });
   };
   ws.onopen = resize;
-  ws.addEventListener("open", () => { if (SEAT_NODE === node) showSeat(node); });   // 열리면 자리 카드 단추가 풀린다
+  ws.addEventListener("open", () => { if (SEAT_NODE === node) showSeat(node); });   // once open, the seat card button is released
   ws.addEventListener("close", () => { if (SEAT_NODE === node) showSeat(node); });
   new ResizeObserver(resize).observe(box);
   const closeBtn = el("span", { class: "x", onclick: (e) => { e.stopPropagation(); closeShell(node); } }, "×");
@@ -1072,8 +1072,8 @@ function openShell(node) {
   activateShell(node);
 }
 
-// 노드 명령(/api/node/…/commands): 그 컨테이너가 시작하는 정책 흐름, 장비 손 명령, 망 점검 명령.
-// 컨테이너에 있는 도구만, 실제 주소로 온다. 복사해서 셸에 붙여 넣는다(<IP> 같은 자리는 사람이 고친다)
+// node commands (/api/node/…/commands): policy flows that container starts, manual device commands, network check commands.
+// only tools in the container, with real addresses. Copy and paste into the shell (placeholders such as <IP> are edited by hand)
 const quickCache = {};
 const CMD_GROUPS = [["flow", "Normal operations connections"], ["net", "Network checks"], ["tool", "Equipment commands · direct send"]];
 
@@ -1088,14 +1088,14 @@ async function loadCommands(node) {
   return quickCache[node];
 }
 
-// 명령 한 줄: [복사] · 명령 글자(누르면 셸이 있으면 넣는다) · 설명. onType을 주면 글자를 눌러 셸에 넣을 수 있다
+// one command row: [Copy] · command text (clicking puts it into the shell if there is one) · description. With onType, clicking the text puts it into the shell
 function commandRow(c, onType) {
   const code = el("code", { class: "cmd-text", title: onType ? "Type into shell" : c.cmd }, c.cmd);
   if (onType) {
     code.classList.add("typeable");
     code.onclick = () => onType(c.cmd);
   }
-  // 설명에서 정책 흐름 번호는 서버가 빼 flows에 두었다. 번호는 마우스를 올리면 보이고, "→ 도착"은 노드 이름으로 보인다
+  // the server removed policy flow numbers from the description and put them in flows. Numbers show on hover, and "→ destination" shows as the node name
   const arrow = /^→ (\S+)$/.exec(c.why || "");
   const attrs = { class: "cmd-why" };
   if ((c.flows || []).length) attrs.title = `Policy flow ${c.flows.join(", ")}`;
@@ -1103,7 +1103,7 @@ function commandRow(c, onType) {
   return el("div", { class: `cmd-row ${c.kind}` }, copyButton(c.cmd), code, why);
 }
 
-// 명령을 종류별로 묶어 그린다
+// draw commands grouped by kind
 function commandGroups(cmds, onType) {
   const out = [];
   for (const [kind, label] of CMD_GROUPS) {
@@ -1116,7 +1116,7 @@ function commandGroups(cmds, onType) {
   return out;
 }
 
-// 셸 위의 빠른 명령 줄
+// quick command row above the shell
 async function showQuickCommands(node) {
   const box = $("#quick-cmds");
   const cmds = await loadCommands(node);
@@ -1142,12 +1142,12 @@ function activateShell(node) {
   showQuickCommands(node);
   showSeat(node);
   refreshShellConns();
-  // 터미널이 화면에 보이게 된 뒤에 크기를 맞춘다
+  // fit the size after the terminal becomes visible
   setTimeout(() => {
     try {
       shells[node].fit.fit();
       shells[node].term.focus();
-    } catch (_) { /* 그사이 닫힌 셸이면 할 일이 없다 */ }
+    } catch (_) { /* nothing to do if the shell closed meanwhile */ }
   }, 30);
 }
 
@@ -1170,12 +1170,12 @@ function closeShell(node) {
   }
 }
 
-// ------------------------------------------------------------------ 발신 연결
-// 노드의 발신 연결과 그 결과(/api/node의 conns). 관측점에서 본 패킷과 방화벽 차단 기록만으로 정한다.
-// 셸 아래와 노드 상세에 같은 목록이 나온다
-let ACTIVE_SHELL = null;   // 지금 보고 있는 셸의 노드 ID
+// ------------------------------------------------------------------ outgoing connections
+// outgoing connections of a node and their results (conns of /api/node). Decided only from packets seen at observation points and firewall drop records.
+// the same list appears below the shell and in node details
+let ACTIVE_SHELL = null;   // node ID of the shell currently viewed
 
-// 결과 → 색조. 서버가 준 다섯 칸(c.fields, console/result.py)을 그대로 쓴다. 통과 초록·차단 빨강·확인 안 됨 회색.
+// result → tone. Uses the five fields from the server (c.fields, console/result.py) as is. Pass green, blocked red, not checked grey.
 const OUTCOME_TONE = { "통과": "go", "차단": "stop" };
 
 function ago(sec) {
@@ -1184,13 +1184,13 @@ function ago(sec) {
   return `${Math.round(sec / 60)} min ago`;
 }
 
-// 한 연결 = 결과 카드 하나. 큰 글씨 결과(통과/차단/확인 안 됨)와 위치·흐름·근거·의미.
-// 숫자(보낸·받은 패킷)는 아래에 접어 둔다 — 숫자가 아니라 "무슨 일이 일어났나"를 먼저 읽게 한다.
+// one connection = one result card. Large result text (pass/blocked/not checked) and location, flow, evidence, meaning.
+// numbers (packets sent and received) are folded below — so "what happened" is read first, not numbers.
 function connCard(c) {
   const f = c.fields || {};
   const tone = OUTCOME_TONE[f.outcome] || "";
   const pathTone = tone === "stop" ? "bad" : tone === "go" ? "ok" : "idle";
-  // 서버가 "F0a · 출발 → 도착 · 프로토콜"로 주는 글에서 앞의 코드는 title로 옮긴다
+  // from text the server gives as "F0a · source → destination · protocol", move the leading code into title
   const flowM = /^([FNOSC]\d{1,2}[a-e]?) · (.*)$/.exec(f.flow || "");
   const flowText = flowM ? flowM[2] : f.flow && !f.flow.includes("→") ? `→ ${f.flow}` : f.flow;
   const lines = [];
@@ -1198,7 +1198,7 @@ function connCard(c) {
   if (flowText) lines.push(el("div", { class: "conn-flow", ...(flowM ? { title: `Policy flow ${flowM[1]}` } : {}) }, "Flow: ", flowText));
   if (f.evidence) {
     lines.push(f.outcome === "차단"
-      // 차단 근거는 눌러 원문(차단 기록·패킷)으로 간다
+      // drop evidence links to the raw source (drop record, packet) on click
       ? el("button", { class: "conn-ev link", onclick: () => showDrops(c.dst || "") }, `Evidence: ${f.evidence}`)
       : el("div", { class: "conn-ev" }, `Evidence: ${f.evidence}`));
   }
@@ -1227,7 +1227,7 @@ function connSection(rows) {
   return [el("h5", {}, "Outgoing connections"), connList(rows)];
 }
 
-// 1.5초마다 부른다. 셸이 열린 자리는 매번, 셸을 열지 않은 자리는 네 번에 한 번(6초) 새로 받는다
+// called every 1.5 s. Seats with an open shell refresh every time, seats without one every fourth time (6 s)
 let seatTick = 0;
 
 async function refreshShellConns() {
@@ -1241,19 +1241,19 @@ async function refreshShellConns() {
     SEAT_TRAFFIC = d;
     drawSeatFeed();
     updateSeat(node, d.conns || []);
-  } catch (_) { /* 다음 차례에 다시 받는다 */ }
+  } catch (_) { /* fetch again next time */ }
 }
 
-// ------------------------------------------------------------------ 셸 탭의 자리 화면
-// 모든 컨테이너가 자리다. 셸 위: 자리 카드(이름·상태·하는 일, 단계 띠, 할 일). 셸 아래: 방금 한 일의 결과, 대조 지점에서
-// 이 자리가 보유한 값, 이 자리의 시나리오, 이 자리의 송수신. 운용자·공격자 자리의 내용은 서버가 준다(/api/node/{node}/seat)
-let SEAT_NODE = null;   // 지금 자리 카드가 보이는 노드
-let seatKey = "";       // 마지막으로 그린 내용. 같으면 다시 그리지 않는다(단추 위에 마우스가 있어도 깜박이지 않게)
+// ------------------------------------------------------------------ seat screen of the Shell tab
+// every container is a seat. Above the shell: seat card (name, state, role, stage strip, next actions). Below the shell: result of what was just done, values
+// this seat holds at the check points, this seat's scenarios, this seat's traffic. Operator and attacker seat content comes from the server (/api/node/{node}/seat)
+let SEAT_NODE = null;   // node whose seat card is currently shown
+let seatKey = "";       // last drawn content. Not redrawn if the same (so it does not flicker while the mouse is over a button)
 let lastKey = "";
 let moreKey = "";
-let SEAT_TRAFFIC = null;   // 이 자리의 /api/node 응답(통신 상대)
-let WIKI_PAGES = null;     // 위키 문서 목록(시나리오 제목·전술·대조 지점). 한 번 받는다
-const SEAT_DB = { at: 0, dbs: [] };   // DB 자리가 쓰는 /api/db 응답(표와 기록 수). 30초 동안 다시 받지 않는다
+let SEAT_TRAFFIC = null;   // this seat's /api/node response (peers)
+let WIKI_PAGES = null;     // wiki page list (scenario titles, tactics, check points). Fetched once
+const SEAT_DB = { at: 0, dbs: [] };   // /api/db response used by DB seats (tables and record counts). Not fetched again for 30 s
 
 async function seatDb(node) {
   if (!node.endsWith("-db")) return null;
@@ -1265,7 +1265,7 @@ async function seatDb(node) {
 }
 let feedTimer = 0;
 
-// 교신 전·중·뒤: 0 전, 1 중, 2 뒤(보냈는데 위성 보고를 기다리는 동안)
+// before, during, after the pass: 0 before, 1 during, 2 after (sent, waiting for the satellite report)
 function seatStep(ivv) {
   const dt = SPACE ? (performance.now() - spaceAt) / 1000 : 0;
   if (SPACE && SPACE.passes.some((p) => p.aos <= dt && dt < p.los)) return 1;
@@ -1274,7 +1274,7 @@ function seatStep(ivv) {
 }
 
 function openJudgeRow(cmdIndex) {
-  setJudgeFocus(cmdIndex);   // 판정 표가 다시 그려져도 그 명령 줄이 .focus를 지닌다
+  setJudgeFocus(cmdIndex);   // the command row keeps .focus even when the verdict table is redrawn
   tab("judge");
   setTimeout(() => {
     const row = document.querySelector("#m-chains tr.focus");
@@ -1282,8 +1282,8 @@ function openJudgeRow(cmdIndex) {
   }, 400);
 }
 
-// 자리 하나를 고른다(셸은 열지 않는다). 그 자리의 셸이 열려 있으면 그 셸을 보이고, 아니면 다른 자리의 셸은 가린다
-// (셸 탭 줄의 단추로 돌아간다). 화면의 셸은 늘 자리 카드와 같은 자리의 것이다
+// chooses a seat (does not open the shell). If that seat's shell is open it is shown, otherwise the shells of other seats are hidden
+// (falls back to the button on the Shell tab row). The shell on screen always belongs to the same seat as the seat card
 function selectSeat(node) {
   if (!NODES[node]) return;
   $("#shell-node").value = node;
@@ -1297,15 +1297,15 @@ function selectSeat(node) {
   return showSeat(node);
 }
 
-// ------------------------------------------------------------------ 침해 가정
-// 공격자가 이미 확보했다고 가정하는 영역(scenarios.js의 COMPROMISES). 하나를 선택하면 가정 카드를 자리 카드 위에 표시하고,
-// 그래프의 그 영역에 표시하며, 지금 자리가 그 영역 밖이면 가정의 기본 자리로 옮긴다. 같은 단추를 다시 누르면 끈다
-let ASSUME = "";        // 선택한 가정의 열쇠("" = 없음)
-let assumeKey = "";     // 가정 카드를 마지막으로 그린 내용
+// ------------------------------------------------------------------ compromise assumption
+// the area the attacker is assumed to hold already (COMPROMISES in scenarios.js). Choosing one shows the assumption card above the seat card,
+// marks that area on the graph, and moves to the assumption's default seat if the current seat is outside the area. Pressing the same button again turns it off
+let ASSUME = "";        // key of the chosen assumption ("" = none)
+let assumeKey = "";     // last drawn content of the assumption card
 
 const assumed = () => COMPROMISES.find((a) => a.key === ASSUME) || null;
 const siteOf = (id) => ((MODEL.zone_info || {})[(NODES[id] || {}).zone] || {}).site || "";
-// 그 가정의 영역에 속한 노드인가
+// whether the node belongs to the area of that assumption
 function inAssumed(a, id) {
   const n = NODES[id];
   if (!n) return false;
@@ -1325,7 +1325,7 @@ function setAssume(key) {
   drawAssumeBar();
   const a = assumed();
   if (GRAPH) GRAPH.setBreach(a);
-  if (a && !inAssumed(a, SEAT_NODE)) selectSeat(a.seat);   // 자리가 바뀌면 자리 갱신이 가정 카드도 그린다
+  if (a && !inAssumed(a, SEAT_NODE)) selectSeat(a.seat);   // when the seat changes, the seat refresh also draws the assumption card
   else drawAssume();
 }
 
@@ -1344,13 +1344,13 @@ function drawAssume() {
     openPolicy: () => { tab("judge"); const fold = $("#policy-fold"); fold.open = true; fold.scrollIntoView({ block: "start", behavior: "smooth" }); }, name: L }));
 }
 
-// 다른 탭(위키의 수행 위치 줄)에서 셸 탭의 자리로 간다
+// go to a seat in the Shell tab from another tab (the wiki's 'where performed' row)
 function openSeat(node) {
   selectSeat(node);
   tab("shells");
 }
 
-// 컨테이너 상태 낱말(노드 탭의 상태 칸과 같은 말): 실행 중 · 망 연결 없음 · 꺼짐 · 컨테이너 없음
+// container state word (same wording as the state column of the Nodes tab): running · no network connection · off · no container
 function containerState(node) {
   const st = LAST_STATUS;
   if (!st || !st.containers) return null;
@@ -1371,14 +1371,14 @@ async function showSeat(node) {
     if (node !== SEAT_NODE) return null;
     SEAT_TRAFFIC = d;
     conns = d.conns || [];
-  } catch (_) { /* 연결 결과는 다음 차례에 받는다 */ }
+  } catch (_) { /* the connection result is fetched next time */ }
   drawSeatFeed();
   return updateSeat(node, conns);
 }
 
-// [설정 읽기]: 셸 명령이 아니라 콘솔이 비행역학의 지향 방위 오차를 읽어 남긴다(셸이 닫혀 있어도 된다).
-// 결과 문장을 잠깐 표시하고, 판정 상태를 새로 받아 시나리오 탭 OT&E 상자에 반영한다
-const SEAT_READ = { busy: false, note: "", failed: false, timer: 0 };   // failed: 읽기 요청 자체가 실패했다(위키 관측 칸이 그때만 문장을 보인다)
+// [Read settings]: not a shell command; the console reads and keeps the flight dynamics pointing azimuth offset (works with the shell closed).
+// shows the result sentence briefly, fetches the verdict state again and reflects it in the OT&E box of the Scenario tab
+const SEAT_READ = { busy: false, note: "", failed: false, timer: 0 };   // failed: the read request itself failed (only then does the wiki observation section show a sentence)
 
 async function seatReadSettings() {
   if (SEAT_READ.busy) return;
@@ -1412,7 +1412,7 @@ async function seatReadSettings() {
   if (SEAT_NODE) showSeat(SEAT_NODE);
 }
 
-// 이 자리가 출발지나 도착지인 최근 패킷(ARP와 유휴 프레임은 뺀다). 브라우저가 기억하는 패킷에서 뒤에서부터 찾는다
+// recent packets with this seat as source or destination (ARP and idle frames excluded). Searched from the end of the packets the browser keeps
 function seatPackets(node, n = 60) {
   const out = [];
   for (let i = packets.length - 1; i >= 0 && out.length < n; i--) {
@@ -1422,7 +1422,7 @@ function seatPackets(node, n = 60) {
   return out;
 }
 
-// 이 자리의 송수신. 패킷이 몰려와도 초당 두 번까지만 다시 그린다
+// this seat's traffic. Redrawn at most twice per second even when packets pour in
 function drawSeatFeed() {
   if (feedTimer) return;
   feedTimer = setTimeout(() => {
@@ -1435,7 +1435,7 @@ function drawSeatFeed() {
   }, 500);
 }
 
-// 셸 아래 칸(대조 지점, DB, 시나리오)을 그린다. 공격자 자리에서 시나리오를 고르면 같은 내용으로 다시 그린다
+// draws the sections below the shell (check points, DB, scenarios). Choosing a scenario at the attacker seat redraws with the same content
 let seatMoreArgs = null;
 function drawSeatMore(view, state, handlers) {
   seatMoreArgs = [view, state, handlers];
@@ -1452,16 +1452,16 @@ async function updateSeat(node, conns) {
   try {
     seat = node ? (await api(`/api/node/${encodeURIComponent(node)}/seat`)).seat : null;
     db = node ? await seatDb(node) : null;
-    // 대조 지점 A·B의 판정과 값, 운용자 자리의 명령 진행. 시나리오 탭에서 고른 시험이 있으면 같은 시험을 읽는다
+    // verdicts and values of check points A and B, command progress at the operator seat. If a test is chosen in the Scenario tab, the same test is read
     ivv = node ? await api(`/api/ivv?view=operator${JUDGE.test ? `&test=${encodeURIComponent(JUDGE.test)}` : ""}`) : null;
     if (!WIKI_PAGES) {
       const pages = await wikiPages();
-      if (pages.length) WIKI_PAGES = pages;   // 받지 못했으면 다음 차례에 다시 받는다
+      if (pages.length) WIKI_PAGES = pages;   // if not received, fetch again next time
     }
-    await flowPages();   // 시나리오별 공격 흐름에 든 위키 문서(공격자 자리의 색인이 표시한다). 한 번만 받는다
-  } catch (_) { /* 받지 못하면 있던 그대로 둔다 */ return; }
+    await flowPages();   // wiki pages in the attack flow of each scenario (shown by the attacker seat's index). Fetched only once
+  } catch (_) { /* if not received, leave as is */ return; }
   if (node !== SEAT_NODE) return;
-  // 관제 현황의 대조 지점 타일이 이 응답보다 묵었으면 타일도 새로 받는다(같은 화면에서 판정이 서로 다르게 보이지 않게)
+  // if the check point tile of the control status board is older than this response, refresh the tile too (so verdicts do not differ on the same screen)
   const seen = ivv && ivv.mismatch, shown = JUDGE_LAST && JUDGE_LAST.mismatch;
   if (JUDGE.view === "operator" && seen && shown && (seen.dt.label !== shown.dt.label || seen.ot.label !== shown.ot.label)) pollJudge();
   for (const box of [card, more]) box.classList.toggle("hidden", !n);
@@ -1470,7 +1470,7 @@ async function updateSeat(node, conns) {
     seatKey = lastKey = moreKey = "";
     return;
   }
-  drawAssume();   // 가정 카드: 지금 자리와 대조 지점의 판정을 따라간다
+  drawAssume();   // assumption card: follows the current seat and the check point verdicts
   const open = !!shells[node] && shells[node].ws.readyState === WebSocket.OPEN;
   const view = { node, label: L(node), where: ZONE(n.zone), ip: n.ip || "", status: containerState(node), sys: systemOf(n),
     stages: seatStages(node, MODEL.flows), seat };
@@ -1481,7 +1481,7 @@ async function updateSeat(node, conns) {
   const handlers = { type: (cmd) => typeIntoShell(node, cmd), readSettings: seatReadSettings, openWiki: showWiki,
     openImpact: (page) => { tab("wiki"); openImpact(page); }, openJudge: () => tab("judge"), openCheck, openSeat, name: L,
     openDb: node.endsWith("-db") ? () => { openDb(node); tab("data"); } : null,
-    // 공격자 자리의 시나리오 1 · 2: 흐름 차트(attackflow.js)와 측정 기록(가져온 결과가 있으면 그 값). 시나리오 선택은 시나리오 탭과 같다
+    // scenarios 1 · 2 of the attacker seat: flow chart (attackflow.js) and measured record (imported values if present). The scenario choice is shared with the Scenario tab
     flows: flowList, pickedFlow, flowChart,
     pickScenario: (id) => { pickFlow(id); if (seatMoreArgs) { moreKey = ""; drawSeatMore(...seatMoreArgs); } },
     scenarioRecord: (id) => impactScenarios().find((x) => x.flow === id) || null };
@@ -1507,12 +1507,12 @@ async function updateSeat(node, conns) {
   }
 }
 
-// ------------------------------------------------------------------ 상태·Wireshark
+// ------------------------------------------------------------------ status, Wireshark
 function renderNodes(status) {
   const rows = [];
   let lastSite = null;
   for (const n of MODEL.nodes.filter((x) => x.realization === "docker")) {
-    // 클러스터(사이트)가 바뀌면 묶음 줄을 넣고, 구역 칸에는 클러스터 이름을 뺀 수준 이름만 쓴다
+    // when the cluster (site) changes, insert a group row; the zone cell shows only the level name without the cluster name
     const site = (MODEL.zone_info && MODEL.zone_info[n.zone] && MODEL.zone_info[n.zone].site_name) || "";
     if (site !== lastSite) {
       rows.push(el("tr", { class: "grp" }, el("td", { colspan: 7 }, site || "Other")));
@@ -1527,7 +1527,7 @@ function renderNodes(status) {
     let state = "Checking";
     let cls = "";
     if (status) {
-      state = up ? "Running" : st === "없음" ? "No container" : "Off";   // docker 원래 상태 글은 마우스를 올리면 보인다
+      state = up ? "Running" : st === "없음" ? "No container" : "Off";   // the raw docker status text shows on hover
       cls = up ? "ok" : "bad";
       if (up && !wired) {
         state = "Not connected";
@@ -1549,9 +1549,9 @@ function renderNodes(status) {
   $("#nodes-body").replaceChildren(...rows);
 }
 
-// ------------------------------------------------------------------ 노드 상세(컨테이너별 트래픽)
-// 콘솔이 관측점 pcap에서 본 패킷을 노드별로 센 것(/api/node). 같은 패킷은 한 번만 센다
-let NODE_DETAIL = null;   // 열려 있는 노드 ID
+// ------------------------------------------------------------------ node details (traffic per container)
+// packets the console saw in observation-point pcaps, counted per node (/api/node). The same packet is counted once
+let NODE_DETAIL = null;   // open node ID
 
 
 function trafficCell(c) {
@@ -1592,7 +1592,7 @@ function renderNodeDetail(d) {
     el("header", {},
       el("div", {},
         el("h4", {}, L(d.node)),
-        // 설계 문서의 기능 설명(영어·약어가 섞임)은 글로 내지 않고 마우스를 올리면 보이게 둔다
+        // the design document's function description (mixed English and abbreviations) is not shown as text, only on hover
         el("div", { class: "muted", title: (n && n.function) || "" }, el("span", { class: "mono" }, d.node),
           `, ${[n && ZONE(n.zone), docker ? "real container" : "INET simulation"].filter(Boolean).join(", ")}`)),
       el("div", { class: "btns" },
@@ -1602,7 +1602,7 @@ function renderNodeDetail(d) {
         el("button", { onclick: closeNodeDetail, "aria-label": "Close node details" }, "Close"))),
     ...[systemCard(n, zoneLevel, POLICY_OPEN)].filter(Boolean),
     ...(facts.length ? [el("dl", { class: "node-facts" }, ...facts.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))] : []),
-    ...(docker ? nodeCommandSection(d.node) : []),   // 해 볼 일: 요약·표보다 먼저 둔다(행동 먼저)
+    ...(docker ? nodeCommandSection(d.node) : []),   // things to try: placed before the summary and table (action first)
     ...connSection(d.conns || []),
     ...(span ? [el("p", { class: "muted detail-span" }, span)] : []),
     protos.length
@@ -1616,7 +1616,7 @@ function renderNodeDetail(d) {
     ...nos3Section(d.node));
 }
 
-// 노드 상세의 NOS3 구간: 이 노드가 보내거나 받는 NOS3 연계 구간의 수치(NOS3 탭과 같은 값)
+// NOS3 segment in node details: figures of the NOS3 link segments this node sends or receives (same values as the NOS3 tab)
 function nos3Section(node) {
   if (!NOS3) return [];
   const hops = [...NOS3.up.map((h) => [h, "Uplink"]), ...NOS3.down.map((h) => [h, "Downlink"])]
@@ -1635,7 +1635,7 @@ function nos3Section(node) {
     el("div", { class: "btns", style: "margin-top:6px" }, el("button", { class: "small", onclick: () => tab("nos3") }, "View the full path in the NOS3 tab"))];
 }
 
-// 노드 상세의 명령 구역: 복사해서 셸에 붙여 넣을 수 있는 명령(흐름·네트워크·장비). 셸 없이도 살펴본다
+// command area of node details: commands to copy and paste into the shell (flows, network, devices). Browsable without a shell
 function nodeCommandSection(node) {
   const cmds = quickCache[node];
   if (cmds === undefined) return [el("h5", {}, "Shell commands"), el("p", { class: "muted" }, "Loading commands…")];
@@ -1666,9 +1666,9 @@ function closeNodeDetail() {
   $("#node-detail").classList.add("hidden");
 }
 
-// 관제 현황 타일. state: ok(정상) · seen(관측됨) · warn · bad · off(색), value: 상태 낱말, sub: 한 문장
-// 타일 하나: 상태 색, 상태 낱말, 한 문장. value가 배열이면 낱말 칸에 그 요소들을 넣는다(대조 지점의 A·B 표지).
-// 접었을 때의 요약 칸(#board-mini)도 같은 상태와 낱말로 맞춘다
+// control status tile. state: ok (normal) · seen (observed) · warn · bad · off (colour), value: state word, sub: one sentence
+// one tile: state colour, state word, one sentence. If value is an array, its elements go into the word cell (A and B markers of the check points).
+// the folded summary cell (#board-mini) is kept in line with the same state and word
 function setTile(sel, state, value, sub = "", words = "") {
   const box = $(sel);
   if (!box) return;
@@ -1676,9 +1676,9 @@ function setTile(sel, state, value, sub = "", words = "") {
   const val = box.querySelector(".pv-val"), text = Array.isArray(value) ? words : value;
   if (Array.isArray(value)) {
     if (val.dataset.sig !== words) { val.dataset.sig = words; val.replaceChildren(...value); }
-  } else setText(val, value);   // 상태 낱말이 바뀔 때만 강조한다
+  } else setText(val, value);   // highlight only when the state word changes
   const line = box.querySelector(".pv-sub");
-  if (line.textContent !== sub) line.textContent = sub;   // 문장의 수치는 계속 바뀌므로 강조하지 않는다
+  if (line.textContent !== sub) line.textContent = sub;   // numbers in the sentence change constantly, so they are not highlighted
   const chip = document.querySelector(`.mini-chip[data-for="${box.id}"]`);
   if (chip) {
     chip.dataset.state = state || "off";
@@ -1688,13 +1688,13 @@ function setTile(sel, state, value, sub = "", words = "") {
   }
 }
 
-let LAST_STATUS = null;    // 마지막 /api/status
-let TAP_SIZE = {};         // 관측점 → 지난번 pcap 크기
-let TAP_ACTIVE = new Set(); // 지난 상태 물음 사이에 패킷을 기록한 관측점
-let WS_DOWN = false;       // 콘솔 서버와의 패킷 수신 연결이 끊겼는가
-let LAST_DROP = null;      // 화면이 본 가장 최근 차단 {at, fw, what}
+let LAST_STATUS = null;    // last /api/status
+let TAP_SIZE = {};         // observation point → previous pcap size
+let TAP_ACTIVE = new Set(); // observation points that recorded packets since the last status request
+let WS_DOWN = false;       // whether the packet connection to the console server is lost
+let LAST_DROP = null;      // latest drop the screen saw {at, fw, what}
 
-// M&S 망: 실제 컨테이너의 패킷이 모델링한 망을 지나는가
+// M&S network: whether packets of real containers go through the modelled network
 function renderNetTile() {
   const s = LAST_STATUS;
   if (!s) return;
@@ -1714,7 +1714,7 @@ function renderNetTile() {
   setTile("#pv-net", state, word, sub);
 }
 
-// 경계 통제: 방화벽이 차단한 것. 차단은 통제가 동작한 것이고(관측됨), 차단 실패만 위험이다
+// boundary control: what the firewall dropped. A drop means the control worked (observed); only block failed is a danger
 function renderGuardTile() {
   const { fw, fwTotal } = dropSplit();
   const breached = MODEL ? MODEL.flows.filter((f) => f.expect === "deny" && flowStatus(f) === "FAIL") : [];
@@ -1728,14 +1728,14 @@ function renderGuardTile() {
   }
 }
 
-// 대조 지점: 불일치 판정 두 가지(A 배포본, B 운용 설정)
+// check points: two mismatch verdicts (A release, B operational settings)
 function renderCheckTile() {
   const m = JUDGE_LAST && JUDGE_LAST.mismatch;
   if (!m) return setTile("#pv-check", "off", tr("확인 안 됨"), "No comparison result received yet");
   const a = (m.dt || {}).label || "확인 안 됨", b = (m.ot || {}).label || "확인 안 됨";
   const state = a === "불일치" || b === "불일치" ? "bad" : a === "일치" && b === "일치" ? "ok" : a === "일치" || b === "일치" ? "seen" : "off";
   const ap = (JUDGE_LAST.unit || {}).approved || {};
-  // 낱말 칸: A·B마다 표지(V모델의 표지와 같은 모양, 색 = 그 판정)와 판정 낱말
+  // word cell: per A and B a marker (same shape as the V-model marker, colour = that verdict) and the verdict word
   const tone = { "일치": "ok", "불일치": "diff" };
   const pair = (letter, word) => el("span", { class: "pv-pair" }, el("span", { class: `vm-pin still ${tone[word] || "off"}` }, el("i", {}, letter)), tr(word));
   setTile("#pv-check", state, [pair("A", a), pair("B", b)], ap.release ? `Approved baseline ${ap.release} · mission profile ${ap.profile}` : "", `A ${tr(a)} · B ${tr(b)}`);
@@ -1746,8 +1746,8 @@ function renderLoopTile(loop) {
   else setTile("#pv-loop", "off", "Off", "Normal operations connections are not being sent repeatedly");
 }
 
-// ------------------------------------------------------------------ 시뮬레이션 시계
-// 프로세스가 살아 있는지만으로는 모른다: 시간 한도에 도달했거나(Qtenv 확인 창) ▶▶를 누르지 않았으면 망이 멈춰 있다
+// ------------------------------------------------------------------ simulation clock
+// a live process alone does not tell: if the time limit was reached (Qtenv dialog) or ▶▶ was not pressed, the network is stopped
 function fmtClock(sec) {
   const t = Math.max(0, Math.floor(sec));
   return `${Math.floor(t / 3600)}:${pad2(Math.floor((t % 3600) / 60))}:${pad2(t % 60)}`;
@@ -1767,18 +1767,18 @@ function simState(s) {
   return { key: "running", cls: "ok", text: `Simulation running (${s.sim === "Qtenv" ? "M&S window" : "no window"})`, hint: "" };
 }
 
-let simStartUntil = 0;   // 켜기를 누른 뒤 두 버튼을 잠가 두는 한계 시각(ms). 상태에 s.sim이 보이면 풀린다
-let simAttemptMsg = "";   // 켜기를 눌렀다가 거부·실패한 이유. 다음 시도나 상태 변화에 지운다
+let simStartUntil = 0;   // time (ms) until which both buttons stay locked after pressing start. Released when s.sim appears in the status
+let simAttemptMsg = "";   // reason start was refused or failed. Cleared on the next attempt or state change
 let simNoticeKey = null;
 
-// 켤 수 없는 이유를 버튼 옆에 표시하고, 그동안 두 켜기 버튼을 잠근다
+// shows the reason it cannot start next to the button, and locks both start buttons meanwhile
 function renderSimNotice(s) {
   const key = `${s.sim || ""}|${s.sim_block || ""}`;
   if (simNoticeKey !== null && simNoticeKey !== key) simAttemptMsg = "";
   simNoticeKey = key;
   const blocked = !s.sim && s.sim_block ? s.sim_block : "";
   if (s.sim) simStartUntil = 0;
-  const starting = !s.sim && Date.now() < simStartUntil;   // 두 번 눌러 두 개가 뜨지 않게
+  const starting = !s.sim && Date.now() < simStartUntil;   // so pressing twice does not start two
   const msg = s.sim ? "" : simAttemptMsg || (starting ? "Starting…" : blocked);
   const notice = $("#sim-notice");
   notice.textContent = msg;
@@ -1790,8 +1790,8 @@ function renderSimNotice(s) {
   }
 }
 
-let SIM_KEY = "running";   // 시뮬레이션 상태(running·stalled·ended·off). 우주 구간 띠가 안내 문장을 고른다
-let SIM_T = 0;             // 마지막으로 받은 시뮬레이션 시각(초). 위키 관측 칸이 마지막 프레임 뒤 지난 시간을 잰다
+let SIM_KEY = "running";   // simulation state (running·stalled·ended·off). The space segment strip picks its note from it
+let SIM_T = 0;             // last simulation time received (s). The wiki observation section measures the time since the last frame
 let simSeen = null;
 
 function renderSimClock(s) {
@@ -1811,13 +1811,13 @@ function renderSimClock(s) {
   $("#btn-qtenv").hidden = $("#btn-sim-start").hidden = !!s.sim;
   renderSimNotice(s);
   const warn = $("#flow-warn");
-  warn.textContent = st.key === "running" ? "" : `${st.text}: connections cannot pass the network twin, so send results now are not valid. ${st.hint}`;
+  warn.textContent = st.key === "running" ? "" : `${st.text}: connections cannot pass the network model, so send results now are not valid. ${st.hint}`;
   warn.classList.toggle("hidden", st.key === "running");
   return st;
 }
 
 function renderChips(s) {
-  // 관측점마다 pcap이 지난 물음 뒤에 자랐으면 그 관측점은 패킷을 기록하는 중이다
+  // if an observation point's pcap grew since the last request, that observation point is recording packets
   const active = new Set();
   for (const [k, size] of Object.entries(s.pcaps || {})) {
     if (k in TAP_SIZE && size > TAP_SIZE[k]) active.add(k);
@@ -1834,7 +1834,7 @@ function renderChips(s) {
 
 const runText = (run) => run || "No run record";
 
-let flowKey = "";   // 서버가 준 결과가 바뀌었는지 본다
+let flowKey = "";   // check whether the results from the server changed
 
 async function poll() {
   try {
@@ -1851,11 +1851,11 @@ async function poll() {
     const key = JSON.stringify(s.flow_results);
     if (key !== flowKey) {
       flowKey = key;
-      for (const id of Object.keys(flowResults)) delete flowResults[id];   // 실행이 바뀌면 서버가 집계를 비운다
+      for (const id of Object.keys(flowResults)) delete flowResults[id];   // when the run changes, the server clears its counts
       Object.assign(flowResults, s.flow_results);
       flowsChanged();
     }
-    flowQuiet = false;   // 첫 응답으로 이미 있던 결과를 받았다. 이제부터 바뀐 결과 칩은 강조한다
+    flowQuiet = false;   // the first response brought results already present. From now on changed result chips are highlighted
   } catch (e) {
     $("#simclock").className = "simclock bad";
     $("#sim-state").textContent = "No response from the console server";
@@ -1864,13 +1864,13 @@ async function poll() {
 }
 
 function tab(name) {
-  if (name === "flows") name = "judge";   // 정책 탭이던 때의 이름
+  if (name === "flows") name = "judge";   // name from when it was the Policy tab
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${name}`));
   if (name === "judge") {
     showAttackFlow();
     renderFlows();
-    clearTimeout(JUDGE.loop);   // 숨어 있는 동안의 느린 타이머를 버리고 2초 주기로 바로 이어 간다
+    clearTimeout(JUDGE.loop);   // drop the slow timer used while hidden and continue right away on a 2 s cycle
     judgeLoop();
   }
   if (name === "nos3") pollNos3();
@@ -1881,17 +1881,17 @@ function tab(name) {
   if (name === "data") loadData();
   if (name === "wiki") {
     openWiki();
-    clearTimeout(JUDGE.loop);   // 관측 칸이 대조 지점의 값을 쓴다: 느린 타이머를 버리고 5초 주기로 이어 간다
+    clearTimeout(JUDGE.loop);   // the observation section uses the check point values: drop the slow timer and continue on a 5 s cycle
     judgeLoop();
   } else leaveWiki();
   if (name === "shells") {
     const open = Object.entries(shells).find(([, s]) => s.box.classList.contains("active"));
-    if (open) activateShell(open[0]);   // 셸이 열려 있으면 이쪽이 자리 카드도 한 번 받는다
+    if (open) activateShell(open[0]);   // if the shell is open, this side also fetches the seat card once
     else showSeat($("#shell-node").value);
-  } else if (GRAPH) GRAPH.select(NODE_DETAIL);   // 셸 탭이 그래프에 표시한 자리를 지운다
+  } else if (GRAPH) GRAPH.select(NODE_DETAIL);   // clear the seat the Shell tab marked on the graph
 }
 
-// 시나리오 탭을 열고 대조 지점 카드(dt = A, ot = B)로 간다. 카드는 /api/ivv를 받은 뒤에 그려지므로 잠깐 기다렸다가 찾는다
+// opens the Scenario tab and goes to a check point card (dt = A, ot = B). Cards are drawn after /api/ivv arrives, so wait briefly before looking
 function openCheck(key) {
   tab("judge");
   let tries = 0;
@@ -1903,20 +1903,20 @@ function openCheck(key) {
   go();
 }
 
-// 위키 탭을 열고 문서 하나(와 그 안의 자리)를 보인다
+// opens the Wiki tab and shows one page (and a position in it)
 function showWiki(page, anchor) {
   tab("wiki");
   openWiki(page, anchor);
 }
 
-// ------------------------------------------------------------------ 우주 구간(앙각 띠)
-// 서버(/api/space)는 컨테이너 FDS와 같은 궤도 식으로 계산한 앙각 표본과 교신 구간을 준다. 시각은 받은 순간 기준 상대 초다.
-// 5초마다 받고, 그사이에는 받은 뒤 흐른 시간만큼 "지금" 선과 남은 시간을 옮긴다
-let SPACE = null;    // 마지막으로 받은 /api/space(시나리오가 없으면 null)
-let spaceAt = 0;     // 받은 순간의 performance.now()
-let spaceWall = 0;   // 받은 순간의 벽시계(Date.now())
+// ------------------------------------------------------------------ space segment (elevation strip)
+// the server (/api/space) gives elevation samples and passes computed with the same orbit formula as the FDS container. Times are seconds relative to the moment received.
+// fetched every 5 s; in between, the "now" line and the remaining time move by the time elapsed since receipt
+let SPACE = null;    // last /api/space received (null without a scenario)
+let spaceAt = 0;     // performance.now() at the moment received
+let spaceWall = 0;   // wall clock at the moment received (Date.now())
 
-const NOS3_OFFSET_OK_S = 0.1; // NOS3 시각 차가 이보다 작으면 정상
+const NOS3_OFFSET_OK_S = 0.1; // normal if the NOS3 time difference is below this
 
 
 function fmtDur(sec) {
@@ -1924,7 +1924,7 @@ function fmtDur(sec) {
   return h ? `${h}:${pad2(m)}:${pad2(s % 60)}` : `${m}:${pad2(s % 60)}`;
 }
 
-function elevationAt(t) {   // 표본 사이는 직선으로 잇는다
+function elevationAt(t) {   // samples are joined by straight lines
   const tr = SPACE.track;
   for (let i = 1; i < tr.length; i++) {
     if (tr[i][0] >= t) {
@@ -1950,7 +1950,7 @@ async function pollSpace() {
   if (!$("#sat-status-view").childElementCount) $("#sat-status-view").append(viewBadge("sat"));
   $("#tab-btn-sat").classList.toggle("hidden", !SPACE);
   renderSpace();
-  refreshWikiObs();   // 위키 탭 관측 칸의 교신·안테나 지향
+  refreshWikiObs();   // pass and antenna pointing for the wiki tab's observation section
 }
 
 function drawSat() {
@@ -1962,7 +1962,7 @@ function drawSat() {
     simOn: SIM_KEY === "running" });
 }
 
-// 위성 탭의 텔레메트리 추이·GPS 궤적(/api/nos3/trends). 탭이 보일 때만 받는다
+// telemetry trends and GPS track of the Satellite tab (/api/nos3/trends). Fetched only while the tab is visible
 let TRENDS = null;
 async function pollTrends() {
   if (!NOS3 || !$("#tab-sat").classList.contains("active")) return;
@@ -1975,7 +1975,7 @@ async function pollTrends() {
   drawSat();
 }
 
-// 다음 교신으로(실험 관리 조작): 궤도 시각만 옮긴다. NOS3는 follow가 약 40초 동안 다시 맞춘다
+// to the next pass (experiment management operation): moves only the orbit time. NOS3 is realigned by follow over about 40 s
 async function skipToNextPass() {
   const b = $("#btn-next-pass");
   b.disabled = true;
@@ -2015,8 +2015,8 @@ function renderSpace() {
     big = "None within 36 h";
     radio = "Below horizon";
   }
-  // 다음 교신으로: 교신이 없고, 다음 교신이 2분보다 멀고, 시뮬레이션이 실행 중이고, 실행 중인 모델이 궤도 시각 변경을 지원할 때만.
-  // 판정 시험 실행 중에는 숨긴다(기준 시험과 같은 교신 형상이 깨진다. 서버도 409로 거부한다)
+  // to the next pass: only when there is no pass, the next pass is more than 2 minutes away, the simulation is running, and the running model supports changing the orbit time.
+  // hidden while a judgment test runs (it would break the pass geometry shared with the baseline test; the server also refuses with 409)
   const waitS = next ? next.aos - dt : far ? far.aos - dt : null;
   const judging = !!(JUDGE_LAST && JUDGE_LAST.active);
   $("#btn-next-pass").classList.toggle("hidden",
@@ -2039,28 +2039,28 @@ function renderSpace() {
 
 let passSeen = null;
 
-// 상대 초 → "11/19 02:14"(오늘이면 "02:14")
+// relative seconds → "11/19 02:14" ("02:14" if today)
 function dayClock(t) {
   const d = new Date(spaceWall + t * 1000), today = new Date();
   const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   return d.toDateString() === today.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
-function fmtLong(sec) {   // "8시간 42분", "42분"
+function fmtLong(sec) {   // "8 h 42 min", "42 min"
   const m = Math.round(sec / 60), h = Math.floor(m / 60);
   return h ? `${h} h ${m % 60} min` : `${m} min`;
 }
 
-function clock(t) {   // 상대 초 → 이 브라우저의 벽시계 시각
+function clock(t) {   // relative seconds → wall clock time of this browser
   const d = new Date(spaceWall + t * 1000);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
-// ---- 교신 띠와 하늘 지도(시안 2026-11-29-console-ivv.html의 strip·polar를 옮긴 것). 시각은 받은 순간 기준 상대 초
+// ---- pass strip and sky map (strip and polar taken from the mock-up 2026-11-29-console-ivv.html). Times are seconds relative to the moment received
 const STRIP_H = 162, STRIP_NEAR_BEFORE_S = 1800, STRIP_NEAR_AFTER_S = 9000;
 let STRIP_COLORS = null, STRIP_COLORS_THEME = null;
 
-function stripColors() {   // 테마가 바뀌면 다시 읽는다
+function stripColors() {   // read again when the theme changes
   const theme = document.documentElement.dataset.theme || "dark";
   if (STRIP_COLORS && STRIP_COLORS_THEME === theme) return STRIP_COLORS;
   const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
@@ -2070,12 +2070,12 @@ function stripColors() {   // 테마가 바뀌면 다시 읽는다
   return STRIP_COLORS;
 }
 
-function spanText(s) {   // "2시간 5분"
+function spanText(s) {   // "2 h 5 min"
   const h = Math.floor(s / 3600), m = Math.round(s / 60) % 60;
   return `${h ? `${h} h ` : ""}${m} min`;
 }
 
-function stripStars(w, h, C) {   // 고정 씨앗이라 그릴 때마다 같다
+function stripStars(w, h, C) {   // fixed seed, so it is the same every time it is drawn
   let seed = 11, out = "";
   const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
   for (let i = 0; i < 46; i++) {
@@ -2090,7 +2090,7 @@ function satGlyph(x, y, C) {
     `<rect x="-9" y="-1.5" width="5.2" height="3" fill="${C.cyan}"/><rect x="3.8" y="-1.5" width="5.2" height="3" fill="${C.cyan}"/></g>`;
 }
 
-function stripRuns(pts, thr) {   // 앙각이 thr 이상인 구간들(경계는 직선으로 보간)
+function stripRuns(pts, thr) {   // spans where the elevation is at least thr (edges interpolated linearly)
   const out = [];
   let cur = null;
   const cross = (o, q) => [o[0] + ((q[0] - o[0]) * (thr - o[1])) / (q[1] - o[1]), thr];
@@ -2123,7 +2123,7 @@ function stripTrack(pts, X, Y, C, mask) {
   return out;
 }
 
-// 띠 그리기: 가까운 창(지금 −30분 ~ +2시간 30분) 하나. 다음 교신이 그 밖이면 끊고 "N시간 M분 생략" 뒤에 그 교신 앞뒤 15분을 붙인다
+// strip drawing: one near window (now −30 min to +2 h 30 min). If the next pass is outside it, break and add 15 min around that pass after "N h M min skipped"
 function drawStrip(dt) {
   const box = $("#pass-track"), C = stripColors();
   const W = Math.max(240, Math.round(box.clientWidth)), H = STRIP_H, top = 22, yH = 110, yG = 138, yAx = 156;
@@ -2133,7 +2133,7 @@ function drawStrip(dt) {
   const ft = SPACE.far_track && SPACE.far_track.length ? SPACE.far_track : null;
   const a0 = dt - STRIP_NEAR_BEFORE_S;
   let a1 = dt + STRIP_NEAR_AFTER_S;
-  // 먼 교신이 가까운 창 끝에 걸치거나 겹치면 끊지 않고 한 창으로 잇는다
+  // if the far pass touches or overlaps the end of the near window, join into one window without a break
   const joined = !!ft && ft[0][0] <= a1;
   const far = !!ft && !joined && !!target;
   let near = SPACE.track;
@@ -2157,7 +2157,7 @@ function drawStrip(dt) {
   if (far) {
     g += `<line x1="${hx + 9}" x2="${W}" y1="${yH}" y2="${yH}" stroke="${C.line}" stroke-opacity=".6"/>`;
     g += `<path d="M${hx - 9} ${yH + 6}l6 -12M${hx + 3} ${yH + 6}l6 -12" stroke="${C.line}" stroke-opacity=".8"/>`;
-    g += `<text x="${hx}" y="${yAx}" text-anchor="middle" font-size="10.5" fill="${C.faint}">${spanText(b0 - a1)} omitted</text>`;   // 먼 쪽 칸은 교신 15분 전부터다
+    g += `<text x="${hx}" y="${yAx}" text-anchor="middle" font-size="10.5" fill="${C.faint}">${spanText(b0 - a1)} omitted</text>`;   // the far section starts 15 min before the pass
   }
   g += `<text x="6" y="${yH - 5}" font-size="10.5" fill="${C.faint}">Horizon</text>`;
   g += stripTrack(near.filter(([t]) => t >= a0 && t <= a1), XA, Y, C, mask);
@@ -2172,7 +2172,7 @@ function drawStrip(dt) {
     g += `<text x="${x.toFixed(1)}" y="${(y - 21).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${C.cyan}">Max ${p.max_el}°</text>`;
   }
   const wallS = spaceWall / 1000;
-  for (let t = Math.ceil((wallS + a0) / 3600) * 3600 - wallS; t <= a1; t += 3600) {   // 벽시계 정시 눈금
+  for (let t = Math.ceil((wallS + a0) / 3600) * 3600 - wallS; t <= a1; t += 3600) {   // wall clock hour ticks
     const x = XA(t);
     if (x < 30 || x > wA + 10) continue;
     g += `<line x1="${x}" x2="${x}" y1="${yG}" y2="${yG + 4}" stroke="${C.faint}"/><text x="${x}" y="${yAx}" text-anchor="middle" font-size="10.5" fill="${C.faint}">${clock(t).slice(0, 5)}</text>`;
@@ -2185,7 +2185,7 @@ function drawStrip(dt) {
   box.innerHTML = g;
 }
 
-// 하늘 지도: 지금 교신, 없으면 다음 교신에서 위성이 지나는 경로를 지상국 하늘 그림으로
+// sky map: the path the satellite takes in the current pass, or else the next pass, drawn on the ground station's sky
 function drawSky(dt) {
   const box = $("#pass-sky"), C = stripColors(), cap = $("#pass-sky-cap"), p = SPACE.sky_pass;
   if (!p || !SPACE.sky || SPACE.sky.length < 2) {
@@ -2223,7 +2223,7 @@ function drawSky(dt) {
   cap.textContent = live ? "Satellite track of the current pass" : "Satellite track of the next pass";
 }
 
-// 왼쪽 글: 위성 궤적(AOS·최고 앙각·LOS의 방위)과 현재 앙각. 남은 시간은 상단 줄의 교신 시계가 표시한다
+// text on the left: satellite track (azimuths of AOS, maximum elevation, LOS) and current elevation. The remaining time is shown by the pass clock in the top bar
 function renderPassText(dt, elNow) {
   const p = SPACE.sky_pass, w = SPACE.sky_words;
   $("#pass-site").textContent = SPACE.site;
@@ -2236,12 +2236,12 @@ function renderPassText(dt, elNow) {
     $("#pass-main").textContent = "No pass within 36 h";
     $("#pass-sub").textContent = "";
   }
-  // 한 줄 안내: 아래 조건 중 하나라도 맞을 때만 보인다
-  // 궤도 시계는 첫 ▶▶ 때 한 번 정해지고(DtOrbitMobility) 그 뒤로는 벽시계를 따른다. 멈춤을 풀어도 다시 맞추지 않는다
+  // one-line note: shown only when one of the conditions below holds
+  // the orbit clock is set once at the first ▶▶ (DtOrbitMobility) and then follows the wall clock. Resuming after a pause does not realign it
   const notes = [];
   if (SIM_KEY === "stalled") notes.push("Orbit time keeps following real time even when the simulation stalls");
   else if (SIM_KEY !== "running") notes.push("In a new run, contact starts about 90 s after ▶▶ is first pressed");
-  // follow는 최고 앙각이 차폐각 + 3°를 넘어야 NOS3 텔레메트리를 켠다. 그보다 낮은 교신은 우주 링크만 잠깐 연결된다
+  // follow turns on NOS3 telemetry only if the maximum elevation exceeds the mask angle + 3°. Lower passes connect only the space link briefly
   if (p && !(p.aos <= dt && dt < p.los) && p.max_el < SPACE.mask + 3) {
     notes.push(`Low-elevation pass: the maximum elevation does not exceed ${SPACE.mask + 3}°, so NOS3 telemetry is not turned on`);
   }
@@ -2253,8 +2253,8 @@ function renderPassText(dt, elNow) {
     : e < SPACE.mask ? `Current elevation ${elNow}° (below mask angle ${SPACE.mask}°)` : `Current elevation ${elNow}°`;
 }
 
-// 위성 연동(NOS3) 타일: 동기 여부가 낱말, 시각 차·42 궤도·따라가기가 그 아래 한 줄.
-// 지상국 안테나·RF가 교신 구간 밖이라 전달하지 않은 패킷 수도 여기에 적는다(방화벽 차단과 뜻이 다르다)
+// satellite link (NOS3) tile: sync state as the word, time difference, 42 orbit and follow on one line below.
+// packets not forwarded by the ground station antenna and RF because they were outside the pass are also written here (different from firewall drops)
 function renderNos3(n) {
   $("#pv-link").classList.toggle("hidden", !n);
   if (!n) return;
@@ -2268,7 +2268,7 @@ function renderNos3(n) {
     `${offset} · ${orbit} · Follow ${n.follow ? "on" : "off"}${rfTotal ? ` · not forwarded outside the pass: ${fmtCount(rfTotal)}` : ""}`);
 }
 
-// 용어집: 화면에 나오는 말을 쉬운 말로(explain.yaml의 glossary)
+// glossary: words on the screen in plain language (glossary in explain.yaml)
 function toggleGlossary(open) {
   const box = $("#glossary");
   const show = open === undefined ? box.classList.contains("hidden") : open;
@@ -2279,7 +2279,7 @@ function toggleGlossary(open) {
   }
 }
 
-// 밝은 화면·어두운 화면. 기본은 어두운 화면(관제실)이고 고른 것은 기억한다
+// light and dark screen. Dark (control room) by default; the choice is remembered
 function setTheme(theme, remember) {
   document.documentElement.dataset.theme = theme;
   $("#btn-theme").textContent = theme === "dark" ? "Light" : "Dark";
@@ -2287,10 +2287,10 @@ function setTheme(theme, remember) {
   if (remember) savePref("dt_theme", theme);
 }
 
-// ------------------------------------------------------------------ 시작
+// ------------------------------------------------------------------ start
 
 
-// 넓은 창에서는 그래프를 함께 보고, 좁은 창(Qtenv 옆 패널)에서는 끈다. 고른 것은 기억한다. ?view=full·panel로도 정한다
+// in a wide window the graph is shown alongside, in a narrow window (panel next to Qtenv) it is off. The choice is remembered. Also set by ?view=full·panel
 function setGraph(on, remember) {
   document.body.classList.toggle("panel-mode", !on);
   $("#btn-topo").classList.toggle("on", on);
@@ -2312,7 +2312,7 @@ function setupGraphToggle() {
 function fillSelects() {
   for (const [k, label] of Object.entries(MODEL.pcaps)) $("#f-site").append(el("option", { value: k }, label));
   for (const n of MODEL.nodes.filter(isEndHost)) $("#f-node").append(el("option", { value: n.id }, L(n.id)));
-  // 자리 고르기: 클러스터별로 묶는다(노드 탭의 묶음과 같다). 컨테이너 이름은 마우스를 올리면 보인다
+  // seat choice: grouped by cluster (same as the Nodes tab groups). The container name shows on hover
   const groups = new Map();
   for (const n of MODEL.nodes.filter((x) => x.realization === "docker")) {
     const site = (MODEL.zone_info && MODEL.zone_info[n.zone] && MODEL.zone_info[n.zone].site_name) || "Other";
@@ -2320,7 +2320,7 @@ function fillSelects() {
     groups.get(site).append(el("option", { value: n.id, title: n.id }, L(n.id)));
   }
   $("#shell-node").append(...groups.values());
-  const first = Object.keys((MODEL.explain && MODEL.explain.seats) || {}).find((id) => NODES[id]);   // 운용자 자리
+  const first = Object.keys((MODEL.explain && MODEL.explain.seats) || {}).find((id) => NODES[id]);   // operator seats
   if (first) $("#shell-node").value = first;
   drawAssumeBar();
 }
@@ -2333,7 +2333,7 @@ function togglePause() {
   if (!paused) renderPackets();
 }
 
-// 단축키: 1–8 탭, g 그래프, / 패킷 검색, 스페이스 일시정지, Esc 상세 닫기. 입력 칸·셸 안에서는 쓰지 않는다
+// shortcuts: 1–8 tabs, g graph, / packet search, space pause, Esc close details. Not active in input fields or the shell
 const TAB_KEYS = ["packets", "judge", "nodes", "sat", "nos3", "data", "shells", "wiki"];
 
 function onShortcut(e) {
@@ -2355,7 +2355,7 @@ function onShortcut(e) {
     if (!$("#glossary").classList.contains("hidden")) toggleGlossary(false);
     else closeNodeDetail();
   } else if (e.key === "?") {
-    e.preventDefault();   // 열리며 검색칸에 ? 글자가 들어가지 않게
+    e.preventDefault();   // so a ? character is not typed into the search box on open
     toggleGlossary();
   } else if (e.key === "g") {
     toggleGraph();
@@ -2367,13 +2367,13 @@ function onShortcut(e) {
 
 async function startSim(ui) {
   simAttemptMsg = "";
-  simStartUntil = Date.now() + 15000;   // 응답을 기다리는 동안과 200 뒤 15초까지(그 전에 s.sim이 보이면 풀린다)
+  simStartUntil = Date.now() + 15000;   // while waiting for the response and up to 15 s after 200 (released earlier if s.sim appears)
   for (const b of [$("#btn-qtenv"), $("#btn-sim-start")]) b.disabled = true;
   $("#sim-notice").textContent = "Starting…";
   $("#sim-notice").hidden = false;
   const r = await api("/api/sim/start", { method: "POST", body: JSON.stringify({ ui }) });
   simAttemptMsg = r.error || "";
-  if (r.error) simStartUntil = 0;   // 거부·실패면 이유를 표시하고 다시 누를 수 있게
+  if (r.error) simStartUntil = 0;   // on refusal or failure, show the reason and allow pressing again
   poll();
 }
 
@@ -2427,7 +2427,7 @@ function connectPackets() {
       case "pkt":
         addPacket(m.pkt);
         break;
-      case "seen": {   // 이미 목록에 있는 패킷을 다른 관측점에서도 봤다
+      case "seen": {   // a packet already in the list was also seen at another observation point
         const p = byId.get(m.id) || pktQueue.find((x) => x.id === m.id);
         if (p && !p.sites.includes(m.site)) p.sites.push(m.site);
         break;
@@ -2448,8 +2448,8 @@ function connectPackets() {
   };
 }
 
-// ------------------------------------------------------------------ NOS3 연계
-// 구간(console.yaml nos3:)마다 관측점에서 센 수. 왼쪽 레일 굵기 = 첫 구간 대비 도달 비율이라 손실 위치가 굵기로 드러난다
+// ------------------------------------------------------------------ NOS3 link
+// count per segment (console.yaml nos3:) at the observation points. Left rail width = arrival ratio relative to the first segment, so the loss location shows as width
 let NOS3 = null;
 const NOS3_ACTION_LABEL = {
   noop: "Send NOOP command",
@@ -2461,7 +2461,7 @@ const NOS3_ACTION_HELP = {
   noop: "Checks whether a command arrives at the satellite. The satellite only records the reception, without any action",
   enable_tm: "Turns on telemetry output on the satellite. The ground station receives only during a pass",
   cosmos_status: "Counts the telemetry received by COSMOS by type",
-  sync: "Measures the clock and orbit difference between the NOS3 satellite and the digital twin",
+  sync: "Measures the clock and orbit difference between the NOS3 satellite and the network model",
 };
 function setupNos3Actions(actions) {
   const box = $("#nos3-actions");
@@ -2494,8 +2494,8 @@ async function runNos3Action(action) {
   pollNos3();
 }
 
-// 새로 본 명령을 사건으로. 처음 받은 목록(지난 기록)은 알리지 않는다
-const cmdSeen = new Map();   // "시각 이름" → 도달 여부
+// newly seen commands become events. The first list received (past records) is not reported
+const cmdSeen = new Map();   // "time name" → arrived or not
 let cmdPrimed = false;
 function noteCommands(cmds) {
   for (const c of cmds) {
@@ -2511,7 +2511,7 @@ function noteCommands(cmds) {
   cmdPrimed = true;
 }
 
-// NOS3 탭이 그래프·패킷 탭과 오가는 데 쓰는 것
+// used by the NOS3 tab to move to and from the graph and packet tabs
 const NOS3_CTX = {
   nodes: NODES,
   label: (id) => L(id),
@@ -2521,7 +2521,7 @@ const NOS3_CTX = {
   clearPath: () => GRAPH && GRAPH.clearPath(),
   selectNode: (id) => GRAPH && GRAPH.select(id),
   openPacket: (id) => { tab("packets"); showPacket(id); },
-  // 검색 칸은 건드리지 않고, 정책 흐름·관측점을 따로 두는 걸러내기로 건다(칩으로 보이고 [지우기]로 푼다)
+  // the search box is not touched; a separate filter by policy flow and observation point is applied (shown as a chip, cleared with [Clear])
   filterPackets: (flow, site, title) => {
     pktFlow = { flow, site, title: title || "this stage" };
     $("#f-site").value = "";
@@ -2540,12 +2540,12 @@ async function pollNos3() {
     return;
   }
   $("#tab-btn-nos3").classList.toggle("hidden", !NOS3);
-  refreshWikiObs();   // 위키 탭 관측 칸의 명령·프레임 송수신
+  refreshWikiObs();   // command and frame traffic for the wiki tab's observation section
   if (!NOS3) return;
   setupNos3Actions(NOS3.actions);
   noteCommands(NOS3.commands || []);
-  drawSat();   // 위성 텔레메트리가 바뀌었을 수 있다
-  if (!$("#tab-nos3").classList.contains("active")) {   // 보이지 않으면 그리지 않고 속도 추이만 쌓는다
+  drawSat();   // satellite telemetry may have changed
+  if (!$("#tab-nos3").classList.contains("active")) {   // when not visible, do not draw; only accumulate the rate trend
     rememberNos3(NOS3);
     return;
   }
@@ -2569,7 +2569,7 @@ async function main() {
     openCheck: openCheck,
     mismatch: () => (JUDGE_LAST && JUDGE_LAST.mismatch) || null,
     onPick: markImpactFlow,
-    // 공격 흐름 차트의 OT&E 점검 상자(임무 영향 평가)에 붙이는 판정 표지: 그 시나리오의 측정 기록의 것
+    // verdict marker attached to the OT&E check box (mission impact assessment) of the attack flow chart: the one from that scenario's measured record
     verdict: (id) => { const s = impactScenarios().find((x) => x.flow === id); return s && s.chip ? el("span", { class: "pf-chip FAIL" }, s.chip) : ""; },
   });
   setWikiCtx({
@@ -2607,7 +2607,7 @@ async function main() {
       },
       colorOf: protoColor,
     });
-  } catch (e) {   // 그래프가 안 그려져도 나머지 콘솔은 쓴다
+  } catch (e) {   // the rest of the console works even if the graph is not drawn
     console.error(e);
     $("#graph").replaceChildren(el("p", { class: "muted pad" }, `Could not draw the network graph: ${e.message}`));
   }

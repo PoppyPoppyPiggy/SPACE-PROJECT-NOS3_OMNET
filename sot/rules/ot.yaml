@@ -1,32 +1,32 @@
-# OT/ICS 프로파일 규칙 (check_topology.py가 읽는다)
-# 값마다 근거를 적는다. 근거가 "설계 선택"인 값은 문헌이 정해 준 값이 아니라 이 프로젝트가 정한 값이다.
+# OT/ICS profile rules (read by check_topology.py)
+# Each value states its basis. A value whose basis is "design choice" is set by this project, not by the literature.
 profile: ot
 
-# Purdue/ISA-95 수준 순서. 5는 사이트 밖 기업 외부망·사업자 WAN을 뜻한다.
-# 3.5는 L4와 L3 사이 DMZ의 순서 표기다. SP 800-82r3는 "Level 3.5"라는 말을 쓰지 않고,
-# Fig. 16(§5.2.3.1)에서 DMZ를 L4와 L3 사이의 별도 세그먼트로 그린다.
-# 근거: NIST SP 800-82r3 (Purdue/ISA-95 [IEC 62264] 분할 모델), docs/research/02 §4.5, 03 §4
-# DMZ 종단(구역의 transit: false)의 근거는 SP 800-82r3 §5.4.1·§5.4.3이다:
+# Purdue/ISA-95 level order. 5 means the enterprise external network and carrier WAN outside the site.
+# 3.5 is the order notation for the DMZ between L4 and L3. SP 800-82r3 does not use the term "Level 3.5";
+# Fig. 16 (§5.2.3.1) draws the DMZ as a separate segment between L4 and L3.
+# Basis: NIST SP 800-82r3 (Purdue/ISA-95 [IEC 62264] partition model), docs/research/02 §4.5, 03 §4
+# The basis for DMZ termination (transit: false on a zone) is SP 800-82r3 §5.4.1 and §5.4.3:
 # "Any communications between the enterprise network and the control centers must go through services within the DMZ."
 level_order: [0, 1, 2, 3, 3.5, 4, 5]
 
-# G11: 관로(conduit)는 순서상 인접한 수준끼리만 잇는다.
-# 근거: NIST SP 800-82r3 "only permit connections between adjacent levels, tiers, or zones"
+# G11: conduits join only levels adjacent in order.
+# Basis: NIST SP 800-82r3 "only permit connections between adjacent levels, tiers, or zones"
 adjacent_max_distance: 1
 
-# G11: 이 범위 사이에는 어떤 허용 규칙 조합으로도 경로가 생기면 안 된다(양방향).
-# 근거: NIST SP 800-82r3 예시 "Level 4가 Level 2/1/0과 직접 통신하지 못하게"
+# G11: no combination of allow rules may create a path between these ranges (both directions).
+# Basis: NIST SP 800-82r3 example "prevent Level 4 from communicating directly with Level 2/1/0"
 reach_forbidden:
   high_min_level: 4
   low_max_level: 2
 
 redundancy:
-  # G2a: 이 수준의 구역 안 기반장비(router/switch)는 단절점·단절링크가 없어야 한다.
-  # 설계 선택: L1 제어망은 링(RSTP), WAN은 이중 core. INET 4.5.4에는 MRP/PRP/HSR이 없어 RSTP를 쓴다.
+  # G2a: infrastructure devices (router/switch) in zones of this level must have no cut vertices or cut links.
+  # Design choice: L1 control network is a ring (RSTP), WAN is dual core. INET 4.5.4 has no MRP/PRP/HSR, so RSTP is used.
   zone_internal_levels: [1, 5]
-  # G2b: 이 수준의 구역에 붙는 외부 장비는 서로 다른 기반장비 2대 이상에 연결되어야 한다.
+  # G2b: external devices attached to zones of this level must connect to at least 2 different infrastructure devices.
   dual_homing_levels: [5]
-  # G2c: 전체 기반망의 단절점은 spof_accepted 사유가 있어야 한다.
+  # G2c: cut vertices of the whole infrastructure network need a spof_accepted reason.
   spof_requires_acceptance: true
 
 roles:
@@ -34,7 +34,7 @@ roles:
   infrastructure: [router, switch]
   conduit_device: [firewall]
 
-# G10: 역할별 허용 NED 타입. DtFirewall·RealEndpoint는 아직 만들지 않은 프로젝트 타입이다.
+# G10: allowed NED types per role. DtFirewall and RealEndpoint are project types not built yet.
 role_types:
   router: [DtRouter, DtSatelliteRf]
   switch: [DtSwitch]
@@ -42,7 +42,7 @@ role_types:
   server: [RealEndpoint, DtHost]
   host: [RealEndpoint, DtHost]
 
-# G3: 허용 링크 역할 쌍. 단말은 스위치에만 붙는다.
+# G3: allowed link role pairs. Terminals attach only to switches.
 allowed_link_pairs:
   - [host, switch]
   - [server, switch]
@@ -52,12 +52,12 @@ allowed_link_pairs:
   - [router, router]
   - [router, firewall]
 
-# G7: INET inet.node.ethernet 채널. 지연은 length_m에서 유도한다(EthernetLink: delay = length / 2e8).
-# SpaceS: 지상국↔위성 S밴드 무선(INET ApskScalarRadio). 케이블이 아니므로 NED 연결을 만들지 않고, 거리·가림은 궤도로 정해진다.
+# G7: INET inet.node.ethernet channels. Delay is derived from length_m (EthernetLink: delay = length / 2e8).
+# SpaceS: ground station↔satellite S-band radio (INET ApskScalarRadio). Not a cable, so no NED connection is made; range and occlusion follow from the orbit.
 channels: [Eth100M, Eth1G, Eth10G, SpaceS]
 
 addressing:
-  # G12: 사설 대역만 쓴다(RFC 1918).
+  # G12: private ranges only (RFC 1918).
   allowed_prefixes: [10.0.0.0/8]
-  # Docker 기본 bridge(docker0). 실제 호스트 대역 충돌은 --check-host로 따로 본다.
+  # Docker default bridge (docker0). Real host range conflicts are checked separately with --check-host.
   avoid_prefixes: [172.17.0.0/16]

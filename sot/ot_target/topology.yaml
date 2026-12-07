@@ -1,9 +1,9 @@
-# OT/ICS 목표 토폴로지 v0 (제안). 설계 근거: docs/design/03_ot_ics_structure.md
-# - Purdue 수준(L1~L5)과 IEC 62443-3-2 구역·관로로 02 설계의 세 사이트를 다시 나눈다.
-# - 사이트 간 업무 흐름은 각 사이트의 L3.5 DMZ에서 끝난다. L3 이하는 DMZ로 나가는 연결만 연다.
-# - L0(센서·구동기·위성 본체 연결)은 비이더넷 구간이라 이 그래프에 넣지 않는다.
-# - L1·L2 장비 8대는 실제 컨테이너의 장비 시뮬레이터다(live_ot/services/ot_sim.py: CCSDS·Modbus·ACU).
-# - 길이는 모두 가정값이다. WAN 길이는 phase1의 사이트별 값을 두 경로에 똑같이 썼다.
+# OT/ICS target topology v0 (proposal). Design basis: docs/design/03_ot_ics_structure.md
+# - The three sites of design 02 are divided again by Purdue levels (L1~L5) and IEC 62443-3-2 zones and conduits.
+# - Work flows between sites end in the L3.5 DMZ of each site. L3 and below open only connections out to the DMZ.
+# - L0 (sensors, actuators, satellite bus connection) is a non-Ethernet segment and is not in this graph.
+# - The 8 L1 and L2 devices are device simulators in real containers (live_ot/services/ot_sim.py: CCSDS, Modbus, ACU).
+# - All lengths are assumptions. The WAN lengths use the per-site values of phase1 equally on both paths.
 meta:
   name: ot_target_v0
   status: proposal
@@ -18,15 +18,15 @@ sites:
 
 zones:
   - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: Carrier WAN between sites. Treated as a network this project does not own}
-  # DT&E 클러스터: 개발기관. IT 업무망만 있다.
+  # DT&E cluster: development organisation. Business IT network only.
   - {id: dj-ent, site: dj, level: 4, transit: false, sl_t: 2, note: "Development business (users, API, objects, DB)"}
-  # OT&E 클러스터: 제조·시험(AIT)기관.
+  # OT&E cluster: manufacturing and test (AIT) organisation.
   - {id: gn-ent, site: gn, level: 4, transit: true, sl_t: 2, note: Enterprise network backbone. In this scope it only relays between the boundary firewalls}
   - {id: gn-dmz, site: gn, level: 3.5, transit: false, sl_t: 2, note: Receives and relays external business traffic (test-gw). Flows end here}
   - {id: gn-ops, site: gn, level: 3, transit: false, sl_t: 2, note: "Test operations management (test-api, test-objects, test-db)"}
   - {id: gn-sup, site: gn, level: 2, transit: false, sl_t: 3, note: "Supervisory control (CCS test console, facility SCADA HMI)"}
   - {id: gn-ctl, site: gn, level: 1, transit: false, sl_t: 3, note: "Basic control (EGSE/SCOE, thermal vacuum chamber PLC)"}
-  # 임무 운용: 운용기관(지상국).
+  # mission operations: operations organisation (ground station).
   - {id: jn-ent, site: jn, level: 4, transit: true, sl_t: 2, note: Enterprise network backbone. In this scope it only relays between the boundary firewalls}
   - {id: jn-dmz, site: jn, level: 3.5, transit: false, sl_t: 2, note: Receives and relays approved releases (rel-gw)}
   - {id: jn-ops, site: jn, level: 3, transit: false, sl_t: 2, note: "Operational configuration management (ops-api, ops-objects, ops-db)"}
@@ -39,20 +39,20 @@ nodes:
   - {id: wan-core1, label: Carrier WAN core 1, role: router, zone: wan, type: DtRouter}
   - {id: wan-core2, label: Carrier WAN core 2, role: router, zone: wan, type: DtRouter}
 
-  # ---- DT&E 클러스터
+  # ---- DT&E cluster
   - {id: dj-fw, label: DT&E boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (dj-ent↔wan),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
   - {id: dj-user-sw, label: DT&E user switch, role: switch, zone: dj-ent, type: DtSwitch}
   - {id: dj-app-sw, label: DT&E business switch, role: switch, zone: dj-ent, type: DtSwitch}
   - {id: dj-data-sw, label: DT&E data switch, role: switch, zone: dj-ent, type: DtSwitch}
   - {id: workload-driver, label: Work request terminal, role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: User requests and approval commands for experiments}
-  # ---- 적대적 공격자(보안 시험용). DT&E 클러스터 IT 사용자망에 심은 무단 호스트 = IT→OT 침투 발판. 지우려면 이 노드·링크(Datk)·ipam 항목만 지운다
+  # ---- hostile attacker (for security tests). Unauthorised host placed in the IT user network of the DT&E cluster = foothold for IT→OT intrusion. To remove it, delete only this node, its link (Datk) and its ipam entries
   - {id: atk-it, label: Attacker (IT host), role: host, zone: dj-ent, realization: docker, type: RealEndpoint, function: "Hostile attacker — initial foothold (spoofing, injection and CCSDS forgery tests)"}
   - {id: dev-api, label: Dev business server, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: "Development business, result registration, approval and release"}
   - {id: dev-objects, label: Dev file store, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: "Inputs, report copies and release objects"}
   - {id: dev-db, label: Dev DB, role: server, zone: dj-ent, realization: docker, type: RealEndpoint, function: Development business PostgreSQL}
 
-  # ---- OT&E 클러스터 (제조·시험)
+  # ---- OT&E cluster (manufacturing and test)
   - {id: gn-fw-edge, label: OT&E boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (wan↔gn-ent),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
   - {id: gn-ent-sw, label: OT&E enterprise switch, role: switch, zone: gn-ent, type: DtSwitch,
@@ -79,7 +79,7 @@ nodes:
   - {id: gn-egse, label: Test equipment (EGSE), role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: EGSE/SCOE front end (satellite test equipment)}
   - {id: gn-tvac-plc, label: Thermal vacuum PLC, role: host, zone: gn-ctl, realization: docker, type: RealEndpoint, function: Thermal vacuum chamber PLC}
 
-  # ---- 임무 운용 (운용·지상국)
+  # ---- mission operations (operations, ground station)
   - {id: jn-fw-edge, label: Ops boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (wan↔jn-ent),
      spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
   - {id: jn-ent-sw, label: Ops enterprise switch, role: switch, zone: jn-ent, type: DtSwitch,
@@ -108,18 +108,18 @@ nodes:
   - {id: jn-fep, label: Ground station FEP, role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: Front-end processor (FEP) and baseband equipment}
   - {id: jn-acu, label: Antenna controller (ACU), role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: Antenna controller (ACU)}
   - {id: jn-crypto, label: CryptoLib frame security, role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: "NOS3 CryptoLib standalone. Builds CCSDS TC frames (SDLS) from COSMOS commands, sends them to the satellite and unpacks TM frames"}
-  # 우주 구간(L0): 지상국 안테나·RF는 지상국 링과 무선 구간 사이 관로 장비다(우주 링크 포트만 전달)
+  # space link (L0): the ground station antenna and RF is the conduit device between the ground station ring and the radio segment (forwards space link ports only)
   - {id: jn-gs-rf, label: Ground station RF, role: firewall, type: DtGroundStation, function: S-band ground station RF terminal (ground station ring↔space segment). The ACU sets the antenna direction,
      spof_accepted: "지상국 안테나는 한 기다. 다중 안테나·지상국 이중화는 범위 밖"}
   - {id: jn-sat-rf, label: Satellite comms payload, role: router, zone: jn-space, type: DtSatelliteRf, function: S-band transponder and on-board router (moves along the orbit),
      spof_accepted: "위성 통신 탑재체는 한 대다. 탑재체 이중화는 범위 밖"}
   - {id: jn-sat-bus, label: On-board data bus, role: switch, zone: jn-space, type: DtSwitch}
   - {id: jn-sat, label: Satellite bus (OBC), role: host, zone: jn-space, realization: docker, type: RealEndpoint, function: "On-board computer emulator (TC reception, TM replies, beacon)"}
-  # NOS3 위성 무선 모의기: 탑재 버스(INET) 쪽 NIC와 NOS3 위성 내부망(cFS·NOS Engine·장비 모의기) NIC를 함께 가진다
+  # NOS3 satellite radio simulator: has a NIC on the on-board bus (INET) side and a NIC on the NOS3 satellite internal network (cFS, NOS Engine, device simulators)
   - {id: jn-nos3, label: NOS3 satellite radio, role: host, zone: jn-space, realization: docker, type: RealEndpoint, attach: extra, function: NOS3 generic radio emulator. Connects the space link (8010/8011) and cFS (5010/5011)}
 
 links:
-  # ---- WAN: 사이트 경계 방화벽은 두 core에 각각 접속한다
+  # ---- WAN: each site boundary firewall connects to both cores
   - {id: W0, a: wan-core1.eth0, b: wan-core2.eth0, channel: Eth1G, length_m: 50000, length_source: assumed}
   - {id: W0b, a: wan-core1.eth4, b: wan-core2.eth4, channel: Eth1G, length_m: 50000, length_source: assumed, note: "Second path between the cores. With only one, the link would be a cut link (G2)"}
   - {id: W1, a: dj-fw.eth0, b: wan-core1.eth1, channel: Eth1G, length_m: 100000, length_source: assumed}
@@ -129,7 +129,7 @@ links:
   - {id: W5, a: jn-fw-edge.eth0, b: wan-core1.eth3, channel: Eth1G, length_m: 250000, length_source: assumed}
   - {id: W6, a: jn-fw-edge.eth1, b: wan-core2.eth3, channel: Eth1G, length_m: 250000, length_source: assumed}
 
-  # ---- DT&E 클러스터
+  # ---- DT&E cluster
   - {id: D1, a: dj-fw.eth2, b: dj-user-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: D2, a: dj-fw.eth3, b: dj-app-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: D3, a: dj-fw.eth4, b: dj-data-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
@@ -139,7 +139,7 @@ links:
   - {id: D6, a: dj-data-sw.p1, b: dev-objects.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: D7, a: dj-data-sw.p2, b: dev-db.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
 
-  # ---- OT&E 클러스터
+  # ---- OT&E cluster
   - {id: G1, a: gn-fw-edge.eth2, b: gn-ent-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: G2, a: gn-ent-sw.p1, b: gn-fw-idmz.eth0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: G3, a: gn-fw-idmz.eth1, b: gn-dmz-sw.p0, channel: Eth1G, length_m: 30, length_source: assumed}
@@ -160,7 +160,7 @@ links:
   - {id: G18, a: gn-ctl-sw2.p2, b: gn-egse.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: G19, a: gn-ctl-sw3.p2, b: gn-tvac-plc.eth0, channel: Eth100M, length_m: 30, length_source: assumed}
 
-  # ---- 임무 운용
+  # ---- mission operations
   - {id: J1, a: jn-fw-edge.eth2, b: jn-ent-sw.p0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: J2, a: jn-ent-sw.p1, b: jn-fw-idmz.eth0, channel: Eth1G, length_m: 100, length_source: assumed}
   - {id: J3, a: jn-fw-idmz.eth1, b: jn-dmz-sw.p0, channel: Eth1G, length_m: 30, length_source: assumed}
@@ -181,12 +181,12 @@ links:
   - {id: J18, a: jn-ctl-sw2.p2, b: jn-fep.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: J19, a: jn-ctl-sw3.p2, b: jn-acu.eth0, channel: Eth100M, length_m: 30, length_source: assumed}
 
-  # ---- 우주 구간
+  # ---- space link
   - {id: J20, a: jn-ctl-sw3.p3, b: jn-gs-rf.eth0, channel: Eth1G, length_m: 50, length_source: assumed}
   - {id: J21, a: jn-gs-rf.wlan0, b: jn-sat-rf.wlan0, channel: SpaceS, length_m: 605000, length_source: assumed, note: "S-band radio. The actual distance and occlusion follow from the orbit (minimum 605 km, 2,270 km at the horizon)"}
   - {id: J22, a: jn-sat-rf.eth0, b: jn-sat-bus.p0, channel: Eth100M, length_m: 1, length_source: assumed}
   - {id: J23, a: jn-sat-bus.p1, b: jn-sat.eth0, channel: Eth100M, length_m: 1, length_source: assumed}
-  # ---- NOS3 연계(2단계)
+  # ---- NOS3 link (phase 2)
   - {id: J24, a: jn-sup-sw.p3, b: jn-gsw.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: J25, a: jn-ctl-sw2.p3, b: jn-crypto.eth0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: J26, a: jn-sat-bus.p2, b: jn-nos3.eth0, channel: Eth100M, length_m: 1, length_source: assumed}

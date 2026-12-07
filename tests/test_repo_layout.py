@@ -1,10 +1,10 @@
-"""저장소 문서의 상대 링크가 실제 파일로 이어지는지. 폴더를 옮기거나 지운 뒤 깨진 안내를 잡는다."""
+"""Relative links in repository documents lead to real files. Catches broken guidance after folders are moved or deleted."""
 import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\]\((?!https?://|#|mailto:)([^)#\s]+)")
-# 지금 쓰는 안내 문서
+# guide documents in use now
 DOCS = ["README.md", "console/README.md", "live_ot/README.md", "tools/inet-patches/README.md",
         "scenarios/README.md", "experiments/README.md", "docs/wiki/Home.md", "docs/wiki/Learning-Resources.md"]
 

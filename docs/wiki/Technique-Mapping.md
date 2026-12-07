@@ -62,7 +62,7 @@ An index from SPARTA techniques to scenario pages. Technique numbers link to the
 | Impact | [IMP-0013](https://sparta.aerospace.org/technique/IMP-0013/) | Resource Exhaustion or Contention | [Resource contention](Resource-Contention.md) |
 
 - Malicious code ([EX-0010](https://sparta.aerospace.org/technique/EX-0010/)) is the step in scenario 1 where the modified code activates at science-mode entry. In scenario 2 the activation is the ground-station elevation condition, so it is mapped to PNT geofencing (EX-0002), as in Table 2 of the paper.
-- The techniques mapped to the network twin's firewall policy are in the table in [Controls and limits](Controls-and-Limits.md#19-paths-to-block). Those paths are not targets of the scenarios.
+- The techniques mapped to the network model's firewall policy are in the table in [Controls and limits](Controls-and-Limits.md#19-paths-to-block). Those paths are not targets of the scenarios.
 
 ## Mapping by step for the flight software scenarios
 
@@ -92,14 +92,14 @@ An index from SPARTA techniques to scenario pages. Technique numbers link to the
 ### Attack path
 
 ```text
-ADCS: 개발 권한 전제 → 후보 소스 변경 → 빌드 → 탑재 → 과학모드 활성화
-      → 자세 입력 변조 → 실제 자세 이탈 → 잔차 탐지 → 정상본 전환 → 수렴
-TM:   사전 탑재 전제 → NAV 수신 → 앙각 조건 충족 → SB 부하 명령
-      → HK 버스트 → CF 파일과 자원 경합 → 수신 누락 → TO 제한 → 잔여 손실 측정
+ADCS: development access premise → module source change → build → on-board load → science mode on
+      → attitude input changed → actual attitude departs → residual detected → switch to approved baseline → converges
+TM:   pre-loaded premise → NAV received → elevation condition met → SB load command
+      → HK burst → resource contention with CF file → reception gaps → TO limit → residual loss measured
 ```
 
 - In these results, loading means start-up loading in a partial test. There is no evidence that it followed an earlier integrated uplink within the same run.
-- Mapped to [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/), but the load method differs. TRIGGER는 시작 명령을 한 번만 송신하고, 이후의 HK 메시지는 ATTACK이 반복 생성한다. It was not a test in which telecommands were sent repeatedly from the ground.
+- Mapped to [EX-0013.01](https://sparta.aerospace.org/technique/EX-0013/01/), but the load method differs. TRIGGER sends the start command once, and ATTACK then generates the HK messages repeatedly. It was not a test in which telecommands were sent repeatedly from the ground.
 - [EX-0012.08](https://sparta.aerospace.org/technique/EX-0012/08/) changes attitude determination and control values inside the on-board software. It was first mapped to [EX-0014.03](https://sparta.aerospace.org/technique/EX-0014/03/) (Spoofing: Sensor Data), but no sensor signal is spoofed from outside, so it is EX-0012.08 as in Table 2 of the paper. The change is described in [Modify on-board values](Attitude-Spoofing.md).
 
 ## ATT&CK for ICS numbers

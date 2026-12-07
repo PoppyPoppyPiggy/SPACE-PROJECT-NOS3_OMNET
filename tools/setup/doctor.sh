@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 설치 점검: 이 컴퓨터에서 테스트베드를 돌리는 데 무엇이 빠졌는지 한 번에 본다. 아무것도 바꾸지 않는다.
+# Installation check: shows at once what is missing to run the testbed on this computer. Changes nothing.
 #
 #     tools/setup/doctor.sh
 #
-# 줄마다 [ok] / [없음](필수, 해결 방법) / [선택](없어도 되는 것) 중 하나. 필수가 모두 준비되면 0, 아니면 1.
-# 위치는 live_ot/scripts/env.sh와 같은 환경 변수로 바꾼다: LIVE_OMNET_ROOT, LIVE_INET_EMU, NOS3_DIR, NOS3_42_KIT.
-# 하나가 없어도 끝까지 본다(set -e를 쓰지 않는다).
+# Each line is one of [ok] / [없음] (required, with the fix) / [선택] (optional). 0 if all required items are ready, otherwise 1.
+# Locations are changed with the same environment variables as live_ot/scripts/env.sh: LIVE_OMNET_ROOT, LIVE_INET_EMU, NOS3_DIR, NOS3_42_KIT.
+# Checks to the end even if one is missing (no set -e).
 set -u
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 OMNET="${LIVE_OMNET_ROOT:-$HOME/omnetpp-6.0.3}"
@@ -16,22 +16,22 @@ ENV_SH="$REPO/live_ot/scripts/env.sh"
 
 NEED=0
 READY=0
-req() {   # req 이름 상태(0=준비됨) 상세 해결방법
+req() {   # req name state (0=ready) detail fix
     NEED=$((NEED + 1))
     if [[ "$2" == 0 ]]; then READY=$((READY + 1)); echo "[ok] $1 — $3"; else echo "[없음] $1 — $4"; fi
 }
-opt() {   # opt 이름 상태(0=있음) 상세 없을때설명
+opt() {   # opt name state (0=present) detail note-when-missing
     if [[ "$2" == 0 ]]; then echo "[ok] $1 — $3"; else echo "[선택] $1 — $4"; fi
 }
-st() { "$@" >/dev/null 2>&1; echo $?; }   # 명령의 성공 여부(0/1…)만
+st() { "$@" >/dev/null 2>&1; echo $?; }   # only whether the command succeeded (0/1…)
 
-# 망: TAP과 veth·tc·네임스페이스 도구
+# Network: TAP and veth, tc, namespace tools
 req "TAP" "$(st test -c /dev/net/tun)" "/dev/net/tun" "/dev/net/tun이 없다. Linux 또는 WSL2 커널의 TUN 장치가 필요하다"
 missing=""
 for c in ip tc unshare nsenter; do command -v "$c" >/dev/null 2>&1 || missing="$missing $c"; done
 req "망 도구" "$([[ -z "$missing" ]]; echo $?)" "ip · tc · unshare · nsenter" "없음:$missing → iproute2, util-linux 설치"
 
-# 컨테이너
+# Containers
 docker_ok=$(st docker info)
 req "Docker" "$docker_ok" "$(docker version --format 'server {{.Server.Version}}' 2>/dev/null)" \
     "docker info 실패. Docker를 설치·실행하고 지금 사용자로 docker 명령이 되게 한다"
@@ -47,7 +47,7 @@ EOF
 req "Python 패키지" "$([[ -z "$pkgs" ]]; echo $?)" "PyYAML · jsonschema · networkx · aiohttp · pytest" \
     "없음: $pkgs → pip install -r requirements.txt"
 
-# 시뮬레이터
+# Simulators
 req "OMNeT++" "$(st test -f "$OMNET/setenv")" "$(cat "$OMNET/Version" 2>/dev/null || echo 판 모름) ($OMNET)" \
     "$OMNET 에 없다. OMNeT++ 6.0.3을 설치하거나 LIVE_OMNET_ROOT를 지정한다"
 req "INET 에뮬레이션 빌드" "$([[ -f "$INET/setenv" && -f "$INET/src/libINET.so" ]]; echo $?)" "$INET" \
@@ -55,7 +55,7 @@ req "INET 에뮬레이션 빌드" "$([[ -f "$INET/setenv" && -f "$INET/src/libIN
 req "프로젝트 모델" "$(st test -f "$REPO/model/src/libdtwin.so")" "model/src/libdtwin.so" \
     "OMNeT++·INET 환경을 source한 뒤 make -C model/src MODE=release"
 
-# 컨테이너 이미지: 기본값은 env.sh 한 곳에만 있다
+# Container images: the defaults live only in env.sh
 img_default() { grep -oP "^$1=\"\\\$\{$1:-\K[^}]+" "$ENV_SH"; }
 images=("${LIVE_IMAGE:-$(img_default LIVE_IMAGE)}" "${LIVE_OT_IMAGE:-$(img_default LIVE_OT_IMAGE)}")
 absent=""
@@ -65,7 +65,7 @@ done
 req "컨테이너 이미지" "$([[ -z "$absent" ]]; echo $?)" "postgres:16-alpine · python:3.11-slim(digest 고정)" \
     "없음:$absent → docker pull"
 
-# 없어도 되는 것
+# Optional items
 opt "NOS3" "$(st test -d "$NOS3")" "$NOS3" "없음($NOS3). NOS3 연계만 빠진다. NOS3_DIR로 위치를 바꾼다"
 opt "42 소스" "$(st test -d "$KIT42")" "$KIT42" "없음($KIT42). NOS3 시각·궤도 맞춤 시험을 건너뛴다"
 opt "sudo" "$(st command -v sudo)" "TAP 접속 스크립트(net-up·net-down)에만 쓴다" "없음. net-up·net-down을 관리자 권한으로 돌릴 방법이 필요하다"

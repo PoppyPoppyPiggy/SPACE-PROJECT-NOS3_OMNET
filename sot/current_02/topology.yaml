@@ -1,6 +1,6 @@
-# 02 설계(docs/design/02_docker_network_workflow_design.md §3)를 그대로 옮긴 대조용 SoT.
-# 02는 회사 경계를 보안 구역으로 보지 않는다. 여기서는 OT 규칙과 비교하려고 사이트를 구역으로 두었다.
-# 길이는 phase1_spaceeco의 시나리오 가정값(WAN 100/200/250 km, 지역–기업 10 km, LAN 100 m, 단말 30 m)이다.
+# Comparison SoT copied as is from design 02 (docs/design/02_docker_network_workflow_design.md §3).
+# Design 02 does not treat company boundaries as security zones. Here the sites are zones so that they can be compared with the OT&E rules.
+# Lengths are the scenario assumptions of phase1_spaceeco (WAN 100/200/250 km, regional–enterprise 10 km, LAN 100 m, terminal 30 m).
 meta:
   name: current_02
   status: current-design

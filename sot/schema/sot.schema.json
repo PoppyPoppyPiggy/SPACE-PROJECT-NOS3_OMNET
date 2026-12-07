@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "sot.schema.json",
-  "title": "Digital twin source of truth (topology + ipam + policy)",
+  "title": "SOS source of truth (topology + ipam + policy)",
   "type": "object",
   "required": [
     "topology",

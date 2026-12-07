@@ -2,7 +2,7 @@
 
 [Wiki](Home.md) > Attack scenarios
 
-This page arranges the attack scenarios of this testbed by tactic. Start from Reconnaissance and go through the columns in order. Scenarios are carried out with the attack already established, and the last step of each walkthrough is a value observed in operations.
+This page arranges the attack scenarios of this testbed by tactic. Start from Reconnaissance and go through the columns in order. Scenarios start with the attack already established and end in a value observed in operations.
 
 | Reconnaissance | Resource development | Initial access | Execution | Defense evasion | Impact |
 | --- | --- | --- | --- | --- | --- |
@@ -13,16 +13,16 @@ This page arranges the attack scenarios of this testbed by tactic. Start from Re
 
 - Columns = SPARTA tactics. Scenarios in the same row do not follow one another in one run.
 - The 12 flight software scenarios were carried out as scenario 1 (attitude control) and scenario 2 (data delivery). The order within each scenario is in [Attack flow by scenario](Attack-Flow.md).
-- Each scenario page has, in order, a one-line summary, path, description, resources and walkthrough. Operational observations and measured results are covered separately in [Impact assessment](Impact-Assessment.md).
+- Each scenario page gives its tactic, SPARTA technique, environment, the scenario it belongs to, and its check point. Operational observations and measured results are covered separately in [Impact assessment](Impact-Assessment.md).
 
 ## Environments
 
 | Environment | How it is carried out | Scenarios |
 | --- | --- | --- |
 | Operations path | Carried out during one pass in the run environment of this repository. The positions used are the shells of satellite mission control (MCS) and flight dynamics (FDS) and the packet records at the observation points | Command and telemetry eavesdropping, Unplanned commanding, Telemetry output stop, Pre-pass pointing setting change |
-| Flight software | Measured records from the NOS3 partial integration tests on the `research` branch | The remaining 12 |
+| Flight software | Measured in standalone NOS3 runs; records in [`results/`](../../results/) | The remaining 12 |
 
-- Operations path scenarios use only connections allowed in normal operations. They are carried out without changing the network twin's firewall policy.
+- Operations path scenarios use only connections allowed in normal operations. They are carried out without changing the network model's firewall policy.
 - Flight software scenarios measure the effect of modified code on the premise that development and loading rights are held. The environment is described in [System architecture](System-Architecture.md#flight-software-test-environment).
 
 ## Compromise assumptions
@@ -41,7 +41,7 @@ Scenarios start from the premise that the attacker already holds one area. There
 
 ## Scope
 
-All scenarios target only the network twin and the simulated satellite (NOS3 · cFS · 42) of this testbed. They are not applied to real satellites, ground stations or organisation networks. The scenarios do not deal with whether security controls block them. The network twin's firewall policy is kept in [Controls and limits](Controls-and-Limits.md) as reference material.
+All scenarios target only the network model and the simulated satellite (NOS3 · cFS · 42) of this testbed. They are not applied to real satellites, ground stations or organisation networks. The scenarios do not deal with whether security controls block them. The network model's firewall policy is kept in [Controls and limits](Controls-and-Limits.md) as reference material.
 
 ## Related pages
 

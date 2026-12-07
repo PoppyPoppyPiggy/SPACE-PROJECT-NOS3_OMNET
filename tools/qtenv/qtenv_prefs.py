@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Qtenv 화면 설정을 실행 전에 맞춘다(~/.qtenvrc, [InspectorPreferences]).
+"""Sets the Qtenv screen settings before the run (~/.qtenvrc, [InspectorPreferences]).
 
     qtenv_prefs.py LiveOt [--qtenvrc PATH] [--local RUN_DIR/.qtenvrc]
 
-- 아이콘 아래 이름을 "표시 이름"(generated.ini의 display-name = SoT 한국어 이름)으로 보인다.
-  Qtenv 기본값은 "모듈 이름 + 표시 이름"(dj_fw "DT&E 클러스터 경계 방화벽")이라 둘이 겹쳐 보인다.
-- 실행 폴더의 .qtenvrc에 남은 떠 있는 검사 창(예: 범례 글자를 눌러 열린 cTextFigure 창)을 지운다.
-- 로그 수준을 WARN으로 둔다(패킷별 INFO 로그는 실시간 실행을 몇십 배 늦춘다).
+- Shows the "display name" (display-name in generated.ini = Korean SoT name) below the icons.
+    The Qtenv default is "module name + display name" (dj_fw "DT&E 클러스터 경계 방화벽"), so the two overlap.
+- Removes floating inspector windows left in the .qtenvrc of the run folder (e.g. a cTextFigure window opened by clicking legend text).
+- Sets the log level to WARN (per-packet INFO logs slow the real-time run down by tens of times).
 
-QSettings INI 형식(@Rect(...), %3A 등)을 깨지 않도록 줄 단위로만 고친다. 같은 네트워크의 Qtenv가 떠 있으면
-닫힐 때 자기 값을 다시 쓰므로, 실행 전에 부른다.
+Edits line by line only, so as not to break the QSettings INI format (@Rect(...), %3A, etc.). A running Qtenv of the same network
+writes its own values back when it closes, so call this before the run.
 """
 from __future__ import annotations
 
@@ -17,11 +17,11 @@ import argparse
 import re
 from pathlib import Path
 
-NAME_FORMAT_DISPLAY = 1  # Qtenv SubmoduleNameFormat: 0 모듈 이름, 1 "표시 이름", 2 모듈 이름 + "표시 이름"
+NAME_FORMAT_DISPLAY = 1  # Qtenv SubmoduleNameFormat: 0 module name, 1 "display name", 2 module name + "display name"
 
 
 def set_keys(path: Path, section: str, values: dict[str, str]) -> None:
-    """[section]의 키 값을 바꾼다. 없는 키는 절 끝에, 없는 절은 파일 끝에 덧붙인다."""
+    """Changes the value of a key in [section]. A missing key is appended at the end of the section, a missing section at the end of the file."""
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     start = next((i for i, line in enumerate(lines) if line.strip() == f"[{section}]"), None)
     if start is None:
@@ -40,7 +40,7 @@ def set_keys(path: Path, section: str, values: dict[str, str]) -> None:
 
 
 def drop_inspector_windows(path: Path) -> int:
-    """[Inspector-N] 절(떠 있는 검사 창)을 지운다. 반환: 지운 절 수."""
+    """Removes [Inspector-N] sections (floating inspector windows). Returns the number of sections removed."""
     if not path.exists():
         return 0
     out, skip, dropped = [], False, 0
@@ -61,8 +61,8 @@ def main() -> int:
     ap.add_argument("--qtenvrc", type=Path, default=Path.home() / ".qtenvrc")
     ap.add_argument("--local", type=Path, help="실행 폴더의 .qtenvrc(열린 검사 창 설정을 삭제한다)")
     args = ap.parse_args()
-    # 패킷마다 바이트까지 찍는 INET 로그(TRACE/INFO)는 실시간 실행을 크게 늦춘다(2026-11-10: Qtenv 2천 이벤트/s, Cmdenv는 실시간 유지).
-    # 경고 이상만 남긴다. 자세한 로그가 필요하면 Qtenv 설정에서 다시 낮춘다
+    # INET logs that print every packet down to the bytes (TRACE/INFO) slow the real-time run a lot (2026-11-10: Qtenv 2,000 events/s, Cmdenv kept real time).
+    # Keep only warnings and above. Lower it again in the Qtenv settings if detailed logs are needed
     set_keys(args.qtenvrc, "General", {"loglevel": "WARN"})
     set_keys(args.qtenvrc, "InspectorPreferences", {
         f"type2-embedded-{args.network}-submodulenameformat": str(NAME_FORMAT_DISPLAY),

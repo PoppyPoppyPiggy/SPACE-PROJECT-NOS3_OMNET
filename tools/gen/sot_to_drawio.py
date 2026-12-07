@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""SoT에서 아이소메트릭 draw.io 네트워크 구조도를 생성한다.
+"""Generates an isometric draw.io network structure diagram from the SoT.
 
     python3 tools/gen/sot_to_drawio.py sot/ot_target sot/current_02 -o docs/diagrams/network.drawio
 
-SoT 디렉터리마다 draw.io 페이지 하나를 만든다. 장비·링크·구역·흐름은 topology/ipam/policy에서,
-화면 배치만 같은 디렉터리의 view.yaml에서 읽는다(02 설계 §10: view를 업무 식별자와 분리).
-그림은 생성물이다. 고칠 것이 있으면 SoT나 view.yaml을 고치고 다시 생성한다.
+Makes one draw.io page per SoT directory. Devices, links, zones and flows are read from topology/ipam/policy,
+and only the screen layout from view.yaml in the same directory (design 02 §10: view kept apart from work identifiers).
+The diagram is a generated file. To change something, edit the SoT or view.yaml and generate again.
 
-좌표: view.yaml의 위치는 아이소메트릭 단위 (X, Y)다. X는 화면 오른쪽, Y는 아래쪽이며
-X 1단위 = grid[0] px, Y 1단위 = grid[1] px. 등각 축 위의 좌표는 u = (X+Y)/2, v = (Y-X)/2로
-바꾸어 구역 바닥판(u-v 직사각형 = 화면의 평행사변형)을 계산한다.
+Coordinates: positions in view.yaml are isometric units (X, Y). X is to the right of the screen and Y downward;
+1 X unit = grid[0] px, 1 Y unit = grid[1] px. Coordinates on the isometric axes are u = (X+Y)/2, v = (Y-X)/2,
+used to compute the zone plates (u-v rectangle = parallelogram on screen).
 
-레이어: 구역 바닥판 / 링크 / 장비 / 허용 업무 흐름 / 차단 확인(기본 숨김) / 모델 밖 맥락.
+Layers: zone plates / links / devices / allowed work flows / block checks (hidden by default) / context outside the model.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "check"))
 import check_topology as ct  # noqa: E402
 
-# draw.io Citrix 라이브러리(아이소메트릭 아이콘). 크기는 draw.io 사이드바 기본값(Sidebar-Citrix.js)의 비율을 유지한다.
+# draw.io Citrix library (isometric icons). Sizes keep the ratios of the draw.io sidebar defaults (Sidebar-Citrix.js).
 CITRIX = {
     "router": (110, 73), "switch": (184, 83), "firewall": (150, 186), "web_server": (153, 180),
     "file_server": (142, 194), "database_server": (160, 180), "proxy_server": (153, 180),
@@ -43,20 +43,20 @@ ICON_SCALE = {"router": 0.55, "switch": 0.38, "firewall": 0.32, "laptop_1": 0.36
               "cloud": 1.0}
 DEFAULT_SCALE = 0.36
 
-LEVEL_COLORS = {  # (fill, stroke) — Purdue 수준별 바닥판
+LEVEL_COLORS = {  # (fill, stroke) — plate per Purdue level
     5: ("#F5F5F5", "#9E9E9E"), 4: ("#DAE8FC", "#6C8EBF"), 3.5: ("#FFE6CC", "#D79B00"),
     3: ("#D5E8D4", "#82B366"), 2: ("#FFF2CC", "#D6B656"), 1: ("#F8CECC", "#B85450"), 0: ("#EEEEEE", "#999999"),
 }
 LEVEL_NAMES = {5: "WAN", 4: "Enterprise", 3.5: "DMZ", 3: "Operations", 2: "Supervisory", 1: "Basic control", 0: "Physical process"}
-# 위 두 표는 수준(float)으로 바로 찾는다. 4.0 == 4이고 해시도 같아 정수 키에도 맞는다.
+# The two tables above are looked up directly by level (float). 4.0 == 4 with the same hash, so integer keys match too.
 
-PLATE_LABEL_W = 160   # 바닥판 라벨 상자 폭(px)
-SITE_LABEL_W = 260    # 사이트 라벨 상자 폭(px)
+PLATE_LABEL_W = 160   # plate label box width (px)
+SITE_LABEL_W = 260    # site label box width (px)
 VERTEX_GEOMETRY = re.compile(r'<mxGeometry x="([-0-9.]+)" y="([-0-9.]+)" width="([0-9.]+)" height="([0-9.]+)"')
 
 
 def compress_stencil(xml: str) -> str:
-    """draw.io Graph.compress와 같은 방식: encodeURIComponent → raw deflate → base64."""
+    """Same method as draw.io Graph.compress: encodeURIComponent → raw deflate → base64."""
     data = urllib.parse.quote(xml, safe="~()*!.'-_").encode()
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
     return base64.b64encode(c.compress(data) + c.flush()).decode()
@@ -84,7 +84,7 @@ def icon_for(node: dict) -> str:
         if nid.endswith("-api"):
             return "web_server"
         return "tower_server"
-    # host: Docker 사용자 단말은 노트북, L2 감시·제어 단말은 관제 콘솔, L1 제어 장비는 랙 장비
+    # host: Docker user terminals are laptops, L2 supervision and control terminals are control consoles, L1 control devices are rack devices
     if node.get("realization") == "docker":
         return "laptop_1"
     if node.get("_level") == 2.0:
@@ -106,7 +106,7 @@ class Page:
         self.sites = {s["id"]: s for s in topo["sites"]}
         self.links = topo["links"]
         self.flows = self.sot["policy"]["flows"]
-        # 차단 흐름의 글자는 화면 문구 원천(explain.yaml의 why)에서 가져온다. 없는 구조는 policy의 desc를 쓴다
+        # The text of blocked flows comes from the source of screen wording (why in explain.yaml). Structures without it use desc from policy
         self.why: dict[str, str] = {}
         explain = sot_dir / "explain.yaml"
         if explain.exists():
@@ -122,10 +122,10 @@ class Page:
         self.cells: list[str] = []
         self.warnings: list[str] = []
 
-    # ---------------------------------------------------------- 배치
+    # ---------------------------------------------------------- layout
 
     def _positions(self) -> dict[str, tuple[float, float]]:
-        """노드 위치를 (X, Y)로 돌려준다. view.yaml이 coords: uv면 place·rows를 (u, v)로 읽는다."""
+        """Returns node positions as (X, Y). If view.yaml has coords: uv, place and rows are read as (u, v)."""
         uv_mode = self.view.get("coords", "xy") == "uv"
         pos = {k: tuple(v) for k, v in self.view.get("place", {}).items()}
         neighbors: dict[str, list[str]] = {n: [] for n in self.nodes}
@@ -153,7 +153,7 @@ class Page:
         return pos
 
     def to_xy(self, p) -> tuple[float, float]:
-        """view.yaml의 좌표 한 개(at, site_labels)를 (X, Y)로."""
+        """One coordinate of view.yaml (at, site_labels) as (X, Y)."""
         return self.XY(*p) if self.view.get("coords", "xy") == "uv" else tuple(p)
 
     def xy(self, X: float, Y: float) -> tuple[float, float]:
@@ -168,9 +168,9 @@ class Page:
         return u - v, u + v
 
     def plate_rect(self, zid: str) -> tuple[float, float, float, float] | None:
-        """구역 바닥판의 u-v 직사각형 (u0, u1, v0, v1): 구역 노드를 모두 덮고 plate_margin만큼 넓힌다.
+        """u-v rectangle (u0, u1, v0, v1) of a zone plate: covers all zone nodes, widened by plate_margin.
 
-        구역에 노드가 없으면 None. Qtenv 캔버스(sot_to_omnet.canvas_layout)도 이 계산을 쓴다.
+        None if the zone has no nodes. The Qtenv canvas (sot_to_omnet.canvas_layout) uses this calculation too.
         """
         members = [n for n in self.nodes if self.nodes[n].get("zone") == zid]
         if not members:
@@ -181,11 +181,11 @@ class Page:
         return min(us) - margin, max(us) + margin, min(vs) - margin, max(vs) + margin
 
     def plate_corners(self, rect: tuple[float, float, float, float]) -> list[tuple[float, float]]:
-        """u-v 직사각형의 네 꼭짓점을 화면 좌표(px)로. 화면에서는 평행사변형이다."""
+        """The four corners of a u-v rectangle in screen coordinates (px). A parallelogram on screen."""
         u0, u1, v0, v1 = rect
         return [self.xy(*self.XY(u, v)) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
 
-    # ---------------------------------------------------------- 셀
+    # ---------------------------------------------------------- cells
 
     def add(self, cid: str, value: str, style: str, x: float, y: float, w: float, h: float, parent: str) -> None:
         self.cells.append(
@@ -204,7 +204,7 @@ class Page:
             f'<mxCell id="{esc(cid)}" value="{esc(value)}" style="{esc(style)}" edge="1" parent="{parent}" '
             f'source="{esc(src)}" target="{esc(dst)}"><mxGeometry relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
 
-    # ---------------------------------------------------------- 그리기
+    # ---------------------------------------------------------- drawing
 
     def draw_plates(self) -> None:
         rects = {}
@@ -226,7 +226,7 @@ class Page:
             fill, stroke = LEVEL_COLORS[level]
             self.add(f"plate-{zid}", "", f"shape=stencil({compress_stencil(stencil)});fillColor={fill};"
                      f"strokeColor={stroke};strokeWidth=1.5;opacity=75;movable=1;", bx, by, bw, bh, "L-plates")
-            # 바닥판 라벨: 기본은 화면 오른쪽 꼭짓점(u1, v0)의 오른쪽. view.yaml plate_label로 left(왼쪽 꼭짓점)를 고를 수 있다
+            # Plate label: by default to the right of the right corner on screen (u1, v0). view.yaml plate_label can choose left (left corner)
             if self.view.get("plate_label", {}).get(zid, "right") == "right":
                 (lx, ly), align = self.xy(*self.XY(u1, v0)), "left"
             else:
@@ -260,7 +260,7 @@ class Page:
         else:
             tag = '<font color="#6E7781">○ INET 시뮬레이션</font>'
         label = f"<b>{nid}</b><br>{self.addr.get(nid, '')}<br>{tag}"
-        # 기능 설명은 괄호·가운뎃점 앞의 짧은 이름만 붙인다
+        # Only the short name before brackets or middle dots of the function description is added
         short = (n.get("function") or "").split("(")[0].split("·")[0].strip()
         if short:
             label += f'<br><font color="#57606A" style="font-size:9px">{esc(short)}</font>'
@@ -293,7 +293,7 @@ class Page:
             if link["channel"] == "Eth100M":
                 width = 2
             dash = ""
-            if radio:  # 무선 링크: 주황 점선, 라벨에 대역과 최저 거리
+            if radio:  # radio link: orange dashed line, band and minimum range in the label
                 color, width, dash = "#E16F24", 3, "dashed=1;dashPattern=6 4;"
             style = (f"endArrow=none;html=1;strokeColor={color};strokeWidth={width};{dash}"
                      "exitX=0.5;exitY=0.5;exitPerimeter=0;entryX=0.5;entryY=0.5;entryPerimeter=0;"
@@ -307,10 +307,10 @@ class Page:
             self.edge(f"l-{link['id']}", label, style, f"n-{a}", f"n-{b}", "L-links")
 
     def _arc(self, a: str, b: str, bend: float):
-        """곡선 흐름의 제어점과 라벨 보정값.
+        """Control point and label offset of a curved flow.
 
-        draw.io curved 선은 제어점 하나를 2차 곡선의 제어점으로 쓰므로 곡선의 가운데는 현의 중점과
-        제어점의 중간에 온다. 라벨은 제어점에 놓이므로 그 차이의 절반만큼 되돌린다.
+        A draw.io curved line uses its one control point as the control point of a quadratic curve, so the middle of the curve lies halfway between
+        the midpoint of the chord and the control point. The label sits on the control point, so it is moved back by half of that difference.
         """
         (x1, y1), (x2, y2) = self.xy(*self.pos[a]), self.xy(*self.pos[b])
         mx, my = (x1 + x2) / 2, (y1 + y2) / 2
@@ -406,7 +406,7 @@ class Page:
                      "whiteSpace=wrap;", x0, y0 + 62 + len(legend) * 18 + 6, 900, 34, "L-context")
 
     def _extent(self) -> tuple[tuple[float, float], tuple[float, float]]:
-        """지금까지 만든 정점 셀(바닥판·장비·맥락)의 화면 범위."""
+        """Screen extent of the vertex cells made so far (plates, devices, context)."""
         xs, ys = [], []
         for c in self.cells:
             m = VERTEX_GEOMETRY.search(c)

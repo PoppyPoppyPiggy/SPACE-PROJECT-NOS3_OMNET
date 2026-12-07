@@ -1,25 +1,25 @@
-// 시나리오 탭의 공격 흐름: Attack Flow Builder 파일(.afb)로 만든 시나리오별 흐름을 논문 그림의 형식으로 그린다.
-// 흐름은 시나리오마다 하나다(시나리오 1 자세 제어, 시나리오 2 데이터 전달). 여럿이면 시나리오 묶음 맨 위의 선택 줄(#scn-bar)에서 고른다.
-// 고른 시나리오는 이 칸(공격 흐름)과 아래 임무 영향 평가 칸(app.js, onPick)에 함께 적용한다.
-// 차트: 전술마다 가로 칸을 두고, 가운데 열에 행위와 조건을 흐름의 차례대로, 오른쪽 열에 그 조건을 점검하는 상자를 놓는다.
-//   DT&E의 대조 지점 A는 현재 불일치 판정을, OT&E의 임무 영향 평가는 측정 기록의 판정 표지를 붙인다. 흐름의 끝 조건이 결과 상태다.
-//   자산 상자는 싣지 않는다(논문 그림과 같다). 상자의 글은 모두 서버가 빌더 파일에서 읽은 것이다(/api/attack-flow).
-// 공격 절차는 파일에도 화면에도 없다.
+// Attack flow of the scenario tab: draws the per-scenario flows made from Attack Flow Builder files (.afb) in the form of the paper figure.
+// There is one flow per scenario (Scenario 1 attitude control, Scenario 2 data delivery). If there are several, pick one in the selection bar (#scn-bar) at the top of the scenario group.
+// The picked scenario applies both to this panel (attack flow) and to the mission impact assessment panel below (app.js, onPick).
+// Chart: one horizontal lane per tactic; the middle column holds actions and conditions in flow order, the right column the boxes that check those conditions.
+//   Check point A of DT&E gets the current mismatch verdict, the mission impact assessment of OT&E gets the verdict mark of the measured record. The flow's final condition is the resulting state.
+//   Asset boxes are not shown (as in the paper figure). All box text is what the server read from the builder files (/api/attack-flow).
+// No attack procedures are in the files or on the screen.
 import { el, api, withToken, loadPref, savePref } from "./dom.js";
 import { tr } from "./i18n.js";
 
 const BUILDER = "https://center-for-threat-informed-defense.github.io/attack-flow/ui/";
-// 대조 지점 상자(번호 A·B)가 가리키는 불일치 판정: /api/ivv의 mismatch 열쇠
+// mismatch verdict a check point box (number A·B) points to: mismatch key of /api/ivv
 const CHECK_KEY = { A: "dt", B: "ot" };
 const CHECK_TONE = { "일치": "ok", "불일치": "diff" };
-const MAIN = new Set(["action", "condition", "operator"]);   // 가운데 열에 놓는 상자
+const MAIN = new Set(["action", "condition", "operator"]);   // boxes placed in the middle column
 
-let FLOWS = null;       // 받은 흐름 목록(한 번 받는다)
-let picked = loadPref("dt_scn") || "";   // 고른 흐름(시나리오)의 id. 브라우저에 기억한다
+let FLOWS = null;       // list of flows received (received once)
+let picked = loadPref("dt_scn") || "";   // id of the picked flow (scenario). Remembered in the browser
 let CTX = { openWiki: () => {}, openCheck: () => {}, mismatch: () => null, onPick: () => {}, verdict: () => "" };
 
-// ctx: { openWiki(page), openCheck(key), mismatch() → /api/ivv의 mismatch | null, onPick(흐름의 id): 표시한 흐름이 정해질 때,
-//        verdict(흐름의 id) → 임무 영향 평가 상자에 붙일 판정 표지(측정 기록의 것) | "" }
+// ctx: { openWiki(page), openCheck(key), mismatch() → mismatch of /api/ivv | null, onPick(flow id): when the shown flow is decided,
+//        verdict(flow id) → verdict mark for the mission impact assessment box (from the measured record) | "" }
 export function setFlowCtx(ctx) {
   CTX = { ...CTX, ...ctx };
 }
@@ -27,8 +27,8 @@ export function setFlowCtx(ctx) {
 const fileUrl = (name) => withToken(`/api/attack-flow/${encodeURIComponent(name)}`);
 const byPos = (a, b) => a.y - b.y || a.x - b.x;
 
-// ------------------------------------------------------------------ 흐름 차트
-// 가운데 열의 차례: 연결을 따라 첫 상자부터 끝까지 간다. 따라가지 못한 상자는 세로 좌표의 차례로 뒤에 붙인다
+// ------------------------------------------------------------------ flow chart
+// order of the middle column: follows the links from the first box to the end. Boxes not reached are appended in order of vertical coordinate
 function mainOrder(flow) {
   const main = flow.nodes.filter((n) => MAIN.has(n.kind)), byId = new Map(main.map((n) => [n.id, n]));
   const next = new Map(), entered = new Set();
@@ -45,14 +45,14 @@ function mainOrder(flow) {
   return order.concat(main.filter((n) => !seen.has(n.id)).sort(byPos));
 }
 
-// 전술 칸: 행위는 그 전술의 칸에, 조건은 앞 행위의 칸에 든다. 전술이 바뀔 때마다 새 칸이다
+// tactic lanes: an action goes in its tactic's lane, a condition in the lane of the preceding action. A new lane each time the tactic changes
 function laneSplit(order) {
   const lanes = [];
   for (const n of order) {
     let lane = lanes[lanes.length - 1];
     if (n.kind === "action") {
       const key = n.tactic_id || n.tactic || "";
-      if (lane && lane.key === null) Object.assign(lane, { key, id: n.tactic_id || "", name: n.tactic || "" });   // 조건으로 시작한 흐름의 첫 칸
+      if (lane && lane.key === null) Object.assign(lane, { key, id: n.tactic_id || "", name: n.tactic || "" });   // first lane of a flow that starts with a condition
       else if (!lane || lane.key !== key) lanes.push(lane = { key, id: n.tactic_id || "", name: n.tactic || "", nodes: [] });
     } else if (!lane) {
       lanes.push(lane = { key: null, id: "", name: "", nodes: [] });
@@ -62,7 +62,7 @@ function laneSplit(order) {
   return lanes;
 }
 
-// 점검 상자(빌더의 detection)가 가리키는 가운데 열의 상자: 점검 → 조건으로 이은 선(거꾸로 이었어도 받는다)
+// middle column box a check box (builder detection) points to: the line linking check → condition (accepted even if linked the other way)
 function checkTargets(flow, ids) {
   const at = new Map();
   for (const c of flow.nodes.filter((n) => n.kind === "detection")) {
@@ -75,13 +75,13 @@ function checkTargets(flow, ids) {
   return at;
 }
 
-// 끝 괄호를 둘째 줄로 내린다: "자세오차가 … 유지된다(30° 편향에서 …)" → ["자세오차가 … 유지된다", "30° 편향에서 …"]
+// moves the final parenthesis to a second line: "Attitude error … held (at 30° bias …)" → ["Attitude error … held", "at 30° bias …"]
 function splitTail(text) {
   const m = String(text).match(/^(.+?)\s*\(([^()]+)\)\s*$/);
   return m ? [m[1], m[2]] : [String(text), ""];
 }
 
-// 가운데 열의 상자. 행위는 이름과 SPARTA 기법 번호이고, 위키 문서가 있으면 누르면 그 문서를 연다
+// middle column box. An action shows its name and SPARTA technique number; if there is a wiki page, clicking opens it
 function mainBox(n, end) {
   if (n.kind === "action") {
     const body = [el("b", {}, n.name), n.technique_id ? el("small", { ...(n.technique ? { title: n.technique } : {}) }, n.technique_id) : ""];
@@ -96,12 +96,12 @@ function mainBox(n, end) {
   return el("div", { class: `fc-box ${n.kind === "operator" ? "op" : "cond"}` }, n.name);
 }
 
-// 오른쪽 열의 점검 상자: 시험평가 단계(이름 끝 괄호)와 이름, 설명. 번호가 A·B인 상자 = 대조 지점: 현재 불일치 판정을 표지와 낱말로 붙이고,
-// 누르면 대조 지점 카드로 간다. 그 밖의 상자 = OT&E의 임무 영향 평가: 측정 기록의 판정 표지를 붙인다
+// right column check box: test and evaluation stage (parenthesis at the end of the name), name, description. A box numbered A·B = check point: gets the current mismatch verdict as mark and word,
+// and clicking goes to the check point card. Any other box = mission impact assessment of OT&E: gets the verdict mark of the measured record
 function checkBox(n, flowId) {
   const stage = (n.name.match(/\(([^()]+)\)\s*$/) || [])[1] || "";
   const bare = n.name.replace(/^(?:대조 지점 [A-Z] · |Check point [A-Z]: )/, "").replace(/\s*\([^()]+\)\s*$/, "");
-  // 앞의 시험평가 단계와 한 줄로 읽는다: "DT&E release mismatch", "OT&E mission impact assessment"(약어로 시작하면 그대로 둔다)
+  // read on one line with the test and evaluation stage before it: "DT&E release mismatch", "OT&E mission impact assessment" (left as is if it starts with the abbreviation)
   const label = stage && /^[A-Z][a-z]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare;
   const name = el("span", {}, stage ? el("b", {}, stage) : "", stage ? " " : "", label);
   const text = n.text ? el("small", {}, n.text) : "";
@@ -115,7 +115,7 @@ function checkBox(n, flowId) {
   return el("div", { class: "fc-check" }, el("span", { class: "fc-check-head" }, name, CTX.verdict(flowId) || ""), text);
 }
 
-// 차트 한 장: 칸마다 띠(전술 칸 전체 폭) → 전술 이름 → 가운데 상자 → 점검 상자. 칸과 상자의 행 번호를 직접 적는다
+// one chart: per lane a band (full width of the tactic lane) → tactic name → middle box → check box. Row numbers of lanes and boxes are written explicitly
 function chart(flow) {
   const order = mainOrder(flow);
   if (!order.length) return el("p", { class: "m-note" }, "The builder file has no actions or conditions.");
@@ -145,7 +145,7 @@ function legend() {
   return el("div", { class: "fc-legend" }, item("act", "Action"), item("cond", "Condition"), item("end", "Resulting state"), item("check", "Check"), item("dash", "Check of a condition"));
 }
 
-// ------------------------------------------------------------------ 탭 안의 칸
+// ------------------------------------------------------------------ panels in the tab
 function fileLinks(flow) {
   const f = flow.files || {};
   const link = (name, text, tip) => el("a", { class: "af-file", href: fileUrl(name), title: tip, download: name }, text);
@@ -155,8 +155,8 @@ function fileLinks(flow) {
     el("a", { class: "af-file ext", href: BUILDER, target: "_blank", rel: "noopener noreferrer", title: "Attack Flow Builder by MITRE CTID (external site)" }, "Open Attack Flow Builder"));
 }
 
-// 시나리오 선택 줄(#scn-bar): 시나리오 묶음의 맨 위에 붙어 있다. 고르면 공격 흐름과 임무 영향 평가가 그 시나리오의 것으로 바뀐다.
-// 흐름이 하나뿐이거나 선택 줄이 없는 화면이면 false(칸의 머리가 옛 방식으로 단추나 이름을 싣는다)
+// scenario selection bar (#scn-bar): attached to the top of the scenario group. Picking switches the attack flow and the mission impact assessment to that scenario.
+// false if there is only one flow or the screen has no selection bar (the panel head then carries buttons or the name the old way)
 function bar(flow) {
   const box = document.getElementById("scn-bar");
   if (!box) return false;
@@ -167,7 +167,7 @@ function bar(flow) {
   return true;
 }
 
-// 시나리오를 바꾼다. 임무 영향 평가 칸을 읽던 중이면 그 칸의 머리가 제자리에 있게 스크롤을 맞춘다(차트의 높이가 시나리오마다 다르다)
+// switches the scenario. If the mission impact assessment panel was being read, adjusts the scroll so its head stays in place (chart height differs per scenario)
 function pick(id) {
   const tab = document.getElementById("tab-judge"), below = document.getElementById("attack-impact");
   const before = tab && below && !below.hidden ? below.getBoundingClientRect().top : null;
@@ -178,7 +178,7 @@ function pick(id) {
   if (reading) tab.scrollTop += below.getBoundingClientRect().top - before;
 }
 
-// 선택 줄이 있으면 칸의 제목만 적는다. 없으면 흐름이 여럿일 때 제목 옆에 시나리오 단추를 두고, 하나면 그 흐름의 이름을 제목으로 쓴다
+// with a selection bar, only the panel title is written. Without one, with several flows scenario buttons go next to the title; with one, that flow's name is the title
 function head(flow, hasBar) {
   if (hasBar) return el("div", { class: "af-head" }, el("h3", { id: "scn-flow-h" }, "Attack flow"));
   if (FLOWS.length > 1) {
@@ -205,7 +205,7 @@ function draw() {
   CTX.onPick(flow.id);
 }
 
-// 대조 지점의 표지와 낱말을 현재 불일치 판정에 맞춘다
+// matches the check point marks and words to the current mismatch verdict
 export function markFlowChecks() {
   const sec = document.getElementById("scn-flow");
   if (!sec || sec.hidden) return;
@@ -221,7 +221,7 @@ export function markFlowChecks() {
   }
 }
 
-// 흐름은 한 번만 받는다. 받지 못하면 30초 뒤부터 다시 받는다(이 경로가 없는 옛 서버에 되풀이해 묻지 않는다)
+// flows are received only once. If that fails, retries from 30 s later (does not keep asking an old server without this path)
 let failedAt = 0;
 async function load() {
   if (FLOWS) return true;
@@ -235,7 +235,7 @@ async function load() {
   return true;
 }
 
-// 시나리오 탭을 열 때 부른다
+// called when the scenario tab opens
 export async function showAttackFlow() {
   const first = !FLOWS;
   if (!(await load())) return;
@@ -243,8 +243,8 @@ export async function showAttackFlow() {
   else markFlowChecks();
 }
 
-// ------------------------------------------------------------------ 다른 화면이 쓰는 것(셸 탭의 공격자 자리)
-// 받은 흐름(아직 받지 않았으면 빈 목록), 고른 흐름의 id(없으면 첫 흐름), 고르기(시나리오 탭의 선택과 같다), 차트와 범례
+// ------------------------------------------------------------------ used by other screens (attacker seat in the shell tab)
+// flows received (empty list if not yet received), id of the picked flow (first flow if none), picking (same as the scenario tab's selection), chart and legend
 export const flowList = () => FLOWS || [];
 export function pickedFlow() {
   const list = flowList();
@@ -253,7 +253,7 @@ export function pickedFlow() {
 export function pickFlow(id) {
   picked = id;
   savePref("dt_scn", id);
-  if (document.querySelector("#scn-flow .af-head")) draw();   // 시나리오 탭이 그려져 있으면 같은 시나리오로 맞춘다
+  if (document.querySelector("#scn-flow .af-head")) draw();   // if the scenario tab is drawn, matches it to the same scenario
   else CTX.onPick(id);
 }
 export function flowChart(flowId) {
@@ -261,7 +261,7 @@ export function flowChart(flowId) {
   return flow && !flow.error ? el("div", { class: "fc-wrap" }, chart(flow), legend()) : null;
 }
 
-// 흐름들의 행위가 가리키는 위키 문서 이름들(모든 시나리오의 합). 아직 받지 않았으면 빈 집합
+// wiki page names the flows' actions point to (union over all scenarios). Empty set if not yet received
 export function flowPagesNow() {
   return new Set((FLOWS || []).flatMap((flow) => flow.nodes.map((n) => n.page).filter(Boolean)));
 }

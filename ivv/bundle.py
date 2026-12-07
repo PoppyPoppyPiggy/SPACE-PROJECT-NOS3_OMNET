@@ -1,4 +1,4 @@
-"""근거 묶음: 시험 한 번의 근거를 `<run>/evidence/<시험 id>/`에 쓰고 읽는다. 진행 표시 파일도 여기서 다룬다."""
+"""Evidence bundle: writes and reads the evidence of one test under `<run>/evidence/<test id>/`. Also handles the progress marker file."""
 from __future__ import annotations
 
 import dataclasses
@@ -19,7 +19,7 @@ def _atomic(path: Path, text: str, mode: int | None = None) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
         if mode is not None:
-            os.chmod(tmp, mode)                       # mkstemp는 0600으로 만든다. 이름을 바꾸기 전에 고친다
+            os.chmod(tmp, mode)                       # mkstemp creates the file as 0600. Fix the mode before the rename
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -43,10 +43,10 @@ _EXTRA_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 def write(run_dir: Path, td: TestDef, testdef_text: str, record: dict, verdicts: dict, manifest: dict,
           extra: dict[str, str] | None = None) -> Path:
-    """extra는 판정에 쓴 원본 기록 파일들이다({파일 이름: 내용}). 폴더 안의 이름만 받는다.
+    """extra holds the raw record files used for the verdict ({file name: content}). Only names inside the folder are accepted.
 
-    폴더에는 이번에 쓴 파일만 남긴다. 같은 실행 폴더에서 시험을 다시 실행하면 앞 실행의 묶음을 덮어쓰는데, 이번 실행이
-    만들지 않은 원본 기록 파일이 남으면 그것이 이번 판정의 근거로 보인다."""
+    The folder keeps only the files written this time. Running a test again in the same run folder overwrites the earlier bundle;
+    a raw record file left over that this run did not write would look like evidence for this verdict."""
     folder = Path(run_dir) / "evidence" / td.id
     for name in extra or {}:
         if not _EXTRA_NAME.fullmatch(name) or name in RESERVED:
@@ -54,14 +54,14 @@ def write(run_dir: Path, td: TestDef, testdef_text: str, record: dict, verdicts:
     manifest = {**manifest, "test": td.id, "schedule_key": schedule_key(td), "run": Path(run_dir).name}
     files = {**(extra or {}), "testdef.yaml": testdef_text, "record.json": _dump(record),
              "verdicts.json": _dump(verdicts)}
-    last = _dump(manifest)                                       # 쓸 내용을 모두 만든 뒤에 폴더를 건드린다
-    (folder / "manifest.json").unlink(missing_ok=True)           # 다시 쓰는 동안은 완성된 묶음이 아니다
+    last = _dump(manifest)                                       # build everything to write before touching the folder
+    (folder / "manifest.json").unlink(missing_ok=True)           # while it is being rewritten, the bundle is not complete
     for name, text in files.items():
         _atomic(folder / name, text)
-    for p in folder.iterdir():                                   # 앞 실행이 남긴 파일
+    for p in folder.iterdir():                                   # files left by the earlier run
         if p.is_file() and p.name not in files:
             p.unlink()
-    _atomic(folder / "manifest.json", last)                      # 마지막: 이게 있어야 완성된 묶음이다
+    _atomic(folder / "manifest.json", last)                      # last: the bundle is complete only when this exists
     return folder
 
 
@@ -109,7 +109,7 @@ def _active_path(runtime: Path) -> Path:
     return Path(runtime) / "ivv" / "active.json"
 
 
-MARKER_MODE = 0o644                                    # 실행기가 잡을 때(run._claim)와 같은 권한
+MARKER_MODE = 0o644                                    # same mode as when the runner claims it (run._claim)
 
 
 def write_active(runtime: Path, info: dict) -> None:
@@ -129,7 +129,7 @@ def _last_path(runtime: Path) -> Path:
 
 
 def write_last(runtime: Path, info: dict) -> None:
-    """실행기가 끝날 때 남기는 한 줄: {"test", "finished_unix", "outcome": ok|refused|failed|stopped, "message"}."""
+    """One line the runner leaves when it ends: {"test", "finished_unix", "outcome": ok|refused|failed|stopped, "message"}."""
     _atomic(_last_path(runtime), _dump(info), MARKER_MODE)
 
 
@@ -146,7 +146,7 @@ STALE_TEXT = ("The earlier judgment test {test} stopped without cleaning up. Che
 
 
 def alive(pid) -> bool:
-    """양의 정수 pid가 살아 있는가. 권한이 없어 신호를 못 보내도 산 것으로 친다. 끝났지만 거두지 않은 좀비(Z·X)는 죽은 것이다."""
+    """Is the positive integer pid alive? If no permission to signal it, count it as alive. A finished but unreaped zombie (Z·X) is dead."""
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
     try:
@@ -155,17 +155,17 @@ def alive(pid) -> bool:
         return False
     except PermissionError:
         pass
-    try:   # 좀비에도 os.kill(pid, 0)은 통한다. 상태는 마지막 ')' 뒤 첫 글자(이름에 공백·괄호가 있을 수 있다)
+    try:   # os.kill(pid, 0) also succeeds on a zombie. The state is the first character after the last ')' (the name may contain spaces or parentheses)
         with open(f"/proc/{pid}/stat", "rb") as f:
             state = f.read().rpartition(b")")[2].split()[0]
         return state not in (b"Z", b"X")
-    except (OSError, IndexError):   # /proc이 없거나 가려졌거나 그새 사라졌다: 위의 답을 따른다
+    except (OSError, IndexError):   # /proc is missing, hidden, or the process just went away: follow the answer above
         return True
 
 
 def marker_status(runtime: Path) -> tuple[str, dict | None]:
-    """진행 표시의 상태: ("none", None) | ("live", 표시) | ("stale", 표시).
-    비었거나 깨졌거나 객체가 아닌 파일(표시는 {}), 주인(pid)이 없거나 죽은 표시는 stale이다."""
+    """State of the progress marker: ("none", None) | ("live", marker) | ("stale", marker).
+    A file that is empty, broken or not an object (marker {}), or a marker whose owner (pid) is missing or dead, is stale."""
     marker = read_active(runtime)
     if marker is None:
         if not _active_path(runtime).exists():

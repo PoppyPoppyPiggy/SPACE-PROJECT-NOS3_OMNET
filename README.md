@@ -1,304 +1,219 @@
-# Satellite industry OT/ICS network digital twin · OMNeT++ × NASA NOS3
+<div align="center">
 
+# SOS — Satellite Operations Security Testbed
 
-A network digital twin that reproduces, with OMNeT++ 6 / INET 4.5, the networks of three organisations that carry out satellite development, manufacturing and test (AIT), and ground station operations. It has three components.
+**Assessing the mission impact of cyber threats in the OT&E of satellite development**
 
-- **Network twin**: an OMNeT++ model generated from a YAML source of truth (SoT). It consists of routers, 7 firewalls, RSTP rings and an S-band space link.
-- **25 real Docker containers**: they send and receive real packets through the network twin.
-- **NASA NOS3 satellite (cFS, 42)**: commands sent by the ground station's COSMOS reach the flight software (cFS) through the network twin and the space link, and telemetry is received at COSMOS over the same path.
+![NASA NOS3](https://img.shields.io/badge/NASA_NOS3-v1.07-1f3864)
+![OMNeT++](https://img.shields.io/badge/OMNeT++-6.0.3-1f3864)
+![INET](https://img.shields.io/badge/INET-4.5.4-1f3864)
+![Python](https://img.shields.io/badge/Python-3.10+-1f3864)
+![Platform](https://img.shields.io/badge/Linux_·_WSL2-Docker-1f3864)
 
-Every packet can be inspected layer by layer in Qtenv and the web console.
+[Overview](#overview) · [Architecture](#architecture) · [Check points](#check-points-and-judgments) · [Scenarios](#threat-scenarios) · [Paper items](#paper-items-and-records) · [Quick start](#quick-start) · [Wiki](#wiki)
 
+</div>
 
+> **Anonymized artifact for double-blind review.** [ARTIFACT.md](ARTIFACT.md) maps each table and figure of the paper to the files in this repository.
 
-## Wiki
+## Overview
 
-The wiki pages are in `docs/wiki/`, starting at [Home](docs/wiki/Home.md). The web console's **Wiki** tab shows the same pages with the same sidebar.
+Component-level security testing shows that a compromise is possible, but not what that compromise does to the mission once it passes through the command and telemetry flow. SOS couples the command and telemetry flows of the **space, link, and ground segments** with the behavior of the satellite in one modeling and simulation environment, so that a threat can be followed from the point where it enters to the point where a mission metric changes.
 
-| Page | Content |
+For each run on the operational path, the testbed provides three functions:
+
+| Function | What it does |
 | --- | --- |
-| [Home](docs/wiki/Home.md) | Testbed, purpose, order of use, scope and safety |
-| [User guide](docs/wiki/User-Guide.md) | Installation, running, web console, where records are stored, troubleshooting |
-| [Basic operations](docs/wiki/Basic-Operations.md) | Steps of one pass, in-band command path, operator seat, judgment tests |
-| [System architecture](docs/wiki/System-Architecture.md) | Components, organisations and zones, command and telemetry paths |
-| [Learning resources](docs/wiki/Learning-Resources.md) | Official documents on the protocols, software and technique frameworks |
-| [Attack scenarios](docs/wiki/Attack-Scenarios.md) | Scenario pages by SPARTA tactic, [attack flow by scenario](docs/wiki/Attack-Flow.md) |
-| [Impact assessment](docs/wiki/Impact-Assessment.md) | [Impact by scenario](docs/wiki/Impact-By-Scenario.md), [IV&V view](docs/wiki/IVV-View.md) |
-| Reference | [SPARTA and ATT&CK mapping](docs/wiki/Technique-Mapping.md), [Controls and limits](docs/wiki/Controls-and-Limits.md), [Code changes](docs/wiki/Code-Changes.md) |
-
-## First 15 minutes
-
-The results of one run are stored in one run folder, and the web console, scenarios and experiments read that folder.
-
-Processing order: `sot/ot_target` (YAML) → `run.sh gen` → `live_ot/simulations/generated/` → Qtenv (`model/`) ⇄ containers and NOS3 → `live_ot/results/<run>/` → console · scenarios · experiments
-
-| Folder | Content | Start |
-| --- | --- | --- |
-| [`sot/ot_target/`](sot/ot_target/) | Source of truth for the structure currently run: `topology` (equipment, links) · `ipam` (addresses) · `policy` (conduits, policy flows) · `explain` (screen text, SPARTA mapping) · `view` (diagram layout) | After editing, `./live_ot/scripts/run.sh gen` |
-| [`sot/`](sot/) | Other sources of truth: `current_02` (earlier 02 structure, comparison baseline), `pilot_a` (minimal structure, generator test), schemas, OT rules | – |
-| [`live_ot/`](live_ot/README.md) | Main run: OT structure with 56 nodes, real containers, space segment, NOS3 integration, Qtenv | [Quick start](#quick-start) |
-| [`model/`](model/) | Project OMNeT++ model (`libdtwin.so`): stateful firewall, real-time scheduler, orbit, antenna, Earth occlusion, thermal noise, space link MAC | `make -C model/src MODE=release` |
-| [`tools/`](tools/) | Installation check and INET build (`setup/`), generators, structure checker (G1–G12), run folder reader (`runs.py`), packet console (CLI), Qtenv settings, space segment and NOS3 synchronisation, INET patches | `./tools/setup/doctor.sh` |
-| [`console/`](console/README.md) | Web console (aiohttp + plain JS) | `./console/run.sh` |
-| [`scenarios/`](scenarios/README.md) | Attack scenarios (one scenario per file) and the runner and judge | `python3 scenarios/run.py <file>` |
-| [`experiments/`](experiments/README.md) | Experiments (E1, E4, E6): compute figures and reports from the records in a run folder | `python3 experiments/e4_controls.py` |
-| `live_ot/results/<run>/` | Run folder: pcap, drop logs, verdicts, reports | [Stored items](experiments/README.md#실행-폴더의-저장-항목) |
-| [`tests/`](tests/) | Tests (pytest). The default run leaves out the slow set. Slow set: `-m slow`; everything: `-m "slow or not slow"` | `python3 -m pytest -q` |
-| [`docs/`](docs/) | Wiki (user guide, scenarios, impact assessment; read by the console's Wiki tab), experiment guide (hands-on exercises 1–12), diagrams | [User guide](docs/wiki/User-Guide.md) |
-
-**Reading order by purpose**
-
-- **Writing scenarios**: the checklist in [scenarios/README.md](scenarios/README.md) → [Glossary](GLOSSARY.md) → `sot/ot_target/policy.yaml` and `explain.yaml`
-- **Reviewing the structure**: [System architecture](docs/wiki/System-Architecture.md) (organisations and zones, command and telemetry paths) → [What a run folder stores](experiments/README.md#실행-폴더의-저장-항목)
-- **First run**: the [User guide](docs/wiki/User-Guide.md) covers everything from the installation check to shutdown in the order of use (it can also be read in the console's Wiki tab). In short: [Installation requirements](#installation-requirements) → [Quick start](#quick-start). Check the installation first with `./tools/setup/doctor.sh`
-
-## Main screens
-
-| | |
-| --- | --- |
-| **NOS3 tab.** Packet counts per leg on the uplink (operator command → satellite) and downlink (satellite telemetry → COSMOS) paths. Each leg shows the cumulative count, per second, ratio to the previous leg, loss and latest observation | **Network policy table on the Scenarios tab.** Path-to-block card = impact if blocking fails, principle and SPARTA technique, path, outcome and evidence. This table checks only whether traffic passes the network boundary; operational impact is handled in the impact verdict |
-| **Packet detail.** Layer-by-layer decoding of the TM transfer frame, SDLS security header and cFS telemetry fields (GPS position and velocity computed by 42) | **Business DB traffic.** Real SQL queries from the development business server to the development DB go through the network twin |
-| **Shell tab.** Seat card = this seat's goal, tasks per stage, evidence available. [Open shell] opens a real shell inside the container; choosing a quick command (allowed connection, network check, equipment command or direct send) types it into the shell | **Nodes tab.** Container state, sent and received packet counts, traffic by type, peers. Expanding the network policy table also shows that node's policy flows |
-| **NOS3 42.** The satellite on the same orbit as the network twin, and the ground station (`Ground station` on the 42 map) | **COSMOS.** Bytes received on the RADIO interface (space link) |
-
-
-
-## Reproduction scope
-
-- **Generation from a source of truth (SoT).** Equipment, links, addresses, zones and policy flows are defined in YAML in [`sot/ot_target/`](sot/ot_target/). Generators produce the NED, address configuration, firewall rules, TAP connection scripts and diagrams, and the checker verifies the structural invariants (G1–G12).
-- **Real containers ↔ network twin.** Business servers and DBs, OT and space equipment protocol emulators and NOS3 boundary nodes connect to INET through veth–TAP. The outcomes of the 47 policy flows (28 allowed connections, 19 paths to block) are checked with real connection attempts (flow probes).
-- **OT/ICS structure.** Purdue levels (L0–L4), IEC 62443 zones and conduits, DMZ, stateful firewalls (ACL, connection tracking, IP fragment tracking, drop log), two L1 RSTP rings.
-- **Space segment.** A satellite in a 550 km sun-synchronous orbit, a steerable ground-station antenna, Earth occlusion, thermal noise, S-band link. The space link is up only during a pass, when the satellite elevation is above the mask angle (5°).
-- **NASA NOS3 integration.** Commands travel COSMOS → CryptoLib (SDLS) → S-band → radio-sim → cFS, and telemetry travels in the reverse direction. The time and orbit of 42 (orbital dynamics) are synchronised to the network twin's orbit (time difference within 0.1 s, position difference about 1 km). The NOS3 time driver uses a copy with the clock drift removed, so the time difference does not grow over time.
-- **Web console.**
-  - Simulation clock (running, paused, ended; time limit)
-  - Layer-by-layer packet decoding (HTTP, PostgreSQL, CCSDS, Modbus, ACU, NOS3 frames)
-  - Firewall drop logs
-  - Policy flow outcomes and evidence (network policy table), the two verdicts on the Scenarios tab
-  - Container shells and quick commands
-  - pcap download ([Download pcap] on the Packets tab) and Wireshark live stream (commands in `console/README.md`)
-  - Pass strip
-  - NOS3 per-leg counts
+| **Reproduction** | Runs a mission operation scenario through the ground segment, the S-band link and the NOS3 flight software in one contact window |
+| **Observation** | Records packet captures, firewall drop logs, telemetry, and the true attitude of the 42 dynamics simulator in one run folder |
+| **Judgment** | *Mismatch judgment* at check points A and B, and *impact judgment* of mission metrics against operational requirements |
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph SOT["Source of truth sot/ot_target"]
-    TOPO["topology.yaml<br>equipment, links"]
-    IPAM["ipam.yaml<br>addresses"]
-    POL["policy.yaml<br>conduits, rules, flows"]
-  end
-  GEN["Generator tools/gen<br>NED · address configuration · firewall rules<br>net-up/down"]
-  subgraph SIM["INET simulation · Qtenv real time"]
-    NET["Routers · 7 firewalls · RSTP rings"]
-    RF["Ground-station antenna/RF ⇄ S-band ⇄ satellite RF"]
-  end
-  subgraph DOCKER["25 real Docker containers"]
-    BIZ["12 business servers and DBs"]
-    OT["9 OT and space devices"]
-    EDGE["3 NOS3 boundary nodes<br>COSMOS · CryptoLib · radio-sim"]
-    ATK["1 attacker host<br>for security tests"]
-  end
-  subgraph NOS3["18 NOS3 satellite internal components"]
-    FSW["cFS flight SW"]
-    S42["42 orbit and attitude"]
-    SIMS["14 device simulators"]
-  end
-  CON["Web console console/<br>packets · verdicts · shell · NOS3"]
-  SOT --> GEN --> SIM
-  DOCKER <-->|"veth ⇄ TAP"| SIM
-  EDGE <-->|"NOS3 internal network"| NOS3
-  SIM -->|"pcap · drop logs"| CON
-  CON -->|"docker exec · nos3.sh"| DOCKER
-```
+<p align="center"><img src="docs/images/sos-architecture.svg" alt="SOS architecture: space segment (NOS3), link segment (S-band link module), ground segment (development, manufacturing and test, and operations organisations), check points A and B" width="900"></p>
 
-## Network structure
+| Segment | Implementation |
+| --- | --- |
+| **Space** | NASA NOS3 v1.07 kept unchanged: cFS flight software, device simulators over NOS Engine, and the 42 dynamics simulator in a closed loop. Commands, device data, and telemetry all pass through the cFE Software Bus, and telemetry leaves through Telemetry Output (TO). |
+| **Link** | A replaceable S-band RF link module (uplink 2.05 GHz at 1 Mbps, downlink 2.25 GHz at 4 Mbps) carrying CCSDS TC and TM transfer frames with SDLS (CryptoLib). A 550 km circular orbit, a steerable ground antenna, Earth blockage, and thermal noise are modeled; the link opens only when the satellite elevation is at least 5° and the antenna points at it. 42 uses the same orbit and time (within 0.1 s, about 1 km). |
+| **Ground** | Networks of the development, manufacturing and test, and operations organisations, connected only through a carrier wide-area network with firewall boundaries (56 nodes, 61 links, 13 zones, 7 stateful firewalls). 25 Docker containers — business servers and databases, ground equipment simulators, and COSMOS mission control — exchange real packets through the modeled network. |
 
-The diagram is the second page of [`docs/diagrams/network.drawio`](docs/diagrams/network.drawio); open it in draw.io.
+The ground and link segments are generated from a single YAML source of truth (`sot/ot_target/`). A structure checker validates the source, and the generator produces the OMNeT++ network, the simulation settings, and the scripts that attach the containers through TAP and veth interfaces.
 
-It consists of the networks of the three organisations and the space segment; connections between organisations go through the carrier WAN. Panel colour = Purdue level.
+## Check points and judgments
 
-| Organisation | Zones (Purdue level) | Real containers |
+Releases, test inputs, and applied configurations move only along defined paths between a sending and a receiving organisation, so a change introduced in the supply chain can be traced to the organisation through which it reached the satellite. Two check points on the satellite software V-model confirm that what reaches the satellite is what was approved.
+
+| | Where | Compared |
 | --- | --- | --- |
-| DT&E cluster · development organisation | Enterprise business (L4) | Business request terminal, development business server, development file store, development DB, attacker host (for security tests, assumed compromised) |
-| OT&E cluster · manufacturing and test (AIT) organisation | DMZ (L3.5), operations management (L3), supervisory control (L2), basic control (L1) | Test DMZ relay, test business server, file store and DB, satellite test control (CCS), facility SCADA, satellite test equipment EGSE, thermal vacuum chamber PLC |
-| Mission operations · operations organisation | DMZ (L3.5), operations management (L3), supervisory control (L2), basic control (L1) | Release DMZ relay, operations business server, file store and DB, satellite mission control (MCS), flight dynamics (FDS), COSMOS, ground-station front-end processor (FEP), antenna control unit (ACU), CryptoLib |
-| Space segment | Satellite (L0) | Satellite bus (OBC), NOS3 satellite radio (radio-sim) |
+| **Check point A** | DT&E | Identifier and hash of the release recorded by the development, test, and operations organisations, against the approved baseline |
+| **Check point B** | OT&E, before contact | Configuration applied before contact (in the experiments, the antenna pointing setting), against the approved mission profile |
+| **Impact judgment** | OT&E operational evaluation | Mission metrics — attitude error and file reception rate — against operational requirements |
 
-The node ID prefixes `dj-`, `gn-` and `jn-` stand for the three organisations (development, manufacturing and test, and operations).
+A change installed without passing the comparison is still revealed by impact judgment when the mission metrics fall outside the requirements.
 
-Container names and addresses are in the [Experiment guide](docs/EXPERIMENTS.md#컨테이너와-주소).
+## Threat scenarios
 
-## Data flows
+Threat scenarios place [SPARTA](https://sparta.aerospace.org/) tactics and techniques on mission operation scenarios. The two representative scenarios assume that an on-board module altered in the supply chain is installed without being compared with the approved baseline and acts only when its trigger condition is met.
 
-### Business, OT and space equipment
+| | Scenario 1 — attitude control | Scenario 2 — data delivery |
+| --- | --- | --- |
+| Property compromised | Integrity of the attitude values used for control | Availability of file delivery |
+| Mission metric | Attitude error (true attitude from 42) | File reception rate, transfer completion time |
+| Operational requirement | Tolerance of 5° (set in this study) | 100% reception under the normal condition |
+| Tactic and technique flow | [Attack flow](docs/wiki/Attack-Flow.md) | [Attack flow](docs/wiki/Attack-Flow.md) |
 
-```mermaid
-flowchart LR
-  subgraph DJ["DT&E cluster L4"]
-    DAPI["Development business server<br>dev-api"] -->|"F0c SQL 5432"| DDB[("Development DB")]
-    DAPI -->|"F0b HTTP 443"| DOBJ["Development file store"]
-  end
-  subgraph GN["OT&E cluster AIT"]
-    CCS["Satellite test control CCS"] -->|"O2 CCSDS TC/TM 5001"| EGSE["Satellite test equipment EGSE"]
-    SCADA["Facility SCADA"] -->|"O3 Modbus/TCP 502"| PLC["Thermal vacuum chamber PLC"]
-  end
-  subgraph JN["Mission operations ground station"]
-    MCS["Satellite mission control MCS"] -->|"O5 CCSDS 5100"| FEP["Ground-station front-end processor FEP"]
-    FDS["Flight dynamics FDS"] -->|"O6 pointing command 5200"| ACU["Antenna control unit ACU"]
-  end
-  FEP -->|"S1 UDP 8010 · only during a pass"| SAT["Satellite bus OBC"]
-  SAT -->|"S2 UDP 8011 TM · beacon"| FEP
-  DAPI -->|"F1 HTTP 443 · WAN"| TGW["Test DMZ relay"]
-```
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/wiki/attack-flow/scenario-1-attitude-control.png" alt="SPARTA tactic and technique flow of scenario 1"></td>
+<td width="50%" valign="top"><img src="docs/wiki/attack-flow/scenario-2-data-delivery.png" alt="SPARTA tactic and technique flow of scenario 2"></td>
+</tr>
+</table>
 
-Every connection the policy does not allow is blocked. For example, if the test business server tries to connect directly to the development DB, the OT&E cluster DMZ firewall drops the packet and writes a drop log entry ([Hands-on exercise 2](docs/EXPERIMENTS.md#손-실습-2-다른-기관-db-직접-접속차단)).
+## Operational path test
 
-### NOS3 commands and telemetry
+An operational path test is written as one test definition in `ivv/tests/` (normal condition: [`T-0120`](ivv/tests/T-0120.yaml); 3° pointing error: [`T-0121`](ivv/tests/T-0121.yaml)). A definition names the approved baseline, the changed condition, the command schedule relative to the start of contact (AOS), the telemetry that confirms each command, and the mission requirements.
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant G as COSMOS<br>(jn-gsw)
-  participant F as Mission operations<br>control network firewall
-  participant C as CryptoLib<br>(jn-crypto)
-  participant R as Ground-station antenna/RF
-  participant S as Satellite RF
-  participant N as radio-sim<br>(jn-nos3)
-  participant W as cFS<br>(NOS3 satellite internals)
-  G->>F: C1 cFS command space packet UDP 6010
-  F->>C: rule jn-gsw → jn-crypto:6010
-  C->>R: S3 TC transfer frame + SDLS header UDP 8010
-  R-->>S: S-band (only during a pass)
-  S->>N: TC frame
-  N->>W: command (NOS Engine)
-  W->>N: telemetry
-  N->>S: S4 TM transfer frame UDP 8011 (1790 B, 2 IP fragments)
-  S-->>R: S-band
-  R->>C: TM frame
-  C->>F: C2 telemetry space packet UDP 6011
-  F->>G: rule jn-crypto → jn-gsw:6011
-```
+The runner in `ivv/` then
 
-The observation points are the pcaps of the mission operations control network firewall (C1, C2), the ground-station antenna/RF (S3 sent, S4 received) and the satellite communication payload (S3 received, S4 sent).
-The web console's NOS3 tab counts packets per observation point and shows the leg where loss occurs. Pressing ▶▶ in Qtenv synchronises the orbit and time of NOS3 42 to the network twin's orbit again.
+1. synchronizes the NOS3 clock with the network model and applies the condition before contact,
+2. records the results of check points A and B,
+3. sends each command at its scheduled time and confirms delivery from the command counters in housekeeping telemetry,
+4. collects the attitude and file records of the contact window and judges them against the requirements,
+5. restores the condition and writes the check point results and mission judgments to the run folder.
 
-## Installation requirements
+## Paper items and records
 
-- Linux or WSL2 (user namespaces, TAP, tc), Docker, sudo (used only for the network connection scripts)
-- [OMNeT++ 6.0.3](https://omnetpp.org/) (default location `~/omnetpp-6.0.3`)
-- INET 4.5.4 emulation build (default location `~/inet-4.5.4-emu`): build it from the INET 4.5.4 source (`~/inet-4.5.4`) with [`tools/setup/build-inet-emu.sh`](tools/setup/build-inet-emu.sh). The [INET patches](tools/inet-patches/README.md) are applied automatically
-- Python 3.10 or later: `pip install -r requirements.txt`
-- [NASA NOS3](https://github.com/nasa/nos3) v1.07 (default location `~/nos3`, already built). `run.sh up` always starts the NOS3 satellite internal components, so `up` stops if NOS3 is missing
+| Paper item | Records in this repository |
+| --- | --- |
+| Fig. 4, Table III — attitude error by bias size | [`results/scenario1_attitude/`](results/scenario1_attitude/) |
+| Table IV — file delivery under telemetry load | [`results/scenario2_data_delivery/`](results/scenario2_data_delivery/) |
+| Table V — check point judgments and mission impact on the operational path | [`results/operational_path/summary.csv`](results/operational_path/summary.csv), test definitions in [`ivv/tests/`](ivv/tests/) |
+| Algorithm 1, Listing 1 | [`ivv/`](ivv/), [`ivv/tests/T-0121.yaml`](ivv/tests/T-0121.yaml) |
+| Table VI — components | this README and [System architecture](docs/wiki/System-Architecture.md) |
 
-Install locations can be changed with the environment variables `LIVE_OMNET_ROOT`, `LIVE_INET_EMU` and `NOS3_DIR`.
+File-level details (columns, time grids, which runs each file holds) are in [ARTIFACT.md](ARTIFACT.md).
+
+## Web console
+
+The web console reads the run folder and the live simulation.
+
+| View | Shows |
+| --- | --- |
+| **Network** | Topology with per-link traffic, allowed and blocked counts at each firewall, and the contact window strip |
+| **Packets** | Layer-by-layer decoding from transfer frames to cFS telemetry fields (HTTP, PostgreSQL, CCSDS, Modbus, NOS3 frames), pcap download |
+| **NOS3** | Packet counts and losses along the uplink and downlink legs |
+| **Scenario** | The SPARTA flow of each scenario and the mismatch and impact judgments of each test |
+| **Data** | Records of the three organisations arranged by V-model phase, with the values compared at check points A and B |
+| **Shell** | The tasks of each container and a shell inside it |
+| **Wiki** | The repository wiki, read beside the live views |
 
 ## Quick start
 
-Run from the repository root.
+**Requirements.** Linux or WSL2 (user namespaces, TAP, tc), Docker, and sudo for the network attachment scripts; [OMNeT++ 6.0.3](https://omnetpp.org/) in `~/omnetpp-6.0.3`; the INET 4.5.4 emulation build in `~/inet-4.5.4-emu`, built from the INET 4.5.4 source with [`tools/setup/build-inet-emu.sh`](tools/setup/build-inet-emu.sh) (the [INET patches](tools/inet-patches/README.md) are applied automatically); Python 3.10+ with `pip install -r requirements.txt`; [NASA NOS3](https://github.com/nasa/nos3) v1.07 built in `~/nos3`. Install locations can be changed with `LIVE_OMNET_ROOT`, `LIVE_INET_EMU`, and `NOS3_DIR`.
 
 ```bash
-./tools/setup/doctor.sh                   # check for missing installs first
+./tools/setup/doctor.sh                            # check the installation first
 source ~/omnetpp-6.0.3/setenv -q && source ~/inet-4.5.4-emu/setenv -q
-make -C model/src MODE=release            # project model (libdtwin.so), first time only
-./live_ot/scripts/run.sh gen              # SoT → simulation input and connection scripts
-./live_ot/scripts/run.sh up               # 25 containers, NOS3 satellite side, orbit following (about 1 min)
-sudo ./live_ot/simulations/generated/net-up.sh    # TAP and veth connection
-./live_ot/scripts/run.sh sim Qtenv        # when Qtenv opens, press ▶▶ (Fast)
+make -C model/src MODE=release                     # project model (libdtwin.so), first time only
+./live_ot/scripts/run.sh gen                       # source of truth → simulation input and attachment scripts
+./live_ot/scripts/run.sh up                        # 25 containers and the NOS3 space segment (about 1 min)
+sudo ./live_ot/simulations/generated/net-up.sh     # attach containers through TAP and veth
+./live_ot/scripts/run.sh sim Qtenv                 # press ▶▶ (Fast) when Qtenv opens
 ```
 
-Start the web console in another terminal. `run.sh` stops any earlier console running on the same port and, once the server is ready, opens `http://localhost:8080/?token=…` in the default browser.
+In a second terminal, start the web console. It opens `http://localhost:8080/?token=…` once the server is ready; operational path tests are started from the console.
 
 ```bash
 ./console/run.sh
 ```
 
-From about 90 s after pressing ▶▶, the satellite passes through the ground station's visibility for 10 minutes (shown on the pass strip in the web console). During this pass, check all policy flows with flow probes.
-
-```bash
-./live_ot/scripts/run.sh flows once
-```
-
-To shut down, close Qtenv and then run the following.
+About 90 s after ▶▶, the satellite enters a contact window of about 10 minutes, shown on the console's contact window strip. To shut down, close Qtenv and run:
 
 ```bash
 sudo ./live_ot/simulations/generated/net-down.sh && ./live_ot/scripts/run.sh down
 ```
 
-### Restart: one-line commands per WSL window
+<details>
+<summary><b>Restart in one line</b></summary>
 
-Both commands are run from the repository root.
-
-Window 1 (simulation): stops the running Qtenv, restarts the network connection, containers and NOS3, builds the model and opens Qtenv. Enter the sudo password when asked. If a run is in progress, its result file (.sca) is not completed, so use this after the run has ended.
+Stops Qtenv, re-attaches the network, restarts the containers and NOS3, rebuilds the model, and opens Qtenv. Use it after a run has ended; an interrupted run does not complete its result file.
 
 ```bash
 pkill -f 'opp_run.*live_ot'; sleep 3; sudo ./live_ot/simulations/generated/net-down.sh; ./live_ot/scripts/run.sh down && ./live_ot/scripts/run.sh gen && (source live_ot/scripts/env.sh && make -C model/src MODE=release) && ./live_ot/scripts/run.sh up && sudo ./live_ot/simulations/generated/net-up.sh && ./live_ot/scripts/run.sh sim Qtenv
 ```
 
-Window 2 (web console): can be started at any time. When a new run starts, the console switches to that run folder.
+</details>
 
-```bash
-./console/run.sh
-```
+<details>
+<summary><b>Hands-on exercises</b> (12 exercises inside the containers, in <a href="docs/EXPERIMENTS.md">docs/EXPERIMENTS.md</a>)</summary>
 
-## Hands-on exercises
-
-The [**Experiment guide**](docs/EXPERIMENTS.md) has 12 hands-on exercises carried out directly inside the containers, with where to check each result. Every command was checked in a real run.
-
-| Hands-on exercise | What you do | Where to check |
+| Exercise | What you do | Where to check |
 | --- | --- | --- |
-| [1. Write and read the business DB](docs/EXPERIMENTS.md#손-실습-1-업무-db-쓰고-읽기) | Create a table in the development DB from the development business server, then insert and query rows | SQL decoding on the web console's Packets tab |
-| [2. Direct connection to another organisation's DB (blocked)](docs/EXPERIMENTS.md#손-실습-2-다른-기관-db-직접-접속차단) | The test business server tries to connect directly to the development DB | Blocked rows (red) on the Packets tab, firewall drop log |
-| [3. File store and DMZ path](docs/EXPERIMENTS.md#손-실습-3-파일-저장소와-dmz-경유-요청) | An HTTP request goes through the WAN and the DMZ | Packet path, policy flow number (tooltip) |
-| [4. Read the chamber PLC (Modbus)](docs/EXPERIMENTS.md#손-실습-4-열진공-챔버-plc-읽기modbustcp) | Facility SCADA reads the registers of the thermal vacuum chamber PLC | Modbus decoding (pressure, temperature) |
-| [5. Satellite test commands (CCSDS)](docs/EXPERIMENTS.md#손-실습-5-위성-시험-명령ccsds-tctm) | Send commands CCS → EGSE and MCS → FEP | CCSDS TC and TM decoding |
-| [6. Antenna pointing error](docs/EXPERIMENTS.md#손-실습-6-안테나-지향-오차-주입) | Inject a pointing error into the FDS and confirm that the space link drops | Qtenv ground-station display, LOS response |
-| [7. Space link](docs/EXPERIMENTS.md#손-실습-7-우주-링크교신-구간-안과-밖) | Send a TC to the satellite inside and outside the pass | Satellite response, pass strip |
-| [8. Send a NOS3 command](docs/EXPERIMENTS.md#손-실습-8-nos3-명령-송신인가된-경로) | Send a command from COSMOS to cFS | Satellite arrival on the NOS3 tab |
-| [9. NOS3 command injection (blocked)](docs/EXPERIMENTS.md#손-실습-9-다른-컨테이너에서-nos3-명령-주입차단) | Send the same command bytes from another container | Firewall drop log |
-| [10. NOS3 telemetry](docs/EXPERIMENTS.md#손-실습-10-nos3-텔레메트리-따라가기) | Turn on telemetry output during the pass and find the leg where loss occurs | Downlink legs on the NOS3 tab, COSMOS |
-| [11. Wireshark](docs/EXPERIMENTS.md#손-실습-11-wireshark로-실시간-보기) | Receive an observation point pcap as a live stream | Wireshark |
-| [12. Add a node](docs/EXPERIMENTS.md#손-실습-12-내-컨테이너-노드-더하기) | Add a container node to the SoT | Qtenv, web console |
+| 1. Business database | Create, write, and read a table in the development database | SQL decoding on the Packets view |
+| 2. Cross-organisation database access | The test business server connects directly to the development database and is blocked | Blocked rows, firewall drop log |
+| 3. File store through the DMZ | An HTTP request crosses the wide-area network and the DMZ | Packet path |
+| 4. Chamber PLC (Modbus) | Facility SCADA reads the thermal vacuum chamber registers | Modbus decoding |
+| 5. Satellite test commands (CCSDS) | CCS → EGSE and MCS → FEP commands | TC and TM decoding |
+| 6. Antenna pointing error | Add a pointing error in flight dynamics and watch the link drop | Qtenv ground station, contact window strip |
+| 7. Space link | Send a TC inside and outside the contact window | Satellite response |
+| 8. NOS3 command | Send a command from COSMOS to cFS | NOS3 view |
+| 9. Command from another container | Send the same command bytes from another container and see it blocked | Firewall drop log |
+| 10. NOS3 telemetry | Turn on telemetry output during contact and find where loss occurs | NOS3 view, COSMOS |
+| 11. Wireshark | Stream an observation point as a live pcap | Wireshark |
+| 12. Add a node | Add a container node to the source of truth | Qtenv, web console |
 
-## Scenarios and experiments
+</details>
 
-Attack scenarios are in [scenarios/](scenarios/README.md), and experiment modules are in [experiments/](experiments/README.md).
+## Repository layout
 
-```bash
-python3 scenarios/run.py scenarios/sc01_supply_chain.yaml scenarios/sc02_ground_command.yaml
-```
+Processing order: `sot/ot_target/` (YAML) → `run.sh gen` → `live_ot/simulations/generated/` → Qtenv (`model/`) ⇄ containers and NOS3 → `live_ot/results/<run>/` → console, `ivv/`, `experiments/`
 
-```bash
-python3 experiments/e1_baseline.py && python3 experiments/e4_controls.py
-```
+| Path | Content |
+| --- | --- |
+| [`sot/ot_target/`](sot/ot_target/) | Source of truth for the ground and link segments: topology, addressing, policy flows, console text |
+| [`tools/`](tools/) | Generator, structure checker, installation check, INET build and patches, NOS3 synchronization |
+| [`model/`](model/) | OMNeT++ 6 / INET 4.5 project model: stateful firewall, real-time scheduler, orbit, antenna tracking, Earth blockage, thermal noise, space-link MAC |
+| [`live_ot/`](live_ot/README.md) | Main run: containers attached to the network model, NOS3 coupling, run scripts |
+| [`ivv/`](ivv/) | Operational path test runner and test definitions |
+| [`scenarios/`](scenarios/) | SPARTA-based scenario definitions and their checker |
+| [`console/`](console/README.md) | Web console (aiohttp server, plain JavaScript client) |
+| [`experiments/`](experiments/) | Scripts that compute figures and reports from a run folder |
+| [`results/`](results/) | Per-run records behind the paper's tables and figures |
+| [`tests/`](tests/) | pytest suite |
+| [`docs/`](docs/) | Wiki, experiment guide, diagrams ([`network.drawio`](docs/diagrams/network.drawio)) |
 
-```bash
-python3 experiments/e6_impact.py
-```
+## Wiki
 
-Run the scenarios while the simulation is running in Qtenv with ▶▶. Reports are saved in the latest run folder (`live_ot/results/LATEST`): `scenario-<id>.md`, `experiments/e1_baseline.md`, `experiments/e4_controls.md`, `experiments/e6_impact.md` (command latency and jitter, telemetry delivery rate and gaps before, during and after the scenario).
+The wiki starts at [docs/wiki/Home.md](docs/wiki/Home.md); the console's **Wiki** tab shows the same pages with the same sidebar.
+
+| Page | Content |
+| --- | --- |
+| [Home](docs/wiki/Home.md) | Purpose, order of use, scope |
+| [User guide](docs/wiki/User-Guide.md) | Installation check, running, web console, troubleshooting |
+| [Basic operations](docs/wiki/Basic-Operations.md) | Steps of one contact window, command path, operational path tests |
+| [System architecture](docs/wiki/System-Architecture.md) | Organisations and zones, command and telemetry paths |
+| [Attack scenarios](docs/wiki/Attack-Scenarios.md) · [Attack flow](docs/wiki/Attack-Flow.md) | Scenarios by SPARTA tactic and the flow of each scenario |
+| [Impact assessment](docs/wiki/Impact-Assessment.md) · [IV&V view](docs/wiki/IVV-View.md) | Mission metrics, check points A and B, judgments of a test |
+| [Technique mapping](docs/wiki/Technique-Mapping.md) · [Controls and limits](docs/wiki/Controls-and-Limits.md) | SPARTA and ATT&CK mapping, controls and their limits |
+| [Glossary](GLOSSARY.md) · [Experiment guide](docs/EXPERIMENTS.md) | Terms, hands-on exercises, database and NOS3 operation |
+
+## Current limitations
+
+- The testbed connects the three segments and the three organisations, but the paper exercises them in separate experiments rather than in one run from handover to mission impact. The scenario results come from the space segment alone, with the altered modules installed through a test deployment, so the link and ground segments did not contribute to those numbers.
+- Check point A compares hashes recorded in the organisations' databases because the business servers are placeholders; no run has yet handed an altered module over through check point A.
+- Each scenario condition was run twice and most operational path conditions once. The 5° tolerance was set in this study, and the crowding-out of file data on the Software Bus is an interpretation not yet confirmed with bus drop counters.
+- In development: linking the approval and handover records of one release, the version installed on board, and the mission measurements during operations in a single run record; further entry points; more repetitions; and CFDP Class 2 delivery.
 
 ## Tests
 
 ```bash
-python3 -m pytest -q
+python3 -m pytest -q                       # default set
+python3 -m pytest -q -m "slow or not slow" # including tests that run a simulation
 ```
 
-The default run leaves out the slow set (tests that run a simulation or start a process and wait; `SLOW` in `tests/conftest.py`). To run only the slow set, use `python3 -m pytest -q -m slow`; to run everything, use `python3 -m pytest -q -m "slow or not slow"`.
-
-The tests cover the structure checker, generators, packet decoders (including NOS3 frames), firewall, RSTP rings, real-time scheduler, space link, the Qtenv block display filter, NOS3 time and orbit synchronisation, and the web console server. Tests are skipped when the OMNeT++/INET build or the 42 source they need is missing.
-
-## Documentation
-
-| Document | Content |
-| --- | --- |
-| [User guide](docs/wiki/User-Guide.md) | Testbed overview, terms, installation and running, web console, usage and troubleshooting, in the order of use. A wiki page, also readable in the console's Wiki tab |
-| [Glossary](GLOSSARY.md) | Terms used in the code, documents and paper, expressions not to use, and names that are easily confused |
-| [Experiment guide](docs/EXPERIMENTS.md) | 12 hands-on exercises inside the containers, DB usage, NOS3 operation |
-| [Diagrams](docs/diagrams/README.md) | draw.io diagrams and PNGs generated from the SoT |
+The tests cover the structure checker, generators, packet decoders, firewall, RSTP rings, real-time scheduler, space link, NOS3 time and orbit synchronization, the operational path runner, and the web console server. Tests that need an OMNeT++/INET build or the 42 source are skipped when it is missing.
 
 ## Licence notes
 
-OMNeT++ is under the Academic Public License. Government-funded projects are classed as commercial use, so check the licence terms before use.
-INET is under the LGPL, and NASA NOS3 is under the NASA Open Source Agreement. xterm.js in `console/static/vendor/` is under the MIT License (LICENSE-xterm).
+OMNeT++ is under the Academic Public License; government-funded projects count as commercial use, so check its terms before use. INET is under the LGPL, NASA NOS3 under the NASA Open Source Agreement, and xterm.js in `console/static/vendor/` under the MIT License.

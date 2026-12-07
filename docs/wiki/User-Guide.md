@@ -14,9 +14,9 @@ The testbed reproduces how a satellite goes through development, manufacturing a
 
 | Component | Implementation | What it does |
 | --- | --- | --- |
-| Network twin | OMNeT++ 6 / INET 4.5 | Simulates the networks of the three organisations, seven firewalls, the carrier WAN and the space link in real time. The containers' real packets pass through this network |
+| Network model | OMNeT++ 6 / INET 4.5 | Simulates the networks of the three organisations, seven firewalls, the carrier WAN and the space link in real time. The containers' real packets pass through this network |
 | 25 real containers | Docker | 12 business servers and DBs, 9 protocol simulators for space and OT equipment, 3 NOS3 boundary nodes (COSMOS, CryptoLib, satellite radio), 1 attacker host |
-| Satellite | NASA NOS3 (cFS flight software, 42 orbit and attitude dynamics) | Processes commands and sends telemetry. Orbit and time are synchronised with the network twin |
+| Satellite | NASA NOS3 (cFS flight software, 42 orbit and attitude dynamics) | Processes commands and sends telemetry. Orbit and time are synchronised with the network model |
 | Web console | `console/` | Shows packets, verdicts, container shells, satellite state and documents in the browser |
 | M&S window | OMNeT++ Qtenv | Runs the simulation and shows the network's behaviour graphically |
 
@@ -37,7 +37,7 @@ The lower the level number, the closer to the equipment. Incoming connections fr
 
 Two points to note when reading the names:
 
-- DT&E is developmental test and evaluation, OT&E is operational test and evaluation. DT or OT on their own would clash with digital twin (DT) and operational technology (OT), so the screens and documents always write DT&E and OT&E.
+- DT&E is developmental test and evaluation, OT&E is operational test and evaluation. DT or OT on their own would be ambiguous, so the screens and documents always write DT&E and OT&E.
 - 'OT&E cluster' on screen is the name of the manufacturing and test organisation's network. Check point B (OT&E), which compares the operational configuration, is performed in the pre-pass check of mission operations. The names are similar, so keep them apart when reading.
 
 ### What you do with this testbed
@@ -55,14 +55,14 @@ Only words that appear often on the screens and in the documents are listed here
 
 | Term | Meaning |
 | --- | --- |
-| Network twin | The network simulated by OMNeT++/INET. Short for network digital twin |
-| Real container | A Docker container connected to the network twin that sends and receives real packets |
+| Network model | The ground and link segments simulated by OMNeT++/INET |
+| Real container | A Docker container connected to the network model that sends and receives real packets |
 | Protocol simulator | A program that sends and receives the same protocol messages in place of real equipment. The messages have the real format; the values are simulated |
 | Placeholder | A business server that accepts connections and returns only fixed responses |
 | Single source of truth (SoT) | The set of YAML files that define equipment, links, addresses and policy (`sot/ot_target/`). Simulation inputs and firewall rules are generated from it |
 | Zone, Purdue level | A group of devices with the same security requirements, and its level: L4 business network, L3.5 DMZ, L3 operations management network, L2 supervisory control network, L1 basic control network, L0 space segment |
 | Policy flow | One connection (source, destination, protocol, port) that the firewall policy sets to allow or block. Allowed ones are called normal operations connections; those set to be blocked are called paths to block |
-| Observation point | A point in the network twin that records the packets passing through. There are 10 |
+| Observation point | A point in the network model that records the packets passing through. There are 10 |
 | Drop record | The record a firewall writes for each packet it drops (source, destination, protocol, port, reason) |
 | Run, run folder | One simulation from start to stop, and the folder where its records are stored (`live_ot/results/<date-time>-Run/`) |
 
@@ -73,8 +73,8 @@ Only words that appear often on the screens and in the documents are listed here
 | Pass | The time during which the satellite is visible from the ground station. The space link is up only during this time. The start is called acquisition of signal (AOS), the end loss of signal (LOS) |
 | Elevation, mask angle | The angle looking up from the horizon to the satellite, and the angle below which contact is considered impossible (5°) |
 | Telecommand (TC), telemetry (TM) | Commands sent from the ground to the satellite, and the state and measurement data the satellite sends to the ground |
-| In-band command path | The path by which operator commands go to the satellite through the network twin. It passes the firewall rules and observation points |
-| Out-of-band management path | A path that accesses a container directly without going through the network twin (`docker exec`). The console uses it to read DBs and equipment settings |
+| In-band command path | The path by which operator commands go to the satellite through the network model. It passes the firewall rules and observation points |
+| Out-of-band management path | A path that accesses a container directly without going through the network model (`docker exec`). The console uses it to read DBs and equipment settings |
 
 ### Tests and verdicts
 
@@ -150,7 +150,7 @@ Start the 25 containers and the NOS3 satellite. This takes about 1 minute.
 ./live_ot/scripts/run.sh up
 ```
 
-### Step 4. Connect the containers to the network twin
+### Step 4. Connect the containers to the network model
 
 Enter the sudo password.
 
@@ -260,7 +260,7 @@ The operator runs a pass in the following order. Where to check the values of ea
 
 ### Try it in the shell
 
-Selecting a seat on the Shell tab shows that system's seat screen, and [Open shell] opens the real shell inside the container. All packets sent from the shell go through the network twin and the firewalls, and the results appear in the link display of the M&S window, on the console's Packets tab and in the outgoing connections below the shell.
+Selecting a seat on the Shell tab shows that system's seat screen, and [Open shell] opens the real shell inside the container. All packets sent from the shell go through the network model and the firewalls, and the results appear in the link display of the M&S window, on the console's Packets tab and in the outgoing connections below the shell.
 
 - **Compromise assumptions.** Selecting one of the four buttons at the top (DT&E compromise, OT&E compromise, mission operations compromise, satellite compromise) shows a card that assumes the attacker already holds that area. The card has the premise and goal, the seats in that area, the scenario pages carried out under that assumption, and the check points that identify it. On the graph, that area is marked with a red dotted line. DT&E compromise assumes an attacker with development and release rights, and is the starting point of scenarios 1 · 2.
 - **Seat screen.** Shows the name and container state, one sentence on its function, the seat's stage in the V-model with check points A and B, the check point values the seat holds, the scenarios carried out from the seat, and the packets sent and received. The attacker seat shows scenarios 1 · 2 per scenario (the same attack flow chart as on the Scenarios tab, measured records), and below that the wiki's attack scenario index by tactic.
@@ -289,22 +289,21 @@ A judgment test runs a fixed command schedule in one pass and gives separate ver
 
 - Even when a mismatch is confirmed, impact is judged on separate evidence. The absence of a reply during a pass is not by itself taken as a change in satellite state.
 - As of 2026-12-03 there is no completed run record for the four tests. Some verdict criteria are provisional values.
-- 'Mission impact assessment (measured record)' on the Scenarios tab is not an observation from this run. It is a record measured in NOS3 tests separated from the network twin.
+- 'Mission impact assessment (measured record)' on the Scenarios tab is not an observation from this run. It is a record measured in NOS3 tests separated from the network model.
 - If you have a results workbook (xlsx), upload it with [Import results workbook] in the 'Mission impact assessment' panel. The console reads the workbook, replaces the instruments and the values by strength with its measured values, and also shows the requirement check (whether conditions, repetitions, stability before entry, on-board estimated attitude error, star tracker validity, load ratio, burst period and SB counters are met). [Back to stored record] returns to the stored values. It only reads the workbook and does not run any attack.
 
 ### Carry out attack scenarios and assess the impact
 
-The 4 operations path scenarios are carried out on this testbed during one pass. The 12 flight software scenarios are measured records from NOS3 tests on the `research` branch, and are read as documents.
+The 4 operations path scenarios are carried out on this testbed during one pass. The 12 flight software scenarios were measured in standalone NOS3 runs, and their records are in `results/`.
 
 1. Choose a scenario in [Attack scenarios](Attack-Scenarios.md). In the tactic index table, the scenarios carried out on this testbed are marked. The order in which the flight software scenarios follow one another in scenarios 1 · 2 is in the flow on the Scenarios tab and in [Attack flow by scenario](Attack-Flow.md).
-2. Read the page's description and resources. Pressing [Open this seat] on the 'Where to carry out' line of the resources takes you to that seat on the Shell tab.
-3. Within a pass, carry it out following the page's walkthrough. The walkthrough is folded; click it to unfold the steps.
-4. Observe the impact. [Impact by scenario](Impact-By-Scenario.md) shows, for each scenario, the values observed in this run. The assessment method is in [Impact assessment](Impact-Assessment.md).
-5. Restore the settings following the last step of the walkthrough. Set the pointing azimuth error back to 0 and resume any telemetry output that was stopped.
+2. Read the page's tactic, technique, and check point, and open the seat on the Shell tab.
+3. Observe the impact. [Impact by scenario](Impact-By-Scenario.md) shows, for each scenario, the values observed in this run. The assessment method is in [Impact assessment](Impact-Assessment.md).
+4. Restore the settings afterwards. Set the pointing azimuth error back to 0 and resume any telemetry output that was stopped.
 
-- The seat screens on the Shell tab have only the scenario titles and links. Procedures and commands are only in the scenario pages.
+- The seat screens on the Shell tab have only the scenario titles and links.
 - The 19 connections that the network policy sets to block are not treated as scenarios. They are kept as reference material in [Controls and limits](Controls-and-Limits.md) and in the network policy table on the Scenarios tab.
-- All scenarios target only this testbed's network twin and simulated satellite. Do not use the scenarios' commands or modified code on real satellites, ground stations or organisation networks.
+- All scenarios target only this testbed's network model and simulated satellite. Do not use the scenarios' commands or modified code on real satellites, ground stations or organisation networks.
 
 ## Where records are stored
 
@@ -326,7 +325,7 @@ pcap files can grow to several GB. Download them with [Download pcap] on the con
 | --- | --- |
 | `Simulation off` appears at the top of the console | The simulation is not running. Press [Start M&S simulation] and then ▶▶ in the M&S window, or press [Start without window] |
 | The start buttons do not respond and 'container is down' appears | The container shown is down. Carry out the shutdown procedure, then start again from step 3 of Running |
-| The start buttons do not respond and 'not connected to the network twin' appears | Run `sudo ./live_ot/simulations/generated/net-up.sh` again |
+| The start buttons do not respond and 'not connected to the network model' appears | Run `sudo ./live_ot/simulations/generated/net-up.sh` again |
 | `Simulation stalled` appears | No new packet record for over 10 s. If the M&S window is paused, run it again with ▶▶ |
 | `Simulation ended` appears | The time limit of 7200 s was reached. Restart the simulation |
 | Connections now and then fail with timeouts | Check whether the M&S window is running with ▶ (Run), and switch to ▶▶ (Fast) |
@@ -347,7 +346,7 @@ Other reasons for a judgment test to stop, and the conditions for withholding a 
 - **Simulation scope.** The network and the radio sections are simulated. The radio model derives packet errors from signal strength and signal-to-noise ratio; modulation, channel coding, Doppler and atmospheric attenuation are not modelled.
 - **Business servers.** The business servers are placeholders. They do not transfer files, so check point A compares the hashes recorded in the business DB.
 - **Equipment values.** The protocol simulators send and receive messages in the real format, but values such as voltage and pressure are simulated.
-- **Source of the measured records.** The 12 flight software scenarios and the figures in the mission impact assessment are records measured on the `research` branch, separately from the network twin.
+- **Source of the measured records.** The 12 flight software scenarios and the figures in the mission impact assessment were measured in standalone NOS3 runs, separately from the network model; the records are in `results/`.
 - **Judgment tests.** There is no completed run record for the four tests yet, and some verdict criteria are provisional values.
 - **Scope of use.** For research and education. Do not use the scenarios' commands or modified code on real systems.
 - **Licence.** OMNeT++ is under the Academic Public License. Check the licence notice in [`README.md`](../../README.md) first for the terms of use.

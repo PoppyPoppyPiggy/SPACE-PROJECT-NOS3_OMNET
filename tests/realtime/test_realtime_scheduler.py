@@ -1,9 +1,9 @@
-"""실시간 스케줄러 시험: 시뮬레이션이 벽시계보다 뒤처진 동안에도 TAP 프레임을 읽는가.
+"""Real-time scheduler test: are TAP frames read while the simulation lags behind the wall clock?
 
-INET 4.5.4 RealTimeScheduler는 기다릴 시간이 있을 때만 외부 장치를 읽는다. 시뮬레이션이 뒤처지면
-(Qtenv 일반 Run 모드, 부하 폭주) 외부 프레임을 하나도 읽지 않는다. dtwin::DtRealTimeScheduler는
-뒤처진 동안 1 ms마다 읽는다. model/test/realtime의 폭주망으로 두 스케줄러를 비교한다.
-사용자·네트워크 네임스페이스(unshare)를 쓰므로 sudo가 필요 없다.
+The INET 4.5.4 RealTimeScheduler reads external devices only when there is time to wait. When the simulation lags
+(Qtenv normal Run mode, load overload) it reads no external frames at all. dtwin::DtRealTimeScheduler
+reads every 1 ms while lagging. The two schedulers are compared on the overload network in model/test/realtime.
+Uses a user and network namespace (unshare), so no sudo is needed.
 """
 import json
 import shutil
@@ -16,7 +16,7 @@ import pytest
 from toolchain import have_dtwin_build
 
 PROBE = Path(__file__).with_name("probe.py")
-UNSHARE = ["unshare", "--user", "--map-root-user", "--net"]   # 사용자·네트워크 네임스페이스(sudo 없이 TAP을 만든다)
+UNSHARE = ["unshare", "--user", "--map-root-user", "--net"]   # user and network namespace (creates the TAP without sudo)
 
 
 def can_unshare() -> bool:
@@ -43,6 +43,6 @@ def test_dt_scheduler_reads_tap_while_behind(tmp_path):
 
 
 def test_inet_scheduler_starves_tap_while_behind(tmp_path):
-    """원본의 약점을 기록해 둔다. INET이 이 동작을 고치면 이 시험이 실패하고, 보강이 필요 없어졌다는 신호다."""
+    """Records the weakness of the original. If INET fixes this behaviour, this test fails, which signals that the extension is no longer needed."""
     r = probe("Inet", tmp_path)
     assert r["read"] < 0.5 * r["sent"], r

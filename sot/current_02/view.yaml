@@ -1,5 +1,5 @@
-# 구조도 배치(화면 전용). 02 설계 그대로의 파일럿 A·B 구조.
-# coords: uv — u가 커지면 화면 오른쪽 아래, v가 커지면 왼쪽 아래.
+# Structure diagram layout (screen only). The pilot A and B structure as in design 02.
+# coords: uv — larger u goes to the lower right of the screen, larger v to the lower left.
 title: 위성산업 네트워크 디지털 트윈 · 파일럿 A·B 구조 (02 설계)
 page_name: 파일럿 A·B 구조 (02 설계, 현행)
 coords: uv
@@ -49,7 +49,7 @@ legend_override:
   - ["#9A6700", "방화벽과 구역 통제가 없다. 구역 바닥판은 사이트 구분일 뿐 보안 경계가 아니다(02 §1)"]
   - ["#57606A", "구조 검사: G2(단일 WAN core)·G8(경계 방화벽 없음) 미충족은 02가 밝힌 그대로다"]
 note: "실제 트래픽은 이 구조에서 먼저 관측한다(파일럿 A: Docker↔INET 접속, 파일럿 B: 실제 업무 한 건). 이후 OT 목표 구조로 옮긴다(설계 03 §8.1)."
-# Qtenv 캔버스 범례(색은 archive/live_02/simulations/omnetpp.ini의 시각화 설정과 맞춘다)
+# Qtenv canvas legend (colours match the visualisation settings in archive/live_02/simulations/omnetpp.ini)
 omnet_legend:
   - ["#1F6FEB", "파랑 화살표: HTTP 443 업무 요청이 방금 지난 링크(2초 뒤 사라짐)"]
   - ["#1A7F37", "초록 화살표: PostgreSQL 5432 DB 질의 · 초록 글씨와 점: 실제 Docker 컨테이너"]

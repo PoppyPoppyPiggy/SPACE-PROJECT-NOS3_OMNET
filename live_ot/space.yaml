@@ -1,19 +1,19 @@
-# 우주 구간 시나리오(가정값). 한 곳에서 정하고 두 쪽이 같이 쓴다.
-#   INET: tools/space/space_scenario.py ini → simulations/generated/space.ini (DtOrbitMobility, 무선 매체)
-#   컨테이너: run.sh sim이 runtime/scenario.json을 쓴다 → 비행역학(FDS)·위성 본체가 /run/dtwin/scenario.json으로 읽는다
-# 시각 기준(epoch): 실행을 시작한(Qtenv ▶▶) 벽시계 − pass_offset_s. 그때 INET이 scenario.json의 epoch를 고쳐 쓴다.
-# 기본 0이면 ▶▶ 약 85 s 뒤 위성이 뜬다.
+# Space link scenario (assumptions). Set in one place and used by both sides.
+#   INET: tools/space/space_scenario.py ini → simulations/generated/space.ini (DtOrbitMobility, radio medium)
+#   Containers: run.sh sim writes runtime/scenario.json → flight dynamics (FDS) and satellite bus read it as /run/dtwin/scenario.json
+# Time base (epoch): wall clock at run start (Qtenv ▶▶) − pass_offset_s. INET rewrites the epoch in scenario.json then.
+# With the default 0 the satellite rises about 85 s after ▶▶.
 site:
   name: Ground station (assumed location)
   latitude_deg: 34.43
   longitude_deg: 127.53
-orbit:              # 원궤도, 섭동 없음. 태양동기궤도 경사각
+orbit:              # circular orbit, no perturbations. Sun-synchronous orbit inclination
   altitude_km: 550
   inclination_deg: 97.6
   raan_deg: 137
   arg_latitude0_deg: 12
-horizon_mask_deg: 5   # 지형·건물 차폐 가정. 이보다 낮으면 신호가 가려진다(DtEarthObstacleLoss)
-pass_offset_s: 0      # 시작할 때 이미 패스 중이게 하려면 200 정도(리허설은 LIVE_PASS_OFFSET으로 덮는다)
+horizon_mask_deg: 5   # assumed terrain and building mask. Below it the signal is blocked (DtEarthObstacleLoss)
+pass_offset_s: 0      # about 200 to start already in a pass (the rehearsal overrides it with LIVE_PASS_OFFSET)
 rf:
-  noise_figure_db: 2  # 수신기 잡음지수. 잡음 = −174 dBm/Hz + 10·log10(대역폭) + 2 → 상향(1 MHz) −112 dBm, 하향(4 MHz) −106 dBm
-# 패스(pass_offset 0 기준): 90 s에 남남동(159°)에서 뜨고, 370 s 최고 고도 64°(605 km), 670 s 북쪽으로 진다.
+  noise_figure_db: 2  # receiver noise figure. noise = −174 dBm/Hz + 10·log10(bandwidth) + 2 → uplink (1 MHz) −112 dBm, downlink (4 MHz) −106 dBm
+# Pass (pass_offset 0): rises in the south-southeast (159°) at 90 s, peak elevation 64° (605 km) at 370 s, sets to the north at 670 s.

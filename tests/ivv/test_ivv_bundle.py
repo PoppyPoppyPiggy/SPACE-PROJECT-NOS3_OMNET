@@ -1,4 +1,4 @@
-"""근거 묶음 읽고 쓰기, 가장 최근 기준 찾기, 진행 표시."""
+"""Reading and writing evidence bundles, finding the latest reference, progress marker."""
 import json
 import os
 import sys
@@ -22,7 +22,7 @@ def test_write_then_read_round_trips_chains(tmp_path):
     got = bundle.read(folder)
     assert got["record"]["chains"][0].report.kind == "ok"
     assert got["manifest"]["schedule_key"] == testdef.schedule_key(td) and got["manifest"]["run"] == "20261130-run"
-    assert not list(folder.glob("*.pcap"))                      # pcap은 가리키기만 한다
+    assert not list(folder.glob("*.pcap"))                      # pcap is only pointed to
     assert (folder / "testdef.yaml").read_text(encoding="utf-8") == "id: T-0116\n"
     assert not list(folder.glob("*.tmp"))
 
@@ -70,7 +70,7 @@ def test_active_marker(tmp_path):
     assert bundle.read_active(tmp_path)["test"] == "T-0117"
     bundle.clear_active(tmp_path)
     assert bundle.read_active(tmp_path) is None
-    bundle.clear_active(tmp_path)                                # 없어도 괜찮다
+    bundle.clear_active(tmp_path)                                # fine even if missing
 
 
 def test_read_active_tolerates_garbage(tmp_path):
@@ -90,7 +90,7 @@ def test_marker_status_none_live_and_stale(tmp_path):
     assert bundle.marker_status(tmp_path)[0] == "live"
     bundle.write_active(tmp_path, {"test": "T-0116", "pid": 2 ** 22 + 12345})
     assert bundle.marker_status(tmp_path) == ("stale", {"test": "T-0116", "pid": 2 ** 22 + 12345})
-    bundle.write_active(tmp_path, {"test": "T-0116"})            # pid가 없다
+    bundle.write_active(tmp_path, {"test": "T-0116"})            # no pid
     assert bundle.marker_status(tmp_path)[0] == "stale"
     bundle.write_active(tmp_path, {"test": "T-0116", "pid": True})
     assert bundle.marker_status(tmp_path)[0] == "stale"
@@ -105,7 +105,7 @@ def test_marker_status_empty_or_non_object_file_is_stale(tmp_path):
 
 
 def test_marker_and_last_run_files_keep_mode_0644(tmp_path):
-    # M9: 실행기가 잡을 때(_claim)와 같은 권한. 콘솔이 다른 사용자로 돌아도 읽는다
+    # M9: same mode as when the runner claims it (_claim). Readable even if the console runs as another user
     bundle.write_active(tmp_path, {"test": "T-0117"})
     assert (tmp_path / "ivv" / "active.json").stat().st_mode & 0o777 == 0o644
     bundle.write_last(tmp_path, {"test": "T-0117", "outcome": "ok"})
@@ -133,8 +133,8 @@ def test_a_zombie_is_not_alive_and_its_marker_is_stale(tmp_path):
     import subprocess
     p = subprocess.Popen([sys.executable, "-c", "pass"])
     try:
-        os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT)     # 끝나길 기다리되 거두지 않는다: 좀비
-        os.kill(p.pid, 0)                                       # 좀비에도 신호 검사는 통한다(옛 규칙이 틀린 까닭)
+        os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT)     # wait for it to end but do not reap it: zombie
+        os.kill(p.pid, 0)                                       # the signal check also succeeds on a zombie (why the old rule was wrong)
         assert bundle.alive(p.pid) is False
         bundle.write_active(tmp_path, {"test": "T-0117", "run": "x", "pid": p.pid})
         assert bundle.marker_status(tmp_path)[0] == "stale"
@@ -155,7 +155,7 @@ def test_write_refuses_extra_files_outside_the_folder_or_over_its_own(tmp_path, 
 
 
 def test_writing_again_leaves_only_the_files_of_this_write(tmp_path):
-    # 같은 실행 폴더에서 시험을 다시 실행했다. 이번 실행이 만들지 않은 원본 기록 파일이 남으면 이번 판정의 근거로 보인다
+    # the test was run again in the same run folder. A raw record file left over that this run did not write would look like evidence for this verdict
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     folder = bundle.write(tmp_path / "run", td, "id: T-0116\n", {"chains": []}, {}, {"finished_unix": 1.0},
                           {"attitude.csv": "a\n", "file_pdus.csv": "b\n"})
@@ -179,7 +179,7 @@ def test_a_record_that_cannot_be_written_leaves_the_earlier_bundle_whole(tmp_pat
 
 
 def test_a_bundle_that_stopped_while_being_rewritten_is_not_a_finished_bundle(tmp_path, monkeypatch):
-    # 옛 manifest가 남으면 새 기록과 옛 판정이 섞인 묶음이 완성된 것으로 보인다
+    # if the old manifest remains, a bundle mixing new records and old verdicts looks complete
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     folder = bundle.write(tmp_path / "run", td, "id: T-0116\n", {"chains": []}, {}, {"finished_unix": 1.0})
     real = bundle._atomic

@@ -1,4 +1,4 @@
-"""웹 콘솔 DB 보기: 읽기만 하고, 목록에 없는 테이블 이름은 psql에 넘기지 않으며, 업무 한 건을 세 DB에서 이어 붙인다."""
+"""Web console DB view: read only, table names not in the list are not passed to psql, and one work item is joined across the three DBs."""
 import json
 import sys
 from pathlib import Path
@@ -32,7 +32,7 @@ def test_rows_rejects_unknown_table_before_querying_it():
     run = FakeRun([(0, json.dumps(TABLES))])
     with pytest.raises(KeyError):
         dbview.rows("dev-db", 'artifacts"; drop table artifacts; --', run)
-    assert len(run.calls) == 1   # 목록만 물었다
+    assert len(run.calls) == 1   # only the list was asked for
 
 
 def test_rows_quotes_the_table_name():
@@ -61,7 +61,7 @@ def test_trace_joins_events_by_workflow_in_time_order():
         "ops-db": [{"workflow_id": "WF-2", "at": "2026-11-01T00:00:00+09:00", "site": "임무 운용", "step": "인수 완료", "detail": ""}],
     }
     flows = dbview.trace(per_db)
-    assert [f["workflow_id"] for f in flows] == ["WF-1", "WF-2"]   # 최근에 시작한 업무가 아니라 번호순
+    assert [f["workflow_id"] for f in flows] == ["WF-1", "WF-2"]   # in number order, not by most recently started work
     assert [e["step"] for e in flows[0]["events"]] == ["패키지 등록", "시험 시작", "시험 결과 수신"]
     assert flows[0]["events"][1]["db"] == "test-db"
     assert flows[0]["sites"] == ["DT&E 클러스터", "OT&E 클러스터"]

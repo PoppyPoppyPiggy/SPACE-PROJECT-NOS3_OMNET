@@ -1,4 +1,4 @@
-# Wireshark Decode As 설정: TCP 443을 HTTP로 해석한다(이 실험의 443은 TLS 없는 임시 HTTP다).
-# 사용: Wireshark 설정 프로필 폴더(도움말 → 정보 → 폴더 → Personal configuration)에 이 파일을 넣는다.
-# 같은 일을 화면에서 하려면: 분석 → Decode As… → TCP port 443 → HTTP
+# Wireshark Decode As setting: parse TCP 443 as HTTP (443 in this experiment is temporary HTTP without TLS).
+# Use: put this file in the Wireshark configuration profile folder (Help → About → Folders → Personal configuration).
+# To do the same from the GUI: Analyze → Decode As… → TCP port 443 → HTTP
 decode_as_entry: tcp.port,443,(none),HTTP

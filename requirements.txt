@@ -1,8 +1,8 @@
-# 도구·시험·웹 콘솔(Python 3.10 이상). 시뮬레이션 자체는 OMNeT++/INET(README의 "필요한 것")을 쓴다
+# Tools, tests and web console (Python 3.10 or later). The simulation itself uses OMNeT++/INET (see "Requirements" under Quick start in the README)
 PyYAML>=6.0
 jsonschema>=4.10
 networkx>=3.0
 aiohttp>=3.9
 pytest>=8.0
-# 선택: draw.io 구조도 PNG 렌더링(tools/gen/render_drawio.py)
+# Optional: PNG rendering of draw.io diagrams (tools/gen/render_drawio.py)
 # playwright>=1.40

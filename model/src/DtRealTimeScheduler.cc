@@ -27,7 +27,7 @@ void DtRealTimeScheduler::drain()
 {
     behindPolls++;
     for (int i = 0; i < MAX_ROUNDS; i++) {
-        // 0초 select: 읽을 수 있는 장치만 notify한다(장치 fd는 블로킹이라 select 없이 읽으면 멈춘다)
+        // 0 s select: notify only devices that can be read (device fds block, so reading without select would hang)
         if (!receiveWithTimeout(0))
             break;
         behindReads++;
@@ -40,7 +40,7 @@ cEvent *DtRealTimeScheduler::takeNextEvent()
     if (first != nullptr) {
         int64_t now = opp_get_monotonic_clock_nsecs();
         int64_t target = base + first->getArrivalTime().inUnit(SIMTIME_NS);
-        // 다음 이벤트 시각이 이미 지났다 = 뒤처졌다. 원본은 이때 외부 입력을 읽지 않는다
+        // The next event time has already passed = behind. The original does not read external input then
         bool behind = now >= target;
         if (behind && now - lastPollNs >= POLL_INTERVAL_NS) {
             lastPollNs = now;

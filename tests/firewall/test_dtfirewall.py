@@ -1,7 +1,7 @@
-"""DtFirewall 단독 시험(Docker 없이 INET 안에서): 허용·차단·연결 추적·같은 구역 통과.
+"""DtFirewall unit test (inside INET, no Docker): allow, drop, connection tracking, same-zone pass.
 
-model/test/firewall의 시험망을 Cmdenv로 돌리고 스칼라와 차단 로그를 확인한다.
-libdtwin.so와 INET 에뮬레이션 빌드가 없으면 건너뛴다.
+Runs the test network in model/test/firewall with Cmdenv and checks the scalars and the drop log.
+Skipped when libdtwin.so or the INET emulation build is missing.
 """
 import re
 
@@ -24,7 +24,7 @@ def run(tmp_path_factory):
 
 def test_allowed_tcp_passes_with_stateful_replies(run):
     scalar, _ = run
-    assert scalar("hostB.app[0]", "packetReceived:sum(packetBytes)") == 100000  # a→b 80 전체 전달
+    assert scalar("hostB.app[0]", "packetReceived:sum(packetBytes)") == 100000  # a→b 80 all delivered
 
 
 def test_port_without_rule_is_blocked_and_logged(run):
@@ -42,5 +42,5 @@ def test_new_connection_from_reply_side_is_blocked(run):
 def test_allowed_ping_and_intra_zone(run):
     scalar, _ = run
     assert scalar("hostA.app[3]", "pingRxSeq:count") == 5                     # a→b ping 5/5
-    assert scalar("hostA2.app[0]", "packetReceived:sum(packetBytes)") == 5000  # 같은 구역 a
+    assert scalar("hostA2.app[0]", "packetReceived:sum(packetBytes)") == 5000  # same zone as a
     assert scalar("fw.acl", "intraZone") > 0

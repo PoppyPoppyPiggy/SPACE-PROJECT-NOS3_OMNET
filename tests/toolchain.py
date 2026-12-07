@@ -1,6 +1,6 @@
-"""시험이 쓰는 외부 설치 위치와, model/test 시험망을 Cmdenv로 돌리는 도우미.
+"""External install locations used by the tests, and a helper that runs model/test test networks with Cmdenv.
 
-설치 위치는 환경 변수로 바꿀 수 있고, 기본은 홈 폴더다(live_ot/scripts/env.sh와 같은 기본값).
+Install locations can be changed with environment variables; the default is the home folder (same defaults as live_ot/scripts/env.sh).
 """
 import os
 import re
@@ -9,24 +9,24 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 OMNET = Path(os.environ.get("LIVE_OMNET_ROOT", Path.home() / "omnetpp-6.0.3"))
-INET = Path(os.environ.get("LIVE_INET_EMU", Path.home() / "inet-4.5.4-emu"))   # 에뮬레이션 기능을 켠 INET 빌드
+INET = Path(os.environ.get("LIVE_INET_EMU", Path.home() / "inet-4.5.4-emu"))   # INET build with the emulation feature on
 NOS3 = Path(os.environ.get("NOS3_DIR", Path.home() / "nos3"))
-KIT42 = Path(os.environ.get("NOS3_42_KIT", Path.home() / ".nos3" / "42" / "Kit"))   # 42 소스(시각·좌표 변환)
+KIT42 = Path(os.environ.get("NOS3_42_KIT", Path.home() / ".nos3" / "42" / "Kit"))   # 42 source (time and coordinate conversion)
 
 DTWIN_LIB = REPO / "model" / "src" / "libdtwin.so"
 INET_LIB = INET / "src" / "libINET.so"
-NO_DTWIN_BUILD = "libdtwin.so 또는 INET 에뮬레이션 빌드 없음"   # 건너뛸 때 보이는 이유
+NO_DTWIN_BUILD = "libdtwin.so 또는 INET 에뮬레이션 빌드 없음"   # reason shown when skipping
 
 
 def have_dtwin_build() -> bool:
-    """libdtwin.so와 INET 에뮬레이션 빌드가 모두 있는가. 없으면 INET 안에서 도는 시험을 건너뛴다."""
+    """Are both libdtwin.so and the INET emulation build present? If not, tests that run inside INET are skipped."""
     return DTWIN_LIB.exists() and INET_LIB.exists()
 
 
 def cmdenv_command(test_dir: Path, *args: str, exec_opp_run: bool = False) -> str:
-    """test_dir의 omnetpp.ini를 Cmdenv로 돌리는 bash 명령줄. args는 그대로(따옴표가 필요하면 붙여서) 뒤에 붙인다.
+    """bash command line that runs omnetpp.ini in test_dir with Cmdenv. args are appended as is (add quotes if needed).
 
-    exec_opp_run이면 bash가 opp_run으로 바뀌어, 시그널(SIGTERM)이 시뮬레이션에 바로 간다.
+    With exec_opp_run, bash is replaced by opp_run so that signals (SIGTERM) go straight to the simulation.
     """
     exclusions = ";".join((INET / ".nedexclusions").read_text().split())
     opp_run = "exec opp_run" if exec_opp_run else "opp_run"
@@ -36,7 +36,7 @@ def cmdenv_command(test_dir: Path, *args: str, exec_opp_run: bool = False) -> st
 
 
 def run_cmdenv(test_dir: Path, *args: str, timeout: float) -> subprocess.CompletedProcess:
-    """cmdenv_command를 test_dir에서 돌린다. 실패하면 출력 끝부분을 보이고 멈춘다."""
+    """Runs cmdenv_command in test_dir. On failure it shows the end of the output and stops."""
     p = subprocess.run(["bash", "-c", cmdenv_command(test_dir, *args)], cwd=test_dir,
                        capture_output=True, text=True, timeout=timeout)
     assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
@@ -44,12 +44,12 @@ def run_cmdenv(test_dir: Path, *args: str, timeout: float) -> subprocess.Complet
 
 
 def read_sca_files(result_dir: Path) -> str:
-    """결과 폴더의 .sca 파일을 모두 이어 붙인 내용."""
+    """All .sca files in the result folder joined together."""
     return "\n".join(f.read_text() for f in result_dir.glob("*.sca"))
 
 
 def scalar_reader(sca_text: str, network: str):
-    """sca 내용에서 스칼라 값을 찾는 함수 scalar(모듈, 이름)를 돌려준다. 모듈은 network 아래 경로이고, 없으면 None."""
+    """Returns a function scalar(module, name) that finds a scalar value in sca content. module is a path under network; None if missing."""
     def scalar(module: str, name: str) -> float | None:
         m = re.search(rf"^scalar {re.escape(network)}\.{re.escape(module)} {re.escape(name)} (\S+)$", sca_text, re.M)
         return float(m.group(1)) if m else None

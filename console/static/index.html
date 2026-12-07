@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="panel-mode">
-<!-- 임무 상태 줄: 시뮬레이션 상태, 다음 교신 시각, 사용할 수 있는 동작 -->
+<!-- mission status bar: simulation state, next pass time, available actions -->
 <header class="bar">
   <div class="brand">
 <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -21,11 +21,11 @@
       <g transform="translate(16 14)"><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="currentColor"/><rect class="acc-fill" x="-4.5" y="-0.8" width="2.6" height="1.6"/><rect class="acc-fill" x="1.9" y="-0.8" width="2.6" height="1.6"/></g>
     </svg>
     <div class="brand-text">
-      <h1 class="brand-title"><span id="title">SOS</span><span class="brand-sub">Satellite software security verification testbed</span></h1>
+      <h1 class="brand-title"><span id="title">SOS</span><span class="brand-sub">Satellite Operations Security testbed</span></h1>
       <span class="run" id="run" title="Results folder (live_ot/results)">No run record</span>
     </div>
   </div>
-  <!-- 시뮬레이션 시계: 프로세스가 실행 중이어도 시간 한도에 도달했거나 멈췄으면 그 상태를 표시한다 -->
+  <!-- simulation clock: shows the state if the time limit was reached or it stopped, even while the process runs -->
   <div class="simclock" id="simclock" aria-live="polite">
     <div class="sim-line">
       <span class="sim-state" id="sim-state">Checking simulation state</span>
@@ -42,7 +42,7 @@
     </div>
     <div class="sim-notice" id="sim-notice" role="status" hidden></div>
   </div>
-  <!-- 위성 교신: 교신 중이면 LOS까지, 아니면 다음 AOS까지 남은 시간. 우주 구간이 있는 실행 폴더에서만 표시한다 -->
+  <!-- satellite pass: time remaining to LOS during a pass, otherwise to the next AOS. Shown only for run folders with a space segment -->
   <div class="contact hidden" id="contact">
     <span class="contact-label" id="contact-label">Satellite contact</span>
     <span class="contact-time" id="contact-time">–</span>
@@ -51,12 +51,12 @@
     <button id="btn-help" class="quiet" title="Explains the terms on the screen (shortcut ?)">Terms</button>
     <button id="btn-theme" class="quiet" title="Switches between the light and dark screen">Light</button>
     <button id="btn-topo" class="quiet" aria-pressed="false" title="Shows or hides the network graph (shortcut g). In a narrow window, hide it and use the console as a panel beside the M&S window">Graph</button>
-    <button id="btn-loop" title="Sends the normal operations connections repeatedly to create business traffic in the network twin. Paths to block are not sent">Start business traffic</button>
+    <button id="btn-loop" title="Sends the normal operations connections repeatedly to create business traffic in the network model. Paths to block are not sent">Start business traffic</button>
   </div>
 </header>
 
-<!-- 방금 무슨 일: 최근 사건 한 줄이 먼저. 그 아래 관제 현황: 무엇이 지금 어떤 상태인가를 낱말과 한 문장으로 말한다(수치는 문장 안에 둔다).
-     왼쪽의 줄 셋 단추(햄버거)가 관제 현황을 접고 편다. 접으면 사건 줄 오른쪽에 타일마다 상태 등과 낱말만 남긴다 -->
+<!-- just now: one line of the latest event first. Below it the control status board: states in a word and one sentence what is in which state now (numbers stay inside the sentence).
+     The three-line (hamburger) button on the left folds and unfolds the control status board. When folded, only a state lamp and word per tile remain to the right of the event row -->
 <div class="status-strip" id="status-strip">
 <div class="status-row">
   <button class="board-menu" id="board-menu" aria-expanded="true" aria-controls="kpis" aria-label="Collapse status board" title="Collapses or expands the status board">
@@ -68,7 +68,7 @@
   </button>
   <div class="board-mini" id="board-mini" aria-label="Status board summary"></div>
 </div>
-<!-- 관제 현황: 색은 상태(초록 정상, 파랑 관측됨, 노랑 주의, 빨강 위험, 회색 꺼짐·미확인) -->
+<!-- control status board: colour is the state (green normal, blue observed, yellow caution, red danger, grey off or unconfirmed) -->
 <section class="posture" id="kpis" aria-label="Status board">
   <div class="pv" id="pv-net" title="Packets of the real containers pass through the M&S network (ground network and space link modelled in OMNeT++/INET). Observation point = a point in the network that records packets">
     <span class="pv-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.8"/><circle cx="12" cy="4" r="1.8"/><circle cx="8" cy="12" r="1.8"/><path d="M5.8 4h4.4M4.8 5.6l2.4 4.8M11.2 5.6l-2.4 4.8"/></svg></span>
@@ -113,13 +113,13 @@
         </span>
       </div>
       <div id="graph"></div>
-      <!-- 사건: 방화벽 차단·시뮬레이션 상태·위성 교신·흐름 실패·운용자 명령. 관제 화면의 알람 목록 -->
+      <!-- events: firewall drops, simulation state, satellite passes, flow failures, operator commands. The alarm list of the control screen -->
       <aside class="evlog" id="evlog" aria-label="Events">
         <button class="ev-head" id="ev-toggle" aria-expanded="true"><b>Events</b><span id="ev-count">0</span></button>
         <ol id="ev-list"></ol>
       </aside>
     </section>
-    <!-- 우주 구간: 지상국에서 본 위성 앙각과 교신 구간. 그래프의 지상국 안테나–위성 링크를 시간 축으로 표시한다 -->
+    <!-- space segment: satellite elevation seen from the ground station and passes. Shows the graph's ground station antenna–satellite link on a time axis -->
     <section class="card pass hidden" id="pass" aria-label="Space segment">
       <div class="pass-read" aria-live="polite">
         <div class="pass-site"><span id="pass-site"></span> <span id="pass-view"></span></div>
@@ -167,16 +167,16 @@
       <div class="detail" id="pkt-detail"><p class="muted">Select a row to show the fields by layer and the raw bytes (hex).</p></div>
     </div>
 
-    <!-- 시나리오: 시나리오 묶음(시나리오 1 · 2를 단추로 나눈다: 고른 시나리오의 공격 흐름 → 임무 영향 평가) → 판정 시험(대조 지점 A·B, 영향 판정) → 망 정책 표 -->
+    <!-- Scenario: scenario group (scenarios 1 · 2 split by buttons: the chosen scenario's attack flow → mission impact assessment) → judgment test (check points A·B, impact verdict) → network policy table -->
     <div class="tab" id="tab-judge">
-      <!-- 시나리오 묶음: 맨 위의 시나리오 선택 줄은 이 묶음을 읽는 동안 위에 붙어 있다. 아래 두 칸은 고른 시나리오의 것만 표시한다 -->
+      <!-- scenario group: the scenario selection bar at the top stays stuck at the top while this group is read. The two sections below show only the chosen scenario -->
       <div id="scn" class="scn">
       <div id="scn-bar" class="scn-bar" hidden></div>
       <section id="scn-flow" class="scn-flow" hidden aria-labelledby="scn-flow-h"></section>
-      <!-- 임무 영향 평가(측정 기록): 비행 소프트웨어 시나리오에서 측정한 임무 성능의 변화(console/static/scenarios.js). 위키 탭의 해당 문서로 잇는다 -->
+      <!-- mission impact assessment (measured record): change in mission performance measured in the flight software scenarios (console/static/scenarios.js). Links to the matching page in the Wiki tab -->
       <section id="attack-impact" class="attack-impact" hidden aria-labelledby="attack-impact-h">
         <h3 id="attack-impact-h">Mission impact assessment (measured record)</h3>
-        <p class="muted small">Change in mission performance measured in the flight software scenarios. It is the record of NOS3 tests run apart from the network twin, not an observation of this run.</p>
+        <p class="muted small">Change in mission performance measured in the flight software scenarios. It is the record of NOS3 tests run apart from the network model, not an observation of this run.</p>
         <div class="ai-import" id="ai-import">
           <label class="ai-file">
             <input type="file" id="ai-file" accept=".xlsx,.xlsm" hidden>
@@ -191,7 +191,7 @@
       </section>
       </div>
       <div id="judge-body" class="m-pad"></div>
-      <!-- 망 정책 표: 단계마다 정상 운용 연결(줄)과 막아야 할 경로(카드: 차단 실패 시 영향 → 이유 → 경로 → 결과·근거). 흐름 번호는 툴팁에만 -->
+      <!-- network policy table: per stage, normal operation connections (rows) and paths to block (cards: impact if blocking fails → reason → path → result and evidence). Flow numbers only in tooltips -->
       <details class="m-fold" id="policy-fold"><summary id="policy-sum">Network policy table</summary>
       <div class="policy-body" id="policy-body">
       <div class="flow-head">
@@ -220,7 +220,7 @@
       </table>
     </div>
 
-    <!-- 위성: 운용 모드 한 줄, 현재 위치(문장·지상 궤적·하늘 지도), 위성 보고(텔레메트리)와 교신 구간별 추이 -->
+    <!-- Satellite: one row of operating mode, current position (sentence, ground track, sky map), satellite reports (telemetry) and trends per pass -->
     <div class="tab" id="tab-sat">
       <div class="sat-body">
         <div id="sat-health" aria-live="polite"></div>
@@ -238,7 +238,7 @@
       </div>
     </div>
 
-    <!-- NOS3 연계: 관제 프로그램(COSMOS) → 암호기(CryptoLib) → 지상국 → 전파 → 위성(cFS)을 단계마다 센다 -->
+    <!-- NOS3 link: counts each stage, control program (COSMOS) → encryptor (CryptoLib) → ground station → radio → satellite (cFS) -->
     <div class="tab" id="tab-nos3">
       <div class="n3-kpis" id="nos3-kpis"></div>
       <div class="nos3-head">
@@ -263,14 +263,14 @@
       <p class="muted small" id="nos3-sync"></p>
     </div>
 
-    <!-- 데이터: 세 기관의 업무 DB. 읽기만 한다 -->
+    <!-- Data: business DBs of the three organisations. Read only -->
     <div class="tab" id="tab-data">
       <div id="data-body"></div>
     </div>
 
-    <!-- 셸: 컨테이너 하나가 자리다. 자리 카드(이름·상태·V모델의 단계·할 일) → 셸 → 방금 한 일의 결과 → 대조 지점·시나리오 → 송수신 패킷 -->
+    <!-- Shell: one container is one seat. Seat card (name, state, V-model stage, next actions) → shell → result of what was just done → check points and scenarios → packets sent and received -->
     <div class="tab" id="tab-shells">
-      <!-- 침해 가정: 공격자가 이미 확보했다고 가정하는 영역(DT&E · OT&E · 임무 운용 · 위성). 하나를 선택하면 가정 카드가 나오고 그 영역의 자리로 옮긴다 -->
+      <!-- compromise assumption: the area the attacker is assumed to hold already (DT&E · OT&E · mission operations · satellite). Choosing one shows the assumption card and moves to a seat in that area -->
       <div class="assume-bar" id="assume-bar" role="group" aria-label="Compromise assumption"></div>
       <div class="shell-bar">
         <select id="shell-node" aria-label="Seat"></select>
@@ -293,7 +293,7 @@
       </div>
     </div>
 
-    <!-- 위키: docs/wiki의 문서를 콘솔 안에서 읽는다. 넓게 읽을 때는 문서 목록 · 본문 · 이 문서의 절 세 칸이다 -->
+    <!-- Wiki: reads docs/wiki pages inside the console. In wide reading there are three columns: page list · body · sections of this page -->
     <div class="tab" id="tab-wiki">
       <div class="wiki-bar">
         <button id="wiki-back" class="small" disabled>Back</button>
@@ -311,7 +311,7 @@
 
 <script src="/static/vendor/xterm.js"></script>
 <script src="/static/vendor/addon-fit.js"></script>
-<!-- 용어집: 상단의 [용어] 또는 ? -->
+<!-- glossary: [Terms] at the top or ? -->
 <aside class="drawer hidden" id="glossary" aria-label="Glossary">
   <header>
     <b>Glossary</b>

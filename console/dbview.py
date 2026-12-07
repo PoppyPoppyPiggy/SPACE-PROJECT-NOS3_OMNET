@@ -1,8 +1,8 @@
-"""웹 콘솔 [데이터] 탭: DB 컨테이너의 테이블·한국어 설명·행을 읽는다.
+"""Web console [Data] tab: reads tables, Korean descriptions and rows from the DB containers.
 
-읽기는 관리 경로(docker exec … psql)로 한다. 시뮬레이션 망을 지나지 않으므로 망이 멈춰 있어도 보이고,
-측정 트래픽에 섞이지 않는다. 화면에서 바꾸는 일은 예시 데이터 넣기(seed)뿐이다.
-테이블 이름은 그 DB의 실제 목록에 있을 때만 SQL에 넣고, 넣을 때도 따옴표로 감싼다.
+Reads use the management path (docker exec … psql). They do not go through the simulated network, so they work while the network is stopped
+and do not mix with measured traffic. The only change made from the screen is loading sample data (seed).
+A table name is put into SQL only when it is in that DB's actual table list, and then it is quoted.
 """
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ import json
 import subprocess
 from typing import Callable
 
-Run = Callable[..., tuple[int, str]]   # (argv, stdin=None) → (종료 코드, 출력)
+Run = Callable[..., tuple[int, str]]   # (argv, stdin=None) → (exit code, output)
 
 PSQL = ["psql", "-X", "-U", "postgres", "-d", "postgres", "-At", "-v", "ON_ERROR_STOP=1"]
 ROW_LIMIT = 50
 TIMEOUT_S = 20
 
-# 테이블 목록: 이름, 설명(COMMENT), 행 수
+# table list: name, description (COMMENT), row count
 TABLES_SQL = """
 select coalesce(json_agg(json_build_object(
   'name', c.relname,
@@ -27,7 +27,7 @@ from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r'
 """
 
-# 한 테이블: 열(이름·설명·형식)과 앞쪽 행
+# one table: columns (name, description, type) and the first rows
 ROWS_SQL = """
 select json_build_object(
   'columns', (select json_agg(json_build_object('name', a.attname, 'comment', col_description(a.attrelid, a.attnum),
@@ -37,7 +37,7 @@ select json_build_object(
   'total', (select count(*) from public.{ident}))
 """
 
-# ERD: 테이블마다 열(이름·형식·설명·기본키 여부)과 외래키(어느 열이 어느 테이블의 어느 열을 가리키는지)
+# ERD: columns per table (name, type, description, primary key or not) and foreign keys (which column points to which column of which table)
 ERD_SQL = """
 select json_build_object(
   'tables', (select coalesce(json_agg(json_build_object(
@@ -66,7 +66,7 @@ from (select workflow_id, at, site, step, detail from public.workflow_events) e
 
 
 class DbError(Exception):
-    """psql이 실패했다. 메시지는 출력의 마지막 줄."""
+    """psql failed. The message is the last line of the output."""
 
 
 def default_run(argv: list[str], stdin: str | None = None) -> tuple[int, str]:
@@ -99,7 +99,7 @@ def tables(container: str, run: Run = default_run) -> list[dict]:
 
 
 def rows(container: str, table: str, run: Run = default_run, limit: int = ROW_LIMIT) -> dict:
-    """열 설명과 앞쪽 행. 목록에 없는 테이블이면 KeyError(psql에 넘기지 않는다)."""
+    """Column descriptions and the first rows. KeyError for a table not in the list (not passed to psql)."""
     if table not in {t["name"] for t in tables(container, run)}:
         raise KeyError(table)
     ident = quote_ident(table)
@@ -112,15 +112,15 @@ def erd(container: str, run: Run = default_run) -> dict:
 
 
 def events(container: str, run: Run = default_run) -> list[dict]:
-    """업무 단계 기록(workflow_events). 테이블이 없으면 빈 목록."""
+    """Business step records (workflow_events). Empty list if the table does not exist."""
     if "workflow_events" not in {t["name"] for t in tables(container, run)}:
         return []
     return query(container, EVENTS_SQL, run) or []
 
 
 def trace(per_db: dict[str, list[dict]]) -> list[dict]:
-    """DB마다의 단계 기록을 업무 번호로 묶어 시간순으로 잇는다.
-    돌려주는 것: [{"workflow_id", "sites": [처음 나온 순서], "events": [{…, "db"}]}], 업무 번호순."""
+    """Groups each DB's step records by workflow number and joins them in time order.
+    Returns: [{"workflow_id", "sites": [in order of first appearance], "events": [{…, "db"}]}], ordered by workflow number."""
     flows: dict[str, list[dict]] = {}
     for db, items in per_db.items():
         for e in items:
@@ -137,7 +137,7 @@ def trace(per_db: dict[str, list[dict]]) -> list[dict]:
 
 
 def seed(container: str, sql_text: str, run: Run = default_run) -> tuple[bool, str]:
-    """예시 데이터 SQL을 DB 컨테이너에 넣는다(관리 경로). 같은 내용을 다시 넣어도 결과가 같다."""
+    """Loads the sample data SQL into the DB container (management path). Loading the same content again gives the same result."""
     rc, out = run(["docker", "exec", "-i", container, *PSQL, "-q", "-f", "-"], sql_text)
     lines = [x for x in out.strip().splitlines() if x.strip()]
     return rc == 0, (lines[-1] if lines else "")

@@ -1,67 +1,67 @@
-# 실험 안내서
+# Experiment guide
 
-실행 중인 live_ot(컨테이너 25개 + Qtenv)에서 사용자가 직접 수행하는 손 실습 안내서다. 명령은 저장소 루트에서 실행하고, 결과는 세 곳에서 확인한다.
+A guide to hands-on exercises the user performs on a running live_ot (25 containers + Qtenv). Run the commands from the repository root. Check the results in three places.
 
-- **웹 콘솔**(`./console/run.sh`가 출력한 주소): 패킷 탭(계층별 해석), NOS3 탭, 노드 탭의 노드 상세
-- **Qtenv**: 링크 위 화살표, 방화벽 위 허용·차단 수, 지상국 안테나 지향각·위성 앙각
-- **방화벽 차단 기록**: `live_ot/results/<실행>/*-drops.csv`(가장 최근 실행은 `live_ot/results/LATEST`)
+- **Web console** (the address printed by `./console/run.sh`): Packets tab (decoding by layer), NOS3 tab, node details in the Nodes tab
+- **Qtenv**: arrows on links, allow and block counts on firewalls, ground station antenna pointing angle and satellite elevation
+- **Firewall block records**: `live_ot/results/<run>/*-drops.csv` (the latest run is `live_ot/results/LATEST`)
 
-준비는 [README의 빠르게 시작](../README.md#빠르게-시작)을 따른다. 결과 예시는 2026-11-16 실행의 출력을 그대로 옮긴 것이다.
+For preparation, follow [Quick start in the README](../README.md#quick-start). The example results are copied unchanged from the output of the 2026-11-16 run.
 
-## 컨테이너와 주소
+## Containers and addresses
 
-| 컨테이너 | 주소 | 구역 | 역할 |
+| Container | Address | Zone | Role |
 | --- | --- | --- | --- |
-| `workload-driver` | 10.10.40.10 | DT&E 클러스터 L4 | 업무 요청 단말 |
-| `atk-it` | 10.10.40.11 | DT&E 클러스터 L4 | 공격자 호스트(보안 시험용, 침해 가정) |
-| `dev-api` | 10.10.41.10 | DT&E 클러스터 L4 | 개발 업무 서버 |
-| `dev-objects` | 10.10.42.10 | DT&E 클러스터 L4 | 개발 파일 저장소(HTTP 443) |
-| `dev-db` | 10.10.42.20 | DT&E 클러스터 L4 | 개발 DB(PostgreSQL 5432) |
-| `test-gw` | 10.20.35.10 | OT&E 클러스터 L3.5 DMZ | 시험 DMZ 중계 |
-| `test-api` | 10.20.30.10 | OT&E 클러스터 L3 | 시험 업무 서버 |
-| `test-objects` | 10.20.31.10 | OT&E 클러스터 L3 | 시험 파일 저장소 |
-| `test-db` | 10.20.31.20 | OT&E 클러스터 L3 | 시험 DB |
-| `gn-ccs` | 10.20.20.10 | OT&E 클러스터 L2 | 위성 시험 관제(CCS) |
-| `gn-scada` | 10.20.20.11 | OT&E 클러스터 L2 | 시설 SCADA |
-| `gn-egse` | 10.20.10.10 | OT&E 클러스터 L1 | 위성 시험장비 EGSE(CCSDS 5001) |
-| `gn-tvac-plc` | 10.20.10.11 | OT&E 클러스터 L1 | 열진공 챔버 PLC(Modbus 502) |
-| `rel-gw` | 10.30.35.10 | 임무 운용 L3.5 DMZ | 릴리스 DMZ 중계 |
-| `ops-api` | 10.30.30.10 | 임무 운용 L3 | 운용 업무 서버 |
-| `ops-objects` | 10.30.31.10 | 임무 운용 L3 | 운용 파일 저장소 |
-| `ops-db` | 10.30.31.20 | 임무 운용 L3 | 운용 DB |
-| `jn-mcs` | 10.30.20.10 | 임무 운용 L2 | 위성 임무관제(MCS) |
-| `jn-fds` | 10.30.20.11 | 임무 운용 L2 | 비행역학(FDS) |
-| `jn-gsw` | 10.30.20.12 | 임무 운용 L2 | NOS3 지상 SW(COSMOS) |
-| `jn-fep` | 10.30.10.10 | 임무 운용 L1 | 지상국 전단처리기(FEP, CCSDS 5100) |
-| `jn-acu` | 10.30.10.11 | 임무 운용 L1 | 안테나 제어기(ACU 5200) |
-| `jn-crypto` | 10.30.10.12 | 임무 운용 L1 | CCSDS 프레임·보안(CryptoLib) |
-| `jn-sat` | 10.30.1.10 | 우주 구간 L0 | 위성 본체(OBC, UDP 8010) |
-| `jn-nos3` | 10.30.1.11 | 우주 구간 L0 | NOS3 위성 무선(radio-sim) |
+| `workload-driver` | 10.10.40.10 | DT&E cluster L4 | Business request client |
+| `atk-it` | 10.10.40.11 | DT&E cluster L4 | Attacker host (for security tests, compromise assumption) |
+| `dev-api` | 10.10.41.10 | DT&E cluster L4 | Development business server |
+| `dev-objects` | 10.10.42.10 | DT&E cluster L4 | Development file store (HTTP 443) |
+| `dev-db` | 10.10.42.20 | DT&E cluster L4 | Development DB (PostgreSQL 5432) |
+| `test-gw` | 10.20.35.10 | OT&E cluster L3.5 DMZ | Test DMZ relay |
+| `test-api` | 10.20.30.10 | OT&E cluster L3 | Test business server |
+| `test-objects` | 10.20.31.10 | OT&E cluster L3 | Test file store |
+| `test-db` | 10.20.31.20 | OT&E cluster L3 | Test DB |
+| `gn-ccs` | 10.20.20.10 | OT&E cluster L2 | Satellite test control (CCS) |
+| `gn-scada` | 10.20.20.11 | OT&E cluster L2 | Facility SCADA |
+| `gn-egse` | 10.20.10.10 | OT&E cluster L1 | Satellite test equipment EGSE (CCSDS 5001) |
+| `gn-tvac-plc` | 10.20.10.11 | OT&E cluster L1 | Thermal vacuum chamber PLC (Modbus 502) |
+| `rel-gw` | 10.30.35.10 | Mission operations L3.5 DMZ | Release DMZ relay |
+| `ops-api` | 10.30.30.10 | Mission operations L3 | Operations business server |
+| `ops-objects` | 10.30.31.10 | Mission operations L3 | Operations file store |
+| `ops-db` | 10.30.31.20 | Mission operations L3 | Operations DB |
+| `jn-mcs` | 10.30.20.10 | Mission operations L2 | Satellite mission control (MCS) |
+| `jn-fds` | 10.30.20.11 | Mission operations L2 | Flight dynamics (FDS) |
+| `jn-gsw` | 10.30.20.12 | Mission operations L2 | NOS3 ground software (COSMOS) |
+| `jn-fep` | 10.30.10.10 | Mission operations L1 | Ground station front-end processor (FEP, CCSDS 5100) |
+| `jn-acu` | 10.30.10.11 | Mission operations L1 | Antenna control unit (ACU 5200) |
+| `jn-crypto` | 10.30.10.12 | Mission operations L1 | CCSDS framing and security (CryptoLib) |
+| `jn-sat` | 10.30.1.10 | Space segment L0 | Satellite body (OBC, UDP 8010) |
+| `jn-nos3` | 10.30.1.11 | Space segment L0 | NOS3 satellite radio (radio-sim) |
 
-컨테이너 셸은 웹 콘솔 셸 탭에서 열거나 `docker exec -it <컨테이너> sh`로 연다. 셸에서 송신한 트래픽도 모두 망 트윈을 경유한다.
-OT·우주 장비 컨테이너에는 수동 명령 도구가 있다: `python3 /sim/ot_sim.py`(인자 없이 실행하면 사용법을 출력한다).
+Open a container shell in the Shell tab of the web console, or with `docker exec -it <container> sh`. All traffic sent from a shell also goes through the network model.
+The OT and space equipment containers have a manual command tool: `python3 /sim/ot_sim.py` (run without arguments, it prints its usage).
 
-## DB 사용법
+## Using the DBs
 
-세 기관에 PostgreSQL 16이 하나씩 있다. 사용자는 `postgres`이고 비밀번호는 없다(실험용 trust 인증). 정책이 허용한 연결은 같은 기관의 업무 서버 → DB뿐이다.
+Each of the three organisations has one PostgreSQL 16. The user is `postgres` with no password (trust authentication for the experiment). The only connections the policy allows are business server → DB within the same organisation.
 
-| DB | 주소 | 허용 연결(정책 흐름) |
+| DB | Address | Allowed connection (policy flow) |
 | --- | --- | --- |
 | `dev-db` | 10.10.42.20 | `dev-api` → `dev-db` (F0c) |
 | `test-db` | 10.20.31.20 | `test-api` → `test-db` (F3b) |
 | `ops-db` | 10.30.31.20 | `ops-api` → `ops-db` (F6e) |
 
 ```bash
-docker exec -it dev-api psql -h 10.10.42.20 -U postgres          # 망 트윈을 경유하는 연결
+docker exec -it dev-api psql -h 10.10.42.20 -U postgres          # connection through the network model
 ```
 
 ```bash
-docker exec -it dev-db psql -U postgres                           # DB 컨테이너 안에서 바로(망을 지나지 않는다)
+docker exec -it dev-db psql -U postgres                           # directly inside the DB container (does not cross the network)
 ```
 
-## 손 실습 1. 업무 DB 쓰고 읽기
+## Hands-on 1. Write and read the business DB
 
-개발 업무 서버에서 개발 DB에 테이블을 생성하고 행을 삽입한 뒤 조회한다(흐름 F0c).
+From the development business server, create a table in the development DB, insert a row and query it (flow F0c).
 
 ```bash
 docker exec dev-api psql -h 10.10.42.20 -U postgres \
@@ -70,12 +70,12 @@ docker exec dev-api psql -h 10.10.42.20 -U postgres \
   -c "select item, result from satellite_tests order by id desc limit 3;"
 ```
 
-- **확인:** 콘솔 패킷 탭 검색창에 `satellite_tests`를 입력한다. 행을 선택하면 PostgreSQL 계층에 실제 SQL을 표시한다.
-- **같은 방식:** `test-api` → `test-db`(10.20.31.20), `ops-api` → `ops-db`(10.30.31.20).
+- **Check:** type `satellite_tests` in the search box of the console Packets tab. When you select a row, the PostgreSQL layer shows the actual SQL.
+- **Same way:** `test-api` → `test-db` (10.20.31.20), `ops-api` → `ops-db` (10.30.31.20).
 
-## 손 실습 2. 다른 기관 DB 직접 접속(차단)
+## Hands-on 2. Direct connection to another organisation's DB (blocked)
 
-시험 업무 서버(OT&E 클러스터)가 개발 DB(DT&E 클러스터)에 직접 접속을 시도한다. 정책에 없는 연결이므로 OT&E 클러스터 DMZ 방화벽이 패킷을 폐기한다.
+The test business server (OT&E cluster) tries to connect directly to the development DB (DT&E cluster). The connection is not in the policy, so the OT&E cluster DMZ firewall drops the packets.
 
 ```bash
 docker exec test-api sh -c 'PGCONNECT_TIMEOUT=5 psql -h 10.10.42.20 -U postgres -c "select 1"'
@@ -85,120 +85,120 @@ docker exec test-api sh -c 'PGCONNECT_TIMEOUT=5 psql -h 10.10.42.20 -U postgres 
 grep -h '10.20.30.10,10.10.42.20' "$(cat live_ot/results/LATEST)"/*-drops.csv | tail -2
 ```
 
-결과 예시:
+Example result (the last field `허용 규칙 없음` means "no allow rule"):
 
 ```
 psql: error: connection to server at "10.10.42.20", port 5432 failed: timeout expired
 6518.88873192,gn_fw_idmz,gn-ops,gn-ent,10.20.30.10,10.10.42.20,6,48056,5432,허용 규칙 없음
 ```
 
-- **확인:** 콘솔 패킷 탭에 빨간 차단 행(방화벽, 입력·출력 구역, 사유)이 함께 표시된다. Qtenv에서 OT&E 클러스터 DMZ 방화벽 위의 차단 수가 증가한다.
-- **추가 실습:** 정책의 차단 흐름 N1–N19(`sot/ot_target/policy.yaml`)를 하나씩 시도한다. 콘솔 시나리오 탭의 망 정책 표에서 [보내 보기]로 흐름별로 실행할 수도 있다.
+- **Check:** the console Packets tab also shows a red block row (firewall, ingress and egress zones, reason). In Qtenv, the block count on the OT&E cluster DMZ firewall goes up.
+- **More:** try the blocked flows N1–N19 of the policy (`sot/ot_target/policy.yaml`) one by one. You can also run them flow by flow with [Send] in the Network policy table of the console Scenarios tab.
 
-## 손 실습 3. 파일 저장소와 DMZ 경유 요청
+## Hands-on 3. File store and requests through the DMZ
 
 ```bash
-docker exec dev-api wget -qO- -T 6 http://10.10.42.10:443/hello       # 같은 기관의 파일 저장소(F0b)
+docker exec dev-api wget -qO- -T 6 http://10.10.42.10:443/hello       # file store in the same organisation (F0b)
 ```
 
 ```bash
-docker exec dev-api wget -qO- -T 6 http://10.20.35.10:443/report      # DT&E 클러스터 → WAN → OT&E 클러스터의 시험 DMZ 중계(F1)
+docker exec dev-api wget -qO- -T 6 http://10.20.35.10:443/report      # DT&E cluster → WAN → test DMZ relay of the OT&E cluster (F1)
 ```
 
-- 443은 TLS를 적용하지 않은 임시 HTTP다. 응답(`placeholder dev-objects …`)과 요청 줄은 패킷 상세에 평문으로 표시된다.
-- **확인:** 콘솔 네트워크 그래프(전체 보기)에서 경로 링크가 파란색으로 강조된다. 패킷 행의 툴팁에 정책 흐름 번호(`F0b`, `F1`)를 표시한다.
+- 443 is temporary HTTP without TLS. The response (`placeholder dev-objects …`) and the request line are shown in plain text in the packet details.
+- **Check:** in the console network graph (full view), the links on the path are highlighted in blue. The tooltip of the packet row shows the policy flow number (`F0b`, `F1`).
 
-## 손 실습 4. 열진공 챔버 PLC 읽기(Modbus/TCP)
+## Hands-on 4. Read the thermal vacuum chamber PLC (Modbus/TCP)
 
 ```bash
 docker exec gn-scada python3 /sim/ot_sim.py regs 10.20.10.11
 ```
 
-결과 예시(레지스터 값을 압력·온도로 변환해 출력한다):
+Example result (register values are converted to pressure and temperature; the tool prints Korean labels, here shroud temperature and vacuum pump = high vacuum):
 
 ```
 [2] 슈라우드 온도     686 → -31.4 °C
 [3] 진공 펌프         2 → 고진공
 ```
 
-- **확인:** 콘솔 패킷 탭의 Modbus 해석(`레지스터 응답 · 챔버 압력 …`).
-- **차단 확인:** OT&E 클러스터 L3(`test-api`)에서 PLC에 접속하면 차단된다(흐름 N7): `docker exec test-api nc -w 5 10.20.10.11 502 </dev/null`.
+- **Check:** the Modbus decoding in the console Packets tab (`Register response · Chamber pressure …`).
+- **Block check:** connecting to the PLC from OT&E cluster L3 (`test-api`) is blocked (flow N7): `docker exec test-api nc -w 5 10.20.10.11 502 </dev/null`.
 
-## 손 실습 5. 위성 시험 명령(CCSDS TC/TM)
+## Hands-on 5. Satellite test commands (CCSDS TC/TM)
 
 ```bash
-docker exec gn-ccs python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ      # 위성 시험 관제 → EGSE(O2)
+docker exec gn-ccs python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ      # satellite test control → EGSE (O2)
 ```
 
 ```bash
-docker exec jn-mcs python3 /sim/ot_sim.py tc 10.30.10.10 5100 HK_REQ      # 임무관제 → FEP → 위성(O5)
+docker exec jn-mcs python3 /sim/ot_sim.py tc 10.30.10.10 5100 HK_REQ      # mission control → FEP → satellite (O5)
 ```
 
-결과 예시:
+Example result:
 
 ```
 TC HK_REQ → TM {"bus_v": 28.29, "batt_soc": 85.4, "obc_temp_c": 24.5, "mode": "TEST", "ack": "HK_REQ", "tc_seq": 0}
 TC HK_REQ → TM {"link": "LOS", "ack": "HK_REQ", "tc_seq": 0}
 ```
 
-- FEP는 수신한 TC를 우주 링크(UDP 8010)로 위성에 중계한다. 위성이 지평선 아래에 있으면 `{"link": "LOS"}`를 응답한다. 교신 중에는 위성의 TM(위치·전력)을 수신한다.
-- **확인:** 콘솔 패킷 상세의 CCSDS 계층(APID, 순서 번호, 데이터).
+- The FEP relays the received TC to the satellite over the space link (UDP 8010). When the satellite is below the horizon, it answers `{"link": "LOS"}`. During a pass, it receives the satellite's TM (position, power).
+- **Check:** the CCSDS layer in the console packet details (APID, sequence number, data).
 
-## 손 실습 6. 안테나 지향 오차 주입
+## Hands-on 6. Antenna pointing error injection
 
-비행역학(FDS)은 1초마다 위성 방향을 계산해 안테나 제어기(ACU)에 송신한다. 지향 방위에 오차를 주입하면 안테나가 위성을 벗어나 교신 중에도 링크가 끊긴다.
+Flight dynamics (FDS) computes the satellite direction every second and sends it to the antenna control unit (ACU). With an error added to the pointing azimuth, the antenna points away from the satellite and the link drops even during a pass.
 
 ```bash
-docker exec jn-fds python3 /sim/ot_sim.py bias 20     # 방위 오차 20°
+docker exec jn-fds python3 /sim/ot_sim.py bias 20     # azimuth error 20°
 ```
 
 ```bash
-docker exec jn-fds python3 /sim/ot_sim.py bias 0      # 원래대로("FDS 지향 오차 끔")
+docker exec jn-fds python3 /sim/ot_sim.py bias 0      # back to normal ("FDS 지향 오차 끔", FDS pointing error off)
 ```
 
-- **확인(교신 중):** Qtenv 지상국 글자의 지향 오차가 커지고, 손 실습 5의 FEP 명령이 `LOS`를 응답한다. 콘솔 NOS3 탭에서 지상국 수신 TM 프레임 수가 더 증가하지 않는다.
-- **직접 지향:** `docker exec jn-fds python3 /sim/ot_sim.py point 10.30.10.11 180 30` → `ACU TRACK az=180.00 el=30.00 err=…`. FDS가 1초 뒤 다시 덮어쓴다.
+- **Check (during a pass):** the pointing error in the Qtenv ground station text grows, and the FEP command of hands-on 5 answers `LOS`. In the console NOS3 tab, the count of TM frames received by the ground station stops going up.
+- **Direct pointing:** `docker exec jn-fds python3 /sim/ot_sim.py point 10.30.10.11 180 30` → `ACU TRACK az=180.00 el=30.00 err=…`. FDS overwrites it again one second later.
 
-## 손 실습 7. 우주 링크(교신 구간 안과 밖)
+## Hands-on 7. Space link (inside and outside the pass)
 
 ```bash
-docker exec jn-fep python3 /sim/ot_sim.py pass                      # 지금 위성 앙각·방위·거리
+docker exec jn-fep python3 /sim/ot_sim.py pass                      # current satellite elevation, azimuth and range
 ```
 
 ```bash
-docker exec jn-fep python3 /sim/ot_sim.py udptc 10.30.1.10 8010 PING   # FEP → 위성 UDP TC
+docker exec jn-fep python3 /sim/ot_sim.py udptc 10.30.1.10 8010 PING   # FEP → satellite UDP TC
 ```
 
-- **교신 구간 밖:** `실패: timed out`(지구에 가려 신호가 도달하지 않는다).
-- **교신 중:** 위성의 TM 응답을 수신한다. 콘솔 상단의 위성 교신 시계가 다음 교신까지 남은 시간을, 그래프 아래의 교신 띠가 최고 앙각을 표시한다.
-- 교신 구간은 Qtenv ▶▶ 후 약 90초에 시작해 약 10분간 이어진다. 시나리오는 `live_ot/space.yaml`(궤도, 지상국 위치, 차폐각)에서 변경한다.
+- **Outside the pass:** `실패: timed out` (failed: the Earth blocks the signal, so it does not arrive).
+- **During a pass:** the satellite's TM response is received. The satellite pass clock at the top of the console shows the time to the next pass, and the pass band under the graph shows the maximum elevation.
+- The pass starts about 90 seconds after Qtenv ▶▶ and lasts about 10 minutes. Change the scenario in `live_ot/space.yaml` (orbit, ground station position, mask angle).
 
-## 손 실습 8. NOS3 명령 송신(인가된 경로)
+## Hands-on 8. Send a NOS3 command (authorised path)
 
-COSMOS에서 cFS로 명령을 송신한다. 명령은 COSMOS → 방화벽 → CryptoLib → 지상국 안테나 → S밴드 → radio-sim → cFS 순서로 전달된다.
+Send a command from COSMOS to cFS. The command goes COSMOS → firewall → CryptoLib → ground station antenna → S-band → radio-sim → cFS.
 
-- **웹 콘솔:** NOS3 탭의 [NOOP 명령 송신]
-- **명령줄:**
+- **Web console:** [Send NOOP command] in the NOS3 tab
+- **Command line:**
 
 ```bash
 ./live_ot/nos3/nos3.sh cmd 'CFS_RADIO TO_NOOP'
 ```
 
-- **COSMOS 화면:** `./live_ot/nos3/nos3.sh gui`로 COSMOS Launcher를 열고, Command Sender에서 `CFS_RADIO`의 명령을 선택한다.
+- **COSMOS screen:** open the COSMOS Launcher with `./live_ot/nos3/nos3.sh gui`, and choose a `CFS_RADIO` command in Command Sender.
 
-NOS3 탭의 '상향: 운용자 명령 → 위성'과 '명령별 진행' 표에서 확인한다. 아래는 2026-11-16 실행에서 위성이 지평선 아래에 있을 때 송신한 결과다.
+Check it in the 'Uplink: operator command → satellite' and 'Progress by command' tables of the NOS3 tab. Below is the result of commands sent while the satellite was below the horizon in the 2026-11-16 run.
 
-| 구간 | 수 |
+| Segment | Count |
 | --- | --- |
-| COSMOS → CryptoLib 명령 | 5 |
-| 지상국 RF 송신 TC 프레임 | 5 |
-| 위성 수신 TC 프레임 | 4(마지막 NOOP은 우주 링크에서 손실돼 '미도달') |
+| COSMOS → CryptoLib commands | 5 |
+| TC frames sent by the ground station RF | 5 |
+| TC frames received by the satellite | 4 (the last NOOP was lost on the space link and shows as not delivered) |
 
-교신 중에 송신하면 위성 수신 TC 프레임 수가 증가하고 명령이 '도달'로 표시된다. 패킷 상세에는 TC 전송 프레임(우주선 ID, 가상 채널, 프레임 순서), SDLS 보안 헤더(SPI, IV), cFS 명령(이름, 기능 코드, 인자)을 표시한다.
+When sent during a pass, the count of TC frames received by the satellite goes up and the command shows as delivered. The packet details show the TC transfer frame (spacecraft ID, virtual channel, frame sequence), the SDLS security header (SPI, IV) and the cFS command (name, function code, arguments).
 
-## 손 실습 9. 다른 컨테이너에서 NOS3 명령 주입(차단)
+## Hands-on 9. NOS3 command injection from another container (blocked)
 
-같은 cFS 명령 바이트(TO_NOOP, 8 B)를 COSMOS가 아닌 위성 임무관제(`jn-mcs`)에서 CryptoLib으로 송신한다. 방화벽 규칙은 `jn-gsw` → `jn-crypto:6010`만 허용한다.
+The same cFS command bytes (TO_NOOP, 8 B) are sent to CryptoLib from satellite mission control (`jn-mcs`) instead of COSMOS. The firewall rule allows only `jn-gsw` → `jn-crypto:6010`.
 
 ```bash
 docker exec jn-mcs python3 -c "
@@ -212,70 +212,70 @@ print('보냄: TO_NOOP 8 B → 10.30.10.12:6010')"
 grep -h '10.30.20.10,10.30.10.12' "$(cat live_ot/results/LATEST)"/*-drops.csv | tail -1
 ```
 
-결과 예시:
+Example result:
 
 ```
 6547.875934463,jn_fw_ctl,jn-sup,jn-ctl,10.30.20.10,10.30.10.12,17,42194,6010,허용 규칙 없음
 ```
 
-- 명령은 임무 운용 제어망 방화벽에서 폐기돼 CryptoLib에 도달하지 않는다. NOS3 탭의 명령 수도 증가하지 않는다.
-- **바이트 구성:** `1880`(MID 0x1880, Telemetry Output(TO) 앱 명령) `c000`(순서 플래그, 순서 0) `0001`(데이터 길이 − 1) `00`(기능 코드 0 = NOOP) `00`(체크섬).
-- **추가 실습:** 다른 구역(예: OT&E 클러스터의 `gn-ccs`)에서 송신한다. 경로에 방화벽이 여러 대 있으며 첫 방화벽에서 차단된다.
+- The command is dropped at the mission operations control network firewall and does not arrive at CryptoLib. The command count in the NOS3 tab does not go up either.
+- **Byte layout:** `1880` (MID 0x1880, Telemetry Output (TO) app command) `c000` (sequence flags, sequence 0) `0001` (data length − 1) `00` (function code 0 = NOOP) `00` (checksum).
+- **More:** send from another zone (for example `gn-ccs` in the OT&E cluster). There are several firewalls on the path, and the first one blocks it.
 
-## 손 실습 10. NOS3 텔레메트리 따라가기
+## Hands-on 10. Follow NOS3 telemetry
 
-cFS의 무선 텔레메트리 송신은 cFS를 시작할 때마다 꺼진 상태다. `run.sh up`이 시작한 따라가기(`nos3.sh follow`)가 교신 중 앙각이 8°(차폐각 + 3°)를 넘으면 자동으로 켠다. 수동으로 켜려면 다음 중 하나를 사용한다.
+cFS radio telemetry output is off each time cFS starts. The follower started by `run.sh up` (`nos3.sh follow`) turns it on automatically when the elevation exceeds 8° (mask angle + 3°) during a pass. To turn it on by hand, use one of the following.
 
-- **웹 콘솔:** NOS3 탭의 [텔레메트리 송신 켜기]
-- **명령줄:**
+- **Web console:** [Turn on telemetry output] in the NOS3 tab
+- **Command line:**
 
 ```bash
 ./live_ot/nos3/nos3.sh enable-radio-tm
 ```
 
 ```bash
-./live_ot/nos3/nos3.sh status       # COSMOS가 우주 링크로 받은 텔레메트리: 패킷별 수·마지막 수신 시각
+./live_ot/nos3/nos3.sh status       # telemetry COSMOS received over the space link: count and last reception time per packet
 ```
 
 ```bash
-./live_ot/nos3/nos3.sh sync         # NOS3(42)와 시뮬레이션 궤도의 시각 차·위치 차
+./live_ot/nos3/nos3.sh sync         # clock and position difference between NOS3 (42) and the simulation orbit
 ```
 
-**NOS3 탭의 '하향: 위성 텔레메트리(TM) → COSMOS'** 는 위성 송신 TM 프레임, 지상국 수신 TM 프레임, COSMOS에 도착한 텔레메트리의 수를 집계한다. 아래는 2026-11-16 실행의 예다.
+**'Downlink: satellite telemetry (TM) → COSMOS' in the NOS3 tab** counts the TM frames sent by the satellite, the TM frames received by the ground station, and the telemetry that arrived at COSMOS. Below is an example from the 2026-11-16 run.
 
-| 구간 | 수 | 이전 구간 대비 |
+| Segment | Count | Against the previous segment |
 | --- | --- | --- |
-| 위성 송신 TM 프레임 | 535,291 | |
-| 지상국 수신 TM 프레임 | 14,716 | 2.7%(위성은 교신 구간 밖에서도 송신한다) |
-| CryptoLib → COSMOS 텔레메트리 | 2,535 | 17%(패킷 수 / 프레임 수이며 손실률이 아니다) |
+| TM frames sent by the satellite | 535,291 | |
+| TM frames received by the ground station | 14,716 | 2.7% (the satellite also sends outside the pass) |
+| CryptoLib → COSMOS telemetry | 2,535 | 17% (packet count / frame count, not a loss rate) |
 
-- 지상국에 도달한 프레임 가운데 약 1.5%는 둘째 IP 단편이 우주 링크에서 손실됐다. IP 단편이 손실된 프레임은 CryptoLib도 처리하지 못한다.
-- 나머지 차이는 손실이 아니다. TM 프레임 대부분은 송신할 텔레메트리가 없는 유휴 프레임이고, 마지막 행은 프레임이 아니라 패킷 수다. 지상국이 수신한 패킷 가운데 COSMOS에 도달한 수는 실험 E6(`python3 experiments/e6_impact.py`)가 MID·순서 번호를 대조해 계산한다. 2026-11-24 실행에서는 10,854개가 모두 도달했다.
-- 저앙각 교신일수록 비트 오류로 손실되는 프레임(마스터 채널 프레임 카운트가 건너뛴 수)이 많다.
-- **패킷 상세:** TM 프레임 안의 cFS 텔레메트리 필드까지 해석한다. 예를 들어 `NOVATEL_OEM615_DATA_TLM`에는 42가 계산한 GPS 위치(ECEF·위경도·고도)가 들어 있다.
-- **NOS3 창:** 42 3D 창(Cam·Map)과 COSMOS 창이 WSLg 화면에 표시된다. 42 지도에서 위성이 지상국(Ground station) 상공을 지나는 시각은 Qtenv의 교신 구간과 같다.
+- Of the frames that arrived at the ground station, about 1.5% lost their second IP fragment on the space link. CryptoLib cannot process a frame whose IP fragment was lost either.
+- The rest of the difference is not loss. Most TM frames are idle frames with no telemetry to send, and the last row is a packet count, not a frame count. Experiment E6 (`python3 experiments/e6_impact.py`) compares MID and sequence numbers to count how many of the packets received by the ground station arrived at COSMOS. In the 2026-11-24 run, all 10,854 arrived.
+- The lower the pass elevation, the more frames are lost to bit errors (counted by skips in the master channel frame count).
+- **Packet details:** decoding goes down to the cFS telemetry fields inside the TM frame. For example, `NOVATEL_OEM615_DATA_TLM` holds the GPS position computed by 42 (ECEF, latitude and longitude, altitude).
+- **NOS3 windows:** the 42 3D windows (Cam, Map) and the COSMOS window appear on the WSLg desktop. On the 42 map, the time the satellite passes over the ground station (Ground station) is the same as the pass in Qtenv.
 
-## 손 실습 11. Wireshark로 실시간 보기
+## Hands-on 11. Live view in Wireshark
 
-실시간 스트림 명령의 형식은 [웹 콘솔 README의 Wireshark 연동](../console/README.md#wireshark-연동)에 있다. 그 명령을 Windows에서 실행하면 실행한 시점부터 관측되는 프레임이 Wireshark에 표시된다. 실행이 끝난 pcap은 패킷 탭의 [pcap 받기]로 내려받는다. 예:
+The live stream command format is in [Wireshark integration in the web console README](../console/README.md#wireshark-integration). Run that command on Windows and Wireshark shows the frames observed from that moment on. Download the pcap of a finished run with [Download pcap] in the Packets tab. Example:
 
 ```
 curl.exe -sN "http://localhost:8080/pcap/jn_ctl/live?token=…" | & "C:\Program Files\Wireshark\Wireshark.exe" -k -i -
 ```
 
-- 502는 Wireshark가 Modbus/TCP로 해석한다.
-- 443은 분석 → Decode As…에서 HTTP로 지정한다(`console/static/wireshark/decode_as_entries`).
-- NOS3 UDP 6010/6011/8010/8011은 Wireshark에서 데이터로만 표시된다. 계층별 해석은 웹 콘솔 패킷 상세에서 확인한다.
+- Wireshark decodes 502 as Modbus/TCP.
+- For 443, set HTTP in Analyze → Decode As… (`console/static/wireshark/decode_as_entries`).
+- NOS3 UDP 6010/6011/8010/8011 show only as data in Wireshark. See the decoding by layer in the packet details of the web console.
 
-## 손 실습 12. 내 컨테이너 노드 더하기
+## Hands-on 12. Add your own container node
 
-망은 모두 `sot/ot_target/`에서 생성한다. 컨테이너 노드를 더하는 순서는 다음과 같다.
+The whole network is generated from `sot/ot_target/`. The steps to add a container node are as follows.
 
-1. `topology.yaml`의 `nodes`에 노드를 더한다(`realization: docker`, 구역 `zone`, 역할 `role: host`). `links`에 접속할 스위치와의 링크를 더한다.
-2. `ipam.yaml`에 그 노드의 인터페이스 주소와 게이트웨이를 더한다.
-3. 다른 구역과 통신하려면 `policy.yaml`의 관로에 규칙을, `flows`에 판정할 흐름을 더한다(기본은 전부 차단이다).
-4. 검사와 생성: `python3 tools/check/check_topology.py sot/ot_target --check-host`, `./live_ot/scripts/run.sh gen`
-5. Qtenv를 닫고 망을 다시 연결한다: `sudo …/net-down.sh` → `./live_ot/scripts/run.sh down` → `up` → `sudo …/net-up.sh` → `sim Qtenv`
+1. Add the node to `nodes` in `topology.yaml` (`realization: docker`, zone `zone`, role `role: host`). Add its link to the switch it connects to in `links`.
+2. Add the node's interface address and gateway to `ipam.yaml`.
+3. To talk to another zone, add a rule to the conduit in `policy.yaml` and the flow to be judged to `flows` (the default is to block everything).
+4. Check and generate: `python3 tools/check/check_topology.py sot/ot_target --check-host`, `./live_ot/scripts/run.sh gen`
+5. Close Qtenv and reattach the network: `sudo …/net-down.sh` → `./live_ot/scripts/run.sh down` → `up` → `sudo …/net-up.sh` → `sim Qtenv`
 
-`run.sh up`은 역할을 정하지 않은 새 컨테이너를 443 포트의 자리표시자 HTTP 서버로 실행한다. 다른 이미지를 쓰려면 `live_ot/scripts/run.sh`의 `up` 부분에 그 노드를 더한다.
-검사기는 구역 규칙(OT 규칙 `sot/rules/ot.yaml`) 위반을 보고한다.
+`run.sh up` runs a new container with no assigned role as a placeholder HTTP server on port 443. To use another image, add the node to the `up` part of `live_ot/scripts/run.sh`.
+The checker reports violations of the zone rules (OT rules `sot/rules/ot.yaml`).

@@ -1,4 +1,4 @@
-"""실행 결과 공용 읽기(tools/runs.py) 시험: 실행 폴더 찾기, SoT 읽기, 생성물 주소표, 실행 당시 SoT와의 일치."""
+"""Tests for the shared run result reader (tools/runs.py): finding run folders, reading the SoT, the generated address table, match with the SoT at run time."""
 import hashlib
 import importlib.util
 import json
@@ -35,7 +35,7 @@ def test_resolve_run_dir_without_latest_exits_2(tmp_path):
 
 
 def test_resolve_run_dir_empty_latest_exits_2(tmp_path):
-    """빈 LATEST가 "."(지금 폴더)로 풀려 엉뚱한 곳에 보고를 쓰지 않는다."""
+    """An empty LATEST does not resolve to "." (current folder) and write the report to the wrong place."""
     latest = tmp_path / "LATEST"
     latest.write_text("\n")
     with pytest.raises(SystemExit) as e:
@@ -53,7 +53,7 @@ def test_sot_match_compares_policy_and_ipam(tmp_path):
            for n in ("policy.yaml", "ipam.yaml")}
     _manifest(tmp_path, now["policy.yaml"], now["ipam.yaml"])
     assert runs.sot_match(tmp_path) is True
-    _manifest(tmp_path, "0" * 64, now["ipam.yaml"])           # 그 실행 뒤에 정책이 바뀌었다
+    _manifest(tmp_path, "0" * 64, now["ipam.yaml"])           # the policy changed after that run
     assert runs.sot_match(tmp_path) is False
 
 
@@ -62,7 +62,7 @@ def test_sot_match_without_manifest_is_none(tmp_path):
 
 
 def test_load_sot_counts():
-    """load_sot가 정책 파일의 흐름을 빠짐없이 읽는다. 수는 박지 않고 파일에서 센다(흐름을 더해도 이 시험은 그대로다)."""
+    """load_sot reads every flow in the policy file. The count is not hard-coded but counted from the file (adding flows leaves this test unchanged)."""
     import yaml
     policy = yaml.safe_load((REPO / "sot" / "ot_target" / "policy.yaml").read_text(encoding="utf-8"))
     sot = runs.load_sot()

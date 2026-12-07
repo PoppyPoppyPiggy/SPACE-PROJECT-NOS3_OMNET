@@ -1,4 +1,4 @@
-"""기록 모으기: 탑재 처리 기록 읽기, 시각 점검, pcap 다시 읽기. 바깥 일은 가짜로만 시험한다."""
+"""Gathering records: reading the on-board processing record, time check, rereading pcap. Outside work is tested only with fakes."""
 import importlib.util
 import sys
 from datetime import datetime, timezone
@@ -54,7 +54,7 @@ def test_fsw_events_uses_docker_logs_argv_and_does_not_shell():
 
 
 def test_fsw_events_is_none_when_docker_fails_or_times_out():
-    # 읽지 못한 것(None)과 읽었는데 사건이 없는 것([])은 다르다(F-C2)
+    # not read (None) differs from read with no events ([]) (F-C2)
     assert collect.fsw_events(lambda argv: (1, "boom"), CLOCK0, CLOCK0) is None
     assert collect.fsw_events(lambda argv: (124, "시간 초과: docker logs"), CLOCK0, CLOCK0) is None
     assert collect.fsw_events(lambda argv: (127, "No such file"), CLOCK0, CLOCK0) is None
@@ -69,7 +69,7 @@ def test_proc_times_are_dropped_when_they_do_not_line_up():
     dropped, note = collect.trust_proc([ok, late])
     assert [c.proc for c in dropped] == [None, None] and "cannot be used" in note
     assert all(c.proc_withheld for c in dropped)
-    assert ok.proc == 1.3 and not ok.proc_withheld          # 입력은 바뀌지 않는다
+    assert ok.proc == 1.3 and not ok.proc_withheld          # the input is not changed
 
 
 def test_proc_before_sat_rx_is_also_untrusted():
@@ -81,7 +81,7 @@ def test_proc_before_sat_rx_is_also_untrusted():
 def test_dropped_processing_names_the_clock_as_its_cause():
     ok = chain.Chain(1, "x", 0, 10, True, sent=1.0, sat_rx=1.2, proc=1.3)
     late = chain.Chain(2, "y", 0, 10, True, sent=2.0, sat_rx=2.2, proc=4.0)
-    empty = chain.Chain(3, "z", 0, 10, True, sent=3.0, sat_rx=3.2)               # 처리 기록이 원래 없던 사슬도 바뀐다
+    empty = chain.Chain(3, "z", 0, 10, True, sent=3.0, sat_rx=3.2)               # a chain that never had a processing record also changes
     quiet = chain.Chain(4, "w", 0, 10, False, sent=4.0, sat_rx=4.2)
     out, _ = collect.trust_proc([ok, late, empty, quiet])
     assert [(c.proc_withheld, c.proc_cause) for c in out] == [(True, "clock")] * 3 + [(False, None)]
@@ -97,7 +97,7 @@ def test_scan_passes_tm_log_and_command_log_through(monkeypatch, tmp_path):
     ip = {n: "10.0.0.1" for n in {f[k] for f in FLOWS.values() for k in ("src", "dst")}}
     e6.scan(tmp_path, ip, FLOWS, [{"name": "test", "t0": 0.0, "t1": 1.0}], tm_log=50_000)
     e6.scan(tmp_path, ip, FLOWS, [{"name": "test", "t0": 0.0, "t1": 1.0}], tm_log=50_000, command_log=2000)
-    assert seen == [(50_000, None), (50_000, 2000)]       # 안 주면 모듈 값(E6는 실행 전체를 맞춘다)
+    assert seen == [(50_000, None), (50_000, 2000)]       # if not given, the module value (E6 matches the whole run)
 
 
 def test_replay_link_returns_the_windows_monitor(monkeypatch, tmp_path):
@@ -115,7 +115,7 @@ def test_replay_link_returns_the_windows_monitor(monkeypatch, tmp_path):
     assert mon.capture_end == 7.25, "읽은 수집 파일의 마지막 기록 시각: 교신 끝보다 이르면 수집이 교신 중에 끊긴 것이다"
 
 
-# ---------------------------------------------------------------- 42 자세 기록
+# ---------------------------------------------------------------- 42 attitude record
 
 def write_42(folder, quats, times, cut=""):
     folder.mkdir(parents=True, exist_ok=True)
@@ -125,7 +125,7 @@ def write_42(folder, quats, times, cut=""):
 
 def test_read_42_keeps_whole_lines_and_joins_missing_times(tmp_path):
     quats = [(0.0, 0.0, 0.0, 1.0)] * 5
-    write_42(tmp_path, quats, [0.0, 0.989982, 1.990017], cut="7.071068e-01 2.1648")   # 마지막 줄은 쓰다 만 것이다
+    write_42(tmp_path, quats, [0.0, 0.989982, 1.990017], cut="7.071068e-01 2.1648")   # the last line was cut off while being written
     times, got, joined = collect.read_42(tmp_path)
     assert got == quats and joined == 2
     assert times == pytest.approx([0.0, 0.989982, 1.990017, 2.990017, 3.990017]), "없는 시각은 기록 간격 1초로 이어 붙인다"
@@ -149,7 +149,7 @@ def test_read_42_is_none_when_a_file_is_missing(tmp_path):
 
 
 def test_attitude_samples_map_42_time_to_simulation_time(tmp_path):
-    s15, c15 = 0.25881904510252074, 0.9659258262890683          # 30° 회전
+    s15, c15 = 0.25881904510252074, 0.9659258262890683          # 30° rotation
     write_42(tmp_path, [(0.0, 0.0, 0.0, 1.0), (s15, 0.0, 0.0, c15), (0.0, 0.0, 0.0, 0.0)], [0.0, 1.0, 2.0])
     rows, joined = collect.attitude_samples(tmp_path, {"start": 1000.0, "offset": 0.25}, 900.0, (0.0, 0.0, 0.0, 1.0))
     assert joined == 0 and len(rows) == 2, "크기가 0인 쿼터니언 줄은 뺀다"
@@ -168,7 +168,7 @@ def test_attitude_samples_are_none_without_the_record(tmp_path):
     assert collect.attitude_samples(tmp_path, {"start": 1.0}, 0.0, (0, 0, 0, 1)) is None
 
 
-# ---------------------------------------------------------------- CFDP 파일 데이터
+# ---------------------------------------------------------------- CFDP file data
 
 def test_parse_pdu_reads_file_data_with_any_id_width():
     wide = collect.parse_pdu(pdu_packet("data", tsn=7, offset=1200, length=200))
@@ -194,14 +194,14 @@ def test_parse_pdu_refuses_what_it_cannot_read():
 
 
 def test_file_segments_take_the_first_transfer_after_the_command():
-    log = [tm_row(1, 90.0, pdu_packet("data", tsn=1, offset=0)),               # 명령 전의 다른 전송
+    log = [tm_row(1, 90.0, pdu_packet("data", tsn=1, offset=0)),               # another transfer before the command
            tm_row(2, 100.2, b"\x08\xb0" + bytes(30), mid=0x08B0, name="CF CF_HKPACKET"),
            tm_row(3, 101.0, pdu_packet("metadata", tsn=2, size=600)),
            tm_row(4, 101.1, pdu_packet("data", tsn=2, offset=0)),
-           tm_row(5, 101.2, pdu_packet("data", tsn=2, offset=400)),            # 200~400은 오지 않았다
-           tm_row(6, 101.3, pdu_packet("data", tsn=3, offset=200)),            # 뒤에 시작한 다른 전송
+           tm_row(5, 101.2, pdu_packet("data", tsn=2, offset=400)),            # 200–400 did not arrive
+           tm_row(6, 101.3, pdu_packet("data", tsn=3, offset=200)),            # another transfer that started later
            tm_row(7, 101.4, pdu_packet("eof", tsn=2, size=600)),
-           tm_row(8, 101.5, pdu_packet("data", tsn=2)[:-3])]                   # 읽을 수 없는 PDU
+           tm_row(8, 101.5, pdu_packet("data", tsn=2)[:-3])]                   # unreadable PDU
     got = collect.file_segments(log, 100.0)
     assert got == {"src": 24, "tsn": 2, "pdus": 4, "segments": [(101.1, 0, 200), (101.2, 400, 200)],
                    "meta_size": 600, "eof_size": 600, "first": 101.0, "last": 101.4}
@@ -218,10 +218,10 @@ def test_file_record_counts_what_arrived_after_the_command():
     assert (rec["received"], rec["size"], rec["gaps"], rec["pdus"]) == (400, 600, 1, 3)
     assert rec["pct"] == pytest.approx(66.667, abs=1e-3) and rec["series"][-1] == [101.2, pytest.approx(66.667, abs=1e-3)]
     assert (rec["w1"], rec["min_pct"], rec["sent"], rec["tsn"], rec["meta_size"], rec["eof_size"]) == (500.0, 95.0, 100.0, 2, 600, None)
-    # 전송 명령을 송신하지 못했으면 조각을 세지 않는다(다른 전송의 데이터가 있어도)
+    # if the transfer command could not be sent, segments are not counted (even if there is data from another transfer)
     rec, timed = collect.file_record(log, None, 600, 95.0, 500.0)
     assert timed == [] and rec["sent"] is None and rec["received"] == 0 and rec["pdus"] == 0 and rec["series"] == []
-    # 명령은 송신했는데 아무것도 오지 않았다
+    # the command was sent but nothing arrived
     rec, timed = collect.file_record([], 100.0, 600, 95.0, 500.0)
     assert timed == [] and rec["sent"] == 100.0 and rec["pct"] == 0.0 and rec["tsn"] is None
 
@@ -235,7 +235,7 @@ def test_read_42_stops_at_a_time_that_is_not_finite(tmp_path):
 
 
 def test_file_data_that_arrives_after_the_pass_is_not_counted():
-    # 운용 요구조건은 교신 구간 안의 수신이다. 실행기는 교신이 끝난 뒤 60초까지의 수집을 읽는다
+    # the operational requirement is receipt within the pass. The runner reads the capture up to 60 s after the pass ends
     log = [tm_row(1, 101.0, pdu_packet("metadata", tsn=2, size=600)),
            tm_row(2, 101.1, pdu_packet("data", tsn=2, offset=0)),
            tm_row(3, 104.6, pdu_packet("data", tsn=2, offset=200)),

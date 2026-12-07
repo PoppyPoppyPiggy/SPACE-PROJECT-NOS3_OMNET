@@ -1,4 +1,4 @@
-"""판정 규칙: 관점별로 보이는 근거만으로 명령·상태·불일치를 판정한다. 판정은 근거보다 세지 않다."""
+"""Verdict rules: judges commands, status and mismatches only from the evidence visible to each viewpoint. A verdict is never stronger than its evidence."""
 from __future__ import annotations
 
 import math
@@ -18,7 +18,7 @@ NO_BASE = "No baseline test"
 
 
 def visible_steps(view: str, has_event: bool) -> tuple[int, ...]:
-    """운용자는 지상에서 본 것(1·2·5)만, 사후 분석자는 시뮬레이터 기록(3·4)까지 본다."""
+    """The operator sees only what was seen on the ground (1·2·5); the post-analyst also sees the simulator records (3·4)."""
     if view == "operator":
         return (1, 2, 5)
     if view == "analyst":
@@ -27,7 +27,7 @@ def visible_steps(view: str, has_event: bool) -> tuple[int, ...]:
 
 
 def reached(ch: Chain, view: str) -> set[int]:
-    """이 관점에서 보이는 단계 가운데 이 명령이 닿은 것. 5는 처리 확인 보고가 있을 때만."""
+    """Among the stages visible from this viewpoint, the ones this command reached. 5 only when there is a processing confirmation report."""
     got = set()
     if ch.sent is not None:
         got.add(1)
@@ -65,13 +65,13 @@ def _ms(seconds: float) -> int:
 
 def judge_command(cmp: Chain, base: Chain | None, view: str, now: float, crit: Criteria,
                   period_s: float, same_pass: bool) -> dict:
-    if (cmp.report is None or cmp.report.kind == "nochange") and now < cmp.deadline_at:   # 1 (nochange는 시한 안에 ok로 바뀔 수 있다)
+    if (cmp.report is None or cmp.report.kind == "nochange") and now < cmp.deadline_at:   # 1 (nochange can turn into ok within the time limit)
         return _v(WAIT, 1, "")
     if base is None:                                                                   # 2
         return _v(HOLD, 2, NO_BASE)
     if cmp.sent is None:
         return _v(HOLD, 2, "This command was not sent")
-    if cmp.send_failed:                     # 보내지 않은 명령이다(지상 관측): 지상국 RF에 도달하지 못한 명령으로 읽지 않는다
+    if cmp.send_failed:                     # a command that was not sent (ground observation): not read as a command that did not arrive at the ground station RF
         return _v(HOLD, 2, "The operator command was observed, but there is no record of COSMOS sending this command")
     if not same_pass:
         return _v(HOLD, 2, "The two tests had different passes")
@@ -97,7 +97,7 @@ def judge_command(cmp: Chain, base: Chain | None, view: str, now: float, crit: C
 
 
 def _same_or_slower(cmp: Chain, base: Chain, view: str, crit: Criteria, period_s: float, d_base: int) -> dict:
-    unconfirmed = cmp.report is None or cmp.report.kind == "nochange"     # 보고가 없거나 변화가 없었다
+    unconfirmed = cmp.report is None or cmp.report.kind == "nochange"     # no report, or no change
     suffix = ". Not confirmed by satellite reports within the verdict deadline." if view == "analyst" and unconfirmed else ""
     kind = c_val = b_val = tol = None
     both = reached(cmp, view) & reached(base, view)
@@ -110,7 +110,7 @@ def _same_or_slower(cmp: Chain, base: Chain, view: str, crit: Criteria, period_s
     if kind is None:
         return _v(SAME, 6, f"Same as the baseline up to {STEPS[d_base]}{suffix}")
     metric = {"kind": kind, "cmp": c_val, "base": b_val, "tol": tol}
-    longer = c_val - b_val                       # 짧아진 것은 영향이 아니다
+    longer = c_val - b_val                       # getting shorter is not an impact
     if kind == "latency":
         if longer > tol:
             return _v(IMPACT, 6, f"Command processing delay is {_ms(longer)} ms longer than the baseline{suffix}", metric)
@@ -122,7 +122,7 @@ def _same_or_slower(cmp: Chain, base: Chain, view: str, crit: Criteria, period_s
 
 
 def _state_waits(tm: dict, now: float) -> bool:
-    """상태 확인 구간이 아직 끝나지 않았다(교신 중). 다 차지 않은 구간으로는 판정하지 않는다."""
+    """The status check window has not ended yet (during the pass). No verdict is made from a window that is not full."""
     w1 = tm.get("w1")
     return isinstance(w1, (int, float)) and not isinstance(w1, bool) and now < w1
 
@@ -174,8 +174,8 @@ def judge_mismatch(rows: list[dict]) -> str:
 
 
 def unusable(cmp: dict | None, base: dict | None) -> str | None:
-    """이 기록으로는 판정하지 않는 이유. 실행기가 기록에 적은 것(record["invalid"])이다: 시험 중에 NOS3 시각이 벽시계에서
-    벗어난 경우처럼 위성 쪽 기록 전체를 쓸 수 없을 때다. 기준 시험의 기록이 그러면 비교도 하지 않는다."""
+    """Why no verdict is made from this record. It is what the runner wrote in the record (record["invalid"]): when the whole satellite-side record
+    cannot be used, as when the NOS3 clock drifted from the wall clock during the test. If the reference test's record is like that, no comparison is made either."""
     if cmp and cmp.get("invalid"):
         return cmp["invalid"]
     return f"Baseline test: {base['invalid']}" if base and base.get("invalid") else None
@@ -190,13 +190,13 @@ def judge_all(cmp: dict, base: dict | None, view: str, now: float, td: TestDef, 
             raise ValueError(f"Command number not in the test definition: {c.index}")
     void = unusable(cmp, base)
     extra = {}
-    if td.mission is not None:                          # 임무 과업이 있는 시험에만 mission 칸이 생긴다
-        from . import mission                           # mission이 이 모듈의 판정 낱말을 쓰므로 여기서 들인다
+    if td.mission is not None:                          # only tests with a mission task get a mission slot
+        from . import mission                           # imported here because mission uses this module's verdict words
         extra["mission"] = mission.judge_mission(cmp.get("mission"), base.get("mission") if base else None, view, now,
                                                  td, base is not None, same_pass, void)
     if view == "developer":
         return {"commands": [], "state": None, **extra}
-    if void:                                            # 명령과 상태도 이 기록으로는 판정하지 않는다
+    if void:                                            # commands and status are not judged from this record either
         return {"commands": [_v(HOLD, 2, void) for _c in cmp["chains"]],
                 "state": _v(HOLD, 0, void) if cmp.get("tm") is not None else None, **extra}
     by_index = {c.index: c for c in base["chains"]} if base else {}

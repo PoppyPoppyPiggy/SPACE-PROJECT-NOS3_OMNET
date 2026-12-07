@@ -1,15 +1,15 @@
-"""화면 글에 정책 흐름 코드(F0a·N5·O1…)가 그대로 나오지 않는다. 코드는 title 말풍선에만 둔다.
+"""Policy flow codes (F0a·N5·O1…) do not appear as is in screen text. Codes go only into title tooltips.
 
-JS를 돌리지 않고 소스 글만 본다. 잡는 것: 코드를 보이는 글로 그리던 옛 꼴(`class: "flowtag"`, `}, p.flow)`,
-`(${p.flow…})`, `흐름 ${f.id}` 따위). 못 잡는 것: 새로 생긴 다른 꼴의 코드 출력. 그건 화면에서 코드 모양 글을
-찾는 눈 검사(shot.py --eval)가 맡는다.
+Reads source text only, without running JS. Catches: old forms that drew codes as visible text (`class: "flowtag"`, `}, p.flow)`,
+`(${p.flow…})`, `흐름 ${f.id}` and the like). Does not catch: code output in a new, different form. That is left to the visual check
+(shot.py --eval) that looks for code-like text on the screen.
 """
 import re
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[2] / "console" / "static"
 
-# 코드를 글로 그리던 꼴. 키·title·data 속성에 쓰는 `${f.id}`는 잡지 않는다.
+# forms that drew codes as text. `${f.id}` used in keys, title or data attributes is not caught.
 BANNED = [
     (r'class:\s*"(?:flowtag|m-id)"', "코드 꼬리표 클래스"),
     (r'\}\s*,\s*(?:[plhf])\.(?:flow|id)\s*\)', "자식으로 코드 변수를 그대로 그림"),

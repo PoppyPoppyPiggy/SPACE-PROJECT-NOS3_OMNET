@@ -1,4 +1,4 @@
-"""셸 자리 카드: 자리 내용에 실제 명령과 경로별 마지막 결과를 붙인다."""
+"""Shell seat card: adds real commands and the last result per path to the seat content."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ import seats  # noqa: E402
 EX = yaml.safe_load((REPO / "sot" / "ot_target" / "explain.yaml").read_text(encoding="utf-8"))
 
 FLOWS = [{"id": "N16", "src": "atk-it", "dst": "rel-gw", "proto": "tcp", "port": 443},
-         {"id": "N99", "src": "atk-it", "dst": "jn-fep", "proto": "udp", "port": 5100}]   # N99: UDP 갈래를 보려는 가짜 경로
+         {"id": "N99", "src": "atk-it", "dst": "jn-fep", "proto": "udp", "port": 5100}]   # N99: fake path to look at the UDP branch
 BIND = {"rel-gw": {"ip": "10.30.35.10"}, "jn-fep": {"ip": "10.30.40.12"}}
 
 
@@ -27,7 +27,7 @@ def test_attacker_paths_get_commands_impacts_and_last_results():
     assert n16["cmd"].startswith("nc -w 3 10.30.35.10 443") and n16["impact"] == "운용 인수 지문이 달라진다"
     assert n16["last"]["outcome"] == "차단"
     assert n99["cmd"] is None and n99["impact"] == "명령 주입" and n99["last"] is None
-    unbound = seats.seat_view("atk-it", seat, FLOWS, ex_flows, {}, {"nc"}, [], [])   # 받는 쪽 주소를 모름
+    unbound = seats.seat_view("atk-it", seat, FLOWS, ex_flows, {}, {"nc"}, [], [])   # receiver address unknown
     assert [p["cmd"] for p in unbound["paths"]] == [None, None]
 
 
@@ -36,5 +36,5 @@ def test_operator_buttons_resolve_to_node_commands_and_drop_missing_ones():
     banner = [{"cmd": "python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'", "why": "", "kind": "tool"}]
     v = seats.seat_view("jn-mcs", seat, [], {}, {}, set(), banner, [])
     buttons = v["steps"][1]["buttons"]
-    assert buttons == [{"label": "Send NOOP command", "cmd": banner[0]["cmd"]}]     # 텔레메트리 송신 켜기 줄은 없어서 빠진다
+    assert buttons == [{"label": "Send NOOP command", "cmd": banner[0]["cmd"]}]     # there is no line for turning telemetry sending on, so it is left out
     assert v["steps"][0]["action"] == "read_settings"

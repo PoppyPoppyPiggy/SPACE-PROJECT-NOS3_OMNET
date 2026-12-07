@@ -1,11 +1,11 @@
-"""결과 워크북(xlsx)을 읽어 시나리오 탭 '임무 영향 평가'가 쓸 측정값과 요구사항 점검을 만든다.
+"""Reads the results workbook (xlsx) and builds the measurements and requirement checks used by 'mission impact assessment' in the Scenario tab.
 
-실행하지 않는다. 사용자가 콘솔에서 직접 올린 결과 파일을 읽기만 한다. 공격을 수행하거나 재현하지 않는다.
-열 이름 규약은 docs/paper/figures/pptx/check_results.py와 같다(그 스크립트는 논문 그림용, 이 모듈은 콘솔용).
+Runs nothing. It only reads a result file the user uploaded in the console. It does not carry out or reproduce any attack.
+Column name conventions are the same as docs/paper/figures/pptx/check_results.py (that script is for paper figures, this module for the console).
 
-반환(parse):
+Returns (parse):
   { ok, filename, generated, by_page: {page: {conditions, rows, impact}}, checks: [{code, page, ok, title, detail}], note }
-  conditions는 impact.js가 그대로 그린다(정상·공격·공격·대응, runs = 회차별 값). rows는 세기별 측정값 표다.
+  impact.js draws conditions as is (normal, attack, attack and response; runs = values per run). rows is the table of measurements per strength.
 """
 from __future__ import annotations
 
@@ -16,14 +16,14 @@ from collections import defaultdict
 
 import numpy as np
 
-# 요구사항(mission-impact-measurement 메모의 잠정값·요청문 기준). 바뀌면 여기만 고친다.
+# requirements (provisional values and request wording from the mission-impact-measurement memo). Change only here if they change.
 BIASES = (2.5, 5.0, 15.0, 30.0)
 RATIOS = (0.5, 0.8, 1.0, 1.2, 1.5, 2.0)
 REPEATS = 5
 WIN_END, LAST, PRE, PRE_LIMIT, LIMIT = 175.0, 60.0, 20.0, 0.5, 5.0
 
 KEY = re.compile(r"^r(\d+)-b([\d.]+)-d([01])$")
-# 워크북의 시나리오 → 콘솔 시나리오 문서(page)와 지표
+# workbook scenario → console scenario page (page) and indicator
 S1_PAGE, S2_PAGE = "Attitude-Spoofing", "Telemetry-Flooding"
 S2_NEED = ("Repeat", "File reception (%)", "Completion time (s)")
 
@@ -42,9 +42,9 @@ def _num(v):
         return math.nan
 
 
-# ----------------------------------------------------------------- 읽기
+# ----------------------------------------------------------------- reading
 def _series(wb):
-    """'이름 | Time since trigger (s)'와 '… | Error (deg)' 짝을 모든 시트에서 모은다(탑재 추정·별 추적기 열도)."""
+    """Collects 'name | Time since trigger (s)' and '… | Error (deg)' pairs from all sheets (also the on-board estimate and star tracker columns)."""
     out = {}
     for ws in wb.worksheets:
         rows = ws.iter_rows(values_only=True)
@@ -81,7 +81,7 @@ def _series(wb):
 
 
 def _table(wb, must):
-    """열 이름 must가 모두 있는 첫 행을 머리로 보고 (열→위치, 행 목록, 시트 이름). 빈 행에서 멈춘다."""
+    """Treats the first row that has all column names in must as the header: (column→position, row list, sheet name). Stops at an empty row."""
     for ws in wb.worksheets:
         head, rows = None, []
         for r in ws.iter_rows(values_only=True):
@@ -111,18 +111,18 @@ def _s2_table(wb):
                 break
             cond = cells[head["Condition"]].lower() if "Condition" in head else ""
             if "response" in cond and "no response" not in cond:
-                continue                       # 공격·대응 행은 지표의 세 조건에 쓰지 않는다
+                continue                       # attack-and-response rows are not used for the three indicator conditions
             rows.append(r)
         if head:
             return head, rows, ws.title
     return None, [], None
 
 
-# ----------------------------------------------------------------- 지표(0–175초)
+# ----------------------------------------------------------------- indicator (0–175 s)
 def _clip(t, e, lo, hi):
     m = (t >= lo) & (t <= hi)
     tt, ee = t[m], e[m]
-    keep = np.r_[True, np.diff(tt) > 0]          # 같은 모의 시각의 중복 표본은 적분에서 뺀다
+    keep = np.r_[True, np.diff(tt) > 0]          # duplicate samples at the same simulated time are left out of the integral
     return tt[keep], ee[keep]
 
 
@@ -148,13 +148,13 @@ def metrics(t, e, end=WIN_END):
             "first": float(tt[hit[0]]) if hit.size else None, "above": above, "excess": excess, "end": float(t.max())}
 
 
-# ----------------------------------------------------------------- 시나리오 측정값
+# ----------------------------------------------------------------- scenario measurements
 def _round(v, n=3):
     return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(v, n)
 
 
 def _scenario1(series):
-    """정상·공격(최대 편향)·공격·대응의 마지막 60초 평균을 지표 조건으로, 편향별 값을 표로."""
+    """Last-60 s means of normal, attack (maximum bias) and attack-and-response as the indicator conditions, and per-bias values as a table."""
     runs = {}
     for k, s in series.items():
         m = KEY.match(k)
@@ -242,12 +242,12 @@ def _scenario2(wb):
     return {"conditions": conditions, "rows": table, "impact": impact}
 
 
-# ----------------------------------------------------------------- 요구사항 점검
+# ----------------------------------------------------------------- requirement check
 def _checks(wb, series):
     out = []
 
     def add(code, ok, title, detail):
-        # page: 이 항목이 속한 시나리오 문서. 콘솔이 고른 시나리오의 항목만 표시한다
+        # page: the scenario page this item belongs to. The console shows only the items of the chosen scenario
         out.append({"code": code, "page": S1_PAGE if code.startswith("S1") else S2_PAGE, "ok": bool(ok), "title": title, "detail": detail})
 
     runs = {(int(a), float(b), int(d)): series[k] for k in series if (m := KEY.match(k)) for a, b, d in [m.groups()]}
@@ -312,14 +312,14 @@ def _checks(wb, series):
     return out
 
 
-# ----------------------------------------------------------------- 진입점
+# ----------------------------------------------------------------- entry point
 def parse(data: bytes, filename: str = "") -> dict:
-    """워크북 바이트를 읽어 콘솔 표시용 결과를 만든다. 읽기 전용."""
+    """Reads the workbook bytes and builds the result for the console display. Read only."""
     import datetime
     import openpyxl
     try:
         wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    except Exception as e:                       # noqa: BLE001  (업로드 파일이 xlsx가 아닐 수 있다)
+    except Exception as e:                       # noqa: BLE001  (the uploaded file may not be xlsx)
         return {"ok": False, "error": f"Could not open the Excel file: {e}"}
     try:
         series = _series(wb)

@@ -6,18 +6,18 @@
 namespace dtwin {
 
 /**
- * 우주 링크 MAC: AckingMac과 같고, 연달아 보내는 프레임 사이에 interFrameGap만큼 쉰다.
+ * Space link MAC: same as AckingMac, pausing interFrameGap between back-to-back frames.
  *
- * 왜 필요한가(INET 모델의 한계를 메운다):
- * INET 전파 모델은 송신 시작 때 위치로 도착 시각을 정하고, 수신 길이 = 송신 길이로 둔다(도플러로 신호가
- * 시간축에서 줄어드는 효과가 없다). 위성이 다가오는 동안 앞 프레임이 끝나자마자 다음 프레임을 보내면, 그사이
- * 위성이 v·D만큼 가까워져 다음 프레임이 앞 프레임 끝보다 v·D/c 먼저 도착한다(7 km/s, 3 ms 프레임이면 약 70 ns).
- * 수신기는 두 신호가 겹친 것으로 보고 앞 프레임을 비트 오류로 버리고, 뒤 프레임은 바빠서 받지 못한다.
- * 실제 링크에서는 생기지 않는 일이다. IP 조각(NOS3 텔레메트리 약 1,800 B → 1,500 B + 338 B)처럼
- * 큐에서 바로 이어 나가는 프레임이 위성이 뜬 뒤 최고 고도까지 하나도 지나지 못했다(2026-11-11).
+ * Why (fills a gap in the INET model):
+ * The INET propagation model sets the arrival time from the position at the start of sending and sets receive length = send length (no Doppler
+ * compression of the signal in time). While the satellite approaches, if the next frame is sent right after the previous one ends,
+ * the satellite has come v·D closer and the next frame arrives v·D/c before the end of the previous one (7 km/s, 3 ms frame: about 70 ns).
+ * The receiver sees the two signals as overlapping, drops the first frame with bit errors, and is too busy to receive the second.
+ * This does not happen on a real link. Frames that leave the queue back to back, such as IP fragments (NOS3 telemetry about 1,800 B → 1,500 B + 338 B),
+ * did not get through at all from satellite rise to peak elevation (2026-11-11).
  *
- * 간격은 겹침보다 넉넉히 크고(최대 전송 시간 100 ms에서도 겹침 약 2.5 µs) 처리량에는 거의 영향이 없게
- * 10 µs를 기본으로 둔다(4 Mbps에서 40비트).
+ * The gap is well above the overlap (about 2.5 µs even at the 100 ms maximum transmission time) and has almost no effect on throughput;
+ * the default is 10 µs (40 bits at 4 Mbps).
  */
 class DtSpaceLinkMac : public inet::AckingMac
 {

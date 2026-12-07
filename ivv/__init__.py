@@ -1,1 +1,1 @@
-"""IV&V 판정 핵심: 시험 정의, 명령 사슬, 판정 규칙, 근거 묶음."""
+"""IV&V verdict core: test definitions, command chains, verdict rules, evidence bundles."""

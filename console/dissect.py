@@ -1,9 +1,9 @@
-"""이더넷 프레임을 계층별로 해석한다(웹 콘솔용). 외부 라이브러리 없이 이 프로젝트에 필요한 것만 다룬다.
+"""Parses Ethernet frames layer by layer (for the web console). No external library; handles only what this project needs.
 
-해석하는 것: Ethernet II, ARP, IPv4, ICMP, TCP, UDP, HTTP(평문), PostgreSQL v3 메시지,
-OT·우주 장비(live_ot/services/ot_sim.py): CCSDS 우주 패킷(5001 EGSE, 5100 FEP, 우주 링크 UDP 8010·8011),
-Modbus/TCP(502 PLC), ACU 줄 명령(5200), NOS3 연계(nos3_link.py: cFS 명령·텔레메트리, TC·TM 전송 프레임, SDLS 머리).
-INET PcapRecorder는 FCS 4바이트를 붙여 기록하므로 IP 전체 길이로 페이로드를 자른다.
+Parsed: Ethernet II, ARP, IPv4, ICMP, TCP, UDP, HTTP (plain text), PostgreSQL v3 messages,
+OT and space equipment (live_ot/services/ot_sim.py): CCSDS space packets (5001 EGSE, 5100 FEP, space link UDP 8010·8011),
+Modbus/TCP (502 PLC), ACU line commands (5200), NOS3 link (nos3_link.py: cFS commands and telemetry, TC/TM transfer frames, SDLS header).
+INET PcapRecorder records frames with the 4-byte FCS, so the payload is cut by the IP total length.
 """
 from __future__ import annotations
 
@@ -17,19 +17,19 @@ import nos3_link
 ETH_HEADER_LEN = 14
 ETHERTYPE_IPV4 = 0x0800
 ETHERTYPE_ARP = 0x0806
-ARP_FRAME_LEN = 42                   # 이더넷 머리 + IPv4용 ARP 본문
-IPV4_FRAME_MIN = 34                  # 이더넷 머리 + 옵션 없는 IPv4 머리
+ARP_FRAME_LEN = 42                   # Ethernet header + ARP body for IPv4
+IPV4_FRAME_MIN = 34                  # Ethernet header + IPv4 header without options
 IP_ICMP, IP_TCP, IP_UDP = 1, 6, 17
 IP_PROTO_NAME = {IP_ICMP: "ICMP", IP_TCP: "TCP", IP_UDP: "UDP"}
 TCP_FLAGS = ((0x02, "SYN"), (0x10, "ACK"), (0x08, "PSH"), (0x01, "FIN"), (0x04, "RST"))
 ICMP_KIND = {8: "Echo request", 0: "Echo reply", 3: "Destination unreachable", 11: "TTL exceeded"}
-ICMP_ERRORS = (3, 11)                # 원래 패킷의 IP 머리와 앞 8 B를 싣고 오는 오류 알림
+ICMP_ERRORS = (3, 11)                # error notice carrying the original packet's IP header and first 8 B
 
 HTTP_PORTS = {443, 80}
 PG_PORT = 5432
 MODBUS_PORT = 502
 ACU_PORT = 5200
-RELAY_PORT = 7701   # NOS3 지상 SW(COSMOS) 명령 중계(live_ot/nos3/gsw_relay.rb). 운용자 명령이 관제망을 지나는 구간
+RELAY_PORT = 7701   # NOS3 ground software (COSMOS) command relay (live_ot/nos3/gsw_relay.rb). The part where operator commands cross the control network
 
 HTTP_STARTS = (b"GET ", b"POST ", b"PUT ", b"HEAD ", b"DELETE ", b"HTTP/")
 
@@ -38,13 +38,13 @@ PG_FRONT = {b"Q": "Query", b"P": "Parse", b"B": "Bind", b"E": "Execute", b"S": "
 PG_BACK = {b"R": "Authentication", b"S": "ParameterStatus", b"K": "BackendKeyData", b"Z": "ReadyForQuery",
            b"T": "RowDescription", b"D": "DataRow", b"C": "CommandComplete", b"E": "ErrorResponse",
            b"N": "NoticeResponse", b"1": "ParseComplete", b"2": "BindComplete"}
-PG_PROTOCOL_V3 = 196608              # StartupMessage의 프로토콜 번호 3.0
-PG_SSL_REQUEST = 80877103            # SSLRequest의 요청 코드
-PG_FIELD_META_LEN = 18               # RowDescription에서 열 이름 뒤에 오는 고정 길이 정보(테이블 OID, 형식 등)
+PG_PROTOCOL_V3 = 196608              # protocol number 3.0 in StartupMessage
+PG_SSL_REQUEST = 80877103            # request code of SSLRequest
+PG_FIELD_META_LEN = 18               # fixed-length fields after the column name in RowDescription (table OID, type, etc.)
 
 CCSDS_PORTS = {5001: "EGSE", 5100: "FEP"}
-SPACE_PORTS = {8010: "uplink TC", 8011: "downlink TM"}   # 우주 링크(FEP ↔ 위성, UDP)
-CCSDS_HEADER_LEN = 6                 # 우주 패킷 1차 헤더. 길이 필드는 데이터 길이 − 1이다
+SPACE_PORTS = {8010: "uplink TC", 8011: "downlink TM"}   # space link (FEP ↔ satellite, UDP)
+CCSDS_HEADER_LEN = 6                 # space packet primary header. The length field is data length − 1
 APID_NAME = {0x101: "satellite bus (EGSE)", 0x201: "orbit and attitude (FEP)", 0x301: "satellite beacon", 0x302: "satellite TM (TC reply)"}
 
 MODBUS_FC = {1: "Read Coils", 2: "Read Discrete Inputs", 3: "Read Holding Registers", 4: "Read Input Registers",
@@ -65,7 +65,7 @@ def _plc_pump(v: int) -> str:
     return {1: "roughing", 2: "high vacuum"}.get(v, str(v))
 
 
-# 열진공 챔버 PLC 레지스터(ot_sim.py chamber_registers): 0 압력 로그 눈금, 1·2 온도(×10, +100 °C), 3 펌프 단계, 4 시각
+# thermal vacuum chamber PLC registers (ot_sim.py chamber_registers): 0 pressure log scale, 1·2 temperature (×10, +100 °C), 3 pump stage, 4 time
 PLC_REG = [("Chamber pressure", _plc_pressure), ("Chamber temperature", _plc_temperature), ("Shroud temperature", _plc_temperature),
            ("Vacuum pump", _plc_pump), ("PLC time", str), ("Spare", str)]
 
@@ -79,7 +79,7 @@ def ip4(b: bytes) -> str:
 
 
 def icmp_inner(b: bytes) -> dict | None:
-    """ICMP 오류 알림에 실린 원래 패킷의 주소와 포트. 이것으로 알림을 원래 연결에 붙인다."""
+    """Address and ports of the original packet carried in an ICMP error notice. Used to attach the notice to the original connection."""
     if len(b) < 20 or b[0] >> 4 != 4:
         return None
     ihl = (b[0] & 0x0F) * 4
@@ -105,12 +105,12 @@ def hexdump(b: bytes, limit: int = 512) -> list[str]:
 
 
 def _data_layer(payload: bytes) -> dict:
-    """해석하지 못한 데이터는 보이는 글자만 보여 준다."""
+    """Data that could not be parsed is shown as its printable characters only."""
     return {"name": "Data", "fields": [("Content", printable(payload))], "summary": printable(payload, 60)}
 
 
 def relay_layer(p: bytes, to_server: bool) -> dict | None:
-    """COSMOS 명령 중계: 요청은 COSMOS 명령 한 줄, 응답은 JSON 한 줄. 요청이면 NOS3 연계 집계용 정보도 붙인다."""
+    """COSMOS command relay: a request is one COSMOS command line, a response is one JSON line. For requests, information for the NOS3 link count is added."""
     try:
         text = p.decode("utf-8").strip()
     except UnicodeDecodeError:
@@ -139,7 +139,7 @@ def http_layer(p: bytes) -> dict | None:
             fields.append(("Body", printable(body, 200)))
             summary += f" · body {printable(body, 60)}"
         return {"name": "HTTP", "fields": fields, "summary": summary}
-    if sep:   # 여러 세그먼트로 나뉜 응답의 뒷부분
+    if sep:   # later part of a response split over several segments
         return {"name": "HTTP (continued)", "fields": [("Body", printable(body, 200))], "summary": f"Body {printable(body, 60)}"}
     return None
 
@@ -173,7 +173,7 @@ def _pg_row_names(body: bytes) -> list[str]:
 
 
 def _pg_startup(p: bytes) -> dict | None:
-    """클라이언트의 첫 메시지(StartupMessage, SSLRequest). 종류 바이트 없이 길이로 시작한다."""
+    """The client's first message (StartupMessage, SSLRequest). Starts with the length, without a type byte."""
     length, code = struct.unpack("!II", p[:8])
     if code == PG_PROTOCOL_V3 and length <= len(p):
         kv = p[8:length].split(b"\0")
@@ -187,7 +187,7 @@ def _pg_startup(p: bytes) -> dict | None:
 
 
 def _pg_message(t: bytes, body: bytes, to_server: bool) -> tuple[tuple[str, str], str | None]:
-    """메시지 하나 → (필드, 요약 조각). 요약에 넣을 것이 없으면 요약 조각은 None이다."""
+    """One message → (fields, summary piece). The summary piece is None when there is nothing to put in the summary."""
     if to_server:
         if t == b"Q":
             sql = _pg_text(body)
@@ -224,7 +224,7 @@ def pg_layer(p: bytes, to_server: bool) -> dict | None:
     table = PG_FRONT if to_server else PG_BACK
     fields, summary = [], []
     off = 0
-    while off + 5 <= len(p):   # 종류 1바이트 + 길이 4바이트(길이는 자기 자신을 포함한다)
+    while off + 5 <= len(p):   # 1-byte type + 4-byte length (the length includes itself)
         t = p[off:off + 1]
         (n,) = struct.unpack("!I", p[off + 1:off + 5])
         if t not in table or n < 4 or off + 1 + n > len(p):
@@ -240,12 +240,12 @@ def pg_layer(p: bytes, to_server: bool) -> dict | None:
 
 
 def ccsds_layer(p: bytes, port: int) -> dict | None:
-    """우주 패킷 1차 헤더 6바이트 + JSON 데이터 필드. 한 세그먼트에 여러 패킷이 올 수 있다."""
+    """6-byte space packet primary header + JSON data field. One segment can carry several packets."""
     fields, summary, off = [], [], 0
     while off + CCSDS_HEADER_LEN + 1 <= len(p):
         w1, w2, ln = struct.unpack("!HHH", p[off:off + CCSDS_HEADER_LEN])
         end = off + CCSDS_HEADER_LEN + ln + 1
-        if w1 >> 13 != 0 or end > len(p):   # 버전 번호는 0이어야 한다
+        if w1 >> 13 != 0 or end > len(p):   # version number must be 0
             break
         kind = "TC" if (w1 >> 12) & 1 else "TM"
         apid = w1 & 0x7FF
@@ -272,12 +272,12 @@ def ccsds_layer(p: bytes, port: int) -> dict | None:
 def modbus_layer(p: bytes, to_server: bool) -> dict | None:
     if len(p) < 8:
         return None
-    tid, pid, ln, unit = struct.unpack("!HHHB", p[:7])   # MBAP 머리. 길이는 장치 번호부터 센다
+    tid, pid, ln, unit = struct.unpack("!HHHB", p[:7])   # MBAP header. Length counts from the unit identifier
     if pid != 0 or ln + 6 > len(p) or ln < 2:
         return None
     pdu = p[7:6 + ln]
     fc = pdu[0]
-    base_fc = fc & 0x7F   # 예외 비트를 뺀 기능 코드
+    base_fc = fc & 0x7F   # function code without the exception bit
     fields = [("MBAP", f"transaction {tid} · unit {unit} · length {ln}"), ("Function code", f"{fc} {MODBUS_FC.get(base_fc, '')}")]
     if fc & MODBUS_EXCEPTION_BIT:
         fields.append(("Exception", f"code {pdu[1] if len(pdu) > 1 else '?'}"))
@@ -287,7 +287,7 @@ def modbus_layer(p: bytes, to_server: bool) -> dict | None:
         fields.append(("Request", f"{qty} registers from {start}"))
         return {"name": "Modbus/TCP", "fields": fields, "summary": f"Register read request {start}..{start + qty - 1}"}
     if fc == MODBUS_READ_HOLDING and len(pdu) >= 2:
-        count = pdu[1] // 2   # 바이트 수 → 레지스터 수
+        count = pdu[1] // 2   # byte count → register count
         values = struct.unpack(f"!{count}H", pdu[2:2 + count * 2])
         for i, v in enumerate(values):
             name, fmt = PLC_REG[i] if i < len(PLC_REG) else (f"Register {i}", str)
@@ -310,8 +310,8 @@ ACU_REPLY_RE = re.compile(r"ACU (\w+) az=(-?\d+(?:\.\d+)?) el=(-?\d+(?:\.\d+)?) 
 
 
 def acu_reply(p: bytes) -> dict | None:
-    """ACU 응답 한 줄 → {상태(TRACK·STOW), 지향 방위°, 지향 앙각°, 위성 방향과의 차이° | None}.
-    err는 INET 안테나 받침이 잰 값이다(live_ot/services/ot_sim.py antenna_command). INET이 답하지 않으면 ?가 온다."""
+    """One ACU response line → {state (TRACK·STOW), pointing azimuth °, pointing elevation °, difference from satellite direction ° | None}.
+    err is measured by the INET antenna mount (live_ot/services/ot_sim.py antenna_command). If INET does not answer, ? is returned."""
     m = ACU_REPLY_RE.search(p.decode("ascii", errors="replace"))
     if not m:
         return None
@@ -323,13 +323,13 @@ def acu_reply(p: bytes) -> dict | None:
 
 
 def _looks_like_tls(payload: bytes) -> bool:
-    """TLS 레코드 머리: 핸드셰이크(0x16)나 응용 데이터(0x17), 버전 1.0 또는 1.2."""
+    """TLS record header: handshake (0x16) or application data (0x17), version 1.0 or 1.2."""
     return payload[:1] in (b"\x16", b"\x17") and payload[1:3] in (b"\x03\x01", b"\x03\x03")
 
 
 def _udp_app(payload: bytes, sport: int, dport: int, detail: bool = True) -> tuple[str, dict | None]:
-    """UDP 데이터 → (proto, 응용 계층). NOS3 연계(명령·텔레메트리·전송 프레임)를 먼저 보고,
-    우주 링크 포트의 나머지는 OT 모의기의 CCSDS 패킷이나 링크 시험 문자열(PING·PONG)이다."""
+    """UDP data → (proto, application layer). The NOS3 link (commands, telemetry, transfer frames) is checked first;
+    the rest on space link ports is OT simulator CCSDS packets or link test strings (PING·PONG)."""
     nos3 = nos3_link.udp_app(payload, sport, dport, detail)
     if nos3:
         return "nos3", nos3
@@ -347,10 +347,10 @@ def _udp_app(payload: bytes, sport: int, dport: int, detail: bool = True) -> tup
 
 
 def _tcp_app(payload: bytes, sport: int, dport: int) -> tuple[str, dict]:
-    """TCP 데이터 → (proto, 응용 계층). 알아보지 못하면 proto는 tcp이고 계층은 일반 데이터다."""
+    """TCP data → (proto, application layer). If not recognised, proto is tcp and the layer is generic data."""
     ports = {sport, dport}
     ccsds_port = next((x for x in (sport, dport) if x in CCSDS_PORTS), None)
-    # OT 포트는 그 장비 형식 하나만 시도하고, 맞지 않으면 아래 일반 해석으로 넘어간다
+    # an OT port tries only that device's format; if it does not fit, fall through to the general parsing below
     if ccsds_port:
         app = ccsds_layer(payload, ccsds_port)
         if app:
@@ -380,7 +380,7 @@ def _tcp_app(payload: bytes, sport: int, dport: int) -> tuple[str, dict]:
 
 
 def _tcp_proto_by_port(sport: int, dport: int) -> str:
-    """데이터 없는 세그먼트(SYN·ACK·FIN 등)는 포트로 종류를 정한다."""
+    """Segments without data (SYN, ACK, FIN, etc.) get their kind from the port."""
     ports = {sport, dport}
     if PG_PORT in ports:
         return "pg"
@@ -398,8 +398,8 @@ def _tcp_proto_by_port(sport: int, dport: int) -> str:
 
 
 def dissect(raw: bytes, detail: bool = True) -> dict:
-    """프레임 하나를 해석한다. 돌려주는 dict: layers(계층별 필드), 요약용 키(proto, src, dst, sport, dport, …).
-    detail=False면 비싼 필드 풀이(NOS3 텔레메트리 필드)를 건너뛴다(패킷 목록용)."""
+    """Parses one frame. Returned dict: layers (fields per layer) and summary keys (proto, src, dst, sport, dport, …).
+    With detail=False the costly field decoding (NOS3 telemetry fields) is skipped (for the packet list)."""
     d: dict = {"len": len(raw), "layers": [], "proto": "other"}
     if len(raw) < ETH_HEADER_LEN:
         return d
@@ -428,9 +428,9 @@ def dissect(raw: bytes, detail: bool = True) -> dict:
     if more_fragments and not frag_offset:
         ip_fields.append(("Fragment", "First fragment (the rest is in the next fragments with the same ID)"))
     d["layers"].append({"name": "IPv4", "fields": ip_fields})
-    body = ip[ihl:total]   # 전체 길이로 잘라 FCS를 뺀다
+    body = ip[ihl:total]   # cut to the total length to drop the FCS
 
-    if frag_offset:   # 둘째 조각부터는 UDP·TCP 머리가 없다. 데이터를 머리로 읽지 않는다
+    if frag_offset:   # fragments after the first have no UDP/TCP header. Do not read data as a header
         d["frag_offset"] = frag_offset
         d["layers"].append({"name": "IPv4 fragment", "fields": [
             ("Fragment offset", f"{frag_offset} B"), ("More fragments (MF)", "yes" if more_fragments else "no (last)"),

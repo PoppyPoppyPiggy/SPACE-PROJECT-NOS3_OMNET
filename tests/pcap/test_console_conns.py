@@ -1,4 +1,4 @@
-"""노드의 발신 연결과 그 결과: 관측점 패킷과 방화벽 차단 로그만으로 판단한다(정책표는 보지 않는다)."""
+"""A node's outgoing connections and their results: judged only from observation point packets and the firewall drop log (the policy table is not read)."""
 import asyncio
 import socket
 import struct
@@ -63,7 +63,7 @@ def test_syn_dropped_by_firewall_is_blocked_with_firewall_and_reason():
 def test_drop_logged_before_the_capture_still_ends_blocked():
     log = conns.ConnLog()
     log.drop(10.0, "dj-fw", ATK, FEP, 6, 40000, 5100, "기본 차단")
-    seen(log, 10.0, tcp(ATK, FEP, 40000, 5100, SYN))      # 같은 시각이면 결과(차단)가 시도보다 뒤다
+    seen(log, 10.0, tcp(ATK, FEP, 40000, 5100, SYN))      # at the same time, the result (blocked) comes after the attempt
     assert only_row(log, ATK)["result"] == "blocked"
 
 
@@ -76,7 +76,7 @@ def test_syn_ack_means_connected_and_rst_means_refused():
     by_port = {r["port"]: r for r in log.rows(ATK, now=3.0)}
     assert by_port[443]["result"] == "connected" and by_port[443]["recv"] == 1
     assert by_port[22]["result"] == "refused"
-    assert log.rows(WEB, now=3.0) == []                    # 응답한 쪽에는 발신 연결이 생기지 않는다
+    assert log.rows(WEB, now=3.0) == []                    # the replying side gets no outgoing connection
 
 
 def test_later_attempt_replaces_older_result():
@@ -107,7 +107,7 @@ def test_traceroute_probes_fold_into_one_row_and_count_answering_hops():
     probe = udp(ATK, FEP, 40000, 33434)
     seen(log, 1.0, probe)
     seen(log, 1.1, udp(ATK, FEP, 40000, 33435, ipid=2))
-    seen(log, 1.2, icmp(RTR, ATK, 11, data=probe[14:42], ipid=3))   # 오류 ICMP는 원래 IP 머리와 8 B를 싣는다
+    seen(log, 1.2, icmp(RTR, ATK, 11, data=probe[14:42], ipid=3))   # an ICMP error carries the original IP header and 8 B
     r = only_row(log, ATK)
     assert r["port"] == "traceroute" and r["sent"] == 2
     assert r["result"] == "hops" and r["hops"] == [RTR]
@@ -161,7 +161,7 @@ def test_packet_hub_feeds_connections_from_captures_and_drop_log(tmp_path):
 
     async def feed():
         await hub.add("dj", 10.0, syn)
-        await hub.add("wan1", 10.0, syn)                   # 같은 패킷이 다음 관측점에서도 보였다
+        await hub.add("wan1", 10.0, syn)                   # the same packet was seen at the next observation point too
         await hub.add_drop("10.0,dj_fw,it,wan,10.10.40.11,10.30.10.10,6,40000,5100,기본 차단")
     asyncio.run(feed())
     r = only_row(hub.conns, ATK)
@@ -171,7 +171,7 @@ def test_packet_hub_feeds_connections_from_captures_and_drop_log(tmp_path):
     assert hub.conns.rows(ATK, now=100.0) == []
 
 
-# ---------------------------------------------------------------- 서버: 노드 상세와 셸 빠른 명령
+# ---------------------------------------------------------------- server: node detail and shell quick commands
 
 class Req:
     def __init__(self, node):
@@ -185,7 +185,7 @@ class CmdModel(FakeModel):
     topo = {"nodes": [{"id": "atk-it", "role": "host", "zone": "it"}, {"id": "it-web", "role": "server", "zone": "it"},
                       {"id": "jn-fep", "role": "server", "zone": "jn-ctl"}],
             "zones": [{"id": "it", "site": "dj"}, {"id": "jn-ctl", "site": "jn"}]}
-    # 결과 칸(result.attach_fields)이 쓰는 파생 데이터. 이 시험은 fields를 보지 않으므로 빈 것으로 둔다.
+    # Derived data used by the result field (result.attach_fields). This test does not read fields, so it is left empty.
     result_flows: list = []
     result_labels = {"fw": {}, "ip": {}}
     ip_bindings: dict = {}
@@ -202,7 +202,7 @@ DENY = {"id": "N18", "src": "atk-it", "dst": "jn-fep", "port": 5100, "proto": "t
 ALLOW = {"id": "F1", "src": "atk-it", "dst": "it-web", "port": 443, "proto": "tcp", "expect": "allow"}
 
 
-class Banner:   # live_ot/tools/node_banner.py처럼 허용 흐름과 장비 손 명령만 준다(tests/live/test_node_banner.py)
+class Banner:   # like live_ot/tools/node_banner.py, gives only allowed flows and manual device commands (tests/live/test_node_banner.py)
     @staticmethod
     def commands(node):
         return [{"cmd": f"wget -q -O - http://{WEB}:443/F1", "why": "F1 → it-web", "kind": "flow"},
@@ -226,7 +226,7 @@ def test_node_state_lists_the_connections_the_node_sent(tmp_path):
     app = cmd_app(tmp_path, [DENY, ALLOW])
     asyncio.run(app.hub.add("dj", 10.0, tcp(ATK, FEP, 40000, 5100, SYN)))
     rows = body(asyncio.run(app.node_state(Req("atk-it"))))["conns"]
-    assert [(r["dst"], r["port"], r["result"]) for r in rows] == [("jn-fep", 5100, "waiting")]   # 방금 보내 답을 기다린다
+    assert [(r["dst"], r["port"], r["result"]) for r in rows] == [("jn-fep", 5100, "waiting")]   # just sent, waiting for a reply
 
 
 def test_network_checks_name_no_peer_the_policy_blocks(tmp_path):
@@ -234,7 +234,7 @@ def test_network_checks_name_no_peer_the_policy_blocks(tmp_path):
     net = " ".join(c["cmd"] + " " + c["why"] for c in cmds if c["kind"] == "net")
     assert net and FEP not in net and "blocked by policy" not in net
     assert WEB in net
-    assert [c["kind"] for c in cmds[:2]] == ["flow", "tool"]   # 안내문 쪽 명령은 그대로 앞에 온다
+    assert [c["kind"] for c in cmds[:2]] == ["flow", "tool"]   # the banner commands come first as they are
 
 
 def test_background_traffic_sends_only_allowed_flows(tmp_path):
@@ -255,7 +255,7 @@ def test_background_traffic_sends_only_allowed_flows(tmp_path):
         except asyncio.CancelledError:
             pass
     asyncio.run(run_briefly())
-    assert sent and set(sent) == {"F1"}       # 공격 시도는 사용자가 셸에서 직접 한다
+    assert sent and set(sent) == {"F1"}       # the user makes attack attempts directly in the shell
 
 
 def test_node_with_only_blocked_flows_gets_a_same_zone_example_only(tmp_path):
@@ -264,7 +264,7 @@ def test_node_with_only_blocked_flows_gets_a_same_zone_example_only(tmp_path):
     assert WEB in text and FEP not in text
 
 
-# ---------------------------------------------------------------- 되풀이하는 연결: 새 시도가 답을 기다리는 동안
+# ---------------------------------------------------------------- repeated connections: while a new attempt waits for a reply
 
 FDS, ACU = "10.30.20.11", "10.30.10.11"
 
@@ -276,8 +276,8 @@ def row_at(log, ip, now):
 
 
 def test_repeated_connection_keeps_last_result_while_a_new_attempt_waits():
-    # 비행역학은 1초마다 새 TCP 연결로 안테나 제어기에 방향을 보낸다. 새 SYN의 답이 오기 전에 보면
-    # 앞 연결의 결과(연결됨)를 그대로 보이고, 기다리는 시간이 지나도 답이 없을 때만 '답 없음'이 된다
+    # Flight dynamics sends the pointing to the antenna controller over a new TCP connection every second. Viewed before the new SYN gets a reply,
+    # it shows the previous connection's result (connected) as is, and becomes 'no reply' only when no reply has come after the wait time
     log = conns.ConnLog()
     seen(log, 10.0, tcp(FDS, ACU, 40000, 5200, SYN), site="jn_ctl")
     seen(log, 10.01, tcp(ACU, FDS, 5200, 40000, SYN | ACK), site="jn_ctl")
@@ -294,7 +294,7 @@ def test_first_attempt_waits_before_no_reply():
 
 
 def test_a_new_connection_is_not_evicted_by_its_own_trim():
-    """연결을 이미 많이 보낸 주소에서 늦게 읽힌 차단 기록(시각이 가장 이른 것)이 들어와도 그 줄이 남는다."""
+    """A drop record read late (with the earliest time) for an address that has already sent many connections still keeps its row."""
     log = conns.ConnLog(per_src=3)
     for i, t in enumerate((10.0, 11.0, 12.0)):
         seen(log, t, tcp(ATK, FEP, 40000 + i, 6000 + i, SYN, ipid=i + 1))

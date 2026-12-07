@@ -1,4 +1,4 @@
-"""임무 성능 지표: 자세오차와 파일 수신율의 계산, 운용 요구조건에 따른 판정."""
+"""Mission performance indicators: computing attitude error and file reception, and the verdict against the operational requirement."""
 import math
 
 import pytest
@@ -9,7 +9,7 @@ from ivv import judge, mission, testdef
 
 REPO = Path(__file__).resolve().parents[2]
 
-S = math.sin(math.radians(15))   # 30° 회전의 반각
+S = math.sin(math.radians(15))   # half angle of a 30° rotation
 C = math.cos(math.radians(15))
 
 
@@ -52,13 +52,13 @@ def test_attitude_stats_tail_and_end_of_window():
 
 
 def test_a_slew_that_is_still_settling_when_the_window_opens_fails_the_requirement():
-    # 지향 모드 명령 뒤 자세오차가 125°에서 1초에 1°씩 줄어 120초 뒤 5° 아래로 내려오는 기동
+    # a manoeuvre after the pointing mode command in which the attitude error falls from 125° by 1° per second and goes below 5° after 120 s
     slew = [(float(t), max(0.3, 125.0 - t)) for t in range(0, 601)]
-    early = mission.attitude_stats(slew, 90.0, 600.0, 5.0)                 # 기동이 끝나기 전에 연 구간
+    early = mission.attitude_stats(slew, 90.0, 600.0, 5.0)                 # window opened before the manoeuvre ends
     assert early["max"] == 35.0 and early["max_at"] == 90.0 and early["over_s"] == 30.0 and early["complete"]
     v = mission.judge_attitude(early, None, True)
     assert (v["label"], v["text"]) == (mission.UNMET, "Attitude error exceeded the requirement 5.0° for 30 s")
-    late = mission.attitude_stats(slew, 240.0, 600.0, 5.0)                 # 기동이 끝난 뒤에 연 구간
+    late = mission.attitude_stats(slew, 240.0, 600.0, 5.0)                 # window opened after the manoeuvre ends
     assert late["max"] == 0.3 and late["over_s"] == 0.0
     assert mission.judge_attitude(late, None, True)["label"] == mission.MET
 
@@ -161,7 +161,7 @@ def test_sensor_validity_reads_the_first_report_after_the_task_start():
     got = mission.sensor_validity(reports, 165.0, 400.0)
     assert got == {"t0": 165.0, "n": 4, "valid": 2, "at_start": False}, "과업을 시작한 뒤의 첫 보고(166초)가 0이다"
     assert mission.sensor_validity([(166.0, 1), (167.0, 0)], 165.0, 400.0)["at_start"] is True
-    # 명령 직전의 보고가 더 가까워도, 명령 뒤의 첫 보고로 본다: 명령은 그 뒤에 위성에 닿는다
+    # even if the report just before the command is closer, the first report after the command is used: the command reaches the satellite after that
     just_before = [(164.6, 0)] + [(165.6 + k, 1) for k in range(235)]
     assert mission.sensor_validity(just_before, 165.0, 400.0) == {"t0": 165.0, "n": 235, "valid": 235, "at_start": True}
     assert mission.sensor_validity([(164.9, 1), (174.9, 0)], 165.0, 400.0)["at_start"] is False
@@ -191,7 +191,7 @@ def test_lost_commands_are_the_ones_that_explain_why_the_task_did_not_run():
 
 
 def test_a_requirement_miss_is_judged_only_when_the_star_tracker_was_valid_at_the_start():
-    # 별 추적기가 유효하지 않으면 자세 제어가 시작되지 않는다: 그때 넘은 자세오차를 과업의 결과로 판정하지 않는다
+    # if the star tracker is not valid, attitude control does not start: an attitude error above requirement at that time is not judged as the result of the task
     blocked = {"t0": 165.0, "n": 200, "valid": 0, "at_start": False}
     unknown = {"t0": 165.0, "n": 0, "valid": 0, "at_start": None}
     valid = {"t0": 165.0, "n": 200, "valid": 180, "at_start": True}
@@ -208,7 +208,7 @@ def test_a_requirement_miss_is_judged_only_when_the_star_tracker_was_valid_at_th
 
 
 def test_a_requirement_miss_is_judged_when_a_command_that_starts_the_task_did_not_arrive():
-    # 과업이 수행되지 않은 원인이 명령 기록에 있다: 별 추적기의 보고가 없거나 유효하지 않아도 넘은 자세오차를 판정한다
+    # the cause of the task not being carried out is in the command record: the attitude error above requirement is judged even if the star tracker has no report or is not valid
     valid = {"t0": 165.0, "n": 200, "valid": 200, "at_start": True, "lost": []}
     off = {"t0": 165.0, "n": 0, "valid": 0, "at_start": None, "lost": [2]}
     no_mode = {"t0": 165.0, "n": 200, "valid": 0, "at_start": False, "lost": [4]}
@@ -229,7 +229,7 @@ def test_an_attitude_within_the_limit_meets_the_requirement_whatever_the_sensor_
     for sensor in (blocked, unknown, valid):
         assert mission.judge_attitude(att(0.3, sensor=sensor), None, True)["label"] == mission.MET
         assert mission.judge_attitude(att(0.3, sensor=sensor), att(0.2, sensor=valid), False)["label"] == mission.MET
-        # 요구조건을 충족한 기준 시험은 센서 보고와 무관하게 기준으로 쓴다
+        # a reference test that met the requirement is used as the reference regardless of sensor reports
         assert mission.judge_attitude(att(30.0, sensor=valid), att(0.2, sensor=sensor), False)["label"] == judge.IMPACT
     assert mission.judge_attitude(att(30.0), att(0.2), False)["label"] == judge.IMPACT, "센서를 보지 않는 시험은 그대로다"
 
@@ -276,7 +276,7 @@ def test_sentences_follow_the_report_register():
     for v in (mission.judge_attitude(att(30.8, over=170.1), att(0.2), False), mission.judge_file(fil(16.2), fil(100.0), False),
               mission.judge_attitude(att(0.2), None, True), mission.judge_file(fil(100.0), None, True)):
         assert not v["text"].endswith("."), "문장 끝의 마침표는 화면이 붙인다"
-        assert v["text"][:1].isupper()                  # 영어 문장은 대문자로 시작한다(한국어의 "…다" 끝맺음 대신)
+        assert v["text"][:1].isupper()                  # English sentences start with a capital letter (instead of the Korean sentence-final ending)
 
 
 MISSION = """mission:
@@ -301,7 +301,7 @@ def test_judge_mission_by_view(tmp_path):
     an = mission.judge_mission(cmp, base, "analyst", math.inf, td, True, True)
     assert [r["label"] for r in an] == [judge.IMPACT, judge.IMPACT]
     assert an[0]["changed_from"] == judge.HOLD and "changed_from" not in an[1]
-    live = mission.judge_mission(cmp, base, "analyst", 300.0, td, True, True)          # 평가 구간이 끝나기 전(w1 = 400)
+    live = mission.judge_mission(cmp, base, "analyst", 300.0, td, True, True)          # before the evaluation window ends (w1 = 400)
     assert [r["label"] for r in live] == [judge.WAIT, judge.WAIT]
     assert all("changed_from" not in r for r in live), "기다리는 동안은 운용자 판정에서 바뀐 것이 아니다"
 
@@ -378,7 +378,7 @@ def test_requirement_rows_without_records(tmp_path):
 
 def test_requirement_cell_shows_what_arrived_so_far_during_the_pass(tmp_path):
     td = mission_td(tmp_path)
-    live = {"attitude": {"pending": True, "limit_deg": 5.0}, "file": fil(36.4)}     # 교신 구간(w1 400초)이 끝나기 전이다
+    live = {"attitude": {"pending": True, "limit_deg": 5.0}, "file": fil(36.4)}     # before the pass (w1 400 s) ends
     rows = mission.requirement_rows(td, live, None, "operator", 300.0, False)
     assert rows[1]["cmp"]["state"] == "wait" and rows[1]["cmp"]["values"]["pct"] == 36.4
     assert mission.requirement_rows(td, live, None, "operator", 400.0, False)[1]["cmp"]["state"] == "unmet"
@@ -388,7 +388,7 @@ def test_requirement_cell_shows_what_arrived_so_far_during_the_pass(tmp_path):
 
 @pytest.mark.parametrize("bad", [(float("nan"), 0, 0, 1), (0, 0, 0, float("inf")), (0, 0, 0, 1e200)])
 def test_rotation_refuses_components_that_are_not_finite(bad):
-    # NaN은 min(1.0, nan)에서 0°가 되고, 큰 값은 크기가 넘쳐 180°가 된다: 둘 다 잰 값이 아니다
+    # NaN becomes 0° in min(1.0, nan), and a large value overflows the norm and becomes 180°: neither is a measured value
     with pytest.raises(ValueError):
         mission.rotation_deg(bad, (0, 0, 0, 1))
     with pytest.raises(ValueError):
@@ -396,7 +396,7 @@ def test_rotation_refuses_components_that_are_not_finite(bad):
 
 
 def test_the_requirement_text_follows_the_limits_the_record_was_judged_with():
-    td = testdef.load(REPO / "ivv/tests/T-0120.yaml")            # 지금의 정의: 5.0°, 100.0 %
+    td = testdef.load(REPO / "ivv/tests/T-0120.yaml")            # the current definition: 5.0°, 100.0 %
     def needs(rec):
         return [r["need"] for r in mission.requirement_rows(td, rec, None, "analyst", 0.0, False)]
     assert needs(None) == ["Within 5.0° in the evaluation window", "100.0 % or more within the pass"]

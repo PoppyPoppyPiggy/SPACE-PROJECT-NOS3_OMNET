@@ -1,6 +1,6 @@
-"""console/run.sh 한 번에 띄우기: 같은 포트의 옛 콘솔을 내리고, 새로 띄우고, 서버가 답하면 토큰 주소를 브라우저로 연다.
+"""console/run.sh one-step start: stops the old console on the same port, starts a new one, and opens the token address in the browser once the server answers.
 
-진짜 server.py 대신 같은 모양의 주소 줄을 찍는 가짜를 쓴다. 포트는 빈 포트를 골라, 떠 있는 콘솔(8080)은 건드리지 않는다.
+A fake that prints the same kind of address line is used instead of the real server.py. A free port is picked, so the running console (8080) is not touched.
 """
 import os
 import shutil
@@ -14,7 +14,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 
-# 진짜 server.py처럼 주소 줄(토큰 포함)을 먼저 찍고, 조금 뒤에야 그 포트에서 받는다. 쓴 토큰은 started.log에 남긴다
+# like the real server.py, prints the address line (with token) first and only listens on that port a little later. The token used is kept in started.log
 FAKE_SERVER = '''import http.server, os, secrets, sys, time
 a = sys.argv[1:]
 port = int(a[a.index("--port") + 1]) if "--port" in a else 8080
@@ -32,7 +32,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
 '''
 
-# 브라우저 대신: 불렸을 때 서버가 이미 받고 있었는지(up/down)와 주소를 남긴다
+# instead of a browser: records whether the server was already listening when called (up/down) and the address
 FAKE_OPENER = '''#!/usr/bin/env bash
 hp=${1#http://}; hp=${hp%%/*}
 if (exec 3<>"/dev/tcp/127.0.0.1/${hp##*:}") 2>/dev/null; then s=up; else s=down; fi
@@ -69,7 +69,7 @@ def tree(tmp_path):
     (tmp_path / "open.sh").chmod(0o755)
     procs = []
     yield tmp_path, procs
-    for p in procs:  # 세션째로 끝낸다(run.sh 아래의 서버·줄 읽기까지)
+    for p in procs:  # ends the whole session (including the server and line reader under run.sh)
         try:
             os.killpg(p.pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -77,7 +77,7 @@ def tree(tmp_path):
         p.wait(timeout=10)
 
 
-def start_old(tree, procs, port):  # 다른 창에서 띄워 둔 옛 콘솔 흉내
+def start_old(tree, procs, port):  # imitates an old console started in another window
     p = subprocess.Popen(["python3", "console/server.py", "--port", str(port)], cwd=tree,
                          stdout=subprocess.DEVNULL, start_new_session=True)
     procs.append(p)
@@ -100,13 +100,13 @@ def test_replaces_older_console_on_same_port_and_opens_browser_when_ready(tree):
     neighbour = start_old(root, procs, other)
     launch(root, procs, "--port", str(port))
 
-    assert old.wait(timeout=15) is not None                # 같은 포트의 옛 콘솔은 내려간다
+    assert old.wait(timeout=15) is not None                # the old console on the same port is stopped
     assert wait_for(lambda: (root / "opened.log").exists())
     state, url = (root / "opened.log").read_text().split()
     new_token = (root / "console" / "started.log").read_text().splitlines()[-1].split()[1]
-    assert url == f"http://localhost:{port}/?token={new_token}"   # 새 서버가 찍은 주소 그대로
-    assert state == "up"                                    # 서버가 받기 시작한 뒤에 연다
-    assert neighbour.poll() is None                         # 다른 포트의 콘솔은 그대로 둔다
+    assert url == f"http://localhost:{port}/?token={new_token}"   # the address the new server printed, as is
+    assert state == "up"                                    # opens after the server has started listening
+    assert neighbour.poll() is None                         # a console on another port is left alone
 
 
 def test_given_token_is_what_opens(tree):
@@ -117,7 +117,7 @@ def test_given_token_is_what_opens(tree):
     assert (root / "opened.log").read_text().split()[1] == f"http://localhost:{port}/?token=abc123"
 
 
-# ---------------------------------------------------------------- console/preview.sh: 작업 미리보기 콘솔
+# ---------------------------------------------------------------- console/preview.sh: work preview console
 
 def launch_preview(tree, procs, *args):
     shutil.copy(REPO / "console" / "preview.sh", tree / "console" / "preview.sh")
@@ -143,13 +143,13 @@ def test_preview_starts_a_dev_console_and_keeps_its_token_when_started_again(tre
     assert first[0] == str(port) and "--dev" in first and "--token" not in first, "토큰은 명령줄에 싣지 않는다"
     assert (root / "opened.log").read_text().split()[1] == f"http://localhost:{port}/?token={first[1]}"
 
-    launch_preview(root, procs, "--port", str(port))     # 파이썬 파일을 고친 뒤 다시 띄운다
+    launch_preview(root, procs, "--port", str(port))     # restarts after a Python file is changed
     assert wait_for(lambda: len(started(root)) == 2 and listening(port))
     assert started(root)[-1][1] == first[1], "토큰을 이어받아 열려 있는 화면이 이어진다"
     time.sleep(1.0)
     assert len((root / "opened.log").read_text().splitlines()) == 1, "다시 띄울 때는 브라우저를 또 열지 않는다"
 
-    launch_preview(root, procs, "--port", str(port), "--open")   # 탭을 닫았을 때: 같은 토큰으로 다시 연다
+    launch_preview(root, procs, "--port", str(port), "--open")   # when the tab was closed: reopens with the same token
     assert wait_for(lambda: len((root / "opened.log").read_text().splitlines()) == 2)
     assert (root / "opened.log").read_text().splitlines()[-1].split()[1] == f"http://localhost:{port}/?token={first[1]}"
     assert "--open" not in started(root)[-1], "--open은 서버로 넘기지 않는다"

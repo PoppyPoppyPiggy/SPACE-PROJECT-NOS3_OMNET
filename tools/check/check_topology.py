@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""SoT 구조 검사기.
+"""SoT structure checker.
 
-SoT 디렉터리(topology.yaml, ipam.yaml, policy.yaml)를 읽어 docs/design/01 §3.2의
-구조 불변식(G1–G12)과 OT 프로파일 규칙(sot/rules/<profile>.yaml)을 검사한다.
+Reads a SoT directory (topology.yaml, ipam.yaml, policy.yaml) and checks the structural invariants (G1–G12)
+of docs/design/01 §3.2 and the OT&E profile rules (sot/rules/<profile>.yaml).
 
     python3 tools/check/check_topology.py sot/ot_target
     python3 tools/check/check_topology.py sot/current_02 --json out.json --check-host
 
-종료 코드: 오류가 하나라도 있으면 1, 없으면 0. 스키마나 참조 오류가 있으면 나머지 검사는 하지 않는다.
+Exit code: 1 if there is any error, otherwise 0. If there are schema or reference errors, the remaining checks are not run.
 
-정책 모델 요약
-- firewall 역할 노드는 구역(zone)에 속하지 않는 관로 장비(conduit device)다.
-- 경로가 관로 장비를 지나 다른 구역으로 넘어가려면, 그 장비·구역 쌍의 관로에 흐름과 맞는 규칙이 있어야 한다.
-  규칙은 연결을 시작하는 방향 기준이며 응답은 상태 기반(stateful)으로 허용된다고 본다.
-- 관로 장비가 아닌 노드끼리 서로 다른 구역을 잇는 링크는 '통제되지 않은 경계'다(G8 오류).
-  흐름 탐색에서는 실제와 같게 이 경계를 통과할 수 있는 것으로 본다.
-- transit=false 구역은 흐름의 출발·도착 구역일 때만 지날 수 있다(DMZ 종단 원칙).
-- 정책 경로 탐색(BFS)은 홉 수 기준이다. 실제 정적 경로는 INET 구성기가 링크 비트율 역수 가중치로
-  고르므로, 허용 흐름은 그 기준의 최단 물리 경로가 모두 정책을 지키는지도 따로 확인한다(경고).
+Policy model summary
+- A node with the firewall role is a conduit device that belongs to no zone.
+- For a path to cross a conduit device into another zone, the conduit of that device and zone pair needs a rule that matches the flow.
+    Rules are written in the direction that opens the connection; replies are assumed to be allowed statefully.
+- A link between nodes in different zones where neither is a conduit device is an 'uncontrolled boundary' (G8 error).
+    Flow search treats this boundary as passable, as in reality.
+- A transit=false zone can be passed only as the source or destination zone of a flow (DMZ termination principle).
+- Policy path search (BFS) counts hops. The real static routes are chosen by the INET configurator with weights inverse to link bit rate,
+    so for allowed flows it is checked separately (warning) that all shortest physical paths by that measure keep the policy.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def load_sot(sot_dir: Path) -> dict:
 
 
 def sot_digest(sot_dir: Path) -> str:
-    """SoT 세 파일(topology·ipam·policy)을 이어 붙인 sha256. 생성물 머리말에 남겨 어느 SoT에서 나왔는지 밝힌다."""
+    """sha256 of the three SoT files (topology, ipam, policy) concatenated. Written in the header of generated files to show which SoT they came from."""
     data = "".join((sot_dir / f"{part}.yaml").read_text(encoding="utf-8") for part in SOT_PARTS)
     return hashlib.sha256(data.encode()).hexdigest()
 
@@ -108,12 +108,12 @@ def load_rules(path: Path) -> dict:
 
 
 def as_list(sel) -> list:
-    """SoT에서 값 하나 또는 목록으로 쓸 수 있는 항목(규칙의 src·dst·port)을 늘 목록으로."""
+    """Always a list for SoT items that may be a single value or a list (src, dst, port of rules)."""
     return sel if isinstance(sel, list) else [sel]
 
 
 def link_nodes(link: dict) -> tuple[str, str]:
-    """링크 양 끝의 노드 ID. 링크 끝은 '노드.인터페이스' 형식이다."""
+    """Node IDs at both ends of a link. A link end has the form 'node.interface'."""
     return link["a"].split(".")[0], link["b"].split(".")[0]
 
 
@@ -194,7 +194,7 @@ class Model:
         return None
 
     def step(self, flow: dict, zs: str, zd: str, u: str, zin: str, v: str):
-        """한 홉 이동. 갈 수 없으면 (None, 사유), 가면 ((v, zone), 경계 정보)."""
+        """One hop. (None, reason) if it cannot be taken, otherwise ((v, zone), boundary info)."""
         if self.is_endpoint(v) and v != flow["dst"]:
             return None, f"단말 {v}은(는) 중계할 수 없음"
         if self.is_conduit(v):
@@ -216,7 +216,7 @@ class Model:
         return (v, zv), None
 
     def search(self, flow: dict):
-        """정책을 지키는 최단 경로(BFS). 없으면 None."""
+        """Shortest path that keeps the policy (BFS). None if there is none."""
         src, dst = flow["src"], flow["dst"]
         zs, zd = self.zone_of(src), self.zone_of(dst)
         start = (src, zs)
@@ -416,8 +416,8 @@ def check_adjacency_and_reach(m: Model, rep: Report) -> None:
     rf = m.rules["reach_forbidden"]
     hi = [n for n in m.nodes if m.is_endpoint(n) and m.level(m.zone_of(n)) >= rf["high_min_level"]]
     lo = [n for n in m.nodes if m.is_endpoint(n) and m.level(m.zone_of(n)) <= rf["low_max_level"]]
-    # 규칙과 흐름에 나오는 서비스를 하나씩 시험한다. 포트 "*" 규칙은 포트 0으로 대표한다
-    # (0은 "*" 규칙에만 맞는다). 통제되지 않은 경계는 서비스와 무관하게 통과하므로 하나는 늘 넣는다.
+    # Test each service that appears in rules and flows. Port "*" rules are represented by port 0
+    # (0 matches only "*" rules). An uncontrolled boundary passes regardless of service, so one is always included.
     services = {("tcp", 0)}
     for c in m.conduits:
         for r in c["rules"]:
@@ -444,16 +444,16 @@ CHANNEL_BPS = {"SpaceS": 1e6, "Eth10M": 1e7, "Eth100M": 1e8, "Eth1G": 1e9, "Eth1
 
 
 def routing_graph(m: Model) -> nx.Graph:
-    """INET Ipv4NetworkConfigurator와 같은 방식의 경로 그래프.
+    """Path graph built the same way as the INET Ipv4NetworkConfigurator.
 
-    구성기는 링크 가중치를 비트율에 반비례하게 두고 라우터·L2 장비 정점 가중치를 0으로 둔다
-    (inet-4.5.4 src/inet/networklayer/configurator/ipv4/Ipv4NetworkConfigurator.ned 60–100행).
-    병렬 링크는 가장 빠른 링크 하나로 본다.
+    The configurator sets link weights inversely proportional to bit rate and vertex weights of routers and L2 devices to 0
+    (inet-4.5.4 src/inet/networklayer/configurator/ipv4/Ipv4NetworkConfigurator.ned lines 60–100).
+    Parallel links count as the single fastest link.
     """
     g = nx.Graph()
     for link in m.links:
         a, b = link_nodes(link)
-        # 모르는 채널은 G7이 오류로 보고한다. 여기서는 1 Gb/s로 보고 검사를 계속한다.
+        # Unknown channels are reported as errors by G7. Here they are taken as 1 Gb/s and the check continues.
         w = 1e9 / CHANNEL_BPS.get(link["channel"], 1e9)
         if not g.has_edge(a, b) or g[a][b]["w"] > w:
             g.add_edge(a, b, w=w)
@@ -476,7 +476,7 @@ def check_flows(m: Model, rep: Report) -> None:
                 for kind, what in marks:
                     if kind == "uncontrolled":
                         rep.add("G1", "warning", f"{f['id']}: 통제되지 않은 경계를 지남 {what}")
-                # 정적 경로가 고를 수 있는 최단 물리 경로가 모두 정책을 지키는가
+                # Do all shortest physical paths that static routing can choose keep the policy
                 violations = []
                 for p in nx.all_shortest_paths(rgraph, f["src"], f["dst"], weight="w"):
                     ok, why = m.evaluate_path(p, f)
@@ -516,7 +516,7 @@ def check_redundancy(m: Model, rep: Report) -> None:
             continue
         simple = nx.Graph(sub)
         for u, v in nx.bridges(simple):
-            if sub.number_of_edges(u, v) == 1:   # 병렬 링크가 있으면 단절 링크가 아니다
+            if sub.number_of_edges(u, v) == 1:   # parallel links mean it is not a cut link
                 rep.add("G2", "error", f"구역 {zid}: 단절 링크 {u}–{v}")
         for ap in sorted(nx.articulation_points(simple)):
             rep.add("G2", "error", f"구역 {zid}: 단절점 {ap}")
@@ -629,7 +629,7 @@ def check_addressing(m: Model, rep: Report, host_prefixes: list | None) -> None:
 
 
 def check_endpoint_gateways(m: Model, rep: Report, addr: dict, segs: list[dict]) -> None:
-    """G5: 단말의 게이트웨이와 정적 경로 다음 홉이 같은 L2 세그먼트의 라우터·방화벽 주소인지 본다."""
+    """G5: checks that the gateway and static route next hops of a terminal are router or firewall addresses in the same L2 segment."""
     seg_of_if = {i: s for s in segs for i in s["ifaces"]}
     gw_cfg = {e["node"]: e for e in m.ipam["endpoints"]}
     for n in sorted(x for x in m.nodes if m.is_endpoint(x)):
@@ -650,7 +650,7 @@ def check_endpoint_gateways(m: Model, rep: Report, addr: dict, segs: list[dict])
 
 
 def check_allowed_ranges(m: Model, rep: Report, subnets: dict, host_prefixes: list | None) -> None:
-    """G12: 서브넷이 허용 대역 안에 있고, 회피 대역과 (주어지면) 이 호스트의 대역에 겹치지 않는지 본다."""
+    """G12: checks that subnets are inside the allowed ranges and do not overlap the avoided ranges and (if given) the ranges of this host."""
     allowed = [ipaddress.ip_network(p) for p in m.rules["addressing"]["allowed_prefixes"]]
     avoid = [ipaddress.ip_network(p) for p in m.rules["addressing"]["avoid_prefixes"]]
     for sid, net in subnets.items():

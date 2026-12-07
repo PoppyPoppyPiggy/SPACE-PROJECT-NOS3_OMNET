@@ -1,8 +1,8 @@
-// 쉬운 설명(sot/ot_target/explain.yaml → /api/model의 explain). Qtenv 툴팁과 같은 원천을 읽는다
+// plain explanations (sot/ot_target/explain.yaml → explain of /api/model). Reads the same source as the Qtenv tooltips
 import { el } from "./dom.js";
 import { tr } from "./i18n.js";
-import { NOS3_APPS } from "./nos3_apps.js";                         // 콘솔 전용 사전(explain.yaml 밖). 서버 explain엔
-import { VIEWS, NOS3_COMMANDS, DB_VALUES } from "./plain_text.js";  // 이 키들이 없어 아래 EX 기본값이 남는다(setExplain은 top-level 병합)
+import { NOS3_APPS } from "./nos3_apps.js";                         // console-only dictionaries (outside explain.yaml). The server explain
+import { VIEWS, NOS3_COMMANDS, DB_VALUES } from "./plain_text.js";  // lacks these keys, so the EX defaults below remain (setExplain merges at top level)
 
 let EX = { levels: {}, roles: {}, systems: {}, glossary: [], nos3_steps: {}, nos3_commands: NOS3_COMMANDS, nos3_apps: NOS3_APPS, db_values: DB_VALUES,
   views: VIEWS, principles: {}, stages: [], flows: {}, db_links: [], workflow_steps: {},
@@ -12,13 +12,13 @@ export function setExplain(e) {
   EX = { ...EX, ...(e || {}) };
 }
 
-// 노드 풀이: 노드별이 있으면 그것, 없으면 역할별 기본
+// node explanation: per node if present, otherwise the default per role
 export function systemOf(node) {
   if (!node) return null;
   return EX.systems[node.id] || EX.roles[node.role] || null;
 }
 
-// Purdue 수준 풀이. level은 숫자(3.5 등)
+// Purdue level explanation. level is a number (3.5 etc.)
 export function levelOf(level) {
   if (level === undefined || level === null) return null;
   return EX.levels[String(Number(level))] || null;
@@ -28,12 +28,12 @@ export function stepOf(flow, site) {
   return EX.nos3_steps[`${flow}@${site}`] || null;
 }
 
-// 명령 이름: "대상 명령 with 인자 …"에서 인자 앞의 토큰, 인자가 없으면 끝 토큰(console/nos3_link.py command_token과 같다)
+// command name: the token before the arguments in "TARGET COMMAND with ARGS …", or the last token if there are no arguments (same as command_token in console/nos3_link.py)
 export function commandToken(line) {
   return String(line || "").split(" with ")[0].split(" ").pop();
 }
 
-// NOS3 명령 한국어 이름: "TO TO_ENABLE_OUTPUT" → "텔레메트리 송신 켜기". 가장 긴 끝부분이 맞는 것을 쓴다
+// Korean name of a NOS3 command, e.g. "TO TO_ENABLE_OUTPUT" → "turn on telemetry output". Uses the longest matching suffix
 export function commandPlain(name) {
   const tail = commandToken(name);
   let best = "";
@@ -43,7 +43,7 @@ export function commandPlain(name) {
   return best ? EX.nos3_commands[best] : null;
 }
 
-// NOS3 텔레메트리 → {name, group, kind}. 패킷 이름("CFS CFE_ES_HKPACKET")의 앞부분으로 장치를 찾는다
+// NOS3 telemetry → {name, group, kind}. Finds the device from the leading part of the packet name ("CFS CFE_ES_HKPACKET")
 export function telemetryPlain(name) {
   const [target = "", packet = ""] = String(name || "").split(" ");
   const keys = Object.keys(EX.nos3_apps).sort((a, b) => b.length - a.length);
@@ -53,7 +53,7 @@ export function telemetryPlain(name) {
   return app ? { name: app.name, group: app.group, kind } : null;
 }
 
-// DB 값 쉬운 말: "STAGED" → "운용 대기". 모르는 값은 그대로
+// plain words for DB values, e.g. "STAGED" → "awaiting operations". Unknown values stay as they are
 export function dbValue(v) {
   return typeof v === "string" && EX.db_values[v] ? EX.db_values[v] : null;
 }
@@ -62,8 +62,8 @@ export function glossary() {
   return EX.glossary || [];
 }
 
-// 용어에 점선 밑줄과 풀이 말풍선. 용어집에 없으면 글자만.
-// word = 용어집(explain.yaml)의 한국어 용어, label = 화면 글, en = 용어집이 영문일 때 찾을 용어(대소문자 무시)
+// dotted underline and explanation tooltip on a term. Text only if the term is not in the glossary.
+// word = Korean term in the glossary (explain.yaml), label = screen text, en = term to look up when the glossary is in English (case-insensitive)
 export function term(word, label = word, en = label) {
   const parts = (x) => [String(x.term), ...String(x.term).split(" / ")];
   const key = String(en).toLowerCase();
@@ -72,8 +72,8 @@ export function term(word, label = word, en = label) {
   return g ? el("abbr", { class: "term", title: g.plain, tabindex: "0" }, label) : document.createTextNode(label);
 }
 
-// "이 시스템은" 카드: 무엇 · 기능 · Purdue 수준. withExpect면 정책이 기대하는 모습(정상 상태 · 이상 시 확인)도 넣는다.
-// 기대하는 모습은 차단 대상을 미리 알려 주므로 망 정책 표를 폈을 때만 표시한다
+// "this system" card: what · function · Purdue level. With withExpect it also adds what the policy expects (normal state · what to check if abnormal).
+// what is expected reveals blocked targets in advance, so it is shown only when the network policy table is unfolded
 export function systemCard(node, zoneLevel, withExpect = false) {
   const s = systemOf(node);
   if (!s) return null;
@@ -87,7 +87,7 @@ export function systemCard(node, zoneLevel, withExpect = false) {
       ...(withExpect ? [row("Normal state", s.normal, "normal"), row("Check when abnormal", s.watch, "watch")] : [])));
 }
 
-// 용어집 서랍
+// glossary drawer
 export function glossaryList(filter = "") {
   const q = filter.trim();
   const ql = q.toLowerCase();
@@ -96,14 +96,14 @@ export function glossaryList(filter = "") {
   return items.map((g) => el("div", { class: "gl-item" }, el("dt", {}, g.term), el("dd", {}, g.plain)));
 }
 
-// 시점 배지: 이 값을 현실에서 누가 알 수 있나(ground 지상국 · sim 시뮬레이터만 · sat 위성 보고)
+// view badge: who can know this value in reality (ground: ground station · sim: simulator only · sat: satellite report)
 export function viewBadge(key) {
   const v = EX.views[key];
   if (!v) return document.createTextNode("");
   return el("span", { class: `view-badge v-${key}`, title: v.plain }, v.name);
 }
 
-// 정책 흐름의 공급망 근거: {stage, why, p(차단 원칙 번호)}
+// supply chain basis of a policy flow: {stage, why, p (blocking principle number)}
 export function flowWhy(id) {
   return EX.flows[id] || null;
 }
@@ -116,7 +116,7 @@ export function stages() {
   return EX.stages || [];
 }
 
-// 업무 단계 이름 → 그 단계가 쓰는 정책 흐름 ID들
+// business step name → policy flow IDs that step uses
 export function stepFlows(step) {
   return EX.workflow_steps[step] || [];
 }
@@ -125,12 +125,12 @@ export function dbLinks() {
   return EX.db_links || [];
 }
 
-// 인수 점검 항목(대조 지점 A의 대조 위치): [{point, stage, flow, left, right, plain}]
+// acceptance check items (comparison positions of check point A): [{point, stage, flow, left, right, plain}]
 export function acceptance() {
   return EX.acceptance || [];
 }
 
-// SPARTA(우주 공격 전술·기법 목록) 대응. 기법 번호 → {id, en, ko, tactic}
+// SPARTA (list of space attack tactics and techniques) mapping. technique number → {id, en, ko, tactic}
 export function spartaTech(id) {
   const sp = EX.sparta || {};
   const t = (sp.techniques || {})[id];
@@ -138,7 +138,7 @@ export function spartaTech(id) {
   return { id, en: t.en, ko: t.ko, tactic: tr((sp.tactics || {})[id.split("-")[0]] || "") };
 }
 
-// 차단 흐름이 막는 SPARTA 기법들
+// SPARTA techniques a blocked flow blocks
 export function spartaOfFlow(flowId) {
   return (((EX.sparta || {}).flows || {})[flowId] || []).map(spartaTech).filter(Boolean);
 }
@@ -147,11 +147,11 @@ export function spartaSource() {
   return (EX.sparta || {}).source || "SPARTA";
 }
 
-// 기법 꼬리표: 전술 · 번호. 누르면 SPARTA 기법 쪽을 새 탭으로 연다
+// technique tag: tactic · number. Clicking opens the SPARTA technique page in a new tab
 export function spartaChip(id, withName = false) {
   const t = spartaTech(id);
   if (!t) return document.createTextNode("");
-  // 하위 기법(IA-0001.02)의 SPARTA 주소는 점 대신 빗금이다(/technique/IA-0001/02/). 점 꼴은 오류 쪽을 연다(2026-11-25 확인)
+  // SPARTA URLs of sub-techniques (IA-0001.02) use a slash instead of the dot (/technique/IA-0001/02/). The dotted form opens an error page (checked 2026-11-25)
   const url = String((EX.sparta || {}).url || "").replace("{id}", id.replace(".", "/"));
   return el("a", { class: "sparta-chip", href: url, target: "_blank", rel: "noopener noreferrer",
     title: `SPARTA ${id} · ${t.tactic}\n${t.en}` },

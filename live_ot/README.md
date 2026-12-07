@@ -1,185 +1,185 @@
-# OT 구조 실트래픽 실행 (56노드, 실제 컨테이너 25개, 방화벽 7대 + 우주 구간 + NOS3)
+# OT structure live traffic run (56 nodes, 25 real containers, 7 firewalls + space segment + NOS3)
 
-OT/ICS 목표 구조를 단일 원천 [sot/ot_target](../sot/ot_target/)에서 생성한 실행 환경이다. 정책 흐름(업무 F, OT O, 막아야 할 경로 N)을 실제 컨테이너 트래픽으로 송신한다.
+A run environment generated from the OT/ICS target structure in the single source [sot/ot_target](../sot/ot_target/). It sends the policy flows (business F, OT O, paths to block N) as real container traffic.
 
-컨테이너 안에서 직접 수행하는 손 실습(DB, 방화벽 차단, Modbus·CCSDS, 안테나 지향 오차, 우주 링크, NOS3 명령·명령 주입 차단·텔레메트리)은 [실험 안내서](../docs/EXPERIMENTS.md)에 있다.
+Hands-on exercises carried out directly inside containers (DB, firewall blocks, Modbus and CCSDS, antenna pointing error, space link, NOS3 commands, blocked command injection, telemetry) are in the [experiment guide](../docs/EXPERIMENTS.md).
 
-| 구분 | 내용 |
+| Item | Contents |
 | --- | --- |
-| 망 | WAN 코어 2대(이중 접속) · 기관 경계 방화벽 3대 · DMZ 방화벽 2대 · 제어망 방화벽 2대 · L1 RSTP 링 2개(스위치 3대씩) |
-| 업무 컨테이너 12개 | `postgres:16-alpine`(digest 고정). `*-db`는 실제 PostgreSQL, `*-api`·`*-objects`·`*-gw`는 443 HTTP 자리표시자(TLS 없음) |
-| 우주·OT 장비 컨테이너 9개(장비 8 + 위성 본체 1) | `python:3.11-slim`(digest 고정) + [services/ot_sim.py](services/ot_sim.py) |
-| 공격자 호스트 컨테이너 1개 | `atk-it`(보안 시험용, 침해 가정). 업무 컨테이너와 같은 이미지이며 서비스 없이 대기한다 |
-| NOS3 경계 컨테이너 3개 | COSMOS `jn-gsw`, CryptoLib `jn-crypto`, NOS3 위성 무선(radio-sim) `jn-nos3`. NOS3 위성 내부 구성요소(cFS·42·NOS Engine·시각 구동기와 장치 시뮬레이터 14개, 컨테이너 18개)는 NOS3 내부망에서 따로 실행한다([NOS3 연계](#nos3-연계-cosmos--cryptolib--s밴드--radio-sim--cfs-2026-11-11-2단계)) |
-| 방화벽 | [DtFirewall](../model/src/DtFirewallAcl.cc): INET Router + `INetfilter` ACL + 연결 추적. 규칙은 `policy.yaml`의 관로에서 생성한다. 차단 기록은 `results/<실행>/<방화벽>-drops.csv`에 남는다 |
+| Network | 2 WAN cores (dual-homed) · 3 organisation boundary firewalls · 2 DMZ firewalls · 2 control network firewalls · 2 L1 RSTP rings (3 switches each) |
+| 12 business containers | `postgres:16-alpine` (digest pinned). `*-db` are real PostgreSQL, `*-api`·`*-objects`·`*-gw` are 443 HTTP placeholders (no TLS) |
+| 9 space and OT equipment containers (8 devices + 1 satellite body) | `python:3.11-slim` (digest pinned) + [services/ot_sim.py](services/ot_sim.py) |
+| 1 attacker host container | `atk-it` (for security tests, compromise assumption). Same image as the business containers, waits with no service |
+| 3 NOS3 boundary containers | COSMOS `jn-gsw`, CryptoLib `jn-crypto`, NOS3 satellite radio (radio-sim) `jn-nos3`. The NOS3 satellite internal components (cFS, 42, NOS Engine, time driver and 14 device simulators, 18 containers) run separately on the NOS3 internal network ([NOS3 integration](#nos3-integration-cosmos--cryptolib--s-band--radio-sim--cfs-2026-11-11-phase-2)) |
+| Firewalls | [DtFirewall](../model/src/DtFirewallAcl.cc): INET Router + `INetfilter` ACL + connection tracking. Rules are generated from the conduits in `policy.yaml`. Drop logs are written to `results/<run>/<firewall>-drops.csv` |
 
-### 우주 구간: 지상국 ↔ S밴드 RF ↔ 위성 (2026-11-10 추가, NOS3 연계 1단계)
+### Space segment: ground station ↔ S-band RF ↔ satellite (added 2026-11-10, NOS3 integration phase 1)
 
 ```
-관제(MCS, L2) ─TCP 5100─ 지상국 전단처리기(FEP, L1) ─UDP 8010/8011─ 지상국 안테나·RF(INET)
-                                                                      ≈ S밴드 무선 ≈
-                       위성 본체(OBC, 실제 컨테이너) ─ 탑재 버스 ─ 위성 통신 탑재체(INET, 궤도 이동)
-비행역학(FDS) ─TCP 5200─ 안테나 제어기(ACU) ─UDP 5201─ 지상국 안테나 방향(INET)
+Mission control (MCS, L2) ─TCP 5100─ ground station front-end processor (FEP, L1) ─UDP 8010/8011─ ground station antenna/RF (INET)
+                                                                      ≈ S-band radio ≈
+                       satellite body (OBC, real container) ─ on-board bus ─ satellite communication payload (INET, moves in orbit)
+Flight dynamics (FDS) ─TCP 5200─ antenna control unit (ACU) ─UDP 5201─ ground station antenna direction (INET)
 ```
 
-| 요소 | 구현 | 값(가정) |
+| Element | Implementation | Value (assumed) |
 | --- | --- | --- |
-| 궤도 | `DtOrbitMobility`(원궤도, 구형 지구, 섭동 없음). 비행역학(FDS)과 위성 본체(`ot_sim.py`)도 같은 식을 쓴다 | 고도 550 km, 경사각 97.6°, 지상국(가정 위치, 34.43°N, 127.53°E) |
-| 교신 구간 | 실행 시작 90 s에 앙각 5°에서 AOS(방위 159°), 370 s에 최고 앙각 64°(거리 605 km), 670 s에 LOS | `space.yaml`의 `pass_offset_s`로 시작 시점을 조정한다 |
-| 지구 차폐 | `DtEarthObstacleLoss`: 지상국에서 본 위성 앙각이 차폐각보다 낮으면 수신 신호를 0으로 한다 | 차폐각 5°(지형·건물 가정) |
-| 지상국 안테나 | INET `ParabolicAntenna` + `DtAntennaMount`(방향 = ACU 명령) | 29 dBi, 반전력 빔폭 6.4°(지름 1.5 m급) |
-| 무선 | INET `ApskScalarRadio`, 주파수 분할 | 상향 TC 2.05 GHz 1 Mbps 10 W, 하향 TM 2.25 GHz 4 Mbps 10 W(위성 안테나는 무지향성) |
-| 잡음 | `DtThermalNoise`: −174 dBm/Hz + 10·log10(수신 대역폭) + 잡음지수 2 dB | 상향(1 MHz) −112 dBm, 하향(4 MHz) −106 dBm |
-| 링크 예산 | 자유공간 손실(지평선 근처 2,270 km에서 166 dB) | 지평선 근처 하향 SNR 약 8.6 dB(저앙각에서는 큰 프레임이 비트 오류로 간헐적으로 손실된다), 상향 약 15 dB. 지향 오차 6.4°에서 −12 dB |
-| MAC | INET `AckingMac`(확인 응답 없음) + `DtSpaceLinkMac`: 연속 송신하는 프레임 사이에 10 µs 간격을 둔다 | 프레임 최대 전송 시간 100 ms(INET 기본값 10 ms에서는 1,500 B 프레임을 전송할 때 시뮬레이션이 중단된다) |
-| 위성 본체 | `ot_sim.py sat`: TC(UDP 8010)에 TM으로 응답하고, 1초마다 비컨을 FEP:8011로 송신한다 | CCSDS 우주 패킷(1차 헤더 + JSON) |
-| FEP | 임무관제(MCS)의 TC를 우주 링크로 중계한다. 비컨 수신 여부로 AOS/LOS를 판정한다. 위성 TM을 수신하지 못하면 `{"link": "LOS"}`를 응답한다 | 비컨을 3초 동안 수신하지 못하면 LOS |
-| ACU·FDS | FDS가 궤도에서 지향각을 계산해 1초마다 ACU에 송신하고, ACU가 INET 안테나를 구동한다. 위성이 지평선 아래에 있으면 다음 AOS 방향에서 대기한다 | FDS 셸에서 `python3 /sim/ot_sim.py bias 15`로 지향 오차를 주입한다 |
+| Orbit | `DtOrbitMobility` (circular orbit, spherical Earth, no perturbation). Flight dynamics (FDS) and the satellite body (`ot_sim.py`) use the same equations | Altitude 550 km, inclination 97.6°, ground station (assumed position, 34.43°N, 127.53°E) |
+| Pass | AOS at elevation 5° at 90 s into the run (azimuth 159°), maximum elevation 64° at 370 s (range 605 km), LOS at 670 s | Adjust the start with `pass_offset_s` in `space.yaml` |
+| Earth occlusion | `DtEarthObstacleLoss`: sets the received signal to 0 when the satellite elevation seen from the ground station is below the mask angle | Mask angle 5° (assumed terrain and buildings) |
+| Ground station antenna | INET `ParabolicAntenna` + `DtAntennaMount` (direction = ACU command) | 29 dBi, half-power beamwidth 6.4° (1.5 m class diameter) |
+| Radio | INET `ApskScalarRadio`, frequency division | Uplink TC 2.05 GHz 1 Mbps 10 W, downlink TM 2.25 GHz 4 Mbps 10 W (satellite antenna omnidirectional) |
+| Noise | `DtThermalNoise`: −174 dBm/Hz + 10·log10(receiver bandwidth) + noise figure 2 dB | Uplink (1 MHz) −112 dBm, downlink (4 MHz) −106 dBm |
+| Link budget | Free space loss (166 dB at 2,270 km near the horizon) | Downlink SNR about 8.6 dB near the horizon (at low elevation, large frames are lost now and then to bit errors), uplink about 15 dB. −12 dB at a pointing error of 6.4° |
+| MAC | INET `AckingMac` (no acknowledgement) + `DtSpaceLinkMac`: 10 µs gap between frames sent back to back | Maximum frame transmission time 100 ms (with the INET default of 10 ms, the simulation stops when a 1,500 B frame is sent) |
+| Satellite body | `ot_sim.py sat`: answers TC (UDP 8010) with TM and sends a beacon to FEP:8011 every second | CCSDS space packet (primary header + JSON) |
+| FEP | Relays mission control (MCS) TC over the space link. Decides AOS/LOS from beacon reception. Answers `{"link": "LOS"}` when it receives no satellite TM | LOS when no beacon is received for 3 seconds |
+| ACU and FDS | FDS computes the pointing angle from the orbit and sends it to the ACU every second, and the ACU drives the INET antenna. When the satellite is below the horizon, it waits at the next AOS direction | A pointing error is set from the FDS shell with `python3 /sim/ot_sim.py bias 15` |
 
-INET 시뮬레이션 시각과 컨테이너 시계를 일치시키기 위해 궤도 시각을 `실제 시각 − epoch`로 계산한다(`useWallClock`). 궤도 시계는 **실행을 시작할 때(Qtenv ▶▶) 시작한다.** 이때 INET이 epoch를 정해 `runtime/scenario.json`(컨테이너에서는 `/run/dtwin/scenario.json`)에 기록하고, FDS·FEP·위성 본체가 같은 epoch로 다시 계산한다(`DtOrbitMobility`의 `runStartTime`·`scenarioFile`). 따라서 Qtenv를 열어 둔 뒤 언제 ▶▶를 눌러도 약 90초 뒤에 교신이 시작된다. 실행 중에 일시정지했다가 재개해도 위성 위치와 FDS의 예측은 일치한다(둘 다 실제 시각 기준이다).
+To keep INET simulation time and the container clocks the same, orbit time is computed as `real time − epoch` (`useWallClock`). The orbit clock **starts when the run starts (Qtenv ▶▶).** INET then sets the epoch and writes it to `runtime/scenario.json` (`/run/dtwin/scenario.json` in containers), and FDS, FEP and the satellite body recompute with the same epoch (`runStartTime`·`scenarioFile` of `DtOrbitMobility`). So whenever ▶▶ is pressed after opening Qtenv, the pass starts about 90 seconds later. Pausing and resuming during a run keeps the satellite position and the FDS prediction in agreement (both use real time).
 
-> 2026-11-11: 처음에는 Qtenv를 시작할 때 epoch를 정했다. 밤에 Qtenv를 시작하고 아침에 ▶▶를 누르자 교신 구간이 이미 지나 있었고 다음 교신은 74분 뒤였다. 그래서 궤도 시계가 실행 시작 시점에 시작하도록 변경했다([tests/space](../tests/space/test_space_link.py) `test_wall_clock_starts_when_run_starts`).
+> 2026-11-11: at first, the epoch was set when Qtenv started. Qtenv was started in the evening and ▶▶ pressed the next morning, and the pass had already gone by, with the next one 74 minutes later. So the orbit clock was changed to start at run start ([tests/space](../tests/space/test_space_link.py) `test_wall_clock_starts_when_run_starts`).
 
-한계: INET은 RF를 신호 세기·SNIR에서 패킷 오류를 산출하는 수준으로 모델링한다. CCSDS 물리 계층(변조·채널 부호·랜덤화), 도플러, 대기·강우 감쇠, 편파는 모델링하지 않는다. 도플러에 의한 시간축 압축도 없으므로, 접근하는 위성과 주고받는 연속 프레임이 수신기에서 수십 ns 겹친다. `DtSpaceLinkMac`의 프레임 간격이 이 겹침을 방지한다(아래 '2단계에서 확인한 문제'). 실제 우주 링크는 전송 프레임을 RF에 직접 싣지만, 여기서는 UDP에 싣는다(NOS3의 CryptoLib ↔ radio-sim과 같은 방식).
+Limits: INET models RF down to computing packet errors from signal strength and SNIR. The CCSDS physical layer (modulation, channel coding, randomisation), Doppler, atmospheric and rain attenuation and polarisation are not modelled. There is also no Doppler time compression, so back-to-back frames exchanged with an approaching satellite overlap at the receiver by tens of ns. The frame gap of `DtSpaceLinkMac` prevents this overlap (see 'Problems found in phase 2' below). A real space link carries transfer frames directly on RF, but here they are carried on UDP (the same way as CryptoLib ↔ radio-sim in NOS3).
 
-### NOS3 연계: COSMOS ↔ CryptoLib ↔ S밴드 ↔ radio-sim ↔ cFS (2026-11-11, 2단계)
+### NOS3 integration: COSMOS ↔ CryptoLib ↔ S-band ↔ radio-sim ↔ cFS (2026-11-11, phase 2)
 
-NASA [NOS3](https://github.com/nasa/nos3)의 지상 SW와 비행 SW를 망 트윈에 연계했다. NOS3의 기본 위치는 `~/nos3`이고, 다른 위치는 `NOS3_DIR`로 지정한다. NOS3 원본은 수정하지 않는다.
+The ground software and flight software of NASA [NOS3](https://github.com/nasa/nos3) are connected to the network model. The default NOS3 location is `~/nos3`. Set another location with `NOS3_DIR`. The NOS3 source is not modified.
 
-| 구성 | 버전 |
+| Component | Version |
 | --- | --- |
-| NOS3 | v1.07.04(태그 `v1_07_04`, 커밋 4428de56) |
-| 42(NOS3에 포함) | 커밋 4ab8422(2025-07-08) |
-| cFS | cFE v7.0.0-rc4+dev370(Draco), OSAL v6.0.0-rc4, PSP v1.6.0-rc4 |
-| 지상 SW | COSMOS 4.5.0(`ballaerospace/cosmos:4.5.0`) |
-| NOS3 이미지 | `ivvitc/nos3-64:20251107` |
+| NOS3 | v1.07.04 (tag `v1_07_04`, commit 4428de56) |
+| 42 (included in NOS3) | commit 4ab8422 (2025-07-08) |
+| cFS | cFE v7.0.0-rc4+dev370 (Draco), OSAL v6.0.0-rc4, PSP v1.6.0-rc4 |
+| Ground software | COSMOS 4.5.0 (`ballaerospace/cosmos:4.5.0`) |
+| NOS3 image | `ivvitc/nos3-64:20251107` |
 
-COSMOS 명령은 방화벽과 S밴드 무선 구간을 거쳐 비행 SW(cFS)에 도달하고, cFS 텔레메트리는 같은 경로로 COSMOS에 전달된다.
+COSMOS commands reach the flight software (cFS) through the firewall and the S-band radio segment, and cFS telemetry reaches COSMOS over the same path.
 
 ```
-NOS3 지상 SW(COSMOS, jn-gsw, L2) ─UDP 6010/6011─ 임무 운용 제어망 방화벽 ─ CCSDS 프레임·보안(CryptoLib, jn-crypto, L1)
-   ─UDP 8010/8011─ 지상국 안테나·RF(INET) ≈ S밴드 ≈ 위성 통신 탑재체(INET) ─ 탑재 버스
-   ─ NOS3 위성 무선(radio-sim, jn-nos3) ─NOS3 내부망─ 비행 SW cFS ─ 42 궤도·자세, NOS Engine, 장치 시뮬레이터 14개
+NOS3 ground SW (COSMOS, jn-gsw, L2) ─UDP 6010/6011─ mission operations control network firewall ─ CCSDS framing and security (CryptoLib, jn-crypto, L1)
+   ─UDP 8010/8011─ ground station antenna/RF (INET) ≈ S-band ≈ satellite communication payload (INET) ─ on-board bus
+   ─ NOS3 satellite radio (radio-sim, jn-nos3) ─NOS3 internal network─ flight SW cFS ─ 42 orbit and attitude, NOS Engine, 14 device simulators
 ```
 
-| 요소 | 구현 |
+| Element | Implementation |
 | --- | --- |
-| `jn-gsw` | COSMOS 4.5 CmdTlmServer(`ballaerospace/cosmos:4.5.0`). `--network none`으로 시작해 INET에만 연결한다. 화면은 WSLg 창에 표시한다 |
-| `jn-crypto` | CryptoLib standalone. TC: COSMOS 6010 → TC 전송 프레임(SCID 3) + SDLS → 위성 8010. TM: 위성 8011 → COSMOS 6011 |
-| `jn-nos3` | NOS3 위성 무선(radio-sim): NOS3의 generic radio 모의기다. NOS3 내부망(`nos3-sc01`)에 있고 INET용 인터페이스를 하나 더 연결한다(`attach: extra`: Docker 기본 경로는 유지하고 INET 경로만 추가한다) |
-| NOS3 위성 내부 구성요소 | `run.sh up`이 `nos3/nos3.sh onboard-up`으로 시작한다: cFS(`core-cpu1`), 42, NOS Engine, 시각 구동기, 장치 시뮬레이터(자세·GPS·전력·반작용 휠 등). 시각과 42 궤도를 우주 구간에 동기화한다(아래 3단계) |
-| 정책 흐름 | C1 COSMOS → CryptoLib 6010, C2 CryptoLib → COSMOS 6011, S3 CryptoLib → radio-sim 8010, S4 radio-sim → CryptoLib 8011. 막아야 할 경로 N12: COSMOS → radio-sim 직접 연결 |
+| `jn-gsw` | COSMOS 4.5 CmdTlmServer (`ballaerospace/cosmos:4.5.0`). Started with `--network none` and connected only to INET. The screen is shown in a WSLg window |
+| `jn-crypto` | CryptoLib standalone. TC: COSMOS 6010 → TC transfer frame (SCID 3) + SDLS → satellite 8010. TM: satellite 8011 → COSMOS 6011 |
+| `jn-nos3` | NOS3 satellite radio (radio-sim): the NOS3 generic radio simulator. It is on the NOS3 internal network (`nos3-sc01`) and gets one more interface for INET (`attach: extra`: the Docker default route is kept and only the INET route is added) |
+| NOS3 satellite internal components | `run.sh up` starts them with `nos3/nos3.sh onboard-up`: cFS (`core-cpu1`), 42, NOS Engine, time driver, device simulators (attitude, GPS, power, reaction wheels and so on). The clock and the 42 orbit are synchronised to the space segment (phase 3 below) |
+| Policy flows | C1 COSMOS → CryptoLib 6010, C2 CryptoLib → COSMOS 6011, S3 CryptoLib → radio-sim 8010, S4 radio-sim → CryptoLib 8011. Path to block N12: COSMOS → radio-sim direct connection |
 
-- **UDP 재빌드**([nos3/build_udp.sh](nos3/build_udp.sh)). NOS3 원본은 CryptoLib ↔ radio-sim 구간을 TCP로 빌드한다. 우주 링크는 교신 구간에서만 연결되므로, 시작할 때 접속하지 못한 CryptoLib이 종료됐다. 그래서 같은 컴파일 옵션에서 TCP 플래그만 0으로 바꾼 사본을 `runtime/nos3/`에 빌드한다.
-- **그 밖의 조정**(모두 `nos3.sh`에 있다).
-  - radio-sim 설정 사본을 쓴다(수신 주소 0.0.0.0).
-  - CryptoLib은 표준 입력을 열어 둔다(`-dit`). 표준 입력이 닫히면 CPU 97%, 로그 2.6 GB까지 폭주했다.
-  - COSMOS에 `--init`을 주고 출력 폴더를 별도로 마운트한다.
-  - `jn-nos3` 컨테이너는 `--init sleep infinity`로 대기하고, radio-sim 프로세스는 `docker exec`로 시작한다. 따라서 NOS3를 다시 시작해도 INET 연결(`lab0`)이 유지되어 net-up을 다시 실행할 필요가 없다.
-- **무선 텔레메트리 송신.** NOS3의 기본 설정에서는 cFS의 무선 텔레메트리 송신이 꺼져 있다. `nos3.sh enable-radio-tm`으로 켠다. `nos3.sh follow`(아래 3단계)는 교신이 시작되면 자동으로 켜고, `run.sh flows`도 시작할 때 이 명령을 한 번 호출한다.
-- **하향링크 속도.** 하향 텔레메트리는 고정 길이 CCSDS 전송 프레임(약 1,800 B, ASM 포함)을 초당 약 100개 연속 송신하며, 그중 87%가 유휴 프레임(idle frame)이다. 그래서 하향링크 속도를 4 Mbps로 정했다(1 Mbps에서는 큐가 넘쳐 ARP까지 폐기됐다).
+- **UDP rebuild** ([nos3/build_udp.sh](nos3/build_udp.sh)). The NOS3 source builds the CryptoLib ↔ radio-sim leg with TCP. The space link is connected only during a pass, so a CryptoLib that could not connect at start exited. So a copy with only the TCP flag set to 0, under the same compile options, is built in `runtime/nos3/`.
+- **Other adjustments** (all in `nos3.sh`).
+  - A copy of the radio-sim configuration is used (listen address 0.0.0.0).
+  - CryptoLib keeps standard input open (`-dit`). When standard input was closed, it ran away to 97% CPU and 2.6 GB of logs.
+  - COSMOS gets `--init` and its output folder is mounted separately.
+  - The `jn-nos3` container waits with `--init sleep infinity`, and the radio-sim process is started with `docker exec`. So restarting NOS3 keeps the INET connection (`lab0`), and net-up does not need to run again.
+- **Radio telemetry output.** In the NOS3 default configuration, cFS radio telemetry output is off. Turn it on with `nos3.sh enable-radio-tm`. `nos3.sh follow` (phase 3 below) turns it on automatically when a pass starts, and `run.sh flows` also calls this command once at start.
+- **Downlink rate.** Downlink telemetry sends fixed-length CCSDS transfer frames (about 1,800 B including ASM) back to back at about 100 per second, and 87% of them are idle frames. So the downlink rate was set to 4 Mbps (at 1 Mbps the queue overflowed and even ARP was dropped).
 
-**2단계에서 확인한 문제**
-- *도플러 겹침*: 텔레메트리 데이터그램(약 1,790 B)은 유선 MTU 1,500에서 IP 단편 2개(1,500 B + 338 B)로 나뉘어 큐에서 연속 송신된다. INET에는 도플러 시간 압축이 없으므로, 위성이 접근하는 동안 둘째 단편이 첫 단편의 끝보다 약 70 ns 먼저 도착한다. 수신기는 첫 단편을 비트 오류로 폐기했고 둘째 단편은 수신하지 못했다(시험망: 접근 시 0/31, 이탈 시 정상). `DtSpaceLinkMac`이 연속 프레임 사이에 10 µs 간격을 둔다(4 Mbps에서 40비트).
-- *방화벽과 IP 단편*: 둘째 단편부터는 UDP 헤더가 없는데 방화벽이 포트를 읽으려 했다(시험망에서는 실행이 중단됐고, 실제 바이트에서는 잘못된 포트 값으로 차단했다). 현재는 첫 단편으로 허용 여부를 결정하고, 같은 데이터그램(출발·도착·프로토콜·식별 번호)의 나머지 단편에는 그 결정을 적용한다. 첫 단편을 허용한 기록이 없는 단편은 차단 기록 없이 폐기하고 `orphanFragmentsDropped`로만 계수한다.
-- *Qtenv의 실시간 지연*: AOS 직후 텔레메트리가 집중되자 Qtenv의 처리 속도가 초당 3천 이벤트로 떨어졌다(화면 없이 실행하면 초당 1만 이벤트로 실시간을 유지한다). gdb로 스택을 표본 조사한 결과 72%가 캔버스 그리기였다. 차단 표시기가 큐 넘침을 포함한 모든 폐기 패킷을 그려 표시가 수천 개로 늘었고, 그리기 → 지연 → 프레임 집중 → 폐기 증가가 반복됐다. 현재는 방화벽의 정책 차단만 그린다. 같은 4,000개 집중 조건에서 이전에는 멈췄고(실제 시각 8초 동안 시뮬레이션 0.13초), 현재는 실시간을 유지한다.
-- *흐름 확인의 시각 기준*: pcap 시각은 시뮬레이션 시각인데 NOS3 정책 흐름 확인이 이를 실제 시각과 비교해 항상 0개로 계수했다. 현재는 확인 직전의 pcap 크기를 기록하고 그 뒤에 추가된 기록만 계수한다.
+**Problems found in phase 2**
+- *Doppler overlap*: a telemetry datagram (about 1,790 B) is split into 2 IP fragments (1,500 B + 338 B) at the wired MTU of 1,500 and sent back to back from the queue. INET has no Doppler time compression, so while the satellite approaches, the second fragment arrives about 70 ns before the end of the first. The receiver dropped the first fragment as a bit error and did not receive the second (test network: 0/31 while approaching, normal while receding). `DtSpaceLinkMac` puts a 10 µs gap between back-to-back frames (40 bits at 4 Mbps).
+- *Firewall and IP fragments*: from the second fragment on there is no UDP header, but the firewall tried to read the port (in the test network the run stopped, and with real bytes it blocked on a wrong port value). Now the first fragment decides whether to allow, and that decision applies to the other fragments of the same datagram (source, destination, protocol, identification). Fragments with no record of their first fragment being allowed are dropped without a drop log and only counted in `orphanFragmentsDropped`.
+- *Real-time lag in Qtenv*: when telemetry bunched up right after AOS, Qtenv processing fell to 3,000 events per second (without the GUI, it keeps real time at 10,000 events per second). Sampling the stack with gdb showed 72% in canvas drawing. The drop indicator drew every dropped packet, including queue overflows, so the markers grew to thousands, and drawing → lag → frame bunching → more drops repeated. Now only the firewall's policy drops are drawn. Under the same 4,000-packet burst it used to stall (0.13 s of simulation in 8 s of real time) and now keeps real time.
+- *Time base of the flow check*: pcap times are simulation time, but the NOS3 policy flow check compared them with real time and always counted 0. Now it records the pcap size right before the check and counts only records added after that.
 
-한계: COSMOS의 다른 인터페이스(DEBUG, CFDP, 42 실제값, 시뮬레이터 제어 채널)는 망 트윈 외부의 주소를 조회하려고 DNS 질의를 송신하고, 이 질의는 방화벽에서 차단된다. 허용된 UDP 연결에 대한 ICMP 오류(IP 단편 재조립 시간 초과 등)는 `연결 상태 없음` 사유로 차단된다(netfilter의 RELATED 처리가 없다).
+Limits: the other COSMOS interfaces (DEBUG, CFDP, 42 ground truth, simulator control channel) send DNS queries to look up addresses outside the network model, and the firewall blocks these queries. ICMP errors for allowed UDP connections (IP fragment reassembly timeout and so on) are blocked with the reason `연결 상태 없음` (no connection state), because there is no netfilter RELATED handling.
 
-### NOS3 42 궤도·시각 동기화 (2026-11-11, 3단계)
+### NOS3 42 orbit and clock synchronisation (2026-11-11, phase 3)
 
-NOS3의 42(궤도·자세 동역학)는 INET 위성(`DtOrbitMobility`)·비행역학(FDS)과 같은 궤도를 같은 시각 기준으로 계산한다. 따라서 cFS가 우주 링크로 송신하는 GPS 위치는 INET에서 신호를 송수신하는 위성 위치와 일치한다. 동기화는 [tools/space/nos3_sync.py](../tools/space/nos3_sync.py)가 수행한다.
+The NOS3 42 (orbit and attitude dynamics) computes the same orbit on the same time base as the INET satellite (`DtOrbitMobility`) and flight dynamics (FDS). So the GPS position cFS sends over the space link matches the position of the satellite that sends and receives signals in INET. [tools/space/nos3_sync.py](../tools/space/nos3_sync.py) does the synchronisation.
 
-**시각**
-- NOS3 시각 = 시작 시각 + 틱 × 0.01 s. 틱은 시각 구동기가 첫 틱을 송신한 시점부터 계수한다.
-- 시각 구동기 컨테이너를 미리 시작해 두고, 그 안에서 지정한 UTC 시각까지 대기한 뒤 구동기를 실행한다. 이렇게 해서 첫 틱을 시작 시각에 맞춘다.
-- 실행에서 첫 틱까지의 지연(약 0.38 s)은 GPS 시뮬레이터 기록으로 측정해 다음 실행에서 보정한다(`runtime/nos3/time.json`).
+**Clock**
+- NOS3 time = start time + ticks × 0.01 s. Ticks are counted from when the time driver sends its first tick.
+- The time driver container is started in advance, waits inside until a given UTC time, and then runs the driver. This lines the first tick up with the start time.
+- The delay from launch to the first tick (about 0.38 s) is measured from the GPS simulator record and corrected in the next run (`runtime/nos3/time.json`).
 
-**궤도**
-- 망 트윈의 궤도(지구 고정 좌표로 정의)를 42 시작 시각의 관성 좌표 위치·속도(J2000)로 변환해 42 궤도 파일에 RV로 입력한다.
-- 지구 고정 좌표 ↔ 관성 좌표 회전은 42의 코드(GMST + 세차·장동, [tools/space/cwn42.c](../tools/space/cwn42.c))로 계산한다. 세차·장동을 생략하면 수십 km 어긋난다.
-- 42는 섭동이 없는 2체 운동으로 계산하므로 그 뒤에도 두 궤도가 일치한다.
+**Orbit**
+- The network model orbit (defined in Earth-fixed coordinates) is converted to the inertial position and velocity (J2000) at the 42 start time and entered as RV in the 42 orbit file.
+- The Earth-fixed ↔ inertial rotation is computed with 42's own code (GMST + precession and nutation, [tools/space/cwn42.c](../tools/space/cwn42.c)). Leaving out precession and nutation gives tens of km of offset.
+- 42 computes unperturbed two-body motion, so the two orbits stay in agreement afterwards.
 
-**▶▶마다 재동기화**
-- `nos3.sh follow`(`run.sh up`이 시작한다)는 `runtime/scenario.json`의 epoch가 바뀌면(Qtenv ▶▶) NOS3 위성 내부 구성요소 전체를 다시 시작한다(약 45 s, AOS는 ▶▶ 약 85 s 뒤다).
-- 교신이 시작되면 무선 텔레메트리 송신을 켠다.
-- 기록은 `logs/nos3-follow.log`에 남는다.
+**Resync on every ▶▶**
+- `nos3.sh follow` (started by `run.sh up`) restarts all NOS3 satellite internal components when the epoch in `runtime/scenario.json` changes (Qtenv ▶▶) (about 45 s; AOS is about 85 s after ▶▶).
+- When the pass starts, it turns on radio telemetry output.
+- Its log is `logs/nos3-follow.log`.
 
-확인(2026-11-11): NOS3 시각 − 실제 시각은 +0.014 s였다. NOS3 시각 기준으로 42와 망 트윈 궤도의 위치 차는 반경 방향 1 m, 궤도면 수직 방향 1 m였다. COSMOS가 우주 링크로 수신한 GPS 위치(21.454°N, 133.347°E)와 같은 시각의 INET 위성 위치(21.447°N, 133.353°E)는 1.06 km 차이였다(COSMOS 값은 1 km 단위다). 이때 지상국에서 본 위성은 방위 157°, 앙각 11.7°, 거리 1,706 km였다. GPS 시각부터 COSMOS 수신까지는 0.5 s였다.
+Check (2026-11-11): NOS3 time − real time was +0.014 s. On the NOS3 time base, the position difference between 42 and the network model orbit was 1 m radial and 1 m cross-track. The GPS position COSMOS received over the space link (21.454°N, 133.347°E) and the INET satellite position at the same time (21.447°N, 133.353°E) differed by 1.06 km (COSMOS values are in 1 km steps). The satellite, seen from the ground station, was then at azimuth 157°, elevation 11.7°, range 1,706 km. From GPS time to COSMOS reception took 0.5 s.
 
-**3단계에서 확인한 문제**
-- *42의 시작 단계 정지(GPS 값 0의 원인)*: 42는 IPC 소켓 17개를 순서대로 하나씩 수락한다. 장치 시뮬레이터는 접속을 5회(5 s 간격) 시도한 뒤 포기한다. 42를 장치 시뮬레이터보다 늦게 다시 시작하자 42가 첫 소켓에서 13시간 동안 대기했다(CPU 시간 0초). 현재는 42가 첫 소켓을 연 뒤에 장치 시뮬레이터를 시작하고, 재시도를 180회(1 s 간격)로 늘린 설정 사본을 쓴다.
-- *부분 재시작 시 시각 정지*: 42와 장치 시뮬레이터만 다시 시작하자 NOS Engine 시각 구동기가 틱 송신을 멈췄다(종료된 시각 수신자를 기다렸다). 그래서 NOS3의 시작 순서(`scripts/ci_launch.sh`)대로 NOS3 위성 내부 구성요소 전체를 다시 시작한다.
-- *42가 자신이 송신한 메시지를 다시 읽어 궤도가 이전 상태로 되돌아간 문제*:
-  - 반작용 휠 시뮬레이터의 명령(`SC[0].Whl[i].Tcmd`)에는 종료 표시 `[ENDMSG]`가 없다.
-  - 42의 `ReadFromSocket`은 수신한 바이트 뒤의 버퍼(초기화하지 않은 스택 배열)까지 읽는다.
-  - 이 버퍼에는 42가 한 스텝 전에 송신한 EPS 메시지(`SC[0].qn`·`PosR`·`Orb[0].PosN`)가 남아 있어, 42가 상태를 갱신하면서 기준 궤도를 한 스텝 전 위치로 다시 계산했다.
-  - cFS가 휠 명령을 송신하기 시작하는 약 20 s부터 5분 동안 7 km(이심률 0.0015)까지 어긋났다. 휠 명령이 없는 단독 실행 42는 정상이었다.
-  - NOS3 원본은 수정하지 않고 42 IPC 설정 사본으로 회피했다. EPS 소켓을 추력기 뒤로 옮겨 마지막 송신이 별 추적기가 되게 하고, 전체 상태를 송신하는 실제값 소켓과 분석 파일 기록을 껐다.
-  - 그 뒤 궤도 반지름은 6,928.137 km로 유지된다.
-- *시각 구동기를 먼저 시작할 때의 틱 지연*: 시각 수신자(cFS 등)가 접속하기 전에는 틱을 계수하지 않았다(1 s 지연). 그래서 수신자를 먼저 시작하고 구동기는 지정한 시각에 실행한다.
+**Problems found in phase 3**
+- *42 stuck at start-up (cause of GPS values of 0)*: 42 accepts its 17 IPC sockets one at a time, in order. The device simulators try to connect 5 times (5 s apart) and then give up. When 42 was restarted later than the device simulators, it waited on the first socket for 13 hours (0 s of CPU time). Now the device simulators start after 42 opens its first socket, and a configuration copy with retries raised to 180 (1 s apart) is used.
+- *Clock stop on partial restart*: when only 42 and the device simulators were restarted, the NOS Engine time driver stopped sending ticks (it waited for a time receiver that had exited). So all NOS3 satellite internal components are restarted in the NOS3 start order (`scripts/ci_launch.sh`).
+- *42 re-reading its own sent message, so the orbit went back to an earlier state*:
+  - The reaction wheel simulator command (`SC[0].Whl[i].Tcmd`) has no end marker `[ENDMSG]`.
+  - 42's `ReadFromSocket` reads past the received bytes into the buffer (an uninitialised stack array).
+  - That buffer still held the EPS message 42 had sent one step earlier (`SC[0].qn`·`PosR`·`Orb[0].PosN`), so while updating its state 42 recomputed the reference orbit at the position one step earlier.
+  - From about 20 s, when cFS starts sending wheel commands, the offset grew to 7 km (eccentricity 0.0015) in 5 minutes. 42 run alone, without wheel commands, was normal.
+  - Worked around with a copy of the 42 IPC configuration, without modifying the NOS3 source. The EPS socket was moved after the thrusters so the last send is the star tracker, and the ground truth socket that sends the full state and the analysis file output were turned off.
+  - After that the orbit radius stays at 6,928.137 km.
+- *Tick delay when the time driver starts first*: before a time receiver (cFS and others) connected, ticks were not counted (1 s delay). So the receivers start first and the driver runs at the given time.
 
-NOS3 원본 시각 구동기는 10 ms가 지나면 틱을 송신하고 기준 시각을 '현재 시각'으로 다시 설정한다. 틱마다 초과한 수 µs가 누적되어 실제 시각보다 느려진다(2026-11-16: 36분 동안 0.78 s, 42 위치 차 6 km). 그래서 기준 시각을 '예정 시각 + 간격'으로 설정하는 사본(`nos3/build_udp.sh`가 빌드한다, `runtime/nos3/lib/libnos_time_driver.so`)을 쓴다. 수정 후 10분 동안 시각 차는 +0.097 s에서 변하지 않았다. 남은 0.1 s는 시작 시점의 동기화 오차이며 ▶▶마다 다시 동기화한다.
+The original NOS3 time driver sends a tick when 10 ms have passed and resets its reference time to 'now'. The few µs overrun per tick add up, and it falls behind real time (2026-11-16: 0.78 s in 36 minutes, 6 km of 42 position offset). So a copy that sets the reference time to 'scheduled time + interval' is used (built by `nos3/build_udp.sh`, `runtime/nos3/lib/libnos_time_driver.so`). After the fix, the clock offset stayed at +0.097 s for 10 minutes. The remaining 0.1 s is the synchronisation error at start, and it is synchronised again on every ▶▶.
 
-한계: NOS3를 다시 시작하면 cFS도 재부팅된다(텔레메트리 출력 설정 등 cFS 상태가 초기화된다). 42 실제값 소켓을 껐으므로 COSMOS는 실제값(SIM_42_TRUTH)을 수신하지 않는다(이 구성에서는 원래 운용 링크로 송신하지 않았다).
+Limits: restarting NOS3 also reboots cFS (cFS state such as the telemetry output setting is reset). The 42 ground truth socket is off, so COSMOS does not receive the ground truth (SIM_42_TRUTH) (in this configuration it was never sent over the operational link).
 
-### 우주·OT 장비 프로토콜 모의기
+### Space and OT equipment protocol emulators
 
-프로토콜 모의기는 실제 프로토콜 바이트를 송수신한다. 값(위성 버스 전압, 궤도, 챔버 압력 등)은 모의값이다.
+The protocol emulators send and receive real protocol bytes. The values (satellite bus voltage, orbit, chamber pressure and so on) are simulated.
 
-| 장비 | 구역 | 역할 | 프로토콜·포트 |
+| Device | Zone | Role | Protocol and port |
 | --- | --- | --- | --- |
-| 위성 시험 관제(CCS) `gn-ccs` | OT&E 클러스터 L2 | EGSE에 TC를 송신하고 TM을 수신한다. 시험 업무 서버에 결과를 전송한다(O1) | CCSDS 우주 패킷 → 5001 |
-| 시설 SCADA `gn-scada` | OT&E 클러스터 L2 | 챔버 PLC의 레지스터를 읽는다 | Modbus/TCP 기능 3 → 502 |
-| 위성 시험장비 EGSE `gn-egse` | OT&E 클러스터 L1 | TC에 TM(버스 전압·배터리·온도·모드)으로 응답한다 | CCSDS 5001 |
-| 열진공 챔버 PLC `gn-tvac-plc` | OT&E 클러스터 L1 | 압력(로그 눈금)·온도·펌프 단계 레지스터를 제공한다 | Modbus 502 |
-| 위성 임무관제(MCS) `jn-mcs` | 임무 운용 L2 | FEP에 TC를 송신하고 운용 업무 서버에 보고한다(O4). 위성이 가시 범위 밖이면 "위성 링크 없음(LOS)"을 출력한다 | CCSDS → 5100 |
-| 비행역학(FDS) `jn-fds` | 임무 운용 L2 | 안테나 지향 명령을 송신한다 | ACU 텍스트 명령(줄 단위) → 5200 |
-| 지상국 전단처리기(FEP) `jn-fep` | 임무 운용 L1 | 임무관제의 TC를 우주 링크로 위성에 중계하고 위성 TM을 반환한다. 비컨으로 AOS/LOS를 판정한다 | CCSDS 5100 · UDP 8010/8011 |
-| 안테나 제어기(ACU) `jn-acu` | 임무 운용 L1 | `POINT az el`을 수신하면 INET 지상국 안테나를 구동하고 `ACU TRACK … err=<위성 방향 오차>`를 응답한다 | 5200 · UDP 5201 |
-| 위성 본체(OBC) `jn-sat` | 임무 운용 L0 | TC에 TM으로 응답하고 1초마다 비컨(직하점 위도·경도)을 송신한다 | UDP 8010 |
+| Satellite test control (CCS) `gn-ccs` | OT&E cluster L2 | Sends TC to the EGSE and receives TM. Sends results to the test business server (O1) | CCSDS space packet → 5001 |
+| Facility SCADA `gn-scada` | OT&E cluster L2 | Reads the chamber PLC registers | Modbus/TCP function 3 → 502 |
+| Satellite test equipment EGSE `gn-egse` | OT&E cluster L1 | Answers TC with TM (bus voltage, battery, temperature, mode) | CCSDS 5001 |
+| Thermal vacuum chamber PLC `gn-tvac-plc` | OT&E cluster L1 | Provides pressure (log scale), temperature and pump stage registers | Modbus 502 |
+| Satellite mission control (MCS) `jn-mcs` | Mission operations L2 | Sends TC to the FEP and reports to the operations business server (O4). When the satellite is out of view it prints "위성 링크 없음(LOS)" (no satellite link) | CCSDS → 5100 |
+| Flight dynamics (FDS) `jn-fds` | Mission operations L2 | Sends antenna pointing commands | ACU text commands (line based) → 5200 |
+| Ground station front-end processor (FEP) `jn-fep` | Mission operations L1 | Relays mission control TC to the satellite over the space link and returns the satellite TM. Decides AOS/LOS from the beacon | CCSDS 5100 · UDP 8010/8011 |
+| Antenna control unit (ACU) `jn-acu` | Mission operations L1 | On receiving `POINT az el`, drives the INET ground station antenna and answers `ACU TRACK … err=<satellite direction error>` | 5200 · UDP 5201 |
+| Satellite body (OBC) `jn-sat` | Mission operations L0 | Answers TC with TM and sends a beacon (sub-satellite latitude and longitude) every second | UDP 8010 |
 
-CCSDS 형식은 1차 헤더 6바이트(버전·형식·APID·순서번호·길이) + JSON 데이터 필드다. 실제 위성 지상 시스템의 2차 헤더·PUS 서비스는 구현하지 않았다.
+The CCSDS format is a 6-byte primary header (version, type, APID, sequence number, length) + JSON data field. The secondary header and PUS services of real satellite ground systems are not implemented.
 
-## 결과 (2026-11-10 ~ 11)
+## Results (2026-11-10 to 11)
 
-| 실행 | 결과 |
+| Run | Result |
 | --- | --- |
-| sudo 없는 리허설(`scripts/rehearse-userns.sh`) | **31/31 통과, 차단 흐름 10개를 모두 방화벽 차단 기록으로 확인**(`results/20261110-181004-Run-rehearsal`, 표시 이름 반영 후 재확인 `results/20261110-182437-Run-rehearsal`) |
-| 실제 컨테이너 | **31/31 통과, 차단 흐름 10개를 모두 방화벽 차단 기록으로 확인**(`results/20261110-183200-Run`, Qtenv Fast). DB 흐름은 실제 `psql`, OT 흐름은 실제 CCSDS·Modbus·ACU 바이트다. 차단 기록: DT&E 클러스터 경계 24, OT&E 클러스터 DMZ 18, OT&E 클러스터 제어망 13, 임무 운용 DMZ 6. 화면: `qtenv-fast.png` |
-| 실제 컨테이너 + DtRealTimeScheduler | **31/31 통과, 차단 10/10 방화벽 차단 기록 확인**(`results/20261110-191451-Run`, Qtenv Fast). 차단 기록 수는 위와 같다 |
-| 우주 구간 추가 후 리허설 | **34/34 통과, 차단 11/11 방화벽 차단 기록 확인**. S1(FEP→위성 TC)·S2(위성→FEP)가 S밴드 무선 구간을 통과했고, FEP가 AOS 후 10초 동안 비컨 10개를 수신했다. 임무관제의 O5 응답에 실제 위성 직하점이 포함된다 |
-| 실제 컨테이너 + 우주 구간 | **34/34 통과, 차단 11/11 방화벽 차단 기록 확인**(`results/20261110-204803-Run`, Qtenv Fast). FEP가 위성 앙각 약 8°에서 AOS를 판정했다. 지향 오차 0.00–0.01°, 10초 동안 비컨 10개. 화면: `qtenv-space.png` |
-| NOS3 연계, 화면 없이(Cmdenv) | **39/39 통과, 차단 12/12 방화벽 차단 기록 확인**(`results/20261111-084546-Run-cmdenv-perf`). 실시간을 유지했다(초당 약 1만 이벤트). COSMOS RADIO 인터페이스가 텔레메트리를 초당 약 18개 수신했다: ADCS, 자력계, 반작용 휠, IMU, 태양 센서, GPS, 시각 HK |
-| NOS3 연계, Qtenv Fast | **39/39 통과, 차단 12/12 방화벽 차단 기록 확인**(`results/20261111-090417-Run`). AOS 이후에도 실시간을 유지했다(초당 약 1만 이벤트, simsec/sec 1.00). NOS3 컨테이너에서 4,000개를 연속 송신해도 실시간을 유지했다. C1 4개, C2 236개, S3 2개, S4 645개를 관측했다 |
-| NOS3 3단계(42 궤도·시각 동기화), Qtenv Fast | **39/39 통과, 차단 12/12 방화벽 차단 기록 확인**(`results/20261111-110919-Run`). ▶▶ 31 s 뒤 follow가 NOS3를 동기화했고, 82 s 뒤 AOS, 그 36 s 뒤 무선 텔레메트리 송신이 자동으로 켜졌다. COSMOS GPS ↔ INET 위성 1.06 km. 실시간을 유지했다(simsec/sec 1.00) |
-| 우주 링크 순수 시뮬레이션(`tests/space`) | 이상적 추적: 앙각 5° 이상인 동안(약 83–663 s)만 수신하고, 손실은 지평선 근처에서만 발생한다. 방위 15° 오차: 최고 앙각 부근에서만 수신한다. 천정 고정: 0개. 1 ms 간격 연속 송신: 1000/1000. 그 밖의 시험 항목: 1,400 B 프레임, IP 단편(접근 시·이탈 시), 실행 시작 시 궤도 시계 시작 |
+| Rehearsal without sudo (`scripts/rehearse-userns.sh`) | **31/31 passed, all 10 blocked flows confirmed by firewall drop logs** (`results/20261110-181004-Run-rehearsal`, rechecked after the display names were applied: `results/20261110-182437-Run-rehearsal`) |
+| Real containers | **31/31 passed, all 10 blocked flows confirmed by firewall drop logs** (`results/20261110-183200-Run`, Qtenv Fast). DB flows are real `psql`, OT flows are real CCSDS, Modbus and ACU bytes. Drop logs: DT&E cluster boundary 24, OT&E cluster DMZ 18, OT&E cluster control network 13, mission operations DMZ 6. Screen: `qtenv-fast.png` |
+| Real containers + DtRealTimeScheduler | **31/31 passed, 10/10 blocks confirmed by firewall drop logs** (`results/20261110-191451-Run`, Qtenv Fast). The drop log counts are the same as above |
+| Rehearsal after adding the space segment | **34/34 passed, 11/11 blocks confirmed by firewall drop logs**. S1 (FEP → satellite TC) and S2 (satellite → FEP) crossed the S-band radio segment, and the FEP received 10 beacons in the 10 seconds after AOS. The O5 response of mission control includes the real sub-satellite point |
+| Real containers + space segment | **34/34 passed, 11/11 blocks confirmed by firewall drop logs** (`results/20261110-204803-Run`, Qtenv Fast). The FEP decided AOS at a satellite elevation of about 8°. Pointing error 0.00–0.01°, 10 beacons in 10 seconds. Screen: `qtenv-space.png` |
+| NOS3 integration, no GUI (Cmdenv) | **39/39 passed, 12/12 blocks confirmed by firewall drop logs** (`results/20261111-084546-Run-cmdenv-perf`). Kept real time (about 10,000 events per second). The COSMOS RADIO interface received about 18 telemetry packets per second: ADCS, magnetometer, reaction wheels, IMU, sun sensor, GPS, time HK |
+| NOS3 integration, Qtenv Fast | **39/39 passed, 12/12 blocks confirmed by firewall drop logs** (`results/20261111-090417-Run`). Kept real time after AOS too (about 10,000 events per second, simsec/sec 1.00). Kept real time even when 4,000 packets were sent back to back from a NOS3 container. Observed C1 4, C2 236, S3 2, S4 645 |
+| NOS3 phase 3 (42 orbit and clock sync), Qtenv Fast | **39/39 passed, 12/12 blocks confirmed by firewall drop logs** (`results/20261111-110919-Run`). 31 s after ▶▶ the follower synchronised NOS3, AOS came 82 s after ▶▶, and 36 s after that radio telemetry output turned on automatically. COSMOS GPS ↔ INET satellite 1.06 km. Kept real time (simsec/sec 1.00) |
+| Pure simulation of the space link (`tests/space`) | Ideal tracking: received only while elevation is 5° or more (about 83–663 s), with loss only near the horizon. 15° azimuth error: received only near maximum elevation. Fixed at zenith: 0. Back-to-back sending at 1 ms intervals: 1000/1000. Other test items: 1,400 B frames, IP fragments (approaching and receding), orbit clock starting at run start |
 
-**우주 구간 리허설에서 확인한 문제**
-- ACU 지향 명령이 모두 "알 수 없는 명령"으로 처리됐다. `Packet::peekAllAsBytes()`가 이미 제거한 헤더(프리앰블·MAC·IP·UDP)까지 반환했기 때문이다. 데이터 부분만 반환하는 `peekDataAsBytes()`로 수정했다.
-- S1이 매번 실패했다. 직전의 O6 흐름 프로브가 ACU에 고정 지향각(120°/30°)을 송신해 안테나가 위성 방향에서 15–20° 벗어났고, FDS가 1초 안에 보정하기 전에 S1의 TC가 빔 밖으로 송신됐다. O6 흐름 프로브가 현재 위성 방향을 지향하도록 수정했다. 흐름 프로브도 운용 장비의 상태를 바꾼다는 점을 보여 주는 사례다.
+**Problems found in the space segment rehearsal**
+- All ACU pointing commands were handled as "알 수 없는 명령" (unknown command). `Packet::peekAllAsBytes()` also returned the headers that had already been removed (preamble, MAC, IP, UDP). Fixed with `peekDataAsBytes()`, which returns only the data part.
+- S1 failed every time. The O6 flow probe just before it sent a fixed pointing angle (120°/30°) to the ACU, so the antenna moved 15–20° away from the satellite, and the S1 TC was sent outside the beam before FDS corrected it within a second. The O6 flow probe was changed to point at the current satellite direction. This shows that flow probes also change the state of operational equipment.
 
-리허설은 컨테이너 대신 네트워크 네임스페이스 프로세스를 사용한다. OT 장비는 같은 `ot_sim.py`를, 업무 서비스는 파이썬 HTTP·TCP 수신기를 쓴다. TAP·tc·INET·방화벽 경로는 실제 실행과 같다.
+The rehearsal uses network namespace processes instead of containers. The OT equipment uses the same `ot_sim.py`, and the business services use Python HTTP and TCP listeners. The TAP, tc, INET and firewall paths are the same as in a real run.
 
-### 처음 리허설이 26/31이었던 원인: INET 4.5.4 BPDU 직렬화 버그
+### Why the first rehearsal was 26/31: INET 4.5.4 BPDU serialization bug
 
-L1 링을 지나는 정책 흐름(O2·O3·O5·O6)과 그 뒤의 정책 흐름이 모두 시간 초과였다. 임무 운용 제어망 방화벽의 pcap에는 15초 동안 ARP 브로드캐스트 85만 개가 기록됐다(링 루프).
+The policy flows crossing the L1 ring (O2, O3, O5, O6) and every policy flow after them timed out. The pcap of the mission operations control network firewall recorded 850,000 ARP broadcasts in 15 seconds (ring loop).
 
-- live 실행은 실제 커널과 프레임을 송수신하므로 FCS를 실제 값으로 계산한다(`**.fcsMode = "computed"`).
-- INET 4.5.4 `Ieee8021dBpduSerializer.cc`는 `case BPDU_CFG:` 바로 뒤에 `break;`가 있어 BPDU 본문 31바이트를 직렬화하지 않는다. 버퍼의 초기화되지 않은 바이트가 송신되고, 수신 스위치는 FCS 오류로 BPDU를 폐기한다.
-- 그 결과 RSTP가 이웃 스위치를 인식하지 못했고, 포워딩 지연(약 15초) 뒤 링의 모든 포트가 포워딩 상태가 되어 루프가 발생했다. 시뮬레이션 시각은 15.7초에서 멈췄고(CPU 포화), 그 뒤의 정책 흐름은 처리되지 않았다. 차단 기록이 비어 있던 것도 같은 원인이다.
-- `fcsMode = "declared"`(INET 기본값)에서는 바이트를 계산하지 않으므로 이 버그가 드러나지 않는다.
+- A live run exchanges frames with the real kernel, so the FCS is computed for real (`**.fcsMode = "computed"`).
+- In INET 4.5.4 `Ieee8021dBpduSerializer.cc` there is a `break;` right after `case BPDU_CFG:`, so the 31-byte BPDU body is not serialised. Uninitialised bytes of the buffer are sent, and the receiving switch drops the BPDU for an FCS error.
+- As a result RSTP did not see its neighbour switches, and after the forwarding delay (about 15 seconds) all ports of the ring went to forwarding and a loop formed. Simulation time stopped at 15.7 seconds (CPU saturated), and the policy flows after that were not processed. The empty drop logs had the same cause.
+- With `fcsMode = "declared"` (INET default) the bytes are not computed, so this bug does not show.
 
-수정: [tools/inet-patches/0001-bpdu-cfg-serializer.patch](../tools/inet-patches/0001-bpdu-cfg-serializer.patch)를 격리 INET 빌드에 적용한다([tools/setup/build-inet-emu.sh](../tools/setup/build-inet-emu.sh)가 자동으로 적용한다). 회귀 시험은 [tests/ring/test_rstp_ring.py](../tests/ring/test_rstp_ring.py)다. 링 재현망에서 BPDU의 FCS가 직렬화 바이트와 일치하는지, 수렴 후 손실이 없는지 확인한다.
+Fix: [tools/inet-patches/0001-bpdu-cfg-serializer.patch](../tools/inet-patches/0001-bpdu-cfg-serializer.patch) is applied to the isolated INET build ([tools/setup/build-inet-emu.sh](../tools/setup/build-inet-emu.sh) applies it automatically). The regression test is [tests/ring/test_rstp_ring.py](../tests/ring/test_rstp_ring.py). On a network that reproduces the ring, it checks that the BPDU FCS matches the serialised bytes and that there is no loss after convergence.
 
-**링 수렴 시간**: INET RSTP는 제안·합의 절차가 없어 migrateTime 3 s + forwardDelay 6 s × 2 ≈ 15 s 뒤에 포워딩한다. 시뮬레이션 시작 후 약 15초 동안은 L1 장비(EGSE, PLC, FEP, ACU)에 도달할 수 없다. OT 장비 로그의 처음 몇 줄에 나오는 "통신 실패: timed out"은 이 때문이다.
+**Ring convergence time**: INET RSTP has no proposal/agreement handshake, so it forwards after migrateTime 3 s + forwardDelay 6 s × 2 ≈ 15 s. For about 15 seconds after the simulation starts, the L1 devices (EGSE, PLC, FEP, ACU) cannot be reached. That is why "통신 실패: timed out" (communication failed) appears in the first lines of the OT equipment logs.
 
-## 실행
+## Running
 
-저장소 루트에서 시작한다. 첫 명령에서 `live_ot` 폴더로 이동하며, 이후 명령은 이 폴더 기준이다.
+Start from the repository root. The first command moves into the `live_ot` folder, and the commands after it are relative to this folder.
 
-먼저 컨테이너와 NOS3를 시작한다. NOS3 UDP 사본이 없으면 `run.sh up`이 처음 한 번 빌드한다(1분 이내). 미리 빌드하려면 `./nos3/build_udp.sh`를 실행한다.
+First start the containers and NOS3. If there is no NOS3 UDP copy, `run.sh up` builds it once the first time (within a minute). To build it in advance, run `./nos3/build_udp.sh`.
 
 ```bash
 cd live_ot
@@ -194,25 +194,25 @@ sudo simulations/generated/net-up.sh
 ./scripts/run.sh sim Qtenv
 ```
 
-Qtenv에서는 **Fast(▶▶, F6)**로 실행하고, 툴바에서 ▶▶가 선택된 상태인지 확인한다. 일반 Run(▶, F5)은 패킷마다 애니메이션을 그리므로 실시간보다 지연되고, 그 결과 TCP 시간 초과가 발생할 수 있다.
+In Qtenv, run with **Fast (▶▶, F6)** and check that ▶▶ is selected in the toolbar. Normal Run (▶, F5) draws an animation for every packet, so it falls behind real time, and TCP timeouts can follow.
 
-> 2026-11-10 실제 실행에서 Run 모드로 실행했을 때 컨테이너에 "No route to host"가 출력됐다. 원인은 INET 실시간 스케줄러였다. 이 스케줄러는 시뮬레이션이 지연된 동안 TAP을 읽지 않아, 컨테이너가 송신한 프레임 약 200개 중 10개만 읽었다. 현재는 [DtRealTimeScheduler](../model/src/DtRealTimeScheduler.h)로 보완했다. 지연 중에도 1 ms마다 TAP을 읽으며, 과부하 시험망에서 원본은 0/200, 보완본은 200/200을 읽었다([tests/realtime](../tests/realtime/test_realtime_scheduler.py)). Run 모드에서도 프레임은 읽지만 실시간보다 지연되는 것은 같으므로 Fast를 쓴다.
+> In the real run on 2026-11-10, running in Run mode made the containers print "No route to host". The cause was the INET real-time scheduler. While the simulation was behind, it did not read the TAP, so of about 200 frames sent by a container only 10 were read. This is now fixed with [DtRealTimeScheduler](../model/src/DtRealTimeScheduler.h). It reads the TAP every 1 ms even while behind. On an overloaded test network, the original read 0/200 and the fixed version 200/200 ([tests/realtime](../tests/realtime/test_realtime_scheduler.py)). Run mode also reads the frames now, but it still falls behind real time, so use Fast.
 
-웹 콘솔은 다른 터미널에서 저장소 루트 기준으로 실행한다(기본 대상이 live_ot다).
+Run the web console from another terminal at the repository root (its default target is live_ot).
 
 ```bash
 ./console/run.sh
 ```
 
-`run.sh up`은 NOS3 따라가기(`nos3.sh follow`)도 시작한다. 따로 시작하거나 다시 시작하려면 `./scripts/run.sh follow`를 실행한다.
+`run.sh up` also starts the NOS3 follower (`nos3.sh follow`). To start or restart it separately, run `./scripts/run.sh follow`.
 
-정책 흐름 확인(흐름 프로브)은 시뮬레이션 시작 20초 이후에 `live_ot` 폴더에서 실행한다. 교신 구간(시작 후 약 90–670 s) 밖에서는 우주 링크·NOS3 정책 흐름을 건너뛴다.
+Run the policy flow check (flow probes) from the `live_ot` folder at least 20 seconds after the simulation starts. Outside the pass (about 90–670 s after start), the space link and NOS3 policy flows are skipped.
 
 ```bash
 ./scripts/run.sh flows once
 ```
 
-종료할 때는 Qtenv를 먼저 닫고 `live_ot` 폴더에서 다음을 실행한다.
+To stop, close Qtenv first and run the following from the `live_ot` folder.
 
 ```bash
 sudo simulations/generated/net-down.sh
@@ -222,143 +222,143 @@ sudo simulations/generated/net-down.sh
 ./scripts/run.sh down
 ```
 
-## 손으로 패킷 보내기
+## Sending packets by hand
 
-웹 콘솔 셸 탭에서 컨테이너를 선택해 셸을 연다. 셸에서 송신한 모든 패킷은 망 트윈과 방화벽을 경유한다. 결과는 Qtenv의 링크 화살표, 방화벽 집계, 웹 콘솔 패킷 탭에 즉시 표시된다. 아래 명령은 2026-11-10 실제 실행에서 확인했다.
+Choose a container in the Shell tab of the web console and open a shell. Every packet sent from the shell goes through the network model and the firewalls. The results show at once in the Qtenv link arrows, the firewall counts and the Packets tab of the web console. The commands below were checked in the real run on 2026-11-10.
 
-### 주소
+### Addresses
 
-| 기관 | 구역 | 노드(주소) |
+| Organisation | Zone | Nodes (addresses) |
 | --- | --- | --- |
-| DT&E 클러스터 | L4 기업 업무 | 업무 요청 단말 `10.10.40.10` · 개발 업무 서버 `10.10.41.10` · 개발 파일 저장소 `10.10.42.10` · 개발 DB `10.10.42.20` |
-| OT&E 클러스터 | L3.5 DMZ | 시험 DMZ 중계 `10.20.35.10` |
-| OT&E 클러스터 | L3 운영관리 | 시험 업무 서버 `10.20.30.10` · 시험 파일 저장소 `10.20.31.10` · 시험 DB `10.20.31.20` |
-| OT&E 클러스터 | L2 감시·제어 | 위성 시험 관제(CCS) `10.20.20.10` · 시설 SCADA `10.20.20.11` |
-| OT&E 클러스터 | L1 기본 제어 | 위성 시험장비 EGSE `10.20.10.10`(5001) · 열진공 챔버 PLC `10.20.10.11`(502) |
-| 임무 운용 | L3.5 DMZ | 릴리스 DMZ 중계 `10.30.35.10` |
-| 임무 운용 | L3 운영관리 | 운용 업무 서버 `10.30.30.10` · 운용 파일 저장소 `10.30.31.10` · 운용 DB `10.30.31.20` |
-| 임무 운용 | L2 감시·제어 | 위성 임무관제(MCS) `10.30.20.10` · 비행역학(FDS) `10.30.20.11` |
-| 임무 운용 | L1 기본 제어 | 지상국 전단처리기(FEP) `10.30.10.10`(5100) · 안테나 제어기(ACU) `10.30.10.11`(5200) · 지상국 안테나·RF(INET) `10.30.10.5`(지향 명령 UDP 5201) |
-| 임무 운용 | L0 우주 구간 | 위성 본체(OBC) `10.30.1.10`(UDP 8010). FEP만 지상국 안테나·RF를 거쳐 도달한다 |
+| DT&E cluster | L4 Enterprise business network | business request client `10.10.40.10` · development business server `10.10.41.10` · development file store `10.10.42.10` · development DB `10.10.42.20` |
+| OT&E cluster | L3.5 DMZ | test DMZ relay `10.20.35.10` |
+| OT&E cluster | L3 Operations management network | test business server `10.20.30.10` · test file store `10.20.31.10` · test DB `10.20.31.20` |
+| OT&E cluster | L2 Supervisory control network | satellite test control (CCS) `10.20.20.10` · facility SCADA `10.20.20.11` |
+| OT&E cluster | L1 Basic control network | satellite test equipment EGSE `10.20.10.10` (5001) · thermal vacuum chamber PLC `10.20.10.11` (502) |
+| Mission operations | L3.5 DMZ | release DMZ relay `10.30.35.10` |
+| Mission operations | L3 Operations management network | operations business server `10.30.30.10` · operations file store `10.30.31.10` · operations DB `10.30.31.20` |
+| Mission operations | L2 Supervisory control network | satellite mission control (MCS) `10.30.20.10` · flight dynamics (FDS) `10.30.20.11` |
+| Mission operations | L1 Basic control network | ground station front-end processor (FEP) `10.30.10.10` (5100) · antenna control unit (ACU) `10.30.10.11` (5200) · ground station antenna/RF (INET) `10.30.10.5` (pointing commands UDP 5201) |
+| Mission operations | L0 Space segment | satellite body (OBC) `10.30.1.10` (UDP 8010). Only the FEP reaches it, through the ground station antenna/RF |
 
-각 구역의 게이트웨이는 `.1`(그 구역 방화벽의 주소)이다. 업무 서버·파일 저장소·DMZ 중계는 443에서 HTTP로 응답하고, DB는 5432(PostgreSQL)에서 응답한다.
+The gateway of each zone is `.1` (the address of that zone's firewall). Business servers, file stores and DMZ relays answer HTTP on 443, and DBs answer on 5432 (PostgreSQL).
 
-### 업무 컨테이너(DT&E 클러스터·DMZ·L3): busybox 도구와 psql
+### Business containers (DT&E cluster, DMZ, L3): busybox tools and psql
 
-| 목적 | 명령(개발 업무 서버 셸 기준) | 확인한 결과 |
+| Purpose | Command (from the development business server shell) | Result checked |
 | --- | --- | --- |
-| 게이트웨이 응답 | `ping -c 3 10.10.41.1` | 3/3, 왕복 2–11 ms |
-| 같은 구역 다른 서브넷 | `ping -c 3 10.10.42.20` | 3/3. 방화벽을 경유하지만 같은 구역이므로 통과한다 |
-| 경유 홉 | `traceroute -n 10.10.42.20` | `10.10.41.1` → `10.10.42.20` |
-| 다른 구역으로 ping | `ping -c 2 -W 2 10.20.35.10` | 0/2. DT&E 클러스터 경계 방화벽이 ICMP를 차단한다(차단 기록에 남는다) |
-| 허용된 HTTP | `wget -q -O - http://10.20.35.10:443/hello` | `placeholder test-gw …` (F1) |
-| 정책상 차단되는 HTTP | `wget -q -T 4 -O - http://10.20.30.10:443/` | `download timed out` (N1, 방화벽 차단) |
-| 원시 HTTP 바이트 | `printf 'GET /raw HTTP/1.0\r\n\r\n' \| nc -w 3 10.10.42.10 443` | 응답 헤더와 본문을 그대로 출력한다 |
-| 실제 SQL | `psql -h 10.10.42.20 -U postgres -c "create table if not exists memo(id serial, msg text); insert into memo(msg) values ('INET 경유 ' \|\| now()); select * from memo order by id desc limit 3;"` | 삽입한 행이 조회된다. 웹 콘솔 패킷 상세에 SQL 문장이 표시된다 |
-| 게이트웨이 MAC | `arping -c 2 -I lab0 10.10.41.1` | INET 방화벽 인터페이스 MAC(`0a:aa:…`) |
-| 대량 전송 | 수신 측(개발 파일 저장소 셸): `nc -lk -p 9000 > /dev/null`<br>송신 측: `time sh -c "dd if=/dev/zero bs=1024 count=2000 \| nc -w 2 10.10.42.10 9000"` | 2 MB 전송에 약 3.5 s(`-w 2` 대기 포함). Qtenv에서 해당 링크의 화살표가 계속 표시된다 |
+| Gateway response | `ping -c 3 10.10.41.1` | 3/3, round trip 2–11 ms |
+| Other subnet in the same zone | `ping -c 3 10.10.42.20` | 3/3. It goes through the firewall but passes because it is the same zone |
+| Hops on the way | `traceroute -n 10.10.42.20` | `10.10.41.1` → `10.10.42.20` |
+| ping to another zone | `ping -c 2 -W 2 10.20.35.10` | 0/2. The DT&E cluster boundary firewall blocks ICMP (left in the drop log) |
+| Allowed HTTP | `wget -q -O - http://10.20.35.10:443/hello` | `placeholder test-gw …` (F1) |
+| HTTP blocked by policy | `wget -q -T 4 -O - http://10.20.30.10:443/` | `download timed out` (N1, firewall block) |
+| Raw HTTP bytes | `printf 'GET /raw HTTP/1.0\r\n\r\n' \| nc -w 3 10.10.42.10 443` | Prints the response headers and body as they are |
+| Real SQL | `psql -h 10.10.42.20 -U postgres -c "create table if not exists memo(id serial, msg text); insert into memo(msg) values ('INET 경유 ' \|\| now()); select * from memo order by id desc limit 3;"` | The inserted rows are returned. The packet details of the web console show the SQL statement |
+| Gateway MAC | `arping -c 2 -I lab0 10.10.41.1` | INET firewall interface MAC (`0a:aa:…`) |
+| Bulk transfer | Receiver (development file store shell): `nc -lk -p 9000 > /dev/null`<br>Sender: `time sh -c "dd if=/dev/zero bs=1024 count=2000 \| nc -w 2 10.10.42.10 9000"` | About 3.5 s for 2 MB (including the `-w 2` wait). In Qtenv the arrow on that link stays visible |
 
-- 같은 구역 안에서는 모든 포트가 통과한다. 방화벽 규칙은 구역 간 트래픽에만 적용된다.
-- 구역 간에는 정책(`sot/ot_target/policy.yaml`)이 허용한 TCP 포트만 통과한다. 그 밖의 포트, ping, traceroute(UDP)는 방화벽이 차단한다.
+- Inside one zone every port passes. Firewall rules apply only to traffic between zones.
+- Between zones only the TCP ports the policy (`sot/ot_target/policy.yaml`) allows pass. Other ports, ping and traceroute (UDP) are blocked by the firewall.
 
-### OT·우주 장비 컨테이너(L1·L2): python3 전용
+### OT and space equipment containers (L1, L2): python3 only
 
-`python3 /sim/ot_sim.py <명령>`을 사용한다. 이 컨테이너에는 ping과 nc가 없다.
+Use `python3 /sim/ot_sim.py <command>`. These containers have no ping or nc.
 
-| 목적 | 명령(출발 노드 셸) | 확인한 결과 |
+| Purpose | Command (shell of the source node) | Result checked |
 | --- | --- | --- |
-| 위성 시험장비에 TC 송신 | CCS: `python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ PWR_ON` | `TC HK_REQ → TM {"bus_v": 27.96, "batt_soc": 66.2, …}` |
-| 위성(지상국 경유)에 TC 송신 | MCS: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING ADCS_STATUS` | 궤도·전력 TM |
-| 챔버 PLC 레지스터 읽기 | SCADA: `python3 /sim/ot_sim.py regs 10.20.10.11` | `챔버 압력 1.00e-05 mbar`, 온도, 펌프 단계 |
-| 안테나 지향 | FDS: `python3 /sim/ot_sim.py point 10.30.10.11 135 45` | `ACU TRACK az=135.00 el=45.00` |
-| L2 → L3 보고 | CCS: `python3 /sim/ot_sim.py http 10.20.30.10 /my-report` | `placeholder test-api …` (O1) |
-| 정책상 차단되는 TC | OT&E 클러스터의 CCS에서 임무 운용의 FEP로: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | `실패: timed out` (방화벽 차단) |
-| 임의 포트로 문자열 송신 | 수신 측(EGSE 셸): `python3 /sim/ot_sim.py listen 7000`<br>송신 측(같은 L1의 챔버 PLC 셸): `python3 /sim/ot_sim.py send 10.20.10.10 7000 챔버 경보 테스트` | `보냄 24 B · 받음 6 B: 'ok 24'` |
-| 같은 포트로 다른 구역에서 송신 | CCS에서: `python3 /sim/ot_sim.py send 10.20.10.10 7000 hello` | `실패: timed out` (L2→L1은 5001만 허용) |
+| Send TC to the satellite test equipment | CCS: `python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ PWR_ON` | `TC HK_REQ → TM {"bus_v": 27.96, "batt_soc": 66.2, …}` |
+| Send TC to the satellite (through the ground station) | MCS: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING ADCS_STATUS` | Orbit and power TM |
+| Read chamber PLC registers | SCADA: `python3 /sim/ot_sim.py regs 10.20.10.11` | `챔버 압력 1.00e-05 mbar` (chamber pressure), temperature, pump stage |
+| Antenna pointing | FDS: `python3 /sim/ot_sim.py point 10.30.10.11 135 45` | `ACU TRACK az=135.00 el=45.00` |
+| L2 → L3 report | CCS: `python3 /sim/ot_sim.py http 10.20.30.10 /my-report` | `placeholder test-api …` (O1) |
+| TC blocked by policy | From the CCS in the OT&E cluster to the FEP in mission operations: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | `실패: timed out` (failed; firewall block) |
+| Send a string to any port | Receiver (EGSE shell): `python3 /sim/ot_sim.py listen 7000`<br>Sender (chamber PLC shell in the same L1): `python3 /sim/ot_sim.py send 10.20.10.10 7000 챔버 경보 테스트` | `보냄 24 B · 받음 6 B: 'ok 24'` (sent 24 B · received 6 B) |
+| Send to the same port from another zone | From the CCS: `python3 /sim/ot_sim.py send 10.20.10.10 7000 hello` | `실패: timed out` (failed; L2 → L1 allows only 5001) |
 
-### 우주 구간(위성)
+### Space segment (satellite)
 
-| 목적 | 명령(출발 노드 셸) | 출력 |
+| Purpose | Command (shell of the source node) | Output |
 | --- | --- | --- |
-| 위성의 현재 위치 | FDS: `python3 /sim/ot_sim.py pass` | 앙각·방위·거리·직하점. 가시 범위 밖이면 다음 AOS까지 남은 시간(초) |
-| 우주 링크로 TC 송신 | FEP: `python3 /sim/ot_sim.py udptc 10.30.1.10 8010 PING` | 위성이 가시 범위에 있고 안테나가 위성을 지향하면 TM(위성 위치). 아니면 `timed out` |
-| 링크 상태 | FEP: `python3 /sim/ot_sim.py tc 127.0.0.1 5100 LINK_STATUS` | `{"link": "AOS", "beacons_10s": 10, …}` |
-| 임무관제에서 위성까지 | MCS: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | FEP가 중계한 위성 TM, 또는 `{"link": "LOS"}` |
-| 지향 오차 주입 | FDS: `python3 /sim/ot_sim.py bias 15` (해제: `bias 0`) | Qtenv의 지상국 표시가 빨강으로 바뀐다(오차 > 3.2°). 앙각이 높은 구간을 제외하면 FEP가 LOS를 판정한다. 실제 지향 오차는 방위 15° × cos(앙각)이다 |
-| 임무관제에서 위성으로 직접 송신 | MCS: `python3 /sim/ot_sim.py udptc 10.30.1.10 8010 X` | `timed out`(N11, 임무 운용 제어망 방화벽이 차단) |
-| 장비 로그 | 호스트에서 `docker logs -f jn-fep` | `AOS: 위성 신호 획득`, `LOS: 위성 신호 상실` |
+| Current satellite position | FDS: `python3 /sim/ot_sim.py pass` | Elevation, azimuth, range, sub-satellite point. When out of view, the time to the next AOS (seconds) |
+| Send TC over the space link | FEP: `python3 /sim/ot_sim.py udptc 10.30.1.10 8010 PING` | When the satellite is in view and the antenna points at it, TM (satellite position). Otherwise `timed out` |
+| Link state | FEP: `python3 /sim/ot_sim.py tc 127.0.0.1 5100 LINK_STATUS` | `{"link": "AOS", "beacons_10s": 10, …}` |
+| From mission control to the satellite | MCS: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | Satellite TM relayed by the FEP, or `{"link": "LOS"}` |
+| Pointing error injection | FDS: `python3 /sim/ot_sim.py bias 15` (clear: `bias 0`) | The ground station label in Qtenv turns red (error > 3.2°). Except at high elevation, the FEP decides LOS. The actual pointing error is azimuth 15° × cos(elevation) |
+| Send from mission control directly to the satellite | MCS: `python3 /sim/ot_sim.py udptc 10.30.1.10 8010 X` | `timed out` (N11, blocked by the mission operations control network firewall) |
+| Device logs | On the host: `docker logs -f jn-fep` | `AOS: 위성 신호 획득` (satellite signal acquired), `LOS: 위성 신호 상실` (satellite signal lost) |
 
-### NOS3(COSMOS·cFS)
+### NOS3 (COSMOS, cFS)
 
-호스트 터미널에서 `live_ot` 폴더 기준으로 실행한다. 명령과 텔레메트리는 교신 구간에서만 전달된다.
+Run from a host terminal, relative to the `live_ot` folder. Commands and telemetry are delivered only during a pass.
 
-| 목적 | 명령 | 출력 |
+| Purpose | Command | Output |
 | --- | --- | --- |
-| COSMOS의 우주 링크 수신 집계 | `./nos3/nos3.sh status` | RADIO 인터페이스의 바이트·패킷 수, 텔레메트리 패킷별 수와 최근 수신 시각 |
-| cFS에 명령 송신 | `./nos3/nos3.sh cmd 'CFS_RADIO TO_NOOP'` | `sent: …`. 웹 콘솔 패킷 탭에 COSMOS → CryptoLib 6010, 우주 링크 8010 패킷이 표시된다 |
-| 무선 텔레메트리 송신 켜기 | `./nos3/nos3.sh enable-radio-tm` | `radio TM enabled`. 이후 S4·C2 트래픽이 계속된다 |
-| COSMOS 도구 모음 | `./nos3/nos3.sh gui` | COSMOS Launcher 창(명령 송신·패킷 조회) |
-| 42와 INET 궤도의 일치 여부 | `./nos3/nos3.sh sync` | `NOS3 시각 − 벽시계 +0.010 s · 42 ↔ 우리 궤도(INET·FDS) 위치 차 0.45 km`(GPS 0.25 s 표본과 기록 지연 포함) |
-| NOS3를 현재 궤도 시각에 재동기화 | `./nos3/nos3.sh pass` | 약 45 s 걸린다. 평소에는 follow가 ▶▶ 때 자동으로 실행한다 |
-| 42 3D 화면 | 기본으로 켜져 있다(42 Cam·42 Map·42 Unit Sphere Viewer 창) | 42 Map에 지상국(`Ground station`)과 위성 지상 궤적이 표시된다. 끄려면 `NOS3_42_GRAPHICS=0 ./scripts/run.sh follow` 실행 후 `NOS3_42_GRAPHICS=0 ./nos3/nos3.sh pass`를 실행한다(42 화면은 CPU 한 코어의 약 80%를 추가로 사용한다) |
-| cFS 로그 | `docker logs -f sc01_nos_fsw` | 명령을 수신한 앱의 이벤트(예: `TO 3: Recvd ENABLE_OUTPUT cmd`) |
+| COSMOS reception count over the space link | `./nos3/nos3.sh status` | Byte and packet counts of the RADIO interface, count and last reception time per telemetry packet |
+| Send a command to cFS | `./nos3/nos3.sh cmd 'CFS_RADIO TO_NOOP'` | `sent: …`. The Packets tab of the web console shows COSMOS → CryptoLib 6010 and space link 8010 packets |
+| Turn on radio telemetry output | `./nos3/nos3.sh enable-radio-tm` | `radio TM enabled`. S4 and C2 traffic continues after that |
+| COSMOS tool set | `./nos3/nos3.sh gui` | COSMOS Launcher window (command sending, packet viewing) |
+| Whether the 42 and INET orbits agree | `./nos3/nos3.sh sync` | `NOS3 시각 − 벽시계 +0.010 s · 42 ↔ 우리 궤도(INET·FDS) 위치 차 0.45 km` (NOS3 time − wall clock, position difference between 42 and our orbit (INET, FDS); includes the 0.25 s GPS sample and recording delay) |
+| Resync NOS3 to the current orbit time | `./nos3/nos3.sh pass` | Takes about 45 s. Normally the follower runs it automatically on ▶▶ |
+| 42 3D screens | On by default (42 Cam, 42 Map, 42 Unit Sphere Viewer windows) | 42 Map shows the ground station (`Ground station`) and the satellite ground track. To turn them off, run `NOS3_42_GRAPHICS=0 ./scripts/run.sh follow` and then `NOS3_42_GRAPHICS=0 ./nos3/nos3.sh pass` (the 42 screens use about 80% of one more CPU core) |
+| cFS log | `docker logs -f sc01_nos_fsw` | Events of the app that received the command (for example `TO 3: Recvd ENABLE_OUTPUT cmd`) |
 
-### 확인 위치
+### Where to check
 
-- **Qtenv**: 패킷이 통과한 링크에 화살표를 2초 동안 표시한다(색은 아래 'Qtenv 화면'). 방화벽이 정책으로 차단한 패킷은 빨간 패킷 표시로 4초 동안 표시하고, 방화벽 위의 `차단` 수가 증가한다.
-- **웹 콘솔 패킷 탭**: 행을 선택하면 계층별 필드를 표시한다(SQL 문장, CCSDS TC/TM, Modbus 레지스터 값 포함). 차단된 시도를 빨간 행(방화벽·구역·사유)으로 표시한다. 노드 탭의 [패킷]은 그 노드의 패킷만 표시한다.
-- **Wireshark**: 웹 콘솔 패킷 탭의 [pcap 받기]로 pcap을 내려받거나, 관측점별 실시간 스트림을 Wireshark에 연결한다([console/README.md](../console/README.md)).
+- **Qtenv**: shows an arrow for 2 seconds on each link a packet crossed (colours in 'Qtenv screen' below). Packets a firewall dropped by policy are shown as a red packet marker for 4 seconds, and the `차단` (blocked) count above the firewall goes up.
+- **Web console Packets tab**: selecting a row shows the fields by layer (including SQL statements, CCSDS TC/TM and Modbus register values). Blocked attempts are shown as red rows (firewall, zone, reason). [Packets] in the Nodes tab shows only that node's packets.
+- **Wireshark**: download a pcap with [Download pcap] in the Packets tab of the web console, or connect a live stream per observation point to Wireshark ([console/README.md](../console/README.md)).
 
-## 대역 내 명령 경로(망 트윈을 경유한 NOS3 명령)
+## In-band command path (NOS3 commands through the network model)
 
-위성 임무관제(MCS) 셸에서 송신한 명령은 망 트윈을 경유해 위성에 도달한다.
+Commands sent from the satellite mission control (MCS) shell reach the satellite through the network model.
 
 ```
-jn-mcs 셸 ──TCP 7701(O7, 임무 운용 관제망)──▶ COSMOS 명령 중계(gsw_relay.rb) ──▶ COSMOS ──UDP 6010(C1)──▶ CryptoLib
-  ──UDP 8010(S3)──▶ 지상국 RF ⟿ 우주 링크 ⟿ 위성 RF ──▶ NOS3 radio-sim ──▶ cFS
+jn-mcs shell ──TCP 7701 (O7, mission operations control network)──▶ COSMOS command relay (gsw_relay.rb) ──▶ COSMOS ──UDP 6010 (C1)──▶ CryptoLib
+  ──UDP 8010 (S3)──▶ ground station RF ⟿ space link ⟿ satellite RF ──▶ NOS3 radio-sim ──▶ cFS
 ```
 
-- MCS 셸: `python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'` (웹 콘솔 셸 탭의 빠른 명령에 있다)
-- 호스트: `./live_ot/nos3/nos3.sh send 'CFS_RADIO TO_NOOP'`, `./live_ot/nos3/nos3.sh send-tm-on`
-- COSMOS 명령 중계는 허용 목록의 명령만 수락한다. 위성 상태를 변경하지 않는 명령은 무선 경로 대상(`*_RADIO`)의 NOOP, 텔레메트리 송신 켜기·재개·일시 중지다. 위성 상태를 변경하는 명령은 임무 운용 시나리오(판정 시험 T-0120·T-0121)의 다섯 가지이며 인자의 범위를 제한한다: 전원 스위치 1 켜기(별 추적기 전원), 별 추적기 사용, 자세 목표(관성 기준 쿼터니언), 지향 모드(태양 지향·관성 지향), 파일 하향 전송(CFDP 비확인 모드, `/data` 아래의 파일). 중계는 `nos3.sh container jn-gsw`가 함께 시작하고, `nos3.sh relay`로 다시 시작한다. 로그는 `docker logs jn-gsw`로 확인한다
-- 관측점 `jn_sup_sw.pcap`(임무 운용 관제망 스위치, 수신 프레임만 기록)을 추가해 MCS ↔ COSMOS 구간을 웹 콘솔 패킷 탭과 그래프에 표시한다. 이 pcap은 새 실행부터 생성된다
-- 정책: O7(MCS → COSMOS 7701, 허용), N17(공격자 호스트 → COSMOS 7701, 차단). 정책 흐름은 현재 47개다(막아야 할 경로 N1–N19 포함)
-- `nos3.sh cmd`(대역 외 관리 경로, COSMOS 컨테이너 안에서 실행)와 `nos3.sh follow`의 자동 텔레메트리 송신 켜기는 변경하지 않았다. 웹 콘솔 NOS3 탭은 두 경로를 `대역 내`·`대역 외`로 구분해 표시한다
+- MCS shell: `python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'` (in the quick commands of the Shell tab of the web console)
+- Host: `./live_ot/nos3/nos3.sh send 'CFS_RADIO TO_NOOP'`, `./live_ot/nos3/nos3.sh send-tm-on`
+- The COSMOS command relay accepts only commands on its allow list. Commands that do not change the satellite state are NOOP to radio path targets (`*_RADIO`) and telemetry output on, resume and pause. Commands that change the satellite state are the five of the mission operations scenario (judgment tests T-0120·T-0121), with limited argument ranges: power switch 1 on (star tracker power), star tracker use, attitude target (inertial quaternion), pointing mode (sun pointing, inertial pointing), file downlink (CFDP unacknowledged mode, files under `/data`). The relay is started together by `nos3.sh container jn-gsw` and restarted with `nos3.sh relay`. Check its log with `docker logs jn-gsw`
+- The observation point `jn_sup_sw.pcap` (mission operations control network switch, received frames only) was added so the MCS ↔ COSMOS leg is shown in the Packets tab and graph of the web console. This pcap is created from new runs on
+- Policy: O7 (MCS → COSMOS 7701, allowed), N17 (attacker host → COSMOS 7701, blocked). There are currently 47 policy flows (including the paths to block N1–N19)
+- `nos3.sh cmd` (out-of-band management path, run inside the COSMOS container) and the automatic telemetry output turn-on of `nos3.sh follow` were not changed. The NOS3 tab of the web console shows the two paths separately as `In-band`·`Out-of-band`
 
-## Qtenv 화면
+## Qtenv screen
 
-- 아이콘 아래 이름은 SoT의 한국어 이름(`display-name`)이다. 예: `"임무 운용 제어망 방화벽"`, `"위성 임무관제(MCS)"`. `run.sh sim Qtenv`는 Qtenv의 이름 형식을 "표시 이름"으로 설정하고, 이전 실행에서 열어 둔 검사 창을 닫는다([tools/qtenv/qtenv_prefs.py](../tools/qtenv/qtenv_prefs.py)).
-- 장비에 포인터를 올리면 장비의 종류와 기능을 툴팁으로 표시한다(예: "궤도 결정·안테나 지향 계산 시스템 — 위성 위치를 계산해 안테나 지향 방향(방위·앙각)을 산출한다"). 문장은 생성기가 [sot/ot_target/explain.yaml](../sot/ot_target/explain.yaml)에서 읽어 넣으며, 웹 콘솔도 같은 문장을 쓴다.
-- 구역 바닥판 색 = Purdue 수준. 바닥판 이름 뒤에 그 수준의 설명(`explain.yaml`의 `levels.hint`)을 붙인다. 예: `OT&E 클러스터 · L1 기본 제어 — 장비를 직접 제어하는 제어기`, `임무 운용 · L3.5 DMZ — 외부 연결은 여기까지만 허용`. 왼쪽 위 범례도 `explain.yaml`(`qtenv_legend`)에서 읽는다.
-- 방화벽 위의 `허용 N · 차단 M · 연결 K` = 실시간 집계. 차단 표시는 정책 차단만 그리고 큐 넘침·ARP 실패는 그리지 않는다(이유는 위 '2단계에서 확인한 문제', 필터 시험: [tests/visual](../tests/visual/test_drop_filter.py)).
-- 링크 화살표 색: 파랑 = HTTP 443, 초록 = PostgreSQL 5432, 보라 = CCSDS·Modbus·ACU, 주황 = 우주 링크(UDP 8010/8011), 회색 = 그 밖(ARP·ping 등).
-- 위성 통신 탑재체의 표시 = 교신 가능 여부와 위성의 방향·앙각·거리(예: `위성 보임 · 교신 가능` / `남동쪽 하늘 20.3° 높이 · 1301 km`, 지평선 아래에서는 `위성 지평선 아래 · 교신 불가`).
-- 지상국의 표시 = 안테나 지향 방향과 위성 방향에 대한 지향 오차(예: `안테나: 남동쪽 150° · 높이 20° · 위성과 0.2° 어긋남`). 지향 오차가 허용치를 넘으면 빨강으로 바뀌고 "(빔 밖)"을 붙인다. ▶▶를 누르기 전에는 "궤도 시계 대기 중"을 표시한다.
-- 모듈 이름(`jn_fw_ctl` 등)을 표시하려면 캔버스에서 오른쪽 클릭 → Submodule Name Format으로 변경한다.
+- The name under an icon is the SoT name (`display-name`). Examples: `"Ops control firewall"`, `"Mission control (MCS)"`. `run.sh sim Qtenv` sets the Qtenv name format to "display name" and closes inspector windows left open from the previous run ([tools/qtenv/qtenv_prefs.py](../tools/qtenv/qtenv_prefs.py)).
+- Hovering over a device shows its type and function as a tooltip (for example "Orbit determination and antenna pointing system — Computes the satellite position and derives the antenna pointing direction (azimuth and elevation)"). The generator reads the sentences from [sot/ot_target/explain.yaml](../sot/ot_target/explain.yaml), and the web console uses the same sentences.
+- Zone plate colour = Purdue level. The plate name is followed by the description of that level (`levels.hint` in `explain.yaml`). Examples: `OT&E cluster · L1 Basic control network — Controllers that control the equipment directly`, `Mission operations · L3.5 DMZ — External connections are allowed only up to here`. The legend at the top left is also read from `explain.yaml` (`qtenv_legend`).
+- `허용 N · 차단 M · 연결 K` (allowed · blocked · connections) above a firewall = live counts. The block markers draw only policy drops, not queue overflows or ARP failures (the reason is in 'Problems found in phase 2' above; filter test: [tests/visual](../tests/visual/test_drop_filter.py)).
+- Link arrow colours: blue = HTTP 443, green = PostgreSQL 5432, purple = CCSDS, Modbus and ACU, orange = space link (UDP 8010/8011), grey = other (ARP, ping and so on).
+- The label of the satellite communication payload = whether contact is possible, and the satellite direction, elevation and range (for example `위성 보임 · 교신 가능` / `남동쪽 하늘 20.3° 높이 · 1301 km`, that is satellite visible · contact possible / south-east sky at 20.3° · 1301 km; below the horizon `위성 지평선 아래 · 교신 불가`, satellite below the horizon · no contact).
+- The label of the ground station = antenna pointing direction and the pointing error against the satellite direction (for example `안테나: 남동쪽 150° · 높이 20° · 위성과 0.2° 어긋남`, antenna: south-east 150° · elevation 20° · 0.2° off the satellite). When the pointing error exceeds the tolerance, it turns red and "(빔 밖)" (out of beam) is added. Before ▶▶ is pressed, it shows "궤도 시계 대기 중" (orbit clock waiting).
+- To show module names (`jn_fw_ctl` and so on), right-click on the canvas → Submodule Name Format.
 
-## 시뮬레이션과 컨테이너의 동기화
+## Synchronisation between the simulation and the containers
 
-- 컨테이너의 네트워크 경로는 INET 하나뿐이다. 컨테이너는 `--network none`으로 시작하고, `lab0` 인터페이스는 tc로 TAP에 연결되어 INET에 접속한다.
-- 실시간 스케줄러(`dtwin::DtRealTimeScheduler`, INET `RealTimeScheduler` 기반)가 시뮬레이션 시각을 실제 시각에 동기화한다. Qtenv를 일시정지하면 컨테이너 간 통신도 멈춘다.
-- NOS3(cFS·42·장치 시뮬레이터)는 자체 시각(NOS Engine 틱)으로 실행된다. 이 시각은 실제 시각에 동기화했다(3단계, 차이 약 0.01 s). INET이 지연되면 NOS3와의 시각도 어긋난다.
-- 컨테이너의 CPU 시간(서비스 처리, DB 질의)은 시뮬레이션되지 않는 실제 시간이다. 시뮬레이션이 실제 시각보다 지연되면(예: 위의 링 루프, Qtenv Run 모드) 지연이 실제보다 커진다. 지연 중에도 컨테이너 프레임은 1 ms마다 읽는다(DtRealTimeScheduler). 지연이 있었으면 실행 종료 시 `DtRealTimeScheduler: 뒤처진 동안 외부 입력 읽기 N회 …`가 `sim.log`에 기록된다.
+- The only network path of a container is INET. Containers are started with `--network none`, and the `lab0` interface is connected to a TAP with tc to reach INET.
+- The real-time scheduler (`dtwin::DtRealTimeScheduler`, based on INET `RealTimeScheduler`) synchronises simulation time to real time. Pausing Qtenv also stops communication between containers.
+- NOS3 (cFS, 42, device simulators) runs on its own clock (NOS Engine ticks). This clock is synchronised to real time (phase 3, offset about 0.01 s). If INET falls behind, the clock relative to NOS3 drifts too.
+- The CPU time of containers (service processing, DB queries) is real time that is not simulated. If the simulation falls behind real time (for example the ring loop above, Qtenv Run mode), delays get larger than in reality. Even while behind, container frames are read every 1 ms (DtRealTimeScheduler). If there was lag, `DtRealTimeScheduler: 뒤처진 동안 외부 입력 읽기 N회 …` (external input reads while behind: N) is written to `sim.log` at the end of the run.
 
-## 파일
+## Files
 
-| 경로 | 내용 |
+| Path | Contents |
 | --- | --- |
 | `scripts/run.sh` | gen, up, follow, sim, flows, down, status |
-| `scripts/env.sh` | 공용 환경(다른 스크립트가 source한다): OMNeT++·INET 경로, 이미지, 폴더, `ipof`·`sotip` |
-| `scripts/rehearse-userns.sh`, `scripts/rehearse-inner.sh` | sudo 없는 리허설. 전자가 네임스페이스를 만들고 그 안에서 후자(본체)를 실행한다 |
-| `services/ot_sim.py` | 우주·OT 장비 프로토콜 모의기(서버·클라이언트·흐름 프로브·수동 명령). 위성 본체(sat), FEP 우주 링크 중계, 궤도 식을 포함한다 |
-| `nos3/nos3.sh` | NOS3 연계: onboard-up/down, pass, follow, sync, 경계 컨테이너(container), cmd, enable-radio-tm, status, gui |
-| `../tools/space/nos3_sync.py`, `../tools/space/cwn42.c` | NOS3 시각·42 궤도 동기화: 장치 시뮬레이터 설정 사본, 42 입력 사본(시작 시각, 궤도 RV, IPC 순서), 시각 차·위치 차 측정. 시험은 `tests/nos3` |
-| `nos3/build_udp.sh` | CryptoLib standalone과 radio-sim 플러그인의 UDP 사본을 `runtime/nos3/`에 빌드한다 |
-| `runtime/` | 실행 중 생성되는 파일: `scenario.json`(궤도 epoch, 컨테이너가 읽는다), NOS3 UDP 사본, COSMOS 출력 |
-| `space.yaml` | 우주 구간 시나리오: 지상국 위치, 궤도, 차폐각, 잡음. INET(`generated/space.ini`)과 컨테이너(`runtime/scenario.json`)가 함께 쓴다 |
-| `tools/flows.py` | 정책 흐름 확인(흐름 프로브). 허용 흐름은 연결 성공, 차단 흐름은 연결 실패와 방화벽 차단 기록의 일치를 확인한다 |
-| `tools/node_banner.py` | 웹 콘솔 셸의 시작 안내문 |
-| `tools/write_manifest.py` | 실행마다 `results/<실행>/manifest.json`을 기록한다: 입력·생성물·INET 빌드의 해시값, 컨테이너 이미지 |
-| `console.yaml` | 웹 콘솔 설정: 관측점 pcap 10개(WAN 코어 2, 방화벽 5, 임무 운용 관제망 스위치, 지상국·위성 RF 2), 차단 기록 |
-| `simulations/omnetpp.ini` | 실시간 스케줄러(`dtwin::DtRealTimeScheduler`), pcap 관측점, 시각화 |
-| `simulations/generated/` | 생성물(직접 수정하지 않는다): NED, 구성기 XML, 방화벽 규칙, 표시 이름, TAP 바인딩, net-up/down |
+| `scripts/env.sh` | Shared environment (sourced by the other scripts): OMNeT++ and INET paths, images, folders, `ipof`·`sotip` |
+| `scripts/rehearse-userns.sh`, `scripts/rehearse-inner.sh` | Rehearsal without sudo. The first creates the namespaces and runs the second (the main part) inside them |
+| `services/ot_sim.py` | Space and OT equipment protocol emulator (servers, clients, flow probes, manual commands). Includes the satellite body (sat), the FEP space link relay and the orbit equations |
+| `nos3/nos3.sh` | NOS3 integration: onboard-up/down, pass, follow, sync, boundary containers (container), cmd, enable-radio-tm, status, gui |
+| `../tools/space/nos3_sync.py`, `../tools/space/cwn42.c` | NOS3 clock and 42 orbit sync: device simulator configuration copies, 42 input copies (start time, orbit RV, IPC order), clock and position offset measurement. Tests in `tests/nos3` |
+| `nos3/build_udp.sh` | Builds UDP copies of CryptoLib standalone and the radio-sim plugin in `runtime/nos3/` |
+| `runtime/` | Files created during a run: `scenario.json` (orbit epoch, read by containers), NOS3 UDP copies, COSMOS output |
+| `space.yaml` | Space segment scenario: ground station position, orbit, mask angle, noise. Used by both INET (`generated/space.ini`) and the containers (`runtime/scenario.json`) |
+| `tools/flows.py` | Policy flow check (flow probes). For allowed flows it checks connection success; for blocked flows it checks that connection failure and the firewall drop log agree |
+| `tools/node_banner.py` | Start banner of the web console shell |
+| `tools/write_manifest.py` | Writes `results/<run>/manifest.json` for every run: hashes of inputs, generated files and the INET build, container images |
+| `console.yaml` | Web console settings: 10 observation point pcaps (2 WAN cores, 5 firewalls, mission operations control network switch, 2 ground station and satellite RF), drop logs |
+| `simulations/omnetpp.ini` | Real-time scheduler (`dtwin::DtRealTimeScheduler`), pcap observation points, visualisation |
+| `simulations/generated/` | Generated files (do not edit by hand): NED, configurator XML, firewall rules, display names, TAP bindings, net-up/down |

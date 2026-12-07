@@ -47,7 +47,7 @@ static const std::regex& epochRe()
     return re;
 }
 
-/** 파일의 수정 시각(ns). 읽을 수 없으면 -1 */
+/** Modification time of the file (ns). -1 if unreadable */
 static long long modifiedNs(const std::string& path)
 {
     struct stat st;
@@ -77,17 +77,17 @@ void DtOrbitMobility::initialize(int stage)
         runStartTime = par("runStartTime").doubleValue();
         scenarioFile = par("scenarioFile").stdstringValue();
         if (waitsForRunStart())
-            epoch = wallNow() - runStartTime;   // 실행 전 표시용. 실행을 시작하면 startClock()이 다시 정한다
+            epoch = wallNow() - runStartTime;   // For display before the run. startClock() sets it again when the run starts
         else if (useWallClock && epoch <= 0)
             epoch = wallNow();
         elevationSignal = registerSignal("satElevation");
         azimuthSignal = registerSignal("satAzimuth");
         rangeSignal = registerSignal("satRange");
     }
-    inet::MovingMobilityBase::initialize(stage);  // INITSTAGE_SINGLE_MOBILITY에서 setInitialPosition을 부른다
+    inet::MovingMobilityBase::initialize(stage);  // Calls setInitialPosition in INITSTAGE_SINGLE_MOBILITY
     if (stage == inet::INITSTAGE_LAST && waitsForRunStart()) {
         runStartMsg = new cMessage("runStart");
-        scheduleAt(simTime(), runStartMsg);   // Qtenv는 ▶/▶▶를 누르기 전에는 이벤트를 처리하지 않는다
+        scheduleAt(simTime(), runStartMsg);   // Qtenv processes no events before ▶/▶▶ is pressed
     }
 }
 
@@ -107,9 +107,9 @@ void DtOrbitMobility::startClock()
 {
     double now = wallNow();
     epoch = now - runStartTime;
-    clockZero = now - simTime().dbl();   // 시뮬레이션 시각 0의 벽시계. 실행 중 epoch를 옮겨도 바뀌지 않는다
-    // 지금 파일에 든 epoch는 실행 전 값이다. 이것을 본 것으로 두어 실행 중에 바뀐 것만 따라간다.
-    // 안 그러면 아래 move()가 그 옛 epoch를 '옮긴 값'으로 읽어, 방금 정한 epoch를 되돌린다(▶▶ 뒤 패스가 안 온다)
+    clockZero = now - simTime().dbl();   // Wall clock at simulation time 0. Does not change when epoch is moved during the run
+    // The epoch now in the file is the pre-run value. Mark it as seen so that only changes made during the run are followed.
+    // Otherwise move() below reads that old epoch as a 'moved value' and undoes the epoch just set (no pass comes after ▶▶)
     scenarioStamp = modifiedNs(scenarioFile);
     lastScenarioCheck = now;
     move();
@@ -122,9 +122,9 @@ void DtOrbitMobility::startClock()
 
 void DtOrbitMobility::writeScenarioEpoch()
 {
-    // 나머지 내용(지상국·궤도)은 그대로 두고 epoch·epoch_utc·clock0_unix만 바꾼다. 임시 파일에 쓰고 이름을 바꿔,
-    // 컨테이너가 읽는 도중에 반쯤 쓴 파일을 보지 않게 한다(space_scenario.py runtime과 같은 방식)
-    // 이 파일은 컨테이너용이다. 못 읽거나 못 쓰면 경고만 하고 시뮬레이션은 계속한다
+    // Leave the rest (ground station, orbit) as is and change only epoch, epoch_utc and clock0_unix. Write a temporary file and rename it,
+    // so that a container reading it never sees a half-written file (same method as space_scenario.py runtime)
+    // This file is for the containers. If it cannot be read or written, only warn and keep the simulation running
     std::ifstream in(scenarioFile);
     if (!in) {
         warnScenarioFile(scenarioFile, "을 읽을 수 없다");
@@ -148,7 +148,7 @@ void DtOrbitMobility::writeScenarioEpoch()
     if (std::regex_search(text, clockZeroRe)) {
         text = std::regex_replace(text, clockZeroRe, std::string("\"clock0_unix\": ") + clockZeroText);
     }
-    else {   // 처음 쓸 때: 여는 괄호 바로 뒤에 넣는다
+    else {   // First write: insert right after the opening brace
         size_t brace = text.find('{');
         if (brace != std::string::npos)
             text.insert(brace + 1, std::string("\n  \"clock0_unix\": ") + clockZeroText + ",");
@@ -165,7 +165,7 @@ void DtOrbitMobility::writeScenarioEpoch()
     }
     if (std::rename(tmpFile.c_str(), scenarioFile.c_str()) != 0)
         warnScenarioFile(scenarioFile, "을 바꿀 수 없다");
-    scenarioStamp = modifiedNs(scenarioFile);   // 방금 쓴 것을 실행 중 바뀐 것으로 다시 읽지 않는다
+    scenarioStamp = modifiedNs(scenarioFile);   // Do not read what was just written back as a change during the run
 }
 
 void DtOrbitMobility::followScenarioEpoch()
@@ -188,7 +188,7 @@ void DtOrbitMobility::followScenarioEpoch()
     double fileEpoch = std::strtod(m[1].str().c_str(), nullptr);
     if (std::fabs(fileEpoch - epoch) < 1e-3)
         return;
-    double skipped = epoch - fileEpoch;   // 앞으로 옮긴 궤도 시간(s)
+    double skipped = epoch - fileEpoch;   // Orbit time moved forward (s)
     epoch = fileEpoch;
     std::printf("DtOrbitMobility: 궤도 시각을 %.0f s 옮김(epoch %s). 시뮬레이션 시각은 그대로다\n", skipped, isoUtc(epoch).c_str());
     std::fflush(stdout);
@@ -213,7 +213,7 @@ void DtOrbitMobility::move()
         followScenarioEpoch();
     double t = scenarioTime();
     auto p = orbit::enuAt(elements, site, t);
-    auto q = orbit::enuAt(elements, site, t + 1);   // 1초 뒤 위치와의 차로 속도를 낸다
+    auto q = orbit::enuAt(elements, site, t + 1);   // Velocity from the difference to the position 1 s later
     lastPosition = inet::Coord(p.e, p.n, p.u);
     lastVelocity = inet::Coord(q.e - p.e, q.n - p.n, q.u - p.u);
     lastUpdate = simTime();
@@ -230,10 +230,10 @@ void DtOrbitMobility::refreshDisplay() const
     double elevation = orbit::elevationDeg(p);
     bool visible = elevation >= horizonMask;
     char text[160];
-    if (runStartMsg != nullptr)   // 아직 실행을 시작하지 않았다
+    if (runStartMsg != nullptr)   // Run not started yet
         std::snprintf(text, sizeof(text), "궤도 시계 대기 중\n실행하면 %.0f s부터 돈다", runStartTime);
     else {
-        // 쉬운 말: 어느 쪽 하늘에 몇 도 높이로 떠 있는지, 지금 교신할 수 있는지. 숫자(앙각·방위·거리)도 남긴다
+        // Plain words: in which part of the sky and how high it is, whether contact is possible now. Numbers (elevation, azimuth, range) are kept too
         double azimuth = orbit::azimuthDeg(p);
         const char *where = compassKo(azimuth);
         double km = orbit::range(p) / 1000;

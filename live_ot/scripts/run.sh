@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
-# OT 구조(55노드, 실제 컨테이너 24개, 방화벽 7대, 지상국 안테나·RF, 우주 구간, NOS3) 실트래픽 실행 도우미.
-# 권한이 필요한 net-up/net-down은 하지 않는다.
-#   run.sh gen                 SoT(ot_target) → OMNeT++ 입력·방화벽 규칙·접속 스크립트 생성
-#   run.sh up                  컨테이너 24개(업무 12 + OT·우주 장비 8 + 위성 본체 1 + NOS3 경계 3)와 NOS3 위성 안을 시작
-#   sudo simulations/generated/net-up.sh      (사용자가 직접 실행)
-#   run.sh sim [Qtenv|Cmdenv]  시뮬레이션 실행(실시간)
-#   run.sh flows [once|loop]   흐름 판정(F·O 허용, N 차단) / 연속 트래픽
-#   run.sh follow              NOS3 궤도 따라가기(nos3.sh follow)를 뒤에서 (다시) 띄운다. up이 알아서 띄운다
-#   sudo simulations/generated/net-down.sh    (사용자가 직접 실행)
+# Live traffic run helper for the OT&E structure (55 nodes, 24 real containers, 7 firewalls, ground station antenna and RF, space link, NOS3).
+# Does not run net-up/net-down, which need privileges.
+#   run.sh gen                 SoT (ot_target) → OMNeT++ input, firewall rules, attachment scripts
+#   run.sh up                  Starts 24 containers (12 business + 8 OT&E and space devices + 1 satellite bus + 3 NOS3 boundary) and the NOS3 inside the satellite
+#   sudo simulations/generated/net-up.sh      (run by the user)
+#   run.sh sim [Qtenv|Cmdenv]  Runs the simulation (real time)
+#   run.sh flows [once|loop]   Flow verdicts (F and O allowed, N blocked) / continuous traffic
+#   run.sh follow              (Re)starts NOS3 orbit following (nos3.sh follow) in the background. up starts it by itself
+#   sudo simulations/generated/net-down.sh    (run by the user)
 #   run.sh down | status
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/env.sh"
 GEN="$LIVE_GEN"
-RUNTIME="$LIVE_RUNTIME"   # 시나리오 파일(run.sh sim이 쓴다). OT 컨테이너에는 /run/dtwin으로 읽기 전용 마운트
+RUNTIME="$LIVE_RUNTIME"   # scenario file (written by run.sh sim). Mounted read-only as /run/dtwin in the OT&E containers
 cmd="${1:-status}"; shift || true
 
-nodes() {  # 실제 단말(컨테이너) 이름, 한 줄에 하나
+nodes() {  # Real terminal (container) names, one per line
     endpoints | cut -d' ' -f1
 }
 
-# 업무 자리표시 HTTP 서버(443, TLS 없음). 첫 줄 #!/bin/sh가 없으면 musl의 nc -e가 실행하지 못한다
+# Business placeholder HTTP server (443, no TLS). Without the first line #!/bin/sh, the musl nc -e cannot run it
 HTTP_SH='#!/bin/sh
 read -r l; while read -r h; do h=$(printf %s "$h" | tr -d "\r"); [ -z "$h" ] && break; done
 b="placeholder $NODE $(date -u +%H:%M:%S)"; printf "HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" "${#b}" "$b"'
 
-ot() {  # OT·우주 장비 컨테이너 하나: ot 노드 역할 [이름=값 …](환경 변수)
+ot() {  # One OT&E or space device container: ot node role [name=value …] (environment variables)
     local n="$1" role="$2"; shift 2
     local envs=(-e NODE="$n" -e PYTHONUNBUFFERED=1) kv
     for kv in "$@"; do
@@ -35,7 +35,7 @@ ot() {  # OT·우주 장비 컨테이너 하나: ot 노드 역할 [이름=값 �
 }
 
 FOLLOW_PID="$RUNTIME/nos3/follow.pid"
-follow_stop() {  # 기록된 pid가 아직 nos3.sh follow일 때만 끝낸다(pid는 다른 프로세스에 다시 쓰였을 수 있다)
+follow_stop() {  # Ends the recorded pid only if it is still nos3.sh follow (the pid may have been reused by another process)
     local pid
     pid="$(cat "$FOLLOW_PID" 2>/dev/null || true)"
     if [[ -n "$pid" ]] && { tr '\0' ' ' < "/proc/$pid/cmdline"; } 2>/dev/null | grep -q 'nos3.sh follow'; then
@@ -43,7 +43,7 @@ follow_stop() {  # 기록된 pid가 아직 nos3.sh follow일 때만 끝낸다(pi
     fi
     rm -f "$FOLLOW_PID"
 }
-follow_start() {  # nos3.sh follow를 뒤에서 하나만 돌린다(기록: logs/nos3-follow.log)
+follow_start() {  # Runs only one nos3.sh follow in the background (log: logs/nos3-follow.log)
     follow_stop
     mkdir -p "$(dirname "$FOLLOW_PID")" "$LIVE_ROOT/logs"
     nohup "$LIVE_ROOT/nos3/nos3.sh" follow >> "$LIVE_ROOT/logs/nos3-follow.log" 2>&1 &
@@ -59,11 +59,11 @@ gen)
     ;;
 up)
     mkdir -p "$RUNTIME"
-    # NOS3 연계: 위성 안(cFS·42·NOS Engine·장비 모의기)을 먼저 띄운다. 경계 노드(jn-gsw·jn-crypto·jn-nos3)는 아래에서
+    # NOS3 link: start the inside of the satellite (cFS, 42, NOS Engine, device simulators) first. The boundary nodes (jn-gsw, jn-crypto, jn-nos3) below
     if nodes | grep -qx jn-nos3; then "$LIVE_ROOT/nos3/nos3.sh" onboard-up; fi
     for n in $(nodes); do
         case "$n" in
-        workload-driver|atk-it) docker run -d --name "$n" --hostname "$n" --network none "$LIVE_IMAGE" sleep 2147483647 >/dev/null ;;   # atk-it: 보안 시험용 공격자(쉼. docker exec로 공격)
+        workload-driver|atk-it) docker run -d --name "$n" --hostname "$n" --network none "$LIVE_IMAGE" sleep 2147483647 >/dev/null ;;   # atk-it: attacker for security tests (idle; attacks through docker exec)
         *-db) docker run -d --name "$n" --hostname "$n" --network none -e POSTGRES_HOST_AUTH_METHOD=trust "$LIVE_IMAGE" >/dev/null ;;
         gn-egse) ot "$n" egse ;;
         gn-tvac-plc) ot "$n" plc ;;
@@ -80,7 +80,7 @@ up)
         esac
         echo "started $n"
     done
-    # NOS3 연계 3단계: Qtenv ▶▶가 궤도 epoch를 정하면 42를 거기에 맞추고, 패스가 시작되면 무선 텔레메트리를 켠다
+    # NOS3 link phase 3: when Qtenv ▶▶ sets the orbit epoch, set 42 to it and enable radio telemetry when a pass starts
     if nodes | grep -qx jn-nos3; then follow_start; fi
     echo "다음: sudo $GEN/net-up.sh"
     ;;
@@ -101,9 +101,9 @@ if bad:
     print("net-up.sh를 먼저 실행한다:\n  " + "\n  ".join(bad), file=sys.stderr)
     sys.exit(1)
 PY
-    # 우주 구간 시각 기준(epoch) = 지금 − pass_offset. INET(명령줄)과 컨테이너(runtime/scenario.json)가 같은 값을 쓴다.
-    # INET 궤도 시계는 실행 시작(Qtenv ▶▶)까지 멈춰 있다가 그때 epoch를 다시 정해 scenario.json을 고쳐 쓴다.
-    # 그래서 파일이 이미 있으면 epoch를 그대로 둔다(--keep). 띄울 때마다 바꾸면 follow가 NOS3 42를 헛되이 다시 맞춘다
+    # Space link time base (epoch) = now − pass_offset. INET (command line) and the containers (runtime/scenario.json) use the same value.
+    # The INET orbit clock stays stopped until the run starts (Qtenv ▶▶), then sets the epoch again and rewrites scenario.json.
+    # So if the file already exists the epoch is kept (--keep). Changing it on every start would make follow re-set NOS3 42 for nothing
     epoch="$(python3 "$LIVE_REPO/tools/space/space_scenario.py" runtime "$LIVE_ROOT/space.yaml" "$RUNTIME/scenario.json" --keep \
              ${LIVE_PASS_OFFSET:+--offset "$LIVE_PASS_OFFSET"})"
     run_dir="$LIVE_ROOT/results/$(date +%Y%m%d-%H%M%S)-$config${LIVE_RUN_SUFFIX:-}"
@@ -112,7 +112,7 @@ PY
     gui=()
     if [[ "$ui" == Qtenv ]]; then
         gui=(-l "$LIVE_OMNET_ROOT/lib/oppqtenv")
-        # 아이콘 아래 이름을 한국어 표시 이름으로, 지난번에 열어 둔 검사 창은 닫힌 채로 시작한다
+        # Start with Korean display names under the icons and with the inspector windows left open last time closed
         python3 "$LIVE_REPO/tools/qtenv/qtenv_prefs.py" "$(sed -n 's/^network = //p' "$GEN/generated.ini")" \
             --local "$LIVE_ROOT/simulations/.qtenvrc"
     fi
@@ -122,12 +122,12 @@ PY
              -f "$LIVE_ROOT/simulations/omnetpp.ini" -c "$config" -r 0 --result-dir="$run_dir"
              "--**.orbit.epoch=$epoch" "--**.orbit.scenarioFile=\"$RUNTIME/scenario.json\""
              ${LIVE_PASS_OFFSET:+"--**.orbit.runStartTime=${LIVE_PASS_OFFSET}s"})
-    cp "$RUNTIME/scenario.json" "$run_dir/scenario.json"   # 띄울 때의 epoch(실행이 끝나면 아래에서 덮어쓴다)
+    cp "$RUNTIME/scenario.json" "$run_dir/scenario.json"   # epoch at start (overwritten below when the run ends)
     python3 "$LIVE_ROOT/tools/write_manifest.py" --run-dir "$run_dir" --config "$config" --ui "$ui" -- "${command[@]}"
     echo "결과: $run_dir"
     cd "$LIVE_ROOT/simulations"
     "${command[@]}" 2>&1 | tee "$run_dir/sim.log"
-    cp "$RUNTIME/scenario.json" "$run_dir/scenario.json"   # 실행 시작 때 고쳐 쓴 epoch
+    cp "$RUNTIME/scenario.json" "$run_dir/scenario.json"   # epoch rewritten at run start
     ;;
 flows)
     python3 "$LIVE_ROOT/tools/flows.py" "${1:-once}" --run-dir "$(cat "$LIVE_ROOT/results/LATEST")" --mode docker "${@:2}"
@@ -135,7 +135,7 @@ flows)
 down)
     follow_stop
     # shellcheck disable=SC2046
-    docker rm -f $(nodes) 2>/dev/null | sed 's/^/removed /' || true   # 한 번에. docker는 지운 이름만 출력한다
+    docker rm -f $(nodes) 2>/dev/null | sed 's/^/removed /' || true   # all at once. docker prints only the names it removed
     if nodes | grep -qx jn-nos3; then "$LIVE_ROOT/nos3/nos3.sh" onboard-down; fi
     ;;
 status)

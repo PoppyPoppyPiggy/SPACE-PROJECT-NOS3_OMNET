@@ -1,4 +1,4 @@
-"""셸 안내문과 빠른 명령: 노드가 평소에 하는 연결만 알려 준다. 막혀야 하는 연결은 사용자가 직접 알아낸다."""
+"""Shell banner and quick commands: they show only the connections a node normally makes. The user finds the connections that should be blocked."""
 import importlib.util
 import re
 from pathlib import Path
@@ -23,7 +23,7 @@ def test_flow_pairs_list_only_connections_the_policy_allows():
 
 
 def test_no_node_is_handed_a_connection_the_policy_blocks():
-    """실제 정책·주소로: 막혀야 하는 연결의 출발 노드는 빠른 명령에도 셸 안내문에도 그 받는 쪽 주소·포트를 받지 않는다."""
+    """With the real policy and addresses: the source node of a connection that should be blocked gets the receiver's address and port neither in the quick commands nor in the shell banner."""
     _, policy, bindings = nb._load()
     ip = {k: v["ip"] for k, v in bindings.items()}
     checked = 0

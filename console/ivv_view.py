@@ -1,6 +1,6 @@
-"""시나리오 탭 화면 데이터 조립: 근거의 출처를 고르고, 관점으로 거르고, `/api/ivv` 본문을 만든다.
+"""Builds the Scenario tab screen data: chooses the evidence source, filters by view, and builds the `/api/ivv` body.
 
-판정 규칙과 기록 모양은 `ivv/` 꾸러미가 맡는다. 여기는 그것을 콘솔 상태에 이어 주기만 한다.
+Verdict rules and record shapes belong to the `ivv/` package. This module only connects them to the console state.
 """
 from __future__ import annotations
 
@@ -16,14 +16,14 @@ _EMPTY_VERDICTS = {"commands": [], "state": None}
 _UNREAD = {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}
 _UNREAD_OT = {"label": "확인 안 됨", "rows": [], "note": "Pre-pass settings not read yet"}
 _PROFILE_UNREAD = "Approved mission profile not read yet"
-_ATTITUDE_FOR_OPERATOR = ("w0", "w1", "limit_deg", "pending")   # 운용자에게 남기는 자세 과업 칸: 평가 구간과 허용 기준
+_ATTITUDE_FOR_OPERATOR = ("w0", "w1", "limit_deg", "pending")   # attitude task field left for the operator: evaluation window and requirement
 _REDEFINED = "The test definition changed after this evidence bundle was recorded."
 _REBASED = ("The evidence bundle of baseline test {test} was recorded again after this verdict. "
             "The baseline test column is not the record used for the verdict.")
 
 
 def filter_chains(chains: list[chain.Chain], view: str) -> list[dict]:
-    """관점이 볼 수 있는 칸만 남긴다. 개발 담당자는 명령 사슬을 보지 않는다."""
+    """Keep only the fields a view can see. The developer view does not see the command chain."""
     if view == "developer":
         return []
     out = []
@@ -41,7 +41,7 @@ def filter_chains(chains: list[chain.Chain], view: str) -> list[dict]:
 
 
 def filter_classes(classes: dict, view: str) -> dict:
-    """자동 절차·계획 밖 명령 목록을 관점으로 거른다. 운용자는 위성 수신 시각을 보지 못한다."""
+    """Filter the automatic procedure and unplanned command lists by view. The operator cannot see satellite receive times."""
     if view == "developer":
         return {"auto": [], "unplanned": []}
     if view != "operator":
@@ -59,9 +59,9 @@ def filter_classes(classes: dict, view: str) -> dict:
 
 
 def filter_mission(rec, view: str) -> dict | None:
-    """임무 성능 기록(record["mission"])을 관점으로 거른다. 개발 담당자는 보지 않는다.
+    """Filter the mission performance record (record["mission"]) by view. The developer view does not see it.
 
-    자세 기록은 시뮬레이터 기록이다. 운용자에게는 평가 구간과 허용 기준만 남기고 값과 추이를 넘기지 않는다."""
+    The attitude record is a simulator record. The operator gets only the evaluation window and requirement, not the values and trend."""
     if not isinstance(rec, dict) or view == "developer":
         return None
     out = dict(rec)
@@ -72,9 +72,9 @@ def filter_mission(rec, view: str) -> dict | None:
 
 
 def live_mission(td: testdef.TestDef, tm_log, chains: list[chain.Chain], aos: float, los: float) -> dict:
-    """교신 중의 임무 성능 기록. 자세오차는 교신이 끝난 뒤 시뮬레이터 기록으로 구하므로 자리만 둔다.
-    파일 수신율은 지상 관측이다. 전송 명령을 송신한 뒤로 지금까지 수신한 만큼을 실행기와 같은 계산으로 센다.
-    COSMOS가 전송 명령을 내지 않았으면(send_failed) 실행기처럼 송신하지 못한 것으로 기록한다."""
+    """Mission performance record during a pass. Attitude error is computed from the simulator record after the pass ends, so only a placeholder is kept.
+    File reception is a ground observation. What has been received since the transfer command was sent is counted with the same calculation as the runner.
+    If COSMOS did not send the transfer command (send_failed), it is recorded as not sent, as the runner does."""
     out = {"aos": aos, "los": los, **mission.pending(td)}
     task = td.mission.file
     command = None if task is None else next((c for c in chains if c.index == task.command), None)
@@ -93,10 +93,10 @@ def same_pass(a: dict | None, b: dict | None, crit: testdef.Criteria) -> bool:
 
 def live_record(td: testdef.TestDef, link, decode, aos: float, los: float, tm_on: float,
                 events: list | None = None, now: float | None = None) -> dict:
-    """교신 중인 `LinkMonitor`의 관측으로 지금까지의 기록을 만든다. 명령은 걸러내지 않고 모두 넘긴다.
+    """Builds the record so far from the observations of the `LinkMonitor` during a pass. Commands are passed on unfiltered.
 
-    events가 None이면 탑재 처리 기록을 읽지 않은 것이다(교신 중에는 읽지 않는다). now를 주면 상태 확인 보고는
-    교신 구간 가운데 now까지만 센다(근거 줄). 구간이 끝나기 전에는 판정이 상태를 판정하지 않는다.
+    events None means the on-board processing record was not read (it is not read during a pass). If now is given, status reports
+    are counted only up to now within the pass (evidence rows). The verdict does not judge the state before the pass ends.
     """
     packets = {p.confirm.packet for p in td.schedule} | {td.criteria.tm_packet}
     reports = decode(link.tm_log, packets)
@@ -111,10 +111,10 @@ def live_record(td: testdef.TestDef, link, decode, aos: float, los: float, tm_on
 
 def pick_source(test: str, run_dir: Path | None, results: Path, runtime: Path,
                 td: testdef.TestDef) -> tuple[str, dict | None]:
-    """("live", 진행 표시) | ("bundle", 읽은 묶음 + "folder") | ("none", None)."""
+    """("live", progress marker) | ("bundle", read bundle + "folder") | ("none", None)."""
     status, marker = bundle.marker_status(runtime)
     if status != "live":
-        marker = None                                  # 멈춘 진행 표시는 교신 중이 아니다
+        marker = None                                  # a stopped progress marker is not in a pass
     if run_dir is not None and marker and marker.get("test") == test and marker.get("run") == Path(run_dir).name:
         return "live", marker
     folders = []
@@ -141,7 +141,7 @@ _PASS_KEYS = ("aos_sim", "los_sim", "tm_on_sim", "max_el", "length_s")
 
 
 def _marker_pass(marker: dict) -> dict | None:
-    """진행 표시의 교신 구간. `pass` 칸이 있으면 그것에, 바깥에 있는 구간 열쇠를 보탠다."""
+    """Pass of the progress marker. Uses the `pass` field if present, adding the pass keys found outside it."""
     p = marker.get("pass")
     got = dict(p) if isinstance(p, dict) else {}
     for k in _PASS_KEYS:
@@ -151,17 +151,17 @@ def _marker_pass(marker: dict) -> dict | None:
 
 
 def _settings_box(settings: dict | None, profile: dict | None) -> dict | None:
-    """마지막 [설정 읽기](runtime/ivv/settings.json)로 만든 OT&E 상자. 읽기 기록이 없으면 None."""
+    """OT&E box built from the last [Read settings] (runtime/ivv/settings.json). None if there is no read record."""
     if not isinstance(settings, dict):
         return None
     bias = settings.get("pointing_bias_deg")
     if isinstance(bias, bool) or not isinstance(bias, (int, float)) or not math.isfinite(bias):
-        bias = None   # 숫자가 아닌 값은 읽지 못한 것이다
+        bias = None   # a non-numeric value was not read
     return equip.ot_box(profile, bias, settings.get("read_unix"))
 
 
 def _read_at(box: dict | None) -> float | None:
-    """상자에서 가장 늦게 읽은 때(unix 초). 읽은 행이 없으면 None."""
+    """Latest read time in the box (unix seconds). None if no row was read."""
     times = [r.get("read_at") for r in ((box or {}).get("rows") or []) if isinstance(r, dict)]
     times = [t for t in times if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t)]
     return max(times) if times else None
@@ -171,9 +171,9 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
             now_sim: float, tests: list, run: str | None = None,
             settings: dict | None = None, profile: dict | None = None, last: dict | None = None,
             dt: dict | None = None, ledger_read: bool = True) -> dict:
-    """dt는 콘솔이 업무 DB에서 마지막으로 읽은 배포본 불일치(DT&E) 표다. 시험 기록이 없을 때만 쓴다:
-    진행 중인 시험과 지난 시험의 묶음은 그 시험이 기록한 표를 그대로 보인다.
-    ledger_read가 거짓이면 업무 DB를 아직 읽기 전이다: 승인 프로파일이 없다고 말하지 않는다."""
+    """dt is the release mismatch (DT&E) table the console last read from the business DB. Used only when there is no test record:
+    a test in progress and bundles of past tests show the table that test recorded, unchanged.
+    If ledger_read is false the business DB has not been read yet: do not say there is no approved profile."""
     if view not in judge.VIEWS:
         raise ValueError(f"Unknown view: {view}")
     record = (data or {}).get("record") if source in ("live", "bundle") else None
@@ -195,7 +195,7 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
         mismatch = marker.get("mismatch") or mismatch
         seat_at = _read_at(reading)
         if seat_at is not None and (_read_at(mismatch.get("ot")) is None or seat_at > _read_at(mismatch.get("ot"))):
-            mismatch = {**mismatch, "ot": reading}   # 판정에는 마지막 읽기를 쓴다: 실행기의 교신 전 읽기보다 나중이다
+            mismatch = {**mismatch, "ot": reading}   # the verdict uses the last read: it is later than the runner's pre-pass read
         base_pass = (base["manifest"].get("pass") if base else None)
         verdicts = judge.judge_all(record, base["record"] if base else None, view, now_sim, td,
                                    same_pass(unit_pass, base_pass, td.criteria))
@@ -207,10 +207,10 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
         said = []
         if run is not None and manifest.get("run") != run:
             said.append(f"Result of the earlier run {manifest.get('run')}.")
-        recorded = manifest.get("schedule_key")           # 실행기가 쓴 묶음에는 늘 있다. 없으면 바뀌었다고 말하지 않는다
+        recorded = manifest.get("schedule_key")           # always present in a bundle written by the runner. If missing, do not say it changed
         if recorded is not None and recorded != testdef.schedule_key(td):
-            said.append(_REDEFINED)                    # 화면의 승인 기준·명령 일정은 지금의 정의다
-        judged = manifest.get("baseline_finished_unix")   # 이 칸이 없는 옛 묶음은 대조하지 않는다
+            said.append(_REDEFINED)                    # the approved baseline and command schedule on screen are the current definitions
+        judged = manifest.get("baseline_finished_unix")   # old bundles without this field are not compared
         if base is not None and judged is not None and base["manifest"].get("finished_unix") != judged:
             said.append(_REBASED.format(test=td.baseline))
         message = " ".join(said) or None
@@ -221,9 +221,9 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
             evidence = {"pcaps": manifest.get("pcaps"), "files": files,
                         "notes": [n for n in notes if isinstance(n, str)] if isinstance(notes, list) else []}
     else:
-        if reading is not None:   # 진행 중인 시험이 없으면 마지막으로 읽은 장비 설정과 승인 프로파일로 채운다
+        if reading is not None:   # with no test in progress, fill from the last read equipment settings and the approved profile
             mismatch = {**mismatch, "ot": reading}
-        if dt is not None:        # 그리고 업무 DB에서 마지막으로 읽은 해시값 대조로 채운다
+        if dt is not None:        # and fill from the last hash comparison read from the business DB
             mismatch = {**mismatch, "dt": dt}
         message = "No test has been judged in this run."
         if td.baseline is not None and base is None:
@@ -243,7 +243,7 @@ def payload(td: testdef.TestDef, view: str, source: str, data: dict | None, base
     base_classes = ((base or {}).get("record") or {}).get("classes")
     baseline_auto = len(base_classes.get("auto") or []) if isinstance(base_classes, dict) else None
     usable = None
-    if td.baseline is None:                        # 판정에 쓰지 않는 기록은 기준으로도 쓰지 못한다
+    if td.baseline is None:                        # a record not used for the verdict cannot be used as a baseline either
         usable = [judge.baseline_usable(c, view) and not record.get("invalid") for c in chains]
     return {
         "available": True, "tests": tests, "error": None,

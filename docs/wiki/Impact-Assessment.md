@@ -31,7 +31,7 @@ How the operations-path scenarios are observed in the operational (OT&E) flow. T
 
 ## Measured records
 
-The flight software scenarios are records measured in the NOS3 partial integration test on the `research` branch, not observations from this run. The result tables are in [Data manipulation](Data-Manipulation.md) and [Resource contention](Resource-Contention.md). The console shows the per-condition values of the scenarios that have measured values under the corresponding scenario in [Impact by scenario](Impact-By-Scenario.md).
+The flight software scenarios were measured in standalone NOS3 runs, not observed in this run. Their records are in [`results/`](../../results/). The console shows the per-condition values of the scenarios that have measured values under the corresponding scenario in [Impact by scenario](Impact-By-Scenario.md).
 
 ## Related pages
 

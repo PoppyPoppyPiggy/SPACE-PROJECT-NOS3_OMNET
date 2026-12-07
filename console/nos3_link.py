@@ -1,15 +1,15 @@
-"""NOS3 연계 구간의 CCSDS 프레임·우주 패킷 해석, COSMOS 사전(패킷 이름·필드), 구간별 집계.
+"""NOS3 link segment: parsing of CCSDS frames and space packets, COSMOS dictionary (packet names, fields), per-segment counts.
 
-live_ot의 NOS3 경로(sot/ot_target/policy.yaml의 C1·S3·S4·C2):
+NOS3 path in live_ot (C1, S3, S4, C2 in sot/ot_target/policy.yaml):
 
-    C1  COSMOS → CryptoLib      UDP 6010  cFS 명령 우주 패킷(TC)
-    S3  CryptoLib → radio-sim   UDP 8010  TC 전송 프레임: 머리 5 B + 세그먼트 머리 1 B + SDLS 머리(SPI 2 B, IV 12 B) + 명령
-    S4  radio-sim → CryptoLib   UDP 8011  동기 표지 1ACFFC1D + TM 전송 프레임 머리 6 B + SDLS 머리 + 텔레메트리
-                                          + 빈 패킷(APID 0x7FF)으로 채움. 1790 B라 IP 조각으로 나뉜다
-    C2  CryptoLib → COSMOS      UDP 6011  cFS 텔레메트리 우주 패킷(TM)
+    C1  COSMOS → CryptoLib      UDP 6010  cFS command space packet (TC)
+    S3  CryptoLib → radio-sim   UDP 8010  TC transfer frame: header 5 B + segment header 1 B + SDLS header (SPI 2 B, IV 12 B) + command
+    S4  radio-sim → CryptoLib   UDP 8011  sync marker 1ACFFC1D + TM transfer frame header 6 B + SDLS header + telemetry
+                                          + filled with idle packets (APID 0x7FF). 1790 B, so it is split into IP fragments
+    C2  CryptoLib → COSMOS      UDP 6011  cFS telemetry space packet (TM)
 
-같은 UDP 8010·8011을 OT 모의기(FEP ↔ 위성, CCSDS + JSON)도 쓰므로 포트가 아니라 내용으로 가린다.
-패킷 이름과 필드는 NOS3 COSMOS 정의(gsw/cosmos의 cmd_tlm/*.txt)에서 읽는다. NOS3가 없으면 MID만 보인다.
+The OT simulator (FEP ↔ satellite, CCSDS + JSON) uses the same UDP 8010·8011, so traffic is told apart by content, not port.
+Packet names and fields are read from the NOS3 COSMOS definitions (cmd_tlm/*.txt under gsw/cosmos). Without NOS3 only the MID is shown.
 """
 from __future__ import annotations
 
@@ -22,52 +22,52 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ASM = bytes.fromhex("1ACFFC1D")      # TM 프레임 앞의 동기 표지(Attached Sync Marker)
+ASM = bytes.fromhex("1ACFFC1D")      # sync marker in front of a TM frame (Attached Sync Marker)
 TC_HEADER_LEN = 5
 TC_SEGMENT_HEADER_LEN = 1
 TM_HEADER_LEN = 6
 SDLS_SPI_LEN = 2
-SDLS_IV_LEN = 12                     # NOS3 CryptoLib 기본 보안 연계(평문·인증 없음)의 IV 길이
+SDLS_IV_LEN = 12                     # IV length of the NOS3 CryptoLib default security association (plain text, no authentication)
 CCSDS_HEADER_LEN = 6
-TM_TIME_LEN = 6                      # cFS 텔레메트리 2차 머리: 초 4 B + 1/65536초 2 B
-IDLE_APID = 0x7FF                    # 빈 패킷(프레임 채움)
-NO_PACKET_START = 0x7FF              # 첫 헤더 포인터(FHP): 이 프레임에서 시작하는 패킷이 없다
-SEQ_MOD = 1 << 14                    # 우주 패킷 순서 번호
-FRAME_COUNT_MOD = 1 << 8             # 마스터·가상 채널 프레임 카운트(1바이트)
-GAP_LIMIT = 1000                     # 이보다 큰 순서 건너뜀은 끊김이 아니라 재시작으로 본다
+TM_TIME_LEN = 6                      # cFS telemetry secondary header: 4 B seconds + 2 B 1/65536 s
+IDLE_APID = 0x7FF                    # idle packet (frame fill)
+NO_PACKET_START = 0x7FF              # first header pointer (FHP): no packet starts in this frame
+SEQ_MOD = 1 << 14                    # space packet sequence count
+FRAME_COUNT_MOD = 1 << 8             # master and virtual channel frame count (1 byte)
+GAP_LIMIT = 1000                     # a sequence jump larger than this is treated as a restart, not a gap
 
 CMD_PORT, TLM_PORT = 6010, 6011      # COSMOS ↔ CryptoLib
-TC_FRAME_PORT, TM_FRAME_PORT = 8010, 8011   # CryptoLib ↔ radio-sim(우주 링크)
+TC_FRAME_PORT, TM_FRAME_PORT = 8010, 8011   # CryptoLib ↔ radio-sim (space link)
 
 ENDIANS = ("BIG_ENDIAN", "LITTLE_ENDIAN")
-CFS_ENDIAN = "LITTLE_ENDIAN"         # cFS가 x86에서 돈다(COSMOS PROCESSOR_ENDIANNESS)
-MAX_FIELDS = 48                      # 패킷 상세에 보이는 필드 수 상한
+CFS_ENDIAN = "LITTLE_ENDIAN"         # cFS runs on x86 (COSMOS PROCESSOR_ENDIANNESS)
+MAX_FIELDS = 48                      # maximum number of fields shown in packet details
 ERB_ENDIAN = re.compile(r"<%=\s*CosmosCfsConfig::PROCESSOR_ENDIAN\s*%>")
 
 
-# ---------------------------------------------------------------- 우주 패킷·전송 프레임
+# ---------------------------------------------------------------- space packets and transfer frames
 
 @dataclass
 class SpacePacket:
-    kind: str          # "TC" 또는 "TM"
+    kind: str          # "TC" or "TM"
     apid: int
-    mid: int           # cFS 메시지 ID = 1차 머리 첫 16비트
+    mid: int           # cFS message ID = first 16 bits of the primary header
     seq: int
-    length: int        # 데이터 필드 길이(B)
-    offset: int        # 담긴 버퍼 안의 위치
-    data: bytes        # 패킷 전체(잘렸으면 있는 데까지)
+    length: int        # data field length (B)
+    offset: int        # position in the containing buffer
+    data: bytes        # whole packet (up to what is there if truncated)
     truncated: bool = False
 
     @property
     def fc(self) -> int | None:
-        """명령 기능 코드(cFS 명령 2차 머리 첫 바이트)."""
+        """Command function code (first byte of the cFS command secondary header)."""
         if self.kind == "TC" and len(self.data) > CCSDS_HEADER_LEN:
             return self.data[CCSDS_HEADER_LEN]
         return None
 
     @property
     def time(self) -> float | None:
-        """우주선 시각(s). cFS 텔레메트리 2차 머리."""
+        """Spacecraft time (s). cFS telemetry secondary header."""
         if self.kind != "TM" or len(self.data) < CCSDS_HEADER_LEN + TM_TIME_LEN:
             return None
         seconds, subsecs = struct.unpack_from("!IH", self.data, CCSDS_HEADER_LEN)
@@ -79,7 +79,7 @@ class SpacePacket:
 
 
 def space_packets(buf: bytes, start: int = 0) -> list[SpacePacket]:
-    """buf[start:]에 이어 붙은 우주 패킷들. 버전 번호가 0이 아니면 멈춘다. 마지막 패킷은 잘려 있을 수 있다."""
+    """Space packets packed one after another from buf[start:]. Stops when the version number is not 0. The last packet may be truncated."""
     packets, off = [], start
     while off + CCSDS_HEADER_LEN <= len(buf):
         w1, w2, ln = struct.unpack_from("!HHH", buf, off)
@@ -111,7 +111,7 @@ class TcFrame:
 
 
 def parse_tc_frame(p: bytes) -> TcFrame | None:
-    """CryptoLib가 radio-sim으로 보내는 TC 전송 프레임. 프레임 길이 필드가 실제 길이와 맞아야 한다."""
+    """TC transfer frame sent by CryptoLib to radio-sim. The frame length field must match the actual length."""
     data_start = TC_HEADER_LEN + TC_SEGMENT_HEADER_LEN + SDLS_SPI_LEN + SDLS_IV_LEN
     if len(p) < data_start + CCSDS_HEADER_LEN:
         return None
@@ -140,13 +140,13 @@ class TmFrame:
     first_header: int
     spi: int
     iv: bytes
-    packets: list[SpacePacket]      # 빈 패킷은 뺀다
+    packets: list[SpacePacket]      # drop idle packets
     idle_bytes: int
     truncated: bool
 
 
 def parse_tm_frame(p: bytes) -> TmFrame | None:
-    """radio-sim이 보내는 TM 전송 프레임(동기 표지로 시작). 첫 IP 단편만 있어도 앞부분 패킷은 푼다."""
+    """TM transfer frame sent by radio-sim (starts with the sync marker). Even with only the first IP fragment, the leading packets are decoded."""
     data_start = len(ASM) + TM_HEADER_LEN + SDLS_SPI_LEN + SDLS_IV_LEN
     if not p.startswith(ASM) or len(p) < data_start:
         return None
@@ -164,21 +164,21 @@ def parse_tm_frame(p: bytes) -> TmFrame | None:
                    truncated=any(x.truncated for x in packets))
 
 
-# ---------------------------------------------------------------- COSMOS 사전
+# ---------------------------------------------------------------- COSMOS dictionary
 
 @dataclass
 class Item:
     name: str
-    offset: int | None   # 비트 위치. None이면 앞에 길이를 모르는 항목이 있어 위치를 모른다
-    bits: int            # 0 이하면 나머지 전부
+    offset: int | None   # bit position. None means an item of unknown length comes before, so the position is unknown
+    bits: int            # 0 or less means all the rest
     type: str
     endian: str
-    item_bits: int = 0   # 배열 원소 하나의 비트 수
+    item_bits: int = 0   # bits per array element
 
 
 @dataclass
 class PacketDef:
-    kind: str            # "TM" 또는 "TC"
+    kind: str            # "TM" or "TC"
     target: str
     name: str
     endian: str
@@ -203,7 +203,7 @@ _ITEM_KINDS = {"ITEM", "ID_ITEM", "ARRAY_ITEM", "PARAMETER", "ID_PARAMETER", "AR
 
 
 def _parse_item(tokens: list[str], endian: str) -> tuple[Item, int | None, bool] | None:
-    """항목 줄 하나 → (항목, ID·기본값, 위치를 직접 준 항목인지). 항목 줄이 아니면 None."""
+    """One item line → (item, ID or default value, whether the item gives its position directly). None if not an item line."""
     keyword = tokens[0]
     appended = keyword.startswith("APPEND_")
     kind = keyword[len("APPEND_"):] if appended else keyword
@@ -227,13 +227,13 @@ def _parse_item(tokens: list[str], endian: str) -> tuple[Item, int | None, bool]
         if type_ in ("STRING", "BLOCK"):
             value = None
         elif len(rest) >= 3:
-            value = _number(rest[2])     # 최소 최대 기본(또는 ID)값
+            value = _number(rest[2])     # minimum, maximum, default (or ID) value
     item_endian = tokens[-1] if tokens[-1] in ENDIANS else endian
     return Item(name=name, offset=offset, bits=bits, type=type_, endian=item_endian, item_bits=item_bits), value, not appended
 
 
 def parse_cosmos(text: str, default_endian: str = CFS_ENDIAN) -> list[PacketDef]:
-    """COSMOS 명령·텔레메트리 정의 → 패킷 정의 목록. ERB 반복 등이 나오면 그 패킷은 그 앞 항목까지만 쓴다."""
+    """COSMOS command and telemetry definitions → list of packet definitions. If an ERB loop or similar appears, that packet keeps only the items before it."""
     defs: list[PacketDef] = []
     current: PacketDef | None = None
     position: int | None = 0
@@ -243,7 +243,7 @@ def parse_cosmos(text: str, default_endian: str = CFS_ENDIAN) -> list[PacketDef]
         if not line or line.startswith("#"):
             continue
         if "<%" in line:
-            frozen = current is not None     # 이 뒤 항목의 위치를 알 수 없다
+            frozen = current is not None     # positions of the items after this cannot be known
             continue
         try:
             tokens = shlex.split(line, comments=True)
@@ -278,7 +278,7 @@ def parse_cosmos(text: str, default_endian: str = CFS_ENDIAN) -> list[PacketDef]
     return defs
 
 
-ARRAY_SHOWN = 8   # 배열은 앞 원소 몇 개만 보인다
+ARRAY_SHOWN = 8   # arrays show only the first few elements
 
 
 def _render_array(item: Item, data: bytes) -> str:
@@ -298,7 +298,7 @@ def _render(item: Item, data: bytes) -> str:
     chunk = data[start // 8:(start + bits) // 8] if aligned else b""
     if item.type in ("UINT", "INT") and aligned:
         return str(int.from_bytes(chunk, "little" if little else "big", signed=item.type == "INT"))
-    if item.type in ("UINT", "INT"):   # 비트 필드: 큰 엔디언 비트 번호로 읽는다
+    if item.type in ("UINT", "INT"):   # bit field: read with big-endian bit numbering
         first, last = start // 8, (start + bits + 7) // 8
         value = (int.from_bytes(data[first:last], "big") >> (last * 8 - start - bits)) & ((1 << bits) - 1)
         if item.type == "INT" and value >> (bits - 1):
@@ -313,7 +313,7 @@ def _render(item: Item, data: bytes) -> str:
 
 
 class Dictionary:
-    """COSMOS 정의에서 읽은 cFS 메시지 사전: 텔레메트리 MID → 정의, (명령 MID, 기능 코드) → 정의."""
+    """cFS message dictionary read from the COSMOS definitions: telemetry MID → definition, (command MID, function code) → definition."""
 
     def __init__(self, defs: list[PacketDef] = ()):
         self.tlm: dict[int, PacketDef] = {}
@@ -332,7 +332,7 @@ class Dictionary:
 
     @classmethod
     def load(cls, cosmos_dir: Path) -> "Dictionary":
-        """NOS3 gsw/cosmos 폴더의 정의 파일을 모두 읽는다. 폴더가 없으면 빈 사전."""
+        """Reads all definition files in the NOS3 gsw/cosmos folder. Empty dictionary if the folder does not exist."""
         files = sorted(cosmos_dir.glob("config/targets/*/cmd_tlm/*.txt")) + sorted(cosmos_dir.glob("COMPONENTS/*/cmd_tlm/*.txt"))
         return cls.from_texts([f.read_text(encoding="utf-8", errors="replace") for f in files])
 
@@ -345,7 +345,7 @@ class Dictionary:
         return d.full_name if d else f"MID 0x{mid:04x} function {fc}"
 
     def decode(self, d: PacketDef, data: bytes) -> list[tuple[str, str]]:
-        """패킷 바이트 → (필드, 값). CCSDS 머리 필드는 뺀다. 위치를 모르거나 데이터가 모자라면 거기서 멈춘다."""
+        """Packet bytes → (field, value). CCSDS header fields are left out. Stops where the position is unknown or the data runs out."""
         fields = []
         for item in d.items:
             if item.name.startswith("CCSDS_"):
@@ -373,7 +373,7 @@ _dictionary: Dictionary | None = None
 
 
 def dictionary() -> Dictionary:
-    """처음 쓸 때 NOS3 COSMOS 정의를 읽어 둔다."""
+    """Reads the NOS3 COSMOS definitions on first use."""
     global _dictionary
     if _dictionary is None:
         _dictionary = Dictionary.load(default_cosmos_dir())
@@ -385,10 +385,10 @@ def set_dictionary(d: Dictionary) -> None:
     _dictionary = d
 
 
-# ---------------------------------------------------------------- 웹 콘솔 계층
+# ---------------------------------------------------------------- web console layer
 
 def _packet(pkt: SpacePacket, detail: bool) -> tuple[dict, dict]:
-    """우주 패킷 → (해석 계층, 집계용 요약)."""
+    """Space packet → (parsed layer, summary for counting)."""
     d = dictionary()
     is_cmd = pkt.kind == "TC"
     name = d.cmd_name(pkt.mid, pkt.fc) if is_cmd else d.tlm_name(pkt.mid)
@@ -401,20 +401,20 @@ def _packet(pkt: SpacePacket, detail: bool) -> tuple[dict, dict]:
     if pkt.truncated:
         fields.append(("Truncated", "The rest is in the next IP fragment"))
     params = ""
-    if defn and (is_cmd or detail):   # 명령은 드물어 늘 풀고, 텔레메트리는 상세를 볼 때만 푼다
+    if defn and (is_cmd or detail):   # commands are rare and always decoded; telemetry is decoded only when details are viewed
         decoded = d.decode(defn, pkt.data)
         fields += decoded
         if is_cmd:
             params = ", ".join(f"{k}={v}" for k, v in decoded)
     info = {"mid": pkt.mid, "fc": pkt.fc, "seq": pkt.seq, "name": name, "kind": pkt.kind, "params": params}
     if not is_cmd and not pkt.truncated:
-        info["data"] = pkt.data   # 위성 상태(satstatus)가 마지막 값을 풀 때 쓴다. 화면 JSON에는 넣지 않는다
+        info["data"] = pkt.data   # used by satellite status (satstatus) to decode the last value. Not put into the screen JSON
     layer = {"name": f"cFS {'command' if is_cmd else 'telemetry'}: {name}", "fields": fields, "summary": name}
     return layer, info
 
 
 def _short(name: str) -> str:
-    """'대상 패킷' → 패킷 이름만(목록 칸이 좁다)."""
+    """'TARGET PACKET' → packet name only (the list column is narrow)."""
     return name.split(" ", 1)[-1]
 
 
@@ -481,7 +481,7 @@ def _tm_frame_app(f: TmFrame, detail: bool) -> dict:
 
 
 def udp_app(payload: bytes, sport: int, dport: int, detail: bool = True) -> dict | None:
-    """NOS3 연계 UDP 데이터 → 해석 계층(dissect 형식, 'more'에 뒤 계층, 'nos3'에 집계용 요약). NOS3가 아니면 None."""
+    """NOS3 link UDP data → parsed layer (dissect format, later layers in 'more', counting summary in 'nos3'). None if not NOS3."""
     if dport == CMD_PORT:
         return _space_packets_app(payload, "cmd", detail)
     if dport == TLM_PORT:
@@ -496,17 +496,17 @@ def udp_app(payload: bytes, sport: int, dport: int, detail: bool = True) -> dict
     return None
 
 
-# ---------------------------------------------------------------- 구간 집계
+# ---------------------------------------------------------------- per-segment counts
 
 RATE_WINDOW_S = 10.0
 COMMAND_LOG = 30
-TM_LOG = 20000             # 상태값 추이용 텔레메트리 원본(10분 패스 하나에 약 9000개)
-DELIVERY_WINDOW_S = 60.0   # 명령을 본 뒤 이 안에 위성 쪽에서 같은 명령(MID·기능 코드·순서)을 보면 도달로 본다
-OPERATOR_WINDOW_S = 10.0   # 운용자 명령이 중계를 지난 뒤 이 안에 COSMOS가 같은 명령을 내면 그 운용자 명령에서 나온 것으로 본다
+TM_LOG = 20000             # raw telemetry for status value trends (about 9000 per 10-minute pass)
+DELIVERY_WINDOW_S = 60.0   # if the same command (MID, function code, sequence) is seen on the satellite side within this time after the command, it counts as delivered
+OPERATOR_WINDOW_S = 10.0   # if COSMOS sends the same command within this time after an operator command passed the relay, it counts as coming from that operator command
 
 
 def command_token(line: str) -> str:
-    """명령 이름. 운용자 명령 줄('대상 명령 with 인자 …')에서는 인자 앞의 토큰, 인자가 없으면 끝 토큰이다."""
+    """Command name. In an operator command line ('TARGET COMMAND with ARGS …') it is the token before the arguments, or the last token if there are no arguments."""
     return line.split(" with ", 1)[0].split(" ")[-1]
 
 
@@ -535,36 +535,36 @@ class _Hop:
 
 
 class LinkMonitor:
-    """NOS3 연계 구간을 관측점별로 센다(console.yaml의 nos3: up·down). 시각은 pcap 시각(시뮬레이션 초)이다.
+    """Counts the NOS3 link segments per observation point (nos3: up·down in console.yaml). Times are pcap times (simulation seconds).
 
-    - 구간마다 지난 수, 최근 10초 속도, 마지막으로 본 뒤 지난 시간, 앞 구간 대비 비율
-    - 상향 첫 구간(COSMOS → CryptoLib)의 명령 기록과, 마지막 구간(위성 수신)에 같은 명령이 닿았는지.
-      관측점마다 pcap을 따로 읽어 보는 순서가 섞이므로 pcap 시각으로 맞춘다(COSMOS는 순서 번호를 늘 0으로 보낸다)
-    - 하향 마지막 구간(COSMOS 도착)의 텔레메트리 MID별 수·순서 끊김
-    - 하향 끝에서 둘째 구간(지상국 수신)의 TM 프레임 마스터 채널 수 건너뜀 = 패스 중 우주 링크에서 잃은 프레임.
-      NOS3 radio-sim은 가상 채널 수를 늘 0으로 보내므로 마스터 채널 수를 쓴다. 128 이상 건너뛰면(패스 사이 공백)
-      손실로 세지 않는다
+    - per segment: count passed, rate over the last 10 s, time since last seen, ratio to the previous segment
+    - command log of the first uplink segment (COSMOS → CryptoLib), and whether the same command arrived at the last segment (satellite receive).
+      Each observation point's pcap is read separately, so the order seen is mixed; pcap times are used to match (COSMOS always sends sequence number 0)
+    - count per telemetry MID and sequence gaps at the last downlink segment (arrival at COSMOS)
+    - TM frame master channel count jumps at the second-to-last downlink segment (ground station receive) = frames lost on the space link during a pass.
+      NOS3 radio-sim always sends virtual channel count 0, so the master channel count is used. Jumps of 128 or more (gap between passes)
+      are not counted as loss
     """
 
     def __init__(self, spec: dict, tm_log: int = TM_LOG, command_log: int | None = None):
         self.spec = spec
-        # 기억할 명령 수. 안 주면 지금의 COMMAND_LOG(화면은 최근 것만 본다). 판정이 읽는 쪽은 넉넉히 준다
+        # number of commands to keep. If not given, the current COMMAND_LOG (the screen sees only recent ones). The verdict side gives a generous value
         self.command_log = COMMAND_LOG if command_log is None else command_log
         self.up = [_Hop(s) for s in spec.get("up", [])]
         self.down = [_Hop(s) for s in spec.get("down", [])]
         self.now = 0.0
-        # COSMOS에 닿은 텔레메트리 원본(번호, MID, 이름, 시각, 원본). 상태값 추이가 번호 순으로 한 번씩 읽어 푼다
+        # raw telemetry that reached COSMOS (number, MID, name, time, raw). Status value trends read and decode each once in number order
         self.tm_log: collections.deque = collections.deque(maxlen=tm_log)
         self.tm_n = 0
-        # 위성 통신 탑재체가 받은 TC(번호, 시각, 명령 이름). 위성 탭이 "위성에 닿은 명령"을 센다
+        # TCs received by the satellite communication payload (number, time, command name). The Satellite tab counts "commands that reached the satellite"
         self.tc_log: collections.deque = collections.deque(maxlen=tm_log)
         self.tc_n = 0
         self.commands: collections.deque = collections.deque(maxlen=self.command_log)
-        # 상향 단계마다 지난 TC 패킷(MID, 기능, 순서, 시각). 명령 하나가 어느 단계까지 닿았는지 맞춘다
+        # TC packets passed at each uplink stage (MID, function, sequence, time). Used to match how far one command got
         self.arrivals: dict[int, collections.deque] = {i: collections.deque(maxlen=self.command_log * 4)
                                                        for i in range(len(self.up))}
-        self.operator: collections.deque = collections.deque(maxlen=self.command_log)   # 운용자 명령(관제실 → COSMOS 중계)
-        self.cmd_hop: int | None = None   # COSMOS가 낸 명령(C1)을 본 단계
+        self.operator: collections.deque = collections.deque(maxlen=self.command_log)   # operator commands (control room → COSMOS relay)
+        self.cmd_hop: int | None = None   # stage where a command sent by COSMOS (C1) was seen
         self.telemetry: dict[int, dict] = {}
         self.frame_gaps = 0
         self._last_mc: int | None = None
@@ -603,14 +603,14 @@ class LinkMonitor:
                                       "mid": p["mid"], "fc": p.get("fc"), "seq": p["seq"]})
 
     def _pairing(self):
-        """한 번 부를 때마다 새로 짓는 짝짓기 조회 둘: (운용자 줄 찾기, 도달 시각 찾기). 덱은 한 번씩만 훑는다.
+        """Two pairing lookups built fresh on each call: (find operator row, find arrival time). Each deque is scanned only once.
 
-        - operator_for(c): COSMOS 명령 c를 낸 운용자 명령. 같은 명령 이름(command_token)의 줄 중 덱 순서로 가장
-          나중의 것이 바로 앞 OPERATOR_WINDOW_S 안(양끝 포함)에 있으면 그것.
-        - reached(c, hop): 명령 c가 상향 단계 hop에 닿은 pcap 시각. (MID, 기능, 순서)가 같은 도착 중 덱 순서로
-          처음 것이 DELIVERY_WINDOW_S 안(양끝 포함)에 있으면 그 시각, 없으면 None.
-        묶음의 시각이 줄지 않는 순서면(관측점 하나의 pcap을 파일 순서로 읽으면 늘 그렇다) bisect로 같은 답을 찾고,
-        아니면 그 묶음만 선형으로 훑는다. 창 비교는 원래 식(빼서 비교)을 그대로 써 부동소수 끝값까지 같다."""
+        - operator_for(c): the operator command that produced COSMOS command c. Among rows with the same command name (command_token), the latest
+          in deque order, if it lies within OPERATOR_WINDOW_S just before (both ends included).
+        - reached(c, hop): pcap time at which command c reached uplink stage hop. Among arrivals with the same (MID, function, sequence), the first
+          in deque order, if it lies within DELIVERY_WINDOW_S (both ends included); otherwise None.
+        If a group's times are non-decreasing (always so when one observation point's pcap is read in file order), bisect finds the same answer;
+        otherwise only that group is scanned linearly. The window comparison keeps the original expression (subtract and compare), so it matches to the last floating-point digit."""
         ops: dict[str, list] = {}
         for o in self.operator:
             ops.setdefault(command_token(o["name"]), []).append(o)
@@ -618,7 +618,7 @@ class LinkMonitor:
         for tail, g in ops.items():
             times = [o["t"] for o in g]
             op_times[tail] = (times, _non_decreasing(times))
-        arrivals: dict[int, dict] = {}   # 단계 → {(MID, 기능, 순서): (시각들, 줄지 않는가)}, 쓸 때 만든다
+        arrivals: dict[int, dict] = {}   # stage → {(MID, function, sequence): (times, non-decreasing or not)}, built on use
 
         def operator_for(c: dict) -> dict | None:
             tail = command_token(c["name"])
@@ -628,7 +628,7 @@ class LinkMonitor:
             times, ordered = op_times[tail]
             if not ordered:
                 return next((o for o in reversed(group) if 0 <= c["t"] - o["t"] <= OPERATOR_WINDOW_S), None)
-            i = bisect.bisect_right(times, c["t"])   # t <= c.t 중 가장 나중. 더 앞 줄은 더 멀어 창 밖이다
+            i = bisect.bisect_right(times, c["t"])   # latest with t <= c.t. Earlier rows are farther away, outside the window
             return group[i - 1] if i and c["t"] - times[i - 1] <= OPERATOR_WINDOW_S else None
 
         def reached(c: dict, hop: int) -> float | None:
@@ -643,13 +643,13 @@ class LinkMonitor:
             times, ordered = found
             if not ordered:
                 return next((t for t in times if 0 <= t - c["t"] <= DELIVERY_WINDOW_S), None)
-            i = bisect.bisect_left(times, c["t"])    # t >= c.t 중 처음. 더 뒤 도착은 더 멀어 창 밖이다
+            i = bisect.bisect_left(times, c["t"])    # first with t >= c.t. Later arrivals are farther away, outside the window
             return times[i] if i < len(times) and times[i] - c["t"] <= DELIVERY_WINDOW_S else None
 
         return operator_for, reached
 
     def _command_rows(self) -> list[dict]:
-        """명령 표: COSMOS가 낸 명령마다 단계별 도달·지연·경로(운용자/관리). COSMOS까지 못 간 운용자 명령도 넣는다."""
+        """Command table: for each command sent by COSMOS, arrival per stage, delay and path (operator/management). Operator commands that never reached COSMOS are included."""
         n, last = len(self.up), len(self.up) - 1
         rows, used = [], set()
         operator_for, reached = self._pairing()
@@ -671,18 +671,18 @@ class LinkMonitor:
                          "seq": c["seq"], "delivered": sat_t is not None, "hops": hops,
                          "via": "operator" if op else "management",
                          "latency_ms": round((sat_t - start) * 1000) if sat_t is not None else None})
-        for o in self.operator:   # 중계를 지났지만 COSMOS 명령으로 나가지 않은 것(거절·COSMOS 오류)
-            if id(o) not in used:   # used가 곧 어느 명령에 짝지어진 줄들이다
+        for o in self.operator:   # passed the relay but did not go out as a COSMOS command (refused, COSMOS error)
+            if id(o) not in used:   # used holds exactly the rows paired with some command
                 hops = [i == o["hop"] for i in range(n)]
                 rows.append({"t": round(o["t"], 3), "name": o["name"], "params": "", "mid": "", "seq": None,
                              "delivered": False, "hops": hops, "via": "operator", "latency_ms": None})
         return sorted(rows, key=lambda r: r["t"], reverse=True)
 
     def command_chains(self) -> list[dict]:
-        """명령별 단계 시각(오래된 것부터). 판정이 읽는 원천이며 `_command_rows`와 같은 짝짓기를 쓴다.
+        """Stage times per command (oldest first). This is the source the verdict reads, and it uses the same pairing as `_command_rows`.
 
-        hops는 상향 단계("흐름@관측점")마다 그 명령이 닿은 pcap 시각, 못 닿았으면 None.
-        t는 지상 송신 시각: 운용자 중계를 지났으면 그 시각, 아니면 COSMOS가 낸 시각.
+        hops gives, for each uplink stage ("flow@observation point"), the pcap time the command reached it, or None if it did not.
+        t is the ground send time: the time it passed the operator relay if it did, otherwise the time COSMOS sent it.
         """
         keys = [f"{h['flow']}@{h['site']}" for h in self.spec.get("up", [])]
         n = len(keys)
@@ -702,8 +702,8 @@ class LinkMonitor:
                 used.add(id(op))
             chains.append({"t": op["t"] if op else c["t"], "name": c["name"], "mid": c["mid"], "fc": c["fc"],
                            "via": "operator" if op else "management", "hops": dict(zip(keys, times))})
-        for o in self.operator:   # 중계를 지났지만 COSMOS 명령으로 나가지 않은 것
-            if id(o) not in used:   # used가 곧 어느 명령에 짝지어진 줄들이다
+        for o in self.operator:   # passed the relay but did not go out as a COSMOS command
+            if id(o) not in used:   # used holds exactly the rows paired with some command
                 chains.append({"t": o["t"], "name": o["name"], "mid": None, "fc": None, "via": "operator",
                                "hops": {k: (o["t"] if i == o["hop"] else None) for i, k in enumerate(keys)}})
         return sorted(chains, key=lambda r: r["t"])
@@ -734,7 +734,7 @@ class LinkMonitor:
         self._last_mc = mc
 
     def latest(self) -> dict[int, dict]:
-        """텔레메트리 MID별 마지막 원본 데이터: {mid: {"name", "data", "age"}}. 위성 상태 화면이 쉬운 값으로 푼다."""
+        """Last raw data per telemetry MID: {mid: {"name", "data", "age"}}. The satellite status screen decodes it into plain values."""
         return {mid: {"name": r["name"], "data": r["data"], "age": round(self.now - r["last_t"], 1)}
                 for mid, r in self.telemetry.items() if r.get("data") is not None}
 

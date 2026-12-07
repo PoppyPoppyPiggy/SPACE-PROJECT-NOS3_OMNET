@@ -2,7 +2,7 @@ package dtwin.node;
 
 import inet.node.inet.StandardHost;
 
-// INET 안에서만 동작하는 시뮬레이션 단말(설계 03의 L1·L2 단말 등).
+// Simulated terminal that runs only inside INET (L1 and L2 terminals of design 03, etc.).
 module DtHost extends StandardHost
 {
 }

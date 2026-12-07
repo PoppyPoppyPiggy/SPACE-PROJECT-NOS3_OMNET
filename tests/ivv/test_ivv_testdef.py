@@ -1,4 +1,4 @@
-"""시험 정의 읽기·검사."""
+"""Reading and checking test definitions."""
 import dataclasses
 import hashlib
 import json
@@ -39,7 +39,7 @@ def test_deadline_shorter_than_report_period_is_refused(tmp_path):
 
 
 def test_the_nos3_clock_tolerance_is_a_criterion_with_a_default(tmp_path):
-    # 위성 쪽 기록을 판정에 쓰는 시각 기준이다. 시험 전에 정해 시험 정의에 적고, 적지 않으면 기본값을 쓴다
+    # the time reference for using satellite-side records in the verdict. Set before the test and written in the test definition; if not written, the default is used
     src = (REPO / "ivv/tests/T-0116.yaml").read_text(encoding="utf-8")
     assert testdef.load(REPO / "ivv/tests/T-0116.yaml").criteria.nos3_clock_tol_s == 2.0
     (tmp_path / "T-0116.yaml").write_text(src.replace("criteria: {", "criteria: {nos3_clock_tol_s: 0.5, "), encoding="utf-8")
@@ -130,7 +130,7 @@ def test_non_utf8_file_is_named(tmp_path):
 
 @pytest.mark.parametrize("bad", ["T-12", "T-01161", "../x", "T-0116/../../x", "t-0116", "T-0116 ", "0116"])
 def test_id_must_be_t_and_four_digits(tmp_path, bad):
-    # 트리아지 #40: id는 근거 묶음 폴더 이름이 된다. 형식이 아니면 받지 않는다
+    # triage #40: id becomes the evidence bundle folder name. Anything not in the format is refused
     y = _src("T-0116").replace("id: T-0116", f"id: '{bad}'")
     p = _write(tmp_path, "T-9.yaml", y)
     with pytest.raises(testdef.TestDefError, match=r"^T-9.yaml: id is missing or malformed$"):
@@ -152,7 +152,7 @@ MISSION = """mission:
 def test_mission_section_is_optional_and_keeps_old_keys():
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     assert td.mission is None
-    # 임무 과업이 없는 시험의 열쇠는 이전과 같은 식이다: 이미 기록한 근거 묶음을 계속 찾을 수 있어야 한다
+    # keys of tests without a mission task use the same form as before: evidence bundles already recorded must still be found
     body = {"approved": td.approved, "pass_aos_tt": td.pass_aos_tt, "schedule": [dataclasses.asdict(p) for p in td.schedule]}
     old_key = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
     assert testdef.schedule_key(td) == old_key
@@ -171,7 +171,7 @@ def test_mission_is_part_of_the_pairing_key(tmp_path):
     plain = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     with_mission = testdef.load(_write(tmp_path, "T-0116.yaml", _src("T-0116") + MISSION))
     assert testdef.schedule_key(plain) != testdef.schedule_key(with_mission)
-    _write(tmp_path, "T-0117.yaml", _src("T-0117"))        # 비교 시험에는 임무 과업이 없다
+    _write(tmp_path, "T-0117.yaml", _src("T-0117"))        # the comparison test has no mission task
     with pytest.raises(testdef.TestDefError, match="differ in approved baseline, pass or command schedule"):
         testdef.load_all(tmp_path)
     _write(tmp_path, "T-0117.yaml", _src("T-0117") + MISSION)
@@ -227,7 +227,7 @@ def test_attitude_sensor_is_optional_and_part_of_the_pairing_key(tmp_path):
     assert plain.mission.attitude.sensor is None
     assert td.mission.attitude.sensor == testdef.Sensor("ST ST_DATA_TLM", "IS_VALID")
     assert testdef.schedule_key(plain) != testdef.schedule_key(td), "센서를 보는 시험과 보지 않는 시험은 짝이 아니다"
-    # 센서를 켜는 명령: 자세 과업의 명령(2, 3) 가운데 과업을 시작하는 마지막 명령을 뺀 것
+    # sensor on commands: the attitude task's commands (2, 3) except the last one, which starts the task
     on = testdef.load(_write(tmp_path, "T-0116.yaml", _src("T-0116") + with_sensor.replace("IS_VALID}", "IS_VALID, commands: [2]}")))
     assert on.mission.attitude.sensor == testdef.Sensor("ST ST_DATA_TLM", "IS_VALID", (2,))
     assert testdef.schedule_key(on) != testdef.schedule_key(td)
@@ -242,12 +242,12 @@ QUAT_ARGS = "GNC_INER_QUAT1 0.0, GNC_INER_QUAT2 0.0, GNC_INER_QUAT3 0.0, GNC_INE
 
 
 @pytest.mark.parametrize("old,new", [
-    ("target_q: [0.0, 0.0, 0.0, 1.0]", "target_q: [0.0, 0.0, 1.0, 0.0]"),                 # 재는 기준만 바꿨다
-    (QUAT_ARGS, QUAT_ARGS.replace("QUAT3 0.0", "QUAT3 0.5")),                              # 명령만 바꿨다
-    (QUAT_ARGS, QUAT_ARGS.replace("QUAT4 1.0", "QUAT4 one")),                              # 읽을 수 없는 인자
+    ("target_q: [0.0, 0.0, 0.0, 1.0]", "target_q: [0.0, 0.0, 1.0, 0.0]"),                 # only the measurement reference changed
+    (QUAT_ARGS, QUAT_ARGS.replace("QUAT3 0.0", "QUAT3 0.5")),                              # only the command changed
+    (QUAT_ARGS, QUAT_ARGS.replace("QUAT4 1.0", "QUAT4 one")),                              # unreadable argument
 ])
 def test_the_commanded_target_must_be_the_target_the_error_is_measured_against(tmp_path, old, new):
-    # 자세 목표는 일정의 명령과 mission.attitude.target_q 두 곳에 적는다. 다르면 위성이 향하는 자세와 자세오차의 기준이 다르다
+    # the attitude target is written in two places, the schedule command and mission.attitude.target_q. If they differ, the attitude the satellite points to and the attitude error reference differ
     text = (REPO / "ivv/tests/T-0120.yaml").read_text(encoding="utf-8")
     assert text.count(old) == 1
     with pytest.raises(testdef.TestDefError, match="#3: the target quaternion of the command differs from mission.attitude.target_q"):
@@ -259,7 +259,7 @@ def test_the_target_check_reads_only_the_commands_of_the_attitude_task(tmp_path)
     both = text.replace("target_q: [0.0, 0.0, 0.0, 1.0]", "target_q: [0.5, -0.5, 0.5, -0.5]").replace(
         QUAT_ARGS, "GNC_INER_QUAT1 0.5, GNC_INER_QUAT2 -0.5, GNC_INER_QUAT3 0.5, GNC_INER_QUAT4 -0.5")
     assert testdef.load(_write(tmp_path, "T-0120.yaml", both)).mission.attitude.target_q == (0.5, -0.5, 0.5, -0.5)
-    # 쿼터니언 명령이 자세 과업의 명령이 아니면 대조하지 않는다(목표를 싣는 명령이 무엇인지 여기서는 모른다)
+    # a quaternion command that is not an attitude task command is not compared (which command carries the target is not known here)
     td = testdef.load(_write(tmp_path, "T-0116.yaml", _src("T-0116") + MISSION))
     assert td.mission.attitude.target_q is not None
 
@@ -274,7 +274,7 @@ def test_a_command_ground_reports_cannot_confirm_names_no_method_and_no_field(tm
     c = blind.schedule[0].confirm
     assert (c.observable, c.field, c.change, c.equals, c.reject_field) == (False, None, None, None, None)
     assert [p.confirm.observable for p in blind.schedule[1:]] == [True, True]
-    # change를 빠뜨린 것과 구분한다: 확인 방법이 없으면 칸 이름도 쓰지 않는다
+    # distinguishes it from a missing change: if there is no way to confirm, no field name is written either
     for half in ("confirm: {app: CF, packet: CF CF_HKPACKET, field: CMDCOUNTER, period_s: 1}",
                  "confirm: {app: CF, packet: CF CF_HKPACKET, reject_field: ERRCOUNTER, period_s: 1}"):
         with pytest.raises(testdef.TestDefError, match="without a confirmation method .*, field and reject_field are not written either"):

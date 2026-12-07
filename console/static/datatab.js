@@ -1,6 +1,6 @@
-// [데이터] 탭: 세 기관의 업무 DB를 V모델(논문 그림 2)의 단계에 맞춰 읽는다. 맨 위가 V모델과 단계별 기록(대조 지점 A·B의 값)이고,
-// 그 아래가 업무 한 건이 DT&E 클러스터(개발) → OT&E 클러스터(시험) → 임무 운용(운용)으로 넘어가며 남긴 기록(공정 흐름),
-// DB 구조, DB별 내용이다. 화면은 읽기만 한다
+// [Data] tab: reads the business DBs of the three organisations along the stages of the V-model (paper Fig. 2). At the top are the V-model and records per stage (values of check points A and B),
+// below them the records one workflow left as it moved from the DT&E cluster (development) → OT&E cluster (test) → mission operations (operations) (process flow),
+// then the DB structure and the contents per DB. The screen only reads
 import { el, svg, api, fmtCount } from "./dom.js";
 import { dbValue, systemOf, stepFlows, dbLinks, flowWhy, stages } from "./explain.js";
 import { BADGE, CHECKPOINT } from "./judge.js";
@@ -11,16 +11,16 @@ import { tr } from "./i18n.js";
 const S = { dbs: null, trace: null, erd: null, ivv: null, box: null, openWf: null, node: null, table: null, rows: null, busy: false, msg: "", expand: new Set() };
 let NODES = {};
 let CTX = { flowById: () => null, showPath: () => {}, clearPath: () => {}, openCheck: () => {}, openScenario: () => {} };
-const LANE_ORDER = ["test-db", "dev-db", "ops-db"];   // 개발 DB가 가운데: DB 사이 참조가 모두 이웃 칸끼리 이어진다
+const LANE_ORDER = ["test-db", "dev-db", "ops-db"];   // development DB in the middle: all references between DBs join neighbouring columns
 
-// ctx: {flowById(id) → {src, dst, port, expect}, showPath(src, dst), clearPath(), openCheck(key) 시나리오 탭의 대조 지점 카드, openScenario()}
+// ctx: {flowById(id) → {src, dst, port, expect}, showPath(src, dst), clearPath(), openCheck(key) check point card of the Scenario tab, openScenario()}
 export function setDataCtx(ctx) {
   CTX = { ...CTX, ...ctx };
 }
-// DB의 site 값(사이트 이름) → 사이트 ID(색 클래스 dj·gn·jn). 모델의 구역 메타(zone_info)에서 만든다.
-// 모델에 없는 이름은 색 없이 글자만 그린다(예시 데이터를 다시 넣기 전의 DB에는 이전 값이 남아 있다)
+// DB site value (site name) → site ID (colour class dj·gn·jn). Built from the model's zone metadata (zone_info).
+// names not in the model are drawn as text without colour (a DB not yet re-seeded with sample data keeps old values)
 let SITE_ID = null;
-const siteClass = (name) => (SITE_ID && (SITE_ID.get(name) || SITE_ID.get(tr(name)))) || "";   // 한국어 예시 데이터로 채운 옛 DB는 한국어 사이트 이름을 담는다
+const siteClass = (name) => (SITE_ID && (SITE_ID.get(name) || SITE_ID.get(tr(name)))) || "";   // an old DB filled with Korean sample data holds Korean site names
 
 async function loadSites() {
   if (SITE_ID) return;
@@ -28,7 +28,7 @@ async function loadSites() {
     const info = (await api("/api/model")).zone_info || {};
     SITE_ID = new Map(Object.values(info).filter((z) => z.site && z.site_name).map((z) => [z.site_name, z.site]));
   } catch (e) {
-    SITE_ID = null;   // 다음에 다시 읽는다. 색이 없어도 기록은 그린다
+    SITE_ID = null;   // read again next time. Records are drawn even without colour
   }
 }
 
@@ -36,7 +36,7 @@ export function setDataNodes(nodes) {
   NODES = nodes;
 }
 
-// ---------------------------------------------------------------- 값 모양
+// ---------------------------------------------------------------- value shapes
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -64,9 +64,9 @@ function cell(v) {
   return el("td", {}, s);
 }
 
-// ---------------------------------------------------------------- V모델과 단계별 기록
-// 업무 단계(DB에 기록된 이름) → V모델의 상자. 통합·평가 쪽을 시간 순서로 올라간다:
-// 빌드·구성(패키지 등록) → 통합시험(시험 입고) → 체계 검증(지상 시험, 배포 기준 확정, 운용 인수) → 임무 타당성 확인(운용 형상)
+// ---------------------------------------------------------------- V-model and records per stage
+// business step (name recorded in the DB) → V-model box. Goes up the integration and evaluation side in time order:
+// build and configuration (package registration) → integration test (test intake) → system verification (ground test, release baseline fixed, operations acceptance) → mission validation (operational configuration)
 const STEP_BOX = {
   "패키지 등록": "build",
   "시험 요청 송신": "itest", "시험 요청 수신": "itest", "입력 파일 검증": "itest",
@@ -75,16 +75,16 @@ const STEP_BOX = {
   "운용 형상 등록": "mval",
 };
 const POINT_NAME = { approval: "Approved baseline", build: "Build server", ait: "AIT test input", ops: "Release acceptance" };
-const HELD = new Set(["mission", "build", "itest", "sysv", "mval"]);   // 이 테스트베드에 기록이 있는 상자
+const HELD = new Set(["mission", "build", "itest", "sysv", "mval"]);   // boxes with records in this testbed
 const stageShort = (name) => String(name || "").replace(/\(.*\)$/, "").trim();
 const shortHash = (h) => (typeof h === "string" && h.length > 12 ? `${h.slice(0, 4)}…${h.slice(-4)}` : String(h));
 
-// 상자 → 그 상자에 해당하는 테스트베드 단계의 이름들
+// box → names of the testbed stages corresponding to that box
 function stagesOf(box) {
   return stages().filter((st) => STAGE_BOX[st.key] === box).map((st) => stageShort(st.name));
 }
 
-// 업무(workflow)마다 도달한 V모델 상자: 상자 → 그 상자에 기록된 업무 단계들
+// V-model boxes reached per workflow: box → business steps recorded in that box
 function reached(w) {
   const out = new Map();
   for (const e of w.events) {
@@ -96,7 +96,7 @@ function reached(w) {
   return out;
 }
 
-// V모델 상자 아래에 적는 한 줄: 테스트베드의 단계 이름과 그 단계까지 기록된 업무 수
+// one line written below a V-model box: the testbed stage name and the number of workflows recorded up to that stage
 function boxNotes() {
   const flows = (S.trace && S.trace.workflows) || [];
   const notes = {};
@@ -111,7 +111,7 @@ const pin = (letter, tone) => el("span", { class: `vm-pin still ${tone}` }, el("
 const blockHead = (letter, key, tone, label) => el("h4", {}, pin(letter, tone), CHECKPOINT[key].title.replace(/^[AB] · /, ""),
   el("button", { class: `m-v ${tone}`, type: "button", title: "Opens the check point card in the Scenarios tab", onclick: () => CTX.openCheck(key) }, tr(label)));
 
-// 대조 지점 A: 인계 지점마다 기록된 해시값을 왼쪽에서 오른쪽으로 잇는다(승인본 → 빌드 서버 → AIT 시험 입력 → 운용 인수)
+// check point A: joins the hashes recorded at each handover point from left to right (approved baseline → build server → AIT test input → operations acceptance)
 function chainBlock(dt, tone, label) {
   const cards = (dt.rows || []).map((r) => {
     let word = "", cls = "";
@@ -129,7 +129,7 @@ function chainBlock(dt, tone, label) {
     cards.length ? el("ol", { class: "hchain" }, ...cards) : el("p", { class: "vs-note" }, dt.note ? `${dt.note}.` : "No record has been read."));
 }
 
-// 대조 지점 B: 승인 임무 프로파일과 교신 전에 장비에서 읽은 설정
+// check point B: approved mission profile and the settings read from the equipment before the pass
 function settingsBlock(ot, approved, tone, label) {
   const rows = (ot.rows || []).map((r) => {
     const u = r.unit || "", val = (v) => (v == null ? "–" : `${v}${u}`);
@@ -146,7 +146,7 @@ function settingsBlock(ot, approved, tone, label) {
       : el("p", { class: "vs-note" }, ot.note ? `${ot.note}.`.replace(/\.\.$/, ".") : "No record of the settings read before the pass."));
 }
 
-// 임무 목적(운용 요구) ↔ 임무 타당성 확인: 운용 요구조건과 시나리오 1 · 2의 측정 기록
+// mission purpose (operational need) ↔ mission validation: operational requirements and the measured records of scenarios 1 · 2
 function requirementBlock() {
   const fmt = (x, v) => `${v.toFixed(1)}${x.unit === "%" ? " %" : x.unit}`;
   const runs = (x, name) => ((x.conditions.find((c) => c.name === name) || {}).runs || []).map((v) => fmt(x, v)).join(" · ");
@@ -154,11 +154,11 @@ function requirementBlock() {
     el("td", { ...(x.basisNote ? { title: x.basisNote } : {}) }, x.basis),
     el("td", {}, runs(x, "정상")), el("td", { class: "bad" }, runs(x, "공격"))));
   return el("div", { class: "vblock" }, el("h4", {}, "Operational requirements and measured records", el("button", { class: "link m-link", type: "button", onclick: () => CTX.openScenario() }, "View in the Scenarios tab")),
-    el("p", { class: "vs-note" }, "Mission validation compares the operational requirements of the mission objective with measured values. The measured values are the record of NOS3 tests run apart from the network twin."),
+    el("p", { class: "vs-note" }, "Mission validation compares the operational requirements of the mission objective with measured values. The measured values are the record of NOS3 tests run apart from the network model."),
     el("table", { class: "vs-t" }, el("thead", {}, el("tr", {}, ...["Indicator", "Operational requirement", "Normal condition", "Attack condition"].map((h) => el("th", {}, h)))), el("tbody", {}, ...rows)));
 }
 
-// 업무별 진행: 업무마다 V모델의 통합·평가 단계 가운데 어디까지 기록됐는지. 반려된 업무는 그 단계에 표시한다
+// progress per workflow: how far each workflow is recorded among the V-model integration and evaluation stages. Rejected workflows are marked at that stage
 function progressBlock() {
   const flows = (S.trace && S.trace.workflows) || [];
   if (!flows.length) return "";
@@ -178,7 +178,7 @@ function progressBlock() {
       el("tbody", {}, ...rows))));
 }
 
-// 업무별 진행의 행을 누르면 공정 흐름에서 그 업무를 펴고 그 자리로 간다
+// clicking a progress row unfolds that workflow in the process flow and goes there
 function openWorkflow(id) {
   S.openWf = id;
   render();
@@ -206,16 +206,16 @@ function vSection() {
     progressBlock());
 }
 
-// ---------------------------------------------------------------- 공정 흐름(업무 추적)
-// 업무 한 건이 지나간 단계를 위에서 아래로 잇는다. 단계 = 원 하나, 원의 색 = 수행 기관. 단계마다 DB에 기록된 내용과
-// 그 단계가 망에서 만드는 패킷 흐름(출발 → 도착, 프로토콜·포트, 그 연결이 하는 일)을 적는다.
-// 대조 지점 A(배포본 불일치)의 해시값을 대조하는 단계에는 표지를 붙인다(시나리오 탭의 표와 같은 지점이다)
+// ---------------------------------------------------------------- process flow (workflow tracking)
+// joins the stages one workflow passed from top to bottom. Stage = one circle, circle colour = performing organisation. For each stage, what was recorded in the DB and
+// the packet flow that stage creates on the network (source → destination, protocol and port, what that connection does).
+// stages that compare the hashes of check point A (release mismatch) get a marker (the same points as the Scenario tab table)
 const CHECK_AT = {
   "입력 파일 검증": "Point where the hash of the AIT test input is compared with the approved baseline",
   "릴리스": "Point where the approved baseline is fixed",
   "배포본 검증": "Point where the release manifest hash is compared at release acceptance",
 };
-const ORG = { dj: "Development organisation", gn: "Manufacturing and test organisation", jn: "Operations organisation" };   // 사이트 ID → 기관(띠 머리글)
+const ORG = { dj: "Development organisation", gn: "Manufacturing and test organisation", jn: "Operations organisation" };   // site ID → organisation (band header)
 
 function flowLine([id, f]) {
   const why = flowWhy(id);
@@ -248,7 +248,7 @@ function processFlow(events) {
   const items = [];
   let last = null;
   for (const e of events) {
-    if (e.site !== last) {   // 수행 기관이 바뀌는 곳에 띠 머리글: 인계가 일어나는 자리다
+    if (e.site !== last) {   // band header where the performing organisation changes: that is where a handover happens
       const id = siteClass(e.site);
       items.push(el("li", { class: `prc-band site-${id || "x"}` }, el("span", { class: `site ${id}` }, tr(e.site)), ORG[id] ? el("span", { class: "prc-org" }, ORG[id]) : ""));
       last = e.site;
@@ -276,14 +276,14 @@ function traceView() {
   }));
 }
 
-// ---------------------------------------------------------------- ERD(DB 구조와 DB 간 참조)
-// 테이블은 상자, 같은 DB 안의 외래키는 실선, DB 사이 참조(번호·해시값)는 점선이다. 점선에는 그 값을 실어 나르는 정책 흐름을 적는다.
-// 상자에는 기본키·외래키·DB 사이 참조에 쓰는 열만 보이고, 누르면 모든 열을 편다
+// ---------------------------------------------------------------- ERD (DB structure and references between DBs)
+// tables are boxes, foreign keys within a DB are solid lines, references between DBs (numbers, hashes) are dashed. Dashed lines carry the policy flow that transports the value.
+// boxes show only primary key, foreign key and cross-DB reference columns; clicking unfolds all columns
 function erdView() {
   if (!S.erd) return el("p", { class: "muted" }, "Reading the DB structure…");
   const dbs = LANE_ORDER.map((n) => S.erd.dbs.find((d) => d.node === n)).filter(Boolean);
   if (!dbs.some((d) => d.tables.length)) return el("p", { class: "muted" }, "No tables. Add them with [Insert sample data] below.");
-  const linked = new Set();   // "db.table.column" 가운데 DB 사이 참조에 쓰이는 것
+  const linked = new Set();   // "db.table.column" entries used for references between DBs
   for (const l of dbLinks()) { linked.add(l.from); linked.add(l.to); }
   const wrap = el("div", { class: "erd" });
   const lanes = dbs.map((d) => {
@@ -328,13 +328,13 @@ function drawErdEdges(wrap, edges, dbs) {
     return { l: r.left - box.left, r: r.right - box.left, y: r.top - box.top + r.height / 2 };
   };
   const kids = [];
-  dbs.forEach((d) => d.fks.forEach((f, i) => {   // 같은 DB: 상자 왼쪽 바깥으로 돌아 잇는다
+  dbs.forEach((d) => d.fks.forEach((f, i) => {   // same DB: join by going around outside the left of the box
     const a = at(`${d.node}.${f.from}.${f.cols[0]}`), b = at(`${d.node}.${f.to}.${f.ref[0]}`);
     if (!a || !b) return;
     const off = 8 + (i % 4) * 4;
     kids.push(svg("path", { class: "erd-fk", d: `M${a.l},${a.y} C${a.l - off * 2},${a.y} ${b.l - off * 2},${b.y} ${b.l},${b.y}` }));
   }));
-  dbLinks().forEach((l, k) => {   // DB 사이: 이웃 칸의 마주 보는 쪽끼리
+  dbLinks().forEach((l, k) => {   // between DBs: between facing sides of neighbouring columns
     const a = at(l.from), b = at(l.to);
     if (!a || !b) return;
     const [p, q] = a.l < b.l ? [a, b] : [b, a];
@@ -343,7 +343,7 @@ function drawErdEdges(wrap, edges, dbs) {
     const f = CTX.flowById(l.flow);
     const tag = svg("g", { class: "erd-xr-tag", transform: `translate(${mx},${(p.y + q.y) / 2})` });
     const num = String(k + 1);
-    const w = num.length * 7 + 10;   // 선 위에는 범례와 같은 번호만. 무엇을 잇는지는 아래 범례와 말풍선
+    const w = num.length * 7 + 10;   // only the legend number on the line. What it joins is in the legend below and the tooltip
     tag.append(svg("rect", { x: -w / 2, y: -8, width: w, height: 16, rx: 8 }));
     const t = svg("text", { "text-anchor": "middle", y: 4 });
     t.textContent = num;
@@ -359,7 +359,7 @@ function drawErdEdges(wrap, edges, dbs) {
   edges.replaceChildren(...kids);
 }
 
-// ---------------------------------------------------------------- DB 카드·테이블·행
+// ---------------------------------------------------------------- DB cards, tables, rows
 function dbCards() {
   if (!S.dbs) return el("p", { class: "muted" }, "Reading the DBs…");
   return el("div", { class: "db-cards" }, ...S.dbs.map((d) => {
@@ -406,7 +406,7 @@ function seedBox() {
     el("div", {},
       el("b", {}, "Sample workflow data"),
       el("p", { class: "muted small" }, "Writes three workflows to the three DBs. Flight software 1.3.2 (in operation) and 1.4.0 (awaiting operation) go as far as acceptance by the operations organisation, and antenna pointing table 0.9.0 is rejected after failing its test. ",
-        "Running it again gives the same result. It writes to the DBs directly, so no packets appear in the network twin.")),
+        "Running it again gives the same result. It writes to the DBs directly, so no packets appear in the network model.")),
     el("button", { class: empty ? "primary" : "", onclick: seed, ...(S.busy ? { disabled: "" } : {}) }, S.busy ? "Writing…" : "Insert sample data"),
     S.msg ? el("p", { class: "small seed-msg" }, S.msg) : "");
 }
@@ -431,11 +431,11 @@ function render() {
     seedBox());
 }
 
-// ---------------------------------------------------------------- 불러오기
+// ---------------------------------------------------------------- loading
 export async function loadData() {
   try {
     const [dbs, trace, erd, ivv] = await Promise.all([api("/api/db"), api("/api/db/trace"), api("/api/db/erd"),
-      api("/api/ivv?view=operator").catch(() => null), loadSites()]);   // 대조 지점의 값은 못 받아도 나머지를 그린다
+      api("/api/ivv?view=operator").catch(() => null), loadSites()]);   // draw the rest even if the check point values were not received
     S.ivv = ivv && ivv.mismatch ? ivv : null;
     S.dbs = dbs.dbs || [];
     S.trace = trace;
@@ -467,7 +467,7 @@ async function pickTable(name) {
   render();
 }
 
-// 다른 탭(노드 상세)에서 바로 이 DB를 연다
+// open this DB directly from another tab (node details)
 export async function openDb(node) {
   S.node = node;
   S.table = null;

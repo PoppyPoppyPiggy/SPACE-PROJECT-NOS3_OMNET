@@ -8,7 +8,7 @@ This page describes the components of the testbed, the paths of commands and tel
 
 | Component | Implementation | Role |
 | --- | --- | --- |
-| Network twin | OMNeT++/INET | Zones, firewalls, carrier WAN and space link of the three organisations. The containers' real packets pass through it |
+| Network model | OMNeT++/INET | Zones, firewalls, carrier WAN and space link of the three organisations. The containers' real packets pass through it |
 | Business servers · DBs | Real containers (placeholder HTTP servers, PostgreSQL) | Business records of development, test and operations |
 | OT equipment emulators | Real containers (`ot_sim.py`) | Satellite mission control (MCS), flight dynamics (FDS), ground-station front-end processor (FEP), antenna control unit (ACU), test equipment |
 | Ground software | COSMOS, CryptoLib (NOS3 image) | Command generation, link security processing, telemetry reception |
@@ -43,7 +43,7 @@ Downlink  cFS ─▶ NOS3 satellite radio (radio-sim) ─▶ satellite communica
 - The space link is up only when the satellite's elevation is at or above the 5° mask angle and the ground-station antenna points at the satellite. The orbit is circular at 550 km altitude.
 - The default security association of NOS3 CryptoLib is plaintext and applies no authentication. TC and TM transfer frames carry an SDLS security header (SPI, IV), but commands and telemetry are carried in plaintext ([`console/nos3_link.py`](../../console/nos3_link.py)).
 - Most TM transfer frames are idle frames with no telemetry to send. Once telemetry output is turned on, the satellite sends frames even outside the pass. While output is off or paused, it does not send idle frames either.
-- The out-of-band management path (`docker exec`, `nos3.sh cmd`) does not go through the network twin. Scenarios use only the in-band command path.
+- The out-of-band management path (`docker exec`, `nos3.sh cmd`) does not go through the network model. Scenarios use only the in-band command path.
 
 ## DT&E stages
 
@@ -62,7 +62,7 @@ The developmental test and evaluation (DT&E) stages are not carried out in the s
 
 ## Flight software test environment
 
-The flight software scenarios were carried out on the NOS3 host of the `research` branch, separate from the network twin.
+The flight software scenarios were measured in standalone NOS3 runs, separate from the network model.
 
 | Item | Setup |
 | --- | --- |
@@ -93,17 +93,17 @@ python3 /sim/ot_sim.py nos3 10.30.20.12 7701 'CFS_RADIO TO_NOOP'
 
 - The ADCS test is a closed loop of real sensors, controllers and actuators with 42 dynamics. The test driver sets the starting conditions by commanding the real MGR/SC.
 - The telemetry test actually runs the on-board TRIGGER, ATTACK, CF and TO, and uses test packets in which only the NAV input is controlled.
-- Both tests run isolated with Docker `--network none`. They do not go through the radio path of the network twin.
+- Both tests run isolated with Docker `--network none`. They do not go through the radio path of the network model.
 - Source analysis was done in the provided local environment. Development and on-board loading authority were taken as a test premise.
 
 ### Where records are kept
 
-- Logs and evidence files are in the results directory of the `research` branch. They are not included in this repository.
+- The per-run records are in `results/`; the altered modules and raw logs are not part of this artifact.
 - The logs on the scenario pages were copied unchanged from completed representative runs.
 - The scope of changes and the verification structure are in [Code changes](Code-Changes.md).
 
 ## Not targeted by the scenarios
 
-- The network twin runner (OMNeT++ process), the container runtime, the console server
+- The network model runner (OMNeT++ process), the container runtime, the console server
 - The out-of-band management path. It is used only for experiment management
 - Application functions of the business servers. The business servers are placeholders

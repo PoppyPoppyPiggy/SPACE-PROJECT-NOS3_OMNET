@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 작업 미리보기 콘솔. 화면을 고치는 동안 열어 두고 본다. 운용 중인 콘솔(8080)은 건드리지 않는다.
-#   - console/static/ 의 파일을 고치면 열린 화면이 1초 안에 스스로 다시 읽고, 보던 탭과 위치로 돌아온다(server.py --dev)
-#   - 파이썬 파일(console/, ivv/)을 고쳤으면 이 스크립트를 다시 실행한다. 앞의 토큰을 이어받으므로 열려 있는 화면이
-#     그대로 이어지고, 브라우저를 또 열지 않는다
-#   - 미리보기 탭을 닫았으면 --open 을 붙여 실행한다: 같은 토큰으로 브라우저를 다시 연다
-#   - 포트는 기본 18081이다. 그 밖의 옵션은 run.sh로 넘긴다
+# Working preview console. Keep it open while editing the screens. It does not touch the operating console (8080).
+#   - when a file in console/static/ changes, the open page reloads itself within 1 s and returns to the same tab and position (server.py --dev)
+#   - after editing Python files (console/, ivv/), run this script again. It takes over the previous token, so the open page
+#     carries on and no new browser window opens
+#   - if the preview tab was closed, run with --open: it opens the browser again with the same token
+#   - the default port is 18081. Other options are passed to run.sh
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
@@ -27,14 +27,14 @@ if [[ "$port" == 8080 ]]; then
 fi
 [[ $given == 1 ]] || args+=(--port "$port")
 
-# 이 포트에 먼저 떠 있던 미리보기의 토큰을 이어받는다. 파일이나 명령줄에 남기지 않고 그 프로세스의 환경에서 읽는다
+# take over the token of the preview already running on this port. Read from that process's environment, not left in a file or command line
 token=""
 for pid in $(ss -Hltnp "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
     token=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^CONSOLE_TOKEN=//p' | head -n 1) || true
     [[ -n "$token" ]] && break
 done
 if [[ -n "$token" ]]; then
-    # 열려 있는 화면이 스스로 다시 붙는다: 브라우저를 또 열지 않는다(--open이면 연다)
+    # the open page reconnects by itself: no new browser window (opens one with --open)
     [[ $reopen == 1 ]] || export CONSOLE_OPEN_CMD=true
 else
     token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')

@@ -15,17 +15,17 @@
 namespace dtwin {
 
 /**
- * 구역 간 접근 제어 + 연결 추적(설계 03 §7). INET Router의 IPv4 전달 훅에 건다.
+ * Access control between zones + connection tracking (design 03 §7). Hooks into the IPv4 forwarding hook of the INET Router.
  *
- * 규칙 형식(rules 파라미터, ';'로 구분):
- *   <들어오는 구역> <나가는 구역> <출발 CIDR 목록|*> <도착 CIDR 목록|*> <tcp|udp|icmp|*> <도착 포트 목록|*>
- *   예: "gn-ent gn-dmz 10.10.41.10/32 10.20.35.10/32 tcp 443; ..."
+ * Rule format (rules parameter, separated by ';'):
+ *   <ingress zone> <egress zone> <source CIDR list|*> <destination CIDR list|*> <tcp|udp|icmp|*> <destination port list|*>
+ *   e.g. "gn-ent gn-dmz 10.10.41.10/32 10.20.35.10/32 tcp 443; ..."
  *
- * - 같은 구역끼리는 통과한다(방화벽이 같은 구역의 세그먼트를 라우팅하는 경우).
- * - 새 연결은 TCP SYN, UDP, ICMP Echo 요청만 연다. 허용한 연결의 같은 방향·역방향 패킷은 연결 추적으로
- *   통과시킨다(상태 기반 방화벽).
- * - IP 조각: 첫 조각(포트가 있다)으로 판정하고, 같은 데이터그램(출발·도착·프로토콜·식별 번호)의 나머지 조각은
- *   그 판정을 따른다. 첫 조각을 허용한 기록이 없는 나머지 조각은 기록 없이 버리고 orphanFragmentsDropped로만 센다.
+ * - Traffic within the same zone passes (when the firewall routes segments of the same zone).
+ * - Only TCP SYN, UDP and ICMP Echo request open a new connection. Packets of an allowed connection in the same or reverse direction
+ *   pass by connection tracking (stateful firewall).
+ * - IP fragments: judged by the first fragment (which has ports); the remaining fragments of the same datagram (source, destination, protocol, ID)
+ *   follow that verdict. Remaining fragments with no record of an allowed first fragment are dropped without logging and only counted in orphanFragmentsDropped.
  */
 class DtFirewallAcl : public omnetpp::cSimpleModule, public inet::NetfilterBase::HookBase
 {
@@ -37,12 +37,12 @@ class DtFirewallAcl : public omnetpp::cSimpleModule, public inet::NetfilterBase:
         uint32_t mask = 0;
     };
     struct Rule {
-        std::string in, out;            // 구역(관로의 시작 방향)
-        std::vector<Net> src, dst;      // 비어 있으면 모두
-        int proto = ANY_PROTOCOL;       // IP 프로토콜 번호(1 ICMP, 6 TCP, 17 UDP)
-        std::vector<int> ports;         // 비어 있으면 모두(도착 포트)
+        std::string in, out;            // Zones (start direction of the conduit)
+        std::vector<Net> src, dst;      // Empty means all
+        int proto = ANY_PROTOCOL;       // IP protocol number (1 ICMP, 6 TCP, 17 UDP)
+        std::vector<int> ports;         // Empty means all (destination port)
     };
-    /** 연결 추적 키 */
+    /** Connection tracking key */
     struct Key {
         uint32_t src, dst;
         int proto, sport, dport;
@@ -51,7 +51,7 @@ class DtFirewallAcl : public omnetpp::cSimpleModule, public inet::NetfilterBase:
             return std::tie(src, dst, proto, sport, dport) < std::tie(o.src, o.dst, o.proto, o.sport, o.dport);
         }
     };
-    /** IP 조각 키. 둘째 조각부터는 포트가 없으므로 데이터그램(출발·도착·프로토콜·식별 번호)으로 묶는다 */
+    /** IP fragment key. From the second fragment on there are no ports, so group by datagram (source, destination, protocol, ID) */
     struct FragKey {
         uint32_t src, dst;
         int proto;
@@ -61,21 +61,21 @@ class DtFirewallAcl : public omnetpp::cSimpleModule, public inet::NetfilterBase:
         }
     };
 
-    // 설정
+    // Settings
     inet::ModuleRefByPar<inet::INetfilter> networkProtocol;
     inet::ModuleRefByPar<inet::IInterfaceTable> interfaceTable;
     std::vector<Rule> rules;
-    std::map<std::string, std::string> zoneOfIf;   // 인터페이스 이름 → 구역
+    std::map<std::string, std::string> zoneOfIf;   // Interface name → zone
     omnetpp::simtime_t idleTimeout;
     std::ofstream dropLog;
-    std::string baseText;                          // 노드 글자(display string t)의 원래 내용
+    std::string baseText;                          // Original content of the node text (display string t)
 
-    // 상태
-    std::map<Key, omnetpp::simtime_t> conns;       // 허용한 연결과 마지막으로 본 시각
-    std::map<FragKey, omnetpp::simtime_t> frags;   // 첫 조각을 허용한 데이터그램과 마지막으로 조각을 본 시각
-    omnetpp::simtime_t lastExpire = -1;            // 마지막으로 만료 기록을 훑은 시각
+    // State
+    std::map<Key, omnetpp::simtime_t> conns;       // Allowed connections and the time last seen
+    std::map<FragKey, omnetpp::simtime_t> frags;   // Datagrams whose first fragment was allowed and the time a fragment was last seen
+    omnetpp::simtime_t lastExpire = -1;            // Time of the last expiry sweep
 
-    // 집계
+    // Counters
     long numAccepted = 0, numDropped = 0, numIntraZone = 0, numNewConns = 0;
     long numFragmentsAccepted = 0, numOrphanFragments = 0;
 
@@ -96,7 +96,7 @@ class DtFirewallAcl : public omnetpp::cSimpleModule, public inet::NetfilterBase:
     static std::vector<Net> parseNets(const std::string& spec);
     static int parseProtocol(const std::string& name);
     static bool inNets(const std::vector<Net>& nets, uint32_t addr);
-    /** 첫 조각(또는 조각나지 않은 패킷)의 전송 계층 헤더에서 포트를 key에 채우고, 새 연결을 여는 패킷인지 돌려준다 */
+    /** Fills the ports in key from the transport header of the first fragment (or an unfragmented packet) and returns whether the packet opens a new connection */
     static bool readTransportHeader(const inet::Packet *packet, inet::b offset, Key& key);
     const Rule *findRule(const std::string& zin, const std::string& zout, const Key& key) const;
     std::string zoneOf(const inet::NetworkInterface *ie) const;

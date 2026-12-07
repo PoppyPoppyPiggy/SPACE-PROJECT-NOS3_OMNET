@@ -19,15 +19,15 @@ using namespace inet;
 
 Define_Module(DtFirewallAcl);
 
-// 만료 훑기는 시뮬레이션 1초에 한 번까지(조각이 몰릴 때 패킷마다 훑지 않게)
+// Expiry sweep at most once per simulated second (not for every packet when fragments come in bursts)
 static constexpr double EXPIRE_MIN_INTERVAL = 1;   // s
-// 끝 조각을 못 본 데이터그램의 기록을 지우는 시한(리눅스 재조립 시한과 같은 30 s)
-static constexpr double FRAGMENT_TIMEOUT = 30;     // s. 조각 기록은 마지막으로 본 조각에서 이만큼 지나면 지운다(리눅스 재조립 시한과 같다)
-// 만료 훑기를 부르는 때: 새 연결을 이만큼 열 때마다, 조각 기록이 이만큼을 넘을 때
+// Time limit for removing records of datagrams whose last fragment was not seen (30 s, same as the Linux reassembly timeout)
+static constexpr double FRAGMENT_TIMEOUT = 30;     // s. A fragment record is removed this long after the last fragment seen (same as the Linux reassembly timeout)
+// When the expiry sweep is called: every time this many new connections are opened, and when fragment records exceed this many
 static constexpr long EXPIRE_EVERY_NEW_CONNS = 200;
 static constexpr size_t EXPIRE_ABOVE_FRAGS = 1000;
 
-/** sep으로 나누고 조각마다 앞뒤 공백을 걷어낸다. 빈 조각은 버린다 */
+/** Split by sep and trim each piece. Empty pieces are dropped */
 static std::vector<std::string> splitTrimmed(const std::string& s, char sep)
 {
     std::vector<std::string> parts;
@@ -46,7 +46,7 @@ static std::vector<std::string> splitTrimmed(const std::string& s, char sep)
 static uint32_t prefixMask(int prefixLength)
 {
     if (prefixLength == 0)
-        return 0;   // 32비트 값을 32만큼 미는 것은 정의되지 않은 동작이라 따로 둔다
+        return 0;   // Shifting a 32-bit value by 32 is undefined behaviour, so handle it separately
     return 0xFFFFFFFFu << (32 - prefixLength);
 }
 
@@ -98,7 +98,7 @@ std::vector<DtFirewallAcl::Net> DtFirewallAcl::parseNets(const std::string& spec
 {
     std::vector<Net> nets;
     if (spec == "*")
-        return nets;   // 비어 있으면 모두
+        return nets;   // Empty means all
     for (auto& cidr : splitTrimmed(spec, ',')) {
         auto slash = cidr.find('/');
         int prefixLength = 32;
@@ -159,7 +159,7 @@ std::string DtFirewallAcl::zoneOf(const NetworkInterface *ie) const
 {
     auto it = zoneOfIf.find(ie->getInterfaceName());
     if (it == zoneOfIf.end())
-        return std::string("?") + ie->getInterfaceName();   // 구역을 정하지 않은 인터페이스
+        return std::string("?") + ie->getInterfaceName();   // Interface with no zone
     return it->second;
 }
 
@@ -243,7 +243,7 @@ INetfilter::IHook::Result DtFirewallAcl::datagramForwardHook(Packet *packet)
     if (conn == conns.end())
         conn = conns.find(key.reversed());
     if (conn != conns.end()) {
-        // 기존 연결의 응답 쪽이 보낸 TCP SYN은 새 연결 시도다. 연결 추적으로 통과시키지 않고 아래에서 규칙으로 판정한다
+        // A TCP SYN sent by the reply side of an existing connection is a new connection attempt. It is not passed by connection tracking but judged by the rules below
         bool synFromReplySide = opensConnection && key.proto == IP_PROT_TCP && conn->first.src != key.src;
         if (!synFromReplySide) {
             conn->second = now;
@@ -263,16 +263,16 @@ INetfilter::IHook::Result DtFirewallAcl::datagramForwardHook(Packet *packet)
 
 INetfilter::IHook::Result DtFirewallAcl::checkLaterFragment(const FragKey& fragKey)
 {
-    // 둘째 조각부터: 전송 계층 헤더가 없으므로 첫 조각의 판정을 따른다
+    // From the second fragment on: no transport header, so follow the verdict of the first fragment
     auto frag = frags.find(fragKey);
     if (frag == frags.end()) {
-        // 첫 조각이 앞에서 사라졌거나(무선 비트 오류·큐 넘침) 정책으로 막힌 데이터그램의 나머지. 정책 판정은 첫 조각
-        // 차단으로 이미 기록됐으니 조용히 버리고 수만 센다(리눅스 conntrack도 재조립 시한이 지나면 말없이 버린다).
-        // 기록하면 저고도·몰림 때 차단 로그와 Qtenv 차단 표시가 수천 개로 불어나 화면이 실시간을 놓쳤다(2026-11-11)
+        // The rest of a datagram whose first fragment was lost earlier (radio bit error, queue overflow) or blocked by policy. The policy drop
+        // of the first fragment is already logged, so drop silently and only count (Linux conntrack also drops silently after the reassembly timeout).
+        // Logging them made the drop log and the Qtenv drop marks grow to thousands at low elevation and in bursts, and the screen fell behind real time (2026-11-11)
         numOrphanFragments++;
         return DROP;
     }
-    // 끝 조각에서도 기록을 지우지 않는다. 순서가 바뀌거나 겹친 조각도 통과시키고, 기록은 FRAGMENT_TIMEOUT으로 지운다
+    // Do not remove the record at the last fragment either. Reordered or overlapping fragments still pass; records are removed by FRAGMENT_TIMEOUT
     frag->second = omnetpp::simTime();
     numAccepted++;
     numFragmentsAccepted++;
@@ -282,7 +282,7 @@ INetfilter::IHook::Result DtFirewallAcl::checkLaterFragment(const FragKey& fragK
 INetfilter::IHook::Result DtFirewallAcl::acceptPacket(const FragKey& fragKey, bool isFirstFragment)
 {
     numAccepted++;
-    if (isFirstFragment) {   // 나머지 조각을 통과시키도록 적어 둔다
+    if (isFirstFragment) {   // Note it so that the remaining fragments pass
         frags[fragKey] = omnetpp::simTime();
         if (frags.size() > EXPIRE_ABOVE_FRAGS)
             expire();
@@ -313,7 +313,7 @@ void DtFirewallAcl::refreshDisplay() const
         text << baseText << "\n";
     text << "허용 " << numAccepted << " · 차단 " << numDropped << " · 연결 " << conns.size();
 
-    // 같은 노드의 다른 상태 글자(안테나 지향 등)를 이어 붙인다. 색은 마지막으로 색을 낸 상태를 따른다
+    // Append the other status text of the same node (antenna pointing, etc.). The colour follows the last status that set one
     std::string statusColor;
     for (cModule::SubmoduleIterator it(getParentModule()); !it.end(); ++it) {
         auto source = dynamic_cast<const DtStatusSource *>(*it);
@@ -327,7 +327,7 @@ void DtFirewallAcl::refreshDisplay() const
 
     auto& ds = getParentModule()->getDisplayString();
     ds.setTagArg("t", 0, text.str().c_str());
-    // 상태 색이 있으면 글자를 오른쪽에 그 색으로 둔다. 이미 색을 정한 글자(t 인자 3개)는 경고가 풀리면 기본색으로 되돌린다
+    // If a status colour is set, put the text on the right in that colour. Text with a colour already set (3 t arguments) goes back to the default colour when the warning clears
     bool textColorSet = ds.getNumArgs("t") > 2;
     if (!statusColor.empty() || textColorSet) {
         ds.setTagArg("t", 1, "r");

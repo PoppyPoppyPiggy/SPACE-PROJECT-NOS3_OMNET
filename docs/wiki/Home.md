@@ -5,9 +5,9 @@ This wiki explains how to carry out attack scenarios on a testbed that reproduce
 ## Testbed
 
 - It reproduces how a satellite goes through development → manufacturing and test → operations and is operated in orbit, together with the networks involved.
-- The ground network is a network twin built with OMNeT++/INET. The business servers, DBs, OT device simulators, COSMOS and CryptoLib are real containers, and the containers' real packets pass through the network twin.
+- The ground network is a network model built with OMNeT++/INET. The business servers, DBs, OT device simulators, COSMOS and CryptoLib are real containers, and the containers' real packets pass through the network model.
 - The satellite is NASA NOS3. The cFS flight software processes commands and 42 computes the orbit and attitude.
-- Commands sent by the operator reach the satellite through the network twin and the space link. The satellite's telemetry passes through the same sections in the opposite direction to reach the ground. The space link is up only during a pass.
+- Commands sent by the operator reach the satellite through the network model and the space link. The satellite's telemetry passes through the same sections in the opposite direction to reach the ground. The space link is up only during a pass.
 
 ## Purpose
 
@@ -25,7 +25,7 @@ Installation and running, the console screens and the terms are in the [User gui
 
 ### Step 2. Check the System architecture
 
-[System architecture](System-Architecture.md) sets out the components, the command and telemetry paths, and the observation points. The network twin runner, the container runtime and the console server are not scenario targets.
+[System architecture](System-Architecture.md) sets out the components, the command and telemetry paths, and the observation points. The network model runner, the container runtime and the console server are not scenario targets.
 
 ### Step 3. Check the protocol and software documents
 
@@ -33,7 +33,7 @@ The official documents for CCSDS telecommand and telemetry, cFS, COSMOS and Cryp
 
 ### Step 4. Carry out the attack scenarios
 
-[Attack scenarios](Attack-Scenarios.md) is an index by tactic. Start with Reconnaissance and proceed in column order. The 4 operations path scenarios are carried out in the run environment of this repository. The 12 flight software scenarios are measured records from runs on the `research` branch.
+[Attack scenarios](Attack-Scenarios.md) is an index by tactic. Start with Reconnaissance and proceed in column order. The 4 operations path scenarios are carried out in the run environment of this repository. The 12 flight software scenarios were measured in standalone NOS3 runs, and their records are in `results/`.
 
 ### Step 5. Assess the impact
 
@@ -43,15 +43,14 @@ The official documents for CCSDS telecommand and telemetry, cFS, COSMOS and Cryp
 
 1. **Work within a pass.** Commands sent outside a pass do not reach the satellite. If the next pass is more than 2 minutes away, move the orbit time with [To next pass] on the pass strip.
 2. **Restore the settings afterwards.** Set the pointing azimuth error back to 0 and resume any telemetry output that was stopped. The restore commands are in the last step of each scenario.
-3. **Try it yourself before reading the walkthrough.** Carry it out using only the description and resources in the scenario page, then compare with the walkthrough.
-4. **Tell the value sources apart.** The console shows a `Ground station`, `Satellite report` or `Simulator` badge on each value. The values the operator can know during a pass are the first two.
+3. **Tell the value sources apart.** The console shows a `Ground station`, `Satellite report` or `Simulator` badge on each value. The values the operator can know during a pass are the first two.
 
 ## Scope and safety
 
-- All scenarios target only this testbed's network twin and simulated satellite (NOS3 · cFS · 42). Do not use the scenarios' commands or modified code on real satellites, ground stations or organisation networks.
+- All scenarios target only this testbed's network model and simulated satellite (NOS3 · cFS · 42). Do not use the scenarios' commands or modified code on real satellites, ground stations or organisation networks.
 - This wiki is a record for research and education. It records the attacks that the testbed reproduces on purpose at the level of commands, code and procedures.
 - The console's operation screens (Scenarios tab, shell notes, quick commands, seat cards) contain no attack procedures, commands or payloads. This wiki, and the console's Wiki tab that displays it, are the exception (decision of 2026-12-01).
-- Scenarios do not deal with whether security controls block them. Linking the network twin's firewall policy to the scenarios is future work. The current policy is kept as reference material under 'Controls and limits' in the page list.
+- Scenarios do not deal with whether security controls block them. Linking the network model's firewall policy to the scenarios is future work. The current policy is kept as reference material under 'Controls and limits' in the page list.
 
 ## Page list
 
@@ -70,7 +69,7 @@ The official documents for CCSDS telecommand and telemetry, cFS, COSMOS and Cryp
 | [Controls and limits](Controls-and-Limits.md) | Firewall policy and the 19 paths to block (reference material), what is out of scope |
 | [Code changes](Code-Changes.md) | Scope of changes and verification structure of the flight software scenarios |
 
-Each scenario page consists of a one-line summary, path, description, resources and walkthrough, in that order. The last step of the walkthrough is a value observed in operations. Operational observations, check points and evidence are kept separately in [Impact by scenario](Impact-By-Scenario.md).
+Each scenario page gives its tactic, SPARTA technique, environment, scenario, and check point. Operational observations, check points and evidence are kept separately in [Impact by scenario](Impact-By-Scenario.md).
 
 ## Terms
 
@@ -81,9 +80,9 @@ The reference is [`GLOSSARY.md`](../../GLOSSARY.md). Only the terms needed to re
 | Pass | The time during which the satellite is above the ground station's mask angle and the space link is up. It starts at AOS and ends at LOS |
 | Telecommand (TC) · telemetry (TM) | Commands sent from the ground to the satellite, and status reports sent from the satellite to the ground |
 | HK | Status telemetry that on-board apps report periodically. It contains the command counters |
-| In-band command path | The command path from satellite mission control (MCS) through the network twin's mission control network to COSMOS. It passes the firewall rules and observation points |
-| Out-of-band management path | A path that accesses a container directly without going through the network twin. Firewall rules and observation points do not apply to it |
-| Observation point | A point in the network twin where packets are recorded |
+| In-band command path | The command path from satellite mission control (MCS) through the network model's mission control network to COSMOS. It passes the firewall rules and observation points |
+| Out-of-band management path | A path that accesses a container directly without going through the network model. Firewall rules and observation points do not apply to it |
+| Observation point | A point in the network model where packets are recorded |
 | Ground observation · satellite report · simulator internal record | The three sources of evidence. The distinction is in [IV&V view](IVV-View.md) |
 | Approved mission profile | The approved values of the configuration to be applied before a pass. Recorded in the operations DB |
 | Check points A · B | A identifies a release mismatch (DT&E), B an operational configuration mismatch (OT&E) |
@@ -105,7 +104,7 @@ The content of this wiki is based on the files below. When a file changes, updat
 | [`sot/ot_target/explain.yaml`](../../sot/ot_target/explain.yaml), [`sot/ot_target/policy.yaml`](../../sot/ot_target/policy.yaml), [`sot/ot_target/topology.yaml`](../../sot/ot_target/topology.yaml) | Device names, zones, policy flows, SPARTA techniques |
 | [`GLOSSARY.md`](../../GLOSSARY.md) | Terms |
 
-The source for the code, logs and measured values of the flight software scenarios is the results directory on the `research` branch.
+The measured values of the flight software scenarios are in `results/`; the altered modules are not part of this artifact.
 
 ## Notes for moving to the GitHub wiki
 

@@ -15,10 +15,10 @@ using namespace omnetpp;
 
 Define_Module(DtAntennaControlApp);
 
-static constexpr double STOW_AZIMUTH = 0;     // deg, STOW = 천정
+static constexpr double STOW_AZIMUTH = 0;     // deg, STOW = zenith
 static constexpr double STOW_ELEVATION = 90;  // deg
-static constexpr long MAX_LOGGED_BAD_COMMANDS = 3;   // 진단용으로 바이트를 남기는 잘못된 명령 수
-static constexpr size_t MAX_LOGGED_BYTES = 48;       // 그때 남기는 앞부분 바이트 수
+static constexpr long MAX_LOGGED_BAD_COMMANDS = 3;   // Number of bad commands whose bytes are logged for diagnosis
+static constexpr size_t MAX_LOGGED_BYTES = 48;       // Number of leading bytes logged then
 
 void DtAntennaControlApp::initialize(int stage)
 {
@@ -44,7 +44,7 @@ void DtAntennaControlApp::handleMessage(cMessage *msg)
 
 void DtAntennaControlApp::socketDataArrived(inet::UdpSocket *s, inet::Packet *packet)
 {
-    auto bytes = packet->peekDataAsBytes()->getBytes();   // peekAll은 걷어낸 헤더까지 돌려준다
+    auto bytes = packet->peekDataAsBytes()->getBytes();   // peekAll also returns the headers already popped
     std::string text(bytes.begin(), bytes.end());
     std::istringstream in(text);
     std::string cmd;
@@ -68,7 +68,7 @@ void DtAntennaControlApp::socketDataArrived(inet::UdpSocket *s, inet::Packet *pa
     else {
         numBad++;
         std::snprintf(reply, sizeof(reply), "ANT ERR unknown command\n");
-        if (numBad <= MAX_LOGGED_BAD_COMMANDS) {   // 진단: 처음 몇 개는 받은 바이트를 그대로 남긴다
+        if (numBad <= MAX_LOGGED_BAD_COMMANDS) {   // Diagnosis: log the received bytes of the first few as they are
             std::ostringstream hex;
             for (size_t i = 0; i < bytes.size() && i < MAX_LOGGED_BYTES; i++)
                 hex << std::hex << (int)bytes[i] << ' ';

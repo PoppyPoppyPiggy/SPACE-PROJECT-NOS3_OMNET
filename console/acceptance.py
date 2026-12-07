@@ -1,7 +1,7 @@
-"""인수 점검: 인계 지점에서 두 DB에 기록된 해시값을 대조한다(sot/ot_target/explain.yaml의 `acceptance`).
+"""Acceptance check: compare the hashes recorded in two DBs at the handover point (`acceptance` in sot/ot_target/explain.yaml).
 
-DB는 주입한 read("db.table.column") -> 값 또는 None 으로 읽는다. 읽기는 관리 경로이며 망 트윈을 경유하지 않는다.
-업무 서버가 자리표시자이므로 파일이 아니라 DB에 기록된 해시값을 대조한다.
+The DB is read through the injected read("db.table.column") -> value or None. Reads use the management path and do not go through the network model.
+The business servers are placeholders, so the check compares the hashes recorded in the DB, not files.
 """
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Callable
 
 
 def check(points: list[dict], read: Callable[[str], str | None]) -> list[dict]:
-    """항목마다 {point, stage, flow, plain, left, right, left_spec, right_spec, match}.
+    """One entry per item: {point, stage, flow, plain, left, right, left_spec, right_spec, match}.
 
-    left·right는 읽은 값이다. match는 두 값을 모두 읽었고 같을 때만 참이다(없는 값을 같다고 보지 않는다).
+    left and right are the values read. match is true only when both values were read and are equal (a missing value never counts as equal).
     """
     out = []
     for p in points:

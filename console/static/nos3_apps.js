@@ -1,25 +1,25 @@
-// NOS3 프로그램(앱)·장치 → 표시 이름·묶음. 키 = 텔레메트리 이름 앞부분(COSMOS 대상 또는 패킷 이름의 접두부).
-// explain.js의 telemetryPlain이 NOS3 탭·시나리오 탭에서 쓴다. 콘솔 전용 표시 데이터다 —
-// Qtenv와 공유하는 explain.yaml에는 넣지 않는다(Qtenv 생성기는 이걸 읽지 않는다).
+// NOS3 programs (apps) and devices → display name and group. key = leading part of the telemetry name (COSMOS target or packet name prefix).
+// used by telemetryPlain in explain.js in the NOS3 and Scenario tabs. Console-only display data —
+// not put into explain.yaml, which is shared with Qtenv (the Qtenv generator does not read this).
 export const NOS3_APPS = {
-  // cFE 핵심 서비스
+  // cFE core services
   CFE_ES: { name: "Executive Services (ES)", group: "cFE core services" },
   CFE_SB: { name: "Software Bus (SB)", group: "cFE core services" },
   CFE_TBL: { name: "Table Services (TBL)", group: "cFE core services" },
   CFE_TIME: { name: "Time Services (TIME)", group: "cFE core services" },
   CFE_EVS: { name: "Event Services (EVS)", group: "cFE core services" },
 
-  // 통신
+  // communication
   CI: { name: "Command Ingest (CI)", group: "Communications" },
   TO: { name: "Telemetry Output (TO)", group: "Communications" },
   GENERIC_RADIO: { name: "Radio transceiver", group: "Communications" },
 
-  // 데이터 관리
+  // data management
   CF: { name: "CFDP (CF)", group: "Data management" },
   DS: { name: "Data Storage (DS)", group: "Data management" },
   FM: { name: "File Manager (FM)", group: "Data management" },
 
-  // 운용
+  // operations
   LC: { name: "Limit Checker (LC)", group: "Operations" },
   SC: { name: "Stored Command (SC)", group: "Operations" },
   SCH: { name: "Scheduler (SCH)", group: "Operations" },
@@ -27,13 +27,13 @@ export const NOS3_APPS = {
   HS: { name: "Health and Safety (HS)", group: "Operations" },
   MGR: { name: "Operating mode manager (MGR)", group: "Operations" },
 
-  // 전력
+  // power
   GENERIC_EPS: { name: "Electrical power system (EPS)", group: "Power" },
 
-  // 위치
+  // position
   NOVATEL_OEM615: { name: "GPS receiver", group: "Position" },
 
-  // 자세(ADCS)
+  // attitude (ADCS)
   GENERIC_IMU: { name: "Inertial measurement unit (IMU)", group: "Attitude" },
   GENERIC_MAG: { name: "Magnetometer", group: "Attitude" },
   GENERIC_CSS: { name: "Coarse sun sensor (CSS)", group: "Attitude" },
@@ -45,7 +45,7 @@ export const NOS3_APPS = {
   GENERIC_ADCS: { name: "Attitude determination and control (ADCS)", group: "Attitude" },
   GENERIC_THRUSTER: { name: "Thruster", group: "Attitude" },
 
-  // 탑재체
+  // payload
   ARDUCAM: { name: "Camera", group: "Payload" },
   SAMPLE: { name: "Sample device (Sample)", group: "Payload" },
 };

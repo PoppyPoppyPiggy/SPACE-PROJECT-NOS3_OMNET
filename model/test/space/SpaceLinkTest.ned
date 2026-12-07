@@ -1,6 +1,6 @@
-// 우주 링크 시험망: FEP 역할 호스트 — 지상국(안테나·RF, 방화벽) ~ S밴드 ~ 위성 통신 탑재체 — 위성 본체 역할 호스트.
-// tests/space/test_space_link.py가 omnetpp.ini의 구성(정확한 추적, 방위 15° 오차, 천정 고정, 몰아 보내기, 큰 프레임,
-// IP 조각, 벽시계 시작)을 돌려 비교한다.
+// Space link test network: FEP host — ground station (antenna and RF, firewall) ~ S-band ~ satellite communication payload — satellite bus host.
+// tests/space/test_space_link.py runs and compares the configurations in omnetpp.ini (exact tracking, 15° azimuth error, fixed zenith, burst sending, large frame,
+// IP fragments, wall clock start).
 import dtwin.node.DtGroundStation;
 import dtwin.node.DtSatelliteRf;
 import inet.node.inet.StandardHost;

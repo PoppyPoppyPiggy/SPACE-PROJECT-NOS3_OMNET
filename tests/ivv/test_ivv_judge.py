@@ -1,4 +1,4 @@
-"""판정 규칙과 말."""
+"""Verdict rules and wording."""
 import dataclasses
 import math
 import sys
@@ -19,8 +19,8 @@ def ch(**kw):
 
 
 def test_mockup_command_3_holds_for_operator_and_is_impact_for_analyst():
-    base = ch(sat_rx=1569.3)                       # 기준: 위성이 받았고, 보고는 교신 끝 뒤라 없다
-    cmp = ch()                                     # 비교: RF는 보냈는데 위성이 못 받았다
+    base = ch(sat_rx=1569.3)                       # reference: the satellite received it, and there is no report because it came after the pass ended
+    cmp = ch()                                     # comparison: RF sent it but the satellite did not receive it
     op = judge.judge_command(cmp, base, "operator", 2000.0, CRIT, 5.0, True)
     an = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
     assert (op["label"], op["rule"]) == (judge.HOLD, 4)
@@ -64,7 +64,7 @@ def test_capture_gap_is_not_read_as_a_break():
     base = ch(report=chain.Report("ok", 1571.0, ""), sat_rx=1569.3)
     v = judge.judge_command(ch(rf=None, sat_rx=1569.3, report=chain.Report("ok", 1571.2, "")), base,
                             "analyst", 2000.0, CRIT, 5.0, True)
-    assert v["label"] == judge.SAME           # RF 기록이 비어도 위성이 받았으면 'RF까지 못 갔다'가 아니다
+    assert v["label"] == judge.SAME           # even with an empty RF record, if the satellite received it, it is not 'did not reach RF'
 
 
 def test_state_check_compares_missing_reports_with_baseline():
@@ -91,7 +91,7 @@ def test_judge_all_marks_changes_for_analyst_and_skips_developer():
     assert judge.judge_all(cmp, base, "developer", 2000.0, td, True) == {"commands": [], "state": None}
 
 
-# ---- 통제관 판단 P10-T4-a와 규칙 줄별 보강 ----
+# ---- controller decision P10-T4-a and per-rule additions ----
 
 OKR = lambda t, k="ok": chain.Report(k, t, "")
 
@@ -129,7 +129,7 @@ def test_rule2_sentences():
 
 
 def test_operator_ignores_simulator_steps_on_both_records():
-    # 시뮬레이터 기록(3, 4)이 달라도 운용자 판정은 보이는 단계만 본다
+    # even if the simulator records (3, 4) differ, the operator verdict looks only at the visible stages
     base = ch(report=OKR(1571.0), sat_rx=1569.3, proc=1569.4, has_event=True)
     cmp = ch(report=OKR(1571.0))
     v = judge.judge_command(cmp, base, "operator", 2000.0, CRIT, 5.0, True)
@@ -172,7 +172,7 @@ def test_reached_and_depth():
     assert not judge.baseline_usable(ch(sat_rx=1.0), "operator")
 
 
-# ---- 수정 1차: 통제관 판단 P10-T4-b…g ----
+# ---- fix round 1: controller decisions P10-T4-b…g ----
 
 import pytest  # noqa: E402
 
@@ -193,7 +193,7 @@ def test_check_b_latency_wins_over_round_trip_when_both_have_processing():
     cmp = ch(sat_rx=1569.2, proc=1571.5, has_event=True, report=OKR(1570.2))
     v = judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)
     assert v["label"] == judge.IMPACT and v["metric"]["kind"] == "latency"
-    # 운용자 관점에는 ④가 없으므로 왕복시간으로 본다
+    # the operator viewpoint has no ④, so it uses the round-trip time
     assert judge.judge_command(cmp, base, "operator", 2000.0, CRIT, 5.0, True)["metric"]["kind"] == "rtt"
 
 
@@ -263,15 +263,15 @@ def test_state_texts_and_tolerances_pinned():
     assert v["text"] == "Lost 30 more chances to check the state" and v["metric"]["kind"] == "missing"
     assert judge.judge_state(dict(B_TM, received=0), B_TM, CRIT)["text"] == "No report was received in the baseline test or the comparison test"
     assert judge.judge_state(B_TM, dict(B_TM, received=0), CRIT)["label"] == judge.HOLD
-    # 5% 항: 누락 20건 늘어도 max(10, 26) 안이다
+    # 5% term: 20 more missing is still within max(10, 26)
     assert judge.judge_state(dict(B_TM, missing_total=40), B_TM, CRIT)["label"] == judge.SAME
 
 
 def test_state_interval_needs_both_conditions():
     b = dict(B_TM, interval_p95=1.5)
-    # 기준보다는 0.1 넓을 뿐(기준 대비 허용폭 안): 주기 대비만 넘는다
+    # only 0.1 wider than the reference (within the allowance against the reference): exceeds only against the period
     assert judge.judge_state(dict(B_TM, interval_p95=1.6), b, CRIT)["label"] == judge.SAME
-    # 기준보다 0.6 넓지만 주기 대비는 0.1 이내
+    # 0.6 wider than the reference, but within 0.1 against the period
     assert judge.judge_state(dict(B_TM, interval_p95=1.1), dict(B_TM, interval_p95=0.5), CRIT)["label"] == judge.SAME
     assert judge.judge_state(dict(B_TM, interval_p95=1.4), B_TM, CRIT)["label"] == judge.IMPACT
 
@@ -294,11 +294,11 @@ def test_rule_texts_pinned():
 
 def test_latency_floor_and_rtt_relative_term():
     base = ch(sat_rx=1569.0, proc=1569.010, has_event=True)
-    cmp = ch(sat_rx=1569.0, proc=1569.018, has_event=True)            # +8 ms: 10 ms 바닥 안
+    cmp = ch(sat_rx=1569.0, proc=1569.018, has_event=True)            # +8 ms: within the 10 ms floor
     assert judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)["label"] == judge.SAME
-    cmp = ch(sat_rx=1569.0, proc=1569.025, has_event=True)            # +15 ms: 바닥 밖
+    cmp = ch(sat_rx=1569.0, proc=1569.025, has_event=True)            # +15 ms: outside the floor
     assert judge.judge_command(cmp, base, "analyst", 2000.0, CRIT, 5.0, True)["label"] == judge.IMPACT
-    # 왕복시간 기준 10초: 20% = 2초. 1.5초 늘어도 안이다
+    # round-trip reference 10 s: 20% = 2 s. 1.5 s longer is still within
     v = judge.judge_command(ch(report=OKR(1580.5)), ch(report=OKR(1579.0)), "operator", 2000.0, CRIT, 1.0, True)
     assert v["label"] == judge.SAME
     v = judge.judge_command(ch(report=OKR(1581.5)), ch(report=OKR(1579.0)), "operator", 2000.0, CRIT, 1.0, True)
@@ -312,7 +312,7 @@ def test_judge_all_uses_each_commands_confirm_period():
     cmp = {"chains": [ch(index=1, report=OKR(1572.0))], "tm": None}
     base = {"chains": [ch(index=1, report=OKR(1569.5))], "tm": None}
     v = judge.judge_all(cmp, base, "operator", 2000.0, td, True)["commands"][0]
-    assert v["label"] == judge.SAME           # 늘어난 2.5초 < 4초(명령별 주기), 기본 1초라면 영향
+    assert v["label"] == judge.SAME           # 2.5 s longer < 4 s (per-command period); with the default 1 s it would be an impact
 
 
 def test_judge_all_state_and_changed_from():
@@ -334,17 +334,17 @@ def test_state_waits_until_its_window_has_ended():
     half = dict(B_TM, expected=260, received=250, missing_total=10, w0=1030.0, w1=1578.0, upto=1300.0)
     v = judge.judge_state(half, dict(B_TM, w0=1030.0, w1=1578.0, upto=1578.0), CRIT, now=1300.0)
     assert (v["label"], v["rule"], v["text"]) == (judge.WAIT, 1, "")
-    assert judge.judge_state(half, None, CRIT, now=1300.0)["label"] == judge.WAIT    # 기준이 없어도 먼저 기다린다
+    assert judge.judge_state(half, None, CRIT, now=1300.0)["label"] == judge.WAIT    # waits first even without a reference
     done = dict(B_TM, w0=1030.0, w1=1578.0, upto=1578.0)
     assert judge.judge_state(done, B_TM, CRIT, now=1578.0)["label"] == judge.SAME
-    assert judge.judge_state(done, B_TM, CRIT)["label"] == judge.SAME                # 실행기: 언제나 다 찬 구간
+    assert judge.judge_state(done, B_TM, CRIT)["label"] == judge.SAME                # runner: always a full window
     out = judge.judge_all({"chains": [ch(index=1)], "tm": half}, {"chains": [ch(index=1)], "tm": None},
                           "operator", 1300.0, td, True)
     assert out["state"]["label"] == judge.WAIT
     out = judge.judge_all({"chains": [ch(index=1)], "tm": half}, {"chains": [ch(index=1)], "tm": B_TM},
                           "operator", math.inf, td, True)
     assert out["state"]["label"] != judge.WAIT
-    old = dict(B_TM)                                                                   # 창 열쇠가 없는 옛 기록
+    old = dict(B_TM)                                                                   # old record without window keys
     assert judge.judge_state(old, B_TM, CRIT, now=0.0)["label"] == judge.SAME
 
 
@@ -368,11 +368,11 @@ def test_judge_all_raises_and_missing_base_chain():
 
 
 def test_a_command_cosmos_never_sent_holds_instead_of_reading_as_a_break_before_the_ground_station():
-    base = ch(report=OKR(1571.0))                       # 기준 시험에서는 지상국 RF를 지나 위성이 처리했다
+    base = ch(report=OKR(1571.0))                       # in the reference test it passed the ground station RF and the satellite processed it
     for view in ("operator", "analyst"):
-        # COSMOS가 낸 명령이 지상국 RF에 도달하지 못했으면 경로에서 끊긴 것이다(규칙 5)
+        # if a command COSMOS issued did not arrive at the ground station RF, it broke off on the path (rule 5)
         assert judge.judge_command(ch(rf=None), base, view, 2000.0, CRIT, 5.0, True)["label"] == judge.IMPACT
-        # 운용자 명령만 관측됐으면 보내지 않은 명령이다(규칙 2). 두 관점 모두 지상 관측으로 안다
+        # if only the operator command was observed, it is a command that was not sent (rule 2). Both viewpoints know this from ground observation
         v = judge.judge_command(ch(rf=None, emitted=False), base, view, 2000.0, CRIT, 5.0, True)
         assert (v["label"], v["rule"], v["text"]) == (judge.HOLD, 2, "The operator command was observed, but there is no record of COSMOS sending this command")
     assert judge.judge_command(ch(rf=None, emitted=False), base, "operator", 1570.0, CRIT, 5.0, True)["label"] == judge.WAIT
@@ -387,7 +387,7 @@ def test_a_record_the_runner_marked_unusable_holds_every_verdict_with_its_reason
         got = judge.judge_all(bad, good, view, 2000.0, td, True)
         assert [(v["label"], v["text"]) for v in got["commands"]] == [(judge.HOLD, why)] * 3
         assert (got["state"]["label"], got["state"]["text"]) == (judge.HOLD, why)
-        other = judge.judge_all(good, bad, view, 2000.0, td, True)          # 기준 시험의 기록이 그런 경우
+        other = judge.judge_all(good, bad, view, 2000.0, td, True)          # the case where the reference test's record is like that
         assert {v["text"] for v in other["commands"]} == {f"Baseline test: {why}"} and other["state"]["text"] == f"Baseline test: {why}"
     assert judge.judge_all(bad, good, "developer", 2000.0, td, True) == {"commands": [], "state": None}
     assert judge.unusable(good, good) is None and judge.unusable(good, None) is None

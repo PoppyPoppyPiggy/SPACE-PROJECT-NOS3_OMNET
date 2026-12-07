@@ -1,4 +1,4 @@
-"""'다음 교신으로': 교신이 없는 동안 궤도 시각을 다음 교신 직전으로 옮긴다(실험 관리 영역의 조작). docker·OMNeT++ 없이 돈다."""
+"""'To the next pass': while there is no pass, moves the orbit time to just before the next pass (an action in the experiment management area). Runs without docker or OMNeT++."""
 import importlib.util
 import json
 import subprocess
@@ -19,7 +19,7 @@ SITE = {"name": "Ground station", "latitude_deg": 34.43, "longitude_deg": 127.53
 
 
 def sc_at(tt_now: float) -> dict:
-    """지금(NOW)의 시나리오 시각이 tt_now인 시나리오. 첫 패스는 약 90–670 s다."""
+    """A scenario whose scenario time now (NOW) is tt_now. The first pass is about 90–670 s."""
     return {"epoch": NOW - tt_now, "epoch_utc": "x", "site": SITE, "orbit": ORBIT, "horizon_mask_deg": 5,
             "clock0_unix": NOW - tt_now}
 
@@ -29,20 +29,20 @@ def elevation(sc: dict, wall: float) -> float:
 
 
 def test_skip_puts_next_rise_lead_seconds_ahead():
-    sc = sc_at(1000.0)                       # 첫 패스가 지난 뒤(교신 없음)
+    sc = sc_at(1000.0)                       # after the first pass (no pass)
     plan = pass_skip.plan_skip(sc, NOW, lead=90.0)
     assert plan["ok"] and plan["skipped_s"] > 600
     moved = dict(sc, epoch=plan["epoch"])
-    assert elevation(moved, NOW) < 5                          # 아직 지평선 차폐각 아래
-    assert abs(elevation(moved, NOW + 90.0) - 5) < 0.3        # 90 s 뒤 차폐각을 넘는다
+    assert elevation(moved, NOW) < 5                          # still below the horizon mask angle
+    assert abs(elevation(moved, NOW + 90.0) - 5) < 0.3        # crosses the mask angle 90 s later
     assert plan["epoch"] == pytest.approx(sc["epoch"] - plan["skipped_s"])
 
 
 def test_skip_goes_past_low_passes():
-    """최고 앙각이 낮은 교신은 건너뛴다. NOS3 텔레메트리는 8°를 넘어야 켜므로 그런 교신으로 옮겨 봐야 쓸 수 없다
-    (2026-11-25 화면: 다음 교신 최고 6.4°)."""
+    """Passes with a low maximum elevation are skipped. NOS3 telemetry turns on only above 8°, so moving to such a pass is of no use
+    (2026-11-25 screen: next pass maximum 6.4°)."""
     mask = 5
-    for tt in range(700, 400000, 300):                 # 다음 교신이 낮은 때를 찾는다
+    for tt in range(700, 400000, 300):                 # finds a time when the next pass is low
         sc = sc_at(float(tt))
         rise = pass_skip.next_rise(sc, float(tt), mask) if elevation(sc, NOW) < mask else None
         if rise and pass_skip.pass_peak(sc, rise, mask)[0] < pass_skip.MIN_PEAK_EL:
@@ -56,8 +56,8 @@ def test_skip_goes_past_low_passes():
 
 
 def test_refuses_when_the_running_simulation_cannot_follow():
-    """clock0_unix가 없으면 지금 도는 INET이 예전 모델이다(실행 중 epoch를 받아들이지 못한다). 옮기면 컨테이너·NOS3만
-    옮겨 가 시뮬레이션과 어긋나므로 옮기지 않는다."""
+    """Without clock0_unix, the running INET is an older model (it cannot take an epoch during a run). Moving would move only the containers and NOS3
+    and leave the simulation out of step, so nothing is moved."""
     sc = sc_at(1000.0)
     del sc["clock0_unix"]
     plan = pass_skip.plan_skip(sc, NOW)
@@ -70,7 +70,7 @@ def test_refuses_during_a_pass():
 
 
 def test_refuses_when_the_next_pass_is_close():
-    plan = pass_skip.plan_skip(sc_at(30.0), NOW, lead=90.0)   # 약 60 s 뒤에 뜬다
+    plan = pass_skip.plan_skip(sc_at(30.0), NOW, lead=90.0)   # rises about 60 s later
     assert not plan["ok"] and "곧" in plan["reason"]
 
 
@@ -82,7 +82,7 @@ def test_apply_changes_only_the_orbit_clock_and_records_the_jump(tmp_path):
     second_now = NOW + 2000.0
     saved = json.loads(path.read_text())
     assert first["ok"] and saved["epoch"] == pytest.approx(first["epoch"])
-    assert saved["epoch_utc"] != "x" and saved["clock0_unix"] == sc["clock0_unix"]   # 시뮬레이션 시각 기준은 그대로
+    assert saved["epoch_utc"] != "x" and saved["clock0_unix"] == sc["clock0_unix"]   # the simulation time reference is unchanged
     assert saved["site"] == SITE and saved["orbit"] == ORBIT
     assert saved["jumps"] == [{"at_unix": NOW, "skipped_s": pytest.approx(first["skipped_s"]),
                                "epoch_before": sc["epoch"], "epoch_after": pytest.approx(first["epoch"])}]
@@ -101,7 +101,7 @@ def test_apply_leaves_the_file_alone_when_refused(tmp_path):
 def test_cli_exit_codes(tmp_path):
     import time
     path = tmp_path / "scenario.json"
-    path.write_text(json.dumps(dict(sc_at(300.0), epoch=time.time() - 300.0)))   # 명령줄은 지금 벽시계를 쓴다: 지금 교신 중
+    path.write_text(json.dumps(dict(sc_at(300.0), epoch=time.time() - 300.0)))   # the command line uses the wall clock now: in a pass now
     run = lambda p: subprocess.run([sys.executable, str(REPO / "tools/space/pass_skip.py"), str(p)],
                                    capture_output=True, text=True)
     refused = run(path)

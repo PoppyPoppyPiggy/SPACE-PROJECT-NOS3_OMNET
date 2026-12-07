@@ -1,8 +1,8 @@
-"""check_topology.py 시험.
+"""Tests for check_topology.py.
 
-작은 기준 SoT(한 사이트, L4·L3.5·L3·L2)를 만들고, 시험마다 규칙 하나를 일부러 어긴 뒤
-그 규칙이 정확히 걸리는지 본다. 실제 SoT 두 개(current_02, ot_target)는 02 문서에 적힌
-수치와 기대 결과로 따로 확인한다. 기대값은 검사기 코드가 아니라 설계 문서와 손 계산에서 왔다.
+Build a small baseline SoT (one site, L4·L3.5·L3·L2), break one rule on purpose in each test,
+and check that exactly that rule is caught. The two real SoTs (current_02, ot_target) are checked
+separately against the figures and expected results in document 02. Expected values come from the design document and hand calculation, not from the checker code.
 """
 import re
 import sys
@@ -127,7 +127,7 @@ def add_link(sot: dict, lid: str, a: str, b: str) -> None:
         {"id": lid, "a": a, "b": b, "channel": "Eth1G", "length_m": 30, "length_source": "assumed"})
 
 
-# ------------------------------------------------------------- 기준
+# ------------------------------------------------------------- baseline
 
 def test_base_fixture_has_no_errors(tmp_path):
     rep = run(tmp_path, base_sot())
@@ -135,7 +135,7 @@ def test_base_fixture_has_no_errors(tmp_path):
     assert {e["id"]: e["result"] for e in rep.flows} == {k: "PASS" for k in ("A1", "A2", "A3", "N1", "N2", "N3")}
 
 
-# ------------------------------------------------------------- 스키마·참조·타입
+# ------------------------------------------------------------- schema·references·types
 
 def test_schema_rejects_unknown_field(tmp_path):
     sot = base_sot()
@@ -167,7 +167,7 @@ def test_type_must_match_role(tmp_path):
     assert rules_hit(run(tmp_path, sot)) == {"G10"}
 
 
-# ------------------------------------------------------------- 링크·채널·L2
+# ------------------------------------------------------------- links·channels·L2
 
 def test_server_cannot_attach_to_firewall(tmp_path):
     sot = base_sot()
@@ -199,7 +199,7 @@ def test_switch_loop_without_stp(tmp_path):
     assert rules_hit(run(tmp_path, sot)) == {"G4"}
 
 
-# ------------------------------------------------------------- 구역·관로
+# ------------------------------------------------------------- zones·conduits
 
 def test_uncontrolled_zone_boundary(tmp_path):
     sot = base_sot()
@@ -237,8 +237,8 @@ def set_transit(sot: dict, *zone_ids: str) -> None:
 
 
 def test_forbidden_reach_when_intermediate_zones_are_transit(tmp_path):
-    # 인접 수준 규칙(L4→L3.5→L3→L2)을 이어 붙이면 L4→L2가 열린다.
-    # 중간 구역이 모두 transit이면 이를 막을 장치가 없다.
+    # Chaining the adjacent-level rules (L4→L3.5→L3→L2) opens L4→L2.
+    # If all middle zones are transit, nothing stops this.
     sot = base_sot()
     chain_rules_e1_to_s1(sot)
     set_transit(sot, "a-dmz", "a-ops")
@@ -248,14 +248,14 @@ def test_forbidden_reach_when_intermediate_zones_are_transit(tmp_path):
 
 
 def test_dmz_termination_alone_blocks_the_chain(tmp_path):
-    # L3을 transit으로 열어 두어도 DMZ가 transit=false면 같은 규칙 사슬이 막힌다.
+    # Even with L3 open as transit, the same rule chain is blocked when the DMZ has transit=false.
     sot = base_sot()
     chain_rules_e1_to_s1(sot)
     set_transit(sot, "a-ops")
     assert run(tmp_path, sot).errors() == []
 
 
-# ------------------------------------------------------------- 흐름
+# ------------------------------------------------------------- flows
 
 def test_allow_flow_without_rule_fails(tmp_path):
     sot = base_sot()
@@ -279,7 +279,7 @@ def test_rule_port_must_match(tmp_path):
     assert any(f.rule == "G1" and f.message.startswith("A1") for f in rep.errors())
 
 
-# ------------------------------------------------------------- 중복성
+# ------------------------------------------------------------- redundancy
 
 def test_redundant_zone_with_single_switch(tmp_path):
     rules = base_rules()
@@ -315,18 +315,18 @@ def test_spof_needs_acceptance(tmp_path):
     sot = base_sot()
     msgs = [f.message for f in run(tmp_path, sot, rules).errors("G2")]
     spofs = {re.match(r"단일 장애점 (\S+)에 ", m).group(1) for m in msgs}
-    # 손 계산: fw1(사이트를 셋으로 나눔), ops-sw(fw1–fw2 사이), fw2(sup을 떼어 냄)
+    # Hand calculation: fw1 (splits the site in three), ops-sw (between fw1 and fw2), fw2 (cuts off sup)
     assert spofs == {"fw1", "ops-sw", "fw2"}
     for nid in spofs:
         node(sot, nid)["spof_accepted"] = "시험용 수용 사유입니다"
     assert run(tmp_path, sot, rules).errors() == []
 
 
-# ------------------------------------------------------------- 주소
+# ------------------------------------------------------------- addresses
 
 def test_duplicate_address(tmp_path):
     sot = base_sot()
-    sot["ipam"]["interfaces"][7]["addr"] = "10.1.30.1/24"  # o1에 fw1.eth2 주소
+    sot["ipam"]["interfaces"][7]["addr"] = "10.1.30.1/24"  # fw1.eth2 address on o1
     assert any("주소 중복" in f.message for f in run(tmp_path, sot).errors("G5"))
 
 
@@ -370,17 +370,17 @@ def test_public_address_outside_allowed_range(tmp_path):
     assert rules_hit(run(tmp_path, sot)) == {"G12"}
 
 
-# ------------------------------------------------------------- 실제 SoT
+# ------------------------------------------------------------- real SoT
 
 def test_current_02_counts_match_design_document():
-    # 02 문서 §3: 24노드, 23링크, 13 subnet, 29 L3 인터페이스, 46 포트
+    # Document 02 §3: 24 nodes, 23 links, 13 subnets, 29 L3 interfaces, 46 ports
     rep = ct.run(REPO / "sot" / "current_02")
     s = rep.stats
     assert (s["nodes"], s["links"], s["subnets_used"], s["l3_interfaces"], s["ports"]) == (24, 23, 13, 29, 46)
 
 
 def test_current_02_fails_exactly_the_gaps_it_declares():
-    # 02 문서 §1: 단일 core 트리는 G2 미충족, 조직 경계에 방화벽이 없어 G8 미적용
+    # Document 02 §1: a single core tree does not meet G2; no firewall at the organisation boundary, so G8 does not apply
     rep = ct.run(REPO / "sot" / "current_02")
     assert rules_hit(rep) == {"G2", "G8"}
 
@@ -399,8 +399,8 @@ def test_ot_target_blocks_original_02_call_directions():
 
 
 def test_warns_when_static_route_prefers_firewall_without_rule(tmp_path):
-    # fw3는 10G라 구성기 가중치로는 더 짧지만 허용 규칙이 없다. 정책 경로(fw1)는 있으므로
-    # 흐름 자체는 통과하고, 정적 경로가 막힌 쪽을 고를 수 있다는 경고가 나와야 한다.
+    # fw3 is 10G, so it is shorter by the configurator weight, but it has no allow rule. A policy path (fw1) exists,
+    # so the flow itself passes, and a warning must say that the static route can pick the blocked side.
     sot = base_sot()
     sot["topology"]["nodes"].append({"id": "fw3", "role": "firewall"})
     add_link(sot, "P1", "ent-sw.p4", "fw3.eth0")

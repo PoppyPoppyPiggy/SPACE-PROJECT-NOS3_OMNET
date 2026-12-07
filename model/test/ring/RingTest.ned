@@ -1,5 +1,5 @@
-// L1 링 재현망: 방화벽(라우터) 아래 RSTP 스위치 3대 링, 링 위 장비 2대, 위쪽 감시 단말 1대.
-// live_ot 임무 운용 제어망(jn-fw-ctl, jn-ctl-sw1..3, jn-fep, jn-acu)과 같은 배선이다.
+// L1 ring reproduction network: a ring of 3 RSTP switches under a firewall (router), 2 devices on the ring, 1 monitoring terminal above.
+// Same wiring as the live_ot mission operations control network (jn-fw-ctl, jn-ctl-sw1..3, jn-fep, jn-acu).
 import dtwin.node.DtRouter;
 import dtwin.node.DtSwitch;
 import inet.node.inet.StandardHost;

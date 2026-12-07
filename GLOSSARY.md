@@ -1,281 +1,281 @@
-# 위성산업 OT/ICS 네트워크 디지털 트윈
+# SOS testbed glossary
 
-위성이 개발·제조·시험·운용 기관을 거쳐 궤도에 오르기까지의 공급 과정과 그 망을 재현하는 테스트베드의 용어집이다. 코드·문서·논문에서 같은 대상을 같은 이름으로 부르기 위해 둔다. 콘솔과 Qtenv 화면의 용어 풀이는 `sot/ot_target/explain.yaml`에 있다.
+Glossary of the testbed that reproduces the supply process a satellite goes through, from the development, manufacturing, test and operations organisations to orbit, and the networks involved. It exists so that code, documents and the paper call the same thing by the same name. Each entry gives the Korean term in parentheses, because server values, DB step names and some screens still use it. The term explanations for the console and Qtenv screens are in `sot/ot_target/explain.yaml`.
 
-## 공급망과 기관
+## Supply chain and organisations
 
-**기관 (organization)**:
-위성의 개발부터 운용까지 관여하는 조직. 개발기관, 제조·시험기관, 운용기관이 있다.
-_Avoid_: 회사, 사이트(코드의 사이트 키를 가리킬 때만 쓴다)
+**Organisation (기관)**:
+A body involved from satellite development to operations. There are the development organisation, the manufacturing and test organisation and the operations organisation.
+_Avoid_: company, site (use only for the site key in code)
 
-**개발기관 (development organization)**:
-비행·지상 소프트웨어를 개발하고 개발시험평가를 거쳐 배포본을 승인하는 기관. 테스트베드에서는 DT&E 클러스터다.
+**Development organisation (개발기관)**:
+The organisation that develops flight and ground software and approves the release after developmental test and evaluation. In the testbed it is the DT&E cluster.
 
-**제조·시험기관 (manufacturing & AIT organization)**:
-위성을 조립·통합·시험(AIT)하고 운용시험평가를 수행하는 기관. 테스트베드에서는 OT&E 클러스터다.
-_Avoid_: 제조사, 시험장(시설 하나를 가리킬 때만 쓴다)
+**Manufacturing and test (AIT) organisation (제조·시험기관)**:
+The organisation that assembles, integrates and tests (AIT) the satellite and carries out operational test and evaluation. In the testbed it is the OT&E cluster.
+_Avoid_: manufacturer, test site (use only for a single facility)
 
-**운용기관 (operations organization)**:
-지상국을 보유하고 위성을 관제하는 기관. 테스트베드에서는 임무 운용이다.
+**Operations organisation (운용기관)**:
+The organisation that owns the ground station and controls the satellite. In the testbed it is mission operations.
 
-**클러스터 (cluster)**:
-시험을 수행하는 기관 하나의 망과 서비스를 재현한 묶음. DT&E 클러스터와 OT&E 클러스터가 있다.
-_Avoid_: 사이트, 지역 이름
+**Cluster (클러스터)**:
+A set that reproduces the network and services of one organisation that carries out tests. There are the DT&E cluster and the OT&E cluster.
+_Avoid_: site, region names
 
-**임무 운용 (mission operations)**:
-운용기관이 승인된 배포본을 인수해 위성을 운용하는 부분. 지상국·관제·우주 구간을 포함하며 클러스터가 아니다. DT&E·OT&E에서 확인하지 못한 불일치의 영향이 나타나는 곳이다.
-_Avoid_: 운용 클러스터, 임무운용 클러스터
+**Mission operations (임무 운용)**:
+The part where the operations organisation takes over the approved release and operates the satellite. It includes the ground station, mission control and the space segment, and is not a cluster. It is where the effect of a mismatch not found in DT&E or OT&E shows.
+_Avoid_: operations cluster, mission operations cluster
 
-**우주 구간 (space segment)**:
-저궤도 위성과, 지상국과 위성 사이의 S밴드 링크.
+**Space segment (우주 구간)**:
+The low Earth orbit satellite and the S-band link between the ground station and the satellite.
 
-**배포본 (release)**:
-개발기관이 승인해 운용기관에 전달하는 소프트웨어 묶음.
-_Avoid_: 패키지, 빌드
+**Release (배포본)**:
+The software set that the development organisation approves and delivers to the operations organisation.
+_Avoid_: package, build
 
-**신뢰 배포 경로 (trusted release path)**:
-배포본이 정책상 허용된 정책 흐름만으로 개발 → 시험 → 승인 → 운용 → 위성 순서로 전달되는 경로.
-_Avoid_: 정상 경로, 공급망 경로
+**Trusted release path (신뢰 배포 경로)**:
+The path on which a release is delivered development → test → approval → operations → satellite using only policy flows the policy allows.
+_Avoid_: normal path, supply chain path
 
-**개발시험평가 (developmental test & evaluation, DT&E)**:
-개발 중인 위성 소프트웨어가 요구사항을 충족하는지 확인하는 시험. 개발기관(DT&E 클러스터)이 수행한다.
-_Avoid_: DT 단독 표기, 개발 테스트
+**Developmental test and evaluation, DT&E (개발시험평가)**:
+The test that checks whether satellite software under development meets its requirements. The development organisation (DT&E cluster) carries it out.
+_Avoid_: DT on its own, development testing
 
-**운용시험평가 (operational test & evaluation, OT&E)**:
-실제 운용과 같은 조건에서 그 소프트웨어가 임무를 수행할 수 있는지 확인하는 시험. 제조·시험기관(OT&E 클러스터)이 시험 대상 위성과 시험장비로 수행한다.
-_Avoid_: OT 단독 표기, 운용 테스트
+**Operational test and evaluation, OT&E (운용시험평가)**:
+The test that checks whether the software can carry out the mission under the same conditions as real operations. The manufacturing and test organisation (OT&E cluster) carries it out with the satellite under test and the test equipment.
+_Avoid_: OT on its own, operations testing
 
-## 망 구조
+## Network structure
 
-**Purdue 수준 (Purdue level)**:
-망을 사업자 WAN(L5)부터 우주 구간(L0)까지 수준별로 나눈 참조 모델.
-_Avoid_: 계층, 레벨
+**Purdue level (Purdue 수준)**:
+A reference model that divides the network into levels from the provider WAN (L5) to the space segment (L0).
+_Avoid_: tier, layer
 
-**구역 (zone)**:
-보안 요구가 같은 장비의 묶음. 기관 하나의 Purdue 수준 하나가 구역 하나다.
-_Avoid_: 세그먼트, 서브넷
+**Zone (구역)**:
+A set of devices with the same security requirements. One Purdue level of one organisation is one zone.
+_Avoid_: segment, subnet
 
-**관로 (conduit)**:
-두 구역 사이에 허용된 통신 채널. 방화벽 하나가 관로를 하나 이상 통제한다.
-_Avoid_: 링크(물리 연결을 가리킬 때만 쓴다)
+**Conduit (관로)**:
+An allowed communication channel between two zones. One firewall controls one or more conduits.
+_Avoid_: link (use only for a physical connection)
 
-**상태 기반 방화벽 (stateful firewall)**:
-관로에서 허용 규칙에 맞는 연결만 통과시키고, 나머지는 폐기한 뒤 차단 기록을 남기는 장비.
-_Avoid_: ACL 장비
+**Stateful firewall (상태 기반 방화벽)**:
+A device that passes only connections that match an allow rule on a conduit, drops the rest and leaves a drop log.
+_Avoid_: ACL device
 
-**DMZ pull 방식 (DMZ pull)**:
-기관 간 전달에서 내부 서버가 DMZ로 연결을 시작해 자료를 가져오는 방식. 외부는 내부로 연결을 시작할 수 없다.
-_Avoid_: 끌어오기, 중계(DMZ 서버의 역할을 말할 때만 쓴다)
+**DMZ pull (DMZ pull 방식)**:
+For transfers between organisations, the internal server opens the connection to the DMZ and fetches the data. The outside cannot open a connection to the inside.
+_Avoid_: fetch-in, relay (use only for the role of the DMZ server)
 
-**정책 흐름 (policy flow)**:
-출발·도착·프로토콜·포트로 정한 연결 하나와 그 기대값(허용 또는 차단). 번호의 첫 글자는 F 업무, O OT, S 우주 링크, C COSMOS ↔ CryptoLib, N 막아야 할 경로를 뜻한다.
-_Avoid_: 룰, 플로우
+**Policy flow (정책 흐름)**:
+One connection defined by source, destination, protocol and port, with its expected value (allow or block). The first letter of the number means F business, O OT, S space link, C COSMOS ↔ CryptoLib, N path to block.
+_Avoid_: rule, flow on its own
 
-**정상 운용 연결 (allowed connection)**:
-정책이 허용한 정책 흐름. 업무와 위성 운용에 필요한 연결이다.
-_Avoid_: 허용 흐름(정책 파일의 기대값을 말할 때만 쓴다)
+**Normal operations connection (정상 운용 연결)**:
+A policy flow that the policy allows. A connection needed for business and satellite operations.
+_Avoid_: allowed flow (use only for the expected value in the policy file)
 
-**막아야 할 경로 (path to block)**:
-정책이 차단하도록 정한 정책 흐름(N1–N19). 화면에는 차단 실패 시 영향, 차단 이유(원칙), 경로, 결과와 근거 순서로 표시한다.
-_Avoid_: 차단 흐름(정책 파일의 기대값을 말할 때만 쓴다), 실험(E1–E6을 가리킬 때만 쓴다)
+**Path to block (막아야 할 경로)**:
+A policy flow the policy says to block (N1–N19). The screen shows, in order, the effect if blocking fails, the reason for blocking (principle), the path, and the result and evidence.
+_Avoid_: blocked flow (use only for the expected value in the policy file), experiment (use only for E1–E6)
 
-**원칙 (principle)**:
-막아야 할 경로의 차단 근거가 되는 보안 원칙 다섯 가지: 승인 우회 금지, DMZ 우회 금지, IT → OT 침투 금지, 위성 명령은 보안 장치를 거친다, 침해된 내부 호스트 가정. 이름은 콘솔의 망 정책 표(`explain.yaml`의 principles)와 같다.
-_Avoid_: 밀어 넣기 금지(DMZ 우회 금지의 이전 이름)
+**Principle (원칙)**:
+The five security principles that are the reason for blocking a path to block: no approval bypass, no DMZ bypass, no IT → OT intrusion, satellite commands go through the security device, assume a compromised internal host. The names are the same as in the console's network policy table (principles in `explain.yaml`).
+_Avoid_: no push-in (former name of no DMZ bypass)
 
-**망 정책 표 (network policy table)**:
-정책 흐름을 단계별로 정상 운용 연결과 막아야 할 경로로 나눠 표시하는 콘솔의 표. 망 경계의 통과 여부만 다루며, 운용 영향은 판정에서 따로 다룬다.
-_Avoid_: 정책표
+**Network policy table (망 정책 표)**:
+The console table that shows the policy flows step by step, split into normal operations connections and paths to block. It covers only whether traffic passes the network boundary. Operational impact is handled separately in the verdict.
+_Avoid_: policy sheet
 
-## 트윈
+## Model
 
-**단일 원천 (source of truth, SoT)**:
-장비·링크·주소·구역·정책 흐름·화면 문구를 정의한 YAML 파일 묶음. 시뮬레이션 입력과 방화벽 규칙은 모두 여기서 생성한다.
-_Avoid_: 설정 파일, YAML 하나
+**Source of truth, SoT (단일 원천)**:
+The set of YAML files that defines devices, links, addresses, zones, policy flows and screen wording. The simulation input and firewall rules are all generated from it.
+_Avoid_: config file, a single YAML
 
-**망 트윈 (network twin)**:
-OMNeT++/INET가 실제 시각에 맞춰 모의하는 기관 망과 우주 링크.
-_Avoid_: 시뮬레이션 망, 가상망
+**Network model (망 트윈)**:
+The organisation networks and the space link that OMNeT++/INET simulates in real time.
+_Avoid_: simulated network, virtual network
 
-**실제 컨테이너 (real container)**:
-망 트윈을 경유해 실제 패킷을 송수신하는 Docker 컨테이너.
-_Avoid_: 노드(망 트윈의 장비를 가리킬 때만 쓴다)
+**Real container (실제 컨테이너)**:
+A Docker container that sends and receives real packets through the network model.
+_Avoid_: node (use only for a device in the network model)
 
-**프로토콜 모의기 (protocol emulator)**:
-실제 프로토콜 메시지(CCSDS, Modbus/TCP, 안테나 지향)를 송수신하되 장비 동작은 단순화한 컨테이너.
-_Avoid_: 시뮬레이터, 더미
+**Protocol emulator (프로토콜 모의기)**:
+A container that sends and receives real protocol messages (CCSDS, Modbus/TCP, antenna pointing) but simplifies the device behaviour.
+_Avoid_: simulator, dummy
 
-**자리표시자 (placeholder)**:
-연결을 수락하고 정해진 응답만 반환하는 업무 서버.
-_Avoid_: 목업, 가짜 서버
+**Placeholder (자리표시자)**:
+A business server that accepts connections and returns only a fixed response.
+_Avoid_: mock-up, fake server
 
-**NOS3 경계 노드 (NOS3 boundary node)**:
-망 트윈에 연결되는 NOS3 구성요소 셋: COSMOS(지상 소프트웨어), CryptoLib(프레임 보안), radio-sim(위성 무선 모의). 나머지 NOS3 구성요소는 NOS3 자체 망에서 실행된다.
+**NOS3 boundary node (NOS3 경계 노드)**:
+The three NOS3 components connected to the network model: COSMOS (ground software), CryptoLib (frame security), radio-sim (satellite radio simulation). The other NOS3 components run on the NOS3 network itself.
 
-**층 (layer)**:
-그림 1의 세 층: 현실 세계, 망 트윈, 실제 프로세스(컨테이너와 NOS3).
-_Avoid_: 계층, 수준
+**Layer (층)**:
+The three layers of Figure 1: the real world, the network model, and the real processes (containers and NOS3).
+_Avoid_: tier, level
 
-**충실도 단계 (fidelity level)**:
-테스트베드가 실제 환경을 재현하는 정도로 나눈 단계. 논문 초안에서 쓴다.
-_Avoid_: 성숙도
+**Fidelity level (충실도 단계)**:
+Levels by how closely the testbed reproduces the real environment. Used in the paper draft.
+_Avoid_: maturity
 
-**우회 공격 대응 단계 (defense maturity level)**:
-대응 대상인 우회 공격과 갖춘 방어 수단으로 나눈 단계. 테스트베드 계획에서 쓴다.
-_Avoid_: 성숙도
+**Defense maturity level (우회 공격 대응 단계)**:
+Levels by the bypass attacks addressed and the defences in place. Used in the testbed plan.
+_Avoid_: maturity
 
-**영역 (plane)**:
-테스트베드 구성요소를 기능으로 나눈 세 묶음. 실험 관리 영역은 실행을 제어하고 결과를 판정한다. 운용 시스템 영역은 공격 대상인 지상 시스템과 위성 비행 소프트웨어다. 시뮬레이터 영역은 궤도·물리·위성 장비를 모의하고 실제값을 가진다.
-_Avoid_: 평면, 층(그림 1의 세 층을 가리킬 때만 쓴다)
+**Plane (영역)**:
+The three groups of testbed components by function. The experiment management plane controls runs and judges results. The operational system plane is the ground systems and the satellite flight software that are the target of attacks. The simulator plane simulates orbit, physics and satellite equipment and holds the ground truth.
+_Avoid_: flat plane, layer (use only for the three layers of Figure 1)
 
-**실제값 (ground truth)**:
-시뮬레이터 영역만 가진 실제 상태. 위성의 실제 위치와 자세가 그 예다. 판정에만 쓰고, 운용 시스템은 텔레메트리와 추정값만 쓴다. 화면에서는 시점 '시뮬레이터'로 표시한다.
-_Avoid_: 참값, 정답, 실측값
+**Ground truth (실제값)**:
+The actual state that only the simulator plane holds, for example the actual position and attitude of the satellite. It is used only for judgment. The operational systems use only telemetry and estimates. On screen it is shown with the viewpoint 'Simulator'.
+_Avoid_: true value, correct answer, measured value
 
-**시뮬레이터 전용 채널 (simulator-only channel)**:
-실제 시스템에는 없고 시뮬레이터에만 있는 채널. 42의 실제값 채널, 시뮬레이터 제어 채널, 비행 소프트웨어 직결 채널(DEBUG)이 있다.
-_Avoid_: 시뮬레이터 전용 통로·연결, 뒷문(악성 백도어와 혼동된다)
+**Simulator-only channel (시뮬레이터 전용 채널)**:
+A channel that exists only in the simulator and not in the real system. There are the 42 ground truth channel, the simulator control channel and the direct flight software channel (DEBUG).
+_Avoid_: simulator-only passage or connection, back door (confused with a malicious backdoor)
 
-**운용 단계 (mission phase)**:
-위성 운용 절차에서 가져온 위성의 운용 시기. 지상 시험, 초기 운용, 정상 운용, 장애 대응이 있다. 단계마다 사용할 수 있는 채널과 운용자의 작업이 다르다.
-_Avoid_: 임무 단계, 비행 단계(드론 용어), 페이즈
+**Mission phase (운용 단계)**:
+A period of satellite operations taken from the satellite operations procedure: ground test, early operations, normal operations, contingency operations. The channels available and the operator tasks differ by phase.
+_Avoid_: mission stage, flight phase (a drone term), "phase" transliterated
 
-**대역 내 명령 경로 (in-band command path)**:
-위성 임무관제(MCS)에서 망 트윈의 관제망을 경유해 COSMOS로 가는 명령 경로. 실제 운용자가 사용하는 경로이므로 방화벽 규칙과 관측점을 통과한다.
-_Avoid_: 운용자 경로, 관제실 경로
+**In-band command path (대역 내 명령 경로)**:
+The command path from satellite mission control (MCS) through the control network of the network model to COSMOS. It is the path real operators use, so it passes firewall rules and observation points.
+_Avoid_: operator path, control room path
 
-**대역 외 관리 경로 (out-of-band management path)**:
-docker exec처럼 망 트윈을 경유하지 않고 컨테이너에 직접 접근하는 경로. 줄여서 관리 경로라고 한다. 방화벽 규칙과 관측점의 적용을 받지 않는다.
+**Out-of-band management path (대역 외 관리 경로)**:
+A path that reaches a container directly without going through the network model, such as docker exec. Short form: management path. Firewall rules and observation points do not apply to it.
 
-**시뮬레이터 제어 채널 (simulator control channel)**:
-실험 관리 영역이 시뮬레이터 영역의 위성 장비를 직접 제어하는 대역 외 채널. NOS3 COSMOS 설정의 SIM_CMDBUS_BRIDGE에 해당하며, 장애 발생에만 쓴다.
-_Avoid_: 명령 다리, 모의기 명령 다리
+**Simulator control channel (시뮬레이터 제어 채널)**:
+The out-of-band channel through which the experiment management plane directly controls satellite equipment in the simulator plane. It corresponds to SIM_CMDBUS_BRIDGE in the NOS3 COSMOS configuration and is used only to cause faults.
+_Avoid_: command bridge, emulator command bridge
 
-**장애 (fault)**:
-위성 장비(EPS, 별 추적기 등)의 동작 정지. 시나리오의 장애 발생 단계가 시뮬레이터 제어 채널로 발생시키며, 시뮬레이션 안에서는 실제 장애다. 임무관제는 텔레메트리로만 장애를 인지하고 전원 재투입으로 복구한다.
-_Avoid_: 고장 주입, 모의 고장, 장비 고장
+**Fault (장애)**:
+A stop of satellite equipment (EPS, star tracker and so on). The fault step of a scenario causes it through the simulator control channel. Inside the simulation it is a real fault. Mission control notices the fault only through telemetry and recovers by power cycling.
+_Avoid_: fault injection, simulated failure, equipment failure
 
-**시험 케이블 (umbilical)**:
-지상 시험에서 시험장비(EGSE)를 위성에 직접 연결하는 케이블. 엄빌리컬이라고도 한다. 발사 후에는 사용하지 않는다.
-_Avoid_: 탯줄
+**Umbilical (시험 케이블)**:
+The cable that connects the test equipment (EGSE) directly to the satellite in ground tests. Also called umbilical. It is not used after launch.
+_Avoid_: umbilical cord
 
-## 관측과 실험
+## Observation and experiments
 
-**관측점 (capture point)**:
-망 트윈에서 패킷을 기록하는 지점. 10곳이다.
-_Avoid_: 탭, 센서, 프로브(프로브는 연결을 직접 시도하는 흐름 프로브다)
+**Observation point (관측점)**:
+A point in the network model where packets are recorded. There are 10.
+_Avoid_: tap, sensor, probe (a probe is a flow probe that tries a connection itself)
 
-**시점 (viewpoint)**:
-값 하나를 실제 운용에서 누가 알 수 있는지에 따른 구분: 지상국, 위성 보고(텔레메트리), 시뮬레이터. 논문의 '지상 관측·위성 보고·모의기 내부 기록'에 대응한다.
-_Avoid_: 모의기(프로토콜 모의기를 뜻한다)
+**Viewpoint (시점)**:
+The split by who can know a value in real operations: ground station, satellite report (telemetry), simulator. It corresponds to 'ground observation, satellite report, emulator internal record' in the paper.
+_Avoid_: emulator (means the protocol emulator)
 
-**차단 기록 (drop log)**:
-방화벽이 폐기한 패킷마다 남기는 기록 한 줄(출발·도착·프로토콜·포트·사유).
-_Avoid_: 로그
+**Drop log (차단 기록)**:
+One record line left for each packet a firewall drops (source, destination, protocol, port, reason).
+_Avoid_: log on its own
 
-**흐름 프로브 (flow probe)**:
-정책 흐름이 기대값과 일치하는지 확인하기 위해 출발 컨테이너에서 실제로 시도하는 연결 한 번. 콘솔의 [보내 보기]가 실행한다.
-_Avoid_: 탐침, 판정 탐침, 흐름 확인 요청
+**Flow probe (흐름 프로브)**:
+One connection actually tried from the source container to check whether a policy flow matches its expected value. The console's [Send] runs it.
+_Avoid_: sounding probe, judgment probe, flow check request
 
-**판정 (verdict)**:
-시험 단위 하나에 대한 두 결론. 불일치 판정(일치·불일치·확인 안 됨)과 영향 판정(영향 확인·관측 범위 내 차이 없음·판정 유보)이다. 두 판정은 따로 내리며, 근거가 뒷받침하는 범위를 넘지 않는다.
-_Avoid_: 결과
-
-**결과 (outcome)**:
-흐름 프로브 한 번의 결과. 연결 하나는 통과·차단·확인 안 됨으로 나타낸다. 망 정책 표에서는 기대값과 대조해 막아야 할 경로는 차단·차단 실패로, 정상 운용 연결은 연결됨·연결 실패로 표시한다. 그 밖에 결과 전·건너뜀·확인 안 됨이 있다.
-_Avoid_: 판정, 막힘·뚫림(차단·차단 실패의 이전 이름)
-
-**시험 단위 (test unit)**:
-승인 기준 하나, 실행 구성 하나, 같은 명령 일정을 적용한 교신 구간 하나. 시나리오 탭에서는 줄여서 '시험'이라 한다.
-_Avoid_: 시나리오(공격 단계 묶음), 실험(E1–E6), 실행(▶▶ 한 번)
-
-**기준 시험 / 비교 시험 (baseline test / comparison test)**:
-바꾼 조건이 없는 시험 / 조건 하나만 바꾼 시험. 초기 상태·궤도·명령 일정·나머지 입력은 같다.
-
-**배포본 불일치 (release mismatch)**:
-개발시험평가의 불일치. 승인 배포본의 해시값과 다른 지점에서 확인한 해시값이 다르다.
-
-**운용 설정 불일치 (operational configuration mismatch)**:
-운용시험평가의 불일치. 승인 임무 프로파일과 교신 전에 장비에서 읽은 설정이 다르다.
-
-**운용 형상 (operational configuration)**:
-위성 운용에 사용하도록 승인된 소프트웨어 버전과 설정의 기록.
-
-**승인 임무 프로파일 (approved mission profile)**:
-운용 형상에 포함된, 교신에 적용할 승인된 설정값 묶음.
-_Avoid_: 계획서
-
-**판정 시한 (judgment deadline)**:
-명령 송신 후 대응하는 위성 보고를 수신해야 하는 시간.
-_Avoid_: 타임아웃
-
-**명령 처리 지연 (command processing delay)**:
-탑재 처리 시각에서 지상 송신 시각을 뺀 시간. 시뮬레이터 기록이 있을 때만 측정할 수 있다.
-
-**지상 관측 왕복시간 (ground-observed round trip)**:
-대응 위성 보고의 지상 수신 시각에서 지상 송신 시각을 뺀 시간.
-
-**관점 (perspective)**:
-판정에 사용하는 근거의 범위: 개발 담당자, 운용자(교신 중), 사후 분석자. 관점마다 사용할 수 있는 시점이 정해져 있다.
-_Avoid_: 시점(값의 출처를 가리킨다), 역할(노드 역할)
-
-**실행 (run)**:
-Qtenv에서 ▶▶로 시작해 정지할 때까지의 시뮬레이션 한 번. 기록은 실행 폴더 하나에 저장된다.
-_Avoid_: 세션
-
-**교신 구간 (contact)**:
-위성이 지상국의 가시 범위를 한 번 통과하는 동안. 우주 링크는 이 구간에서만 연결된다. AOS(교신 시작)에서 시작해 LOS(교신 종료)에서 끝난다.
-_Avoid_: 패스(코드와 파일 이름에서만 쓴다)
-
-**원격명령 / 텔레메트리 (telecommand / telemetry)**:
-지상에서 위성으로 송신하는 명령 / 위성이 지상으로 송신하는 상태·측정 데이터.
-_Avoid_: 커맨드, 상태 메시지, 상태값
-
-**유휴 프레임 (idle frame)**:
-송신할 텔레메트리가 없을 때 위성이 유휴 데이터만 담아 송신하는 TM 프레임. 지상국이 수신하는 TM 프레임의 대부분이다.
-_Avoid_: 채움 프레임, 빈 프레임
-
-**지상 구간 (ground leg)**:
-텔레메트리가 지상국 RF에서 COSMOS까지 전달되는 구간. CryptoLib을 경유한다.
-_Avoid_: 지상 세그먼트(지상국·관제 설비 전체를 가리킬 때만 쓴다)
-
-**끊김 (telemetry gap)**:
-COSMOS의 텔레메트리 수신이 끊김 기준보다 오래 없었던 공백. 위치별로 나눈다: 지상 구간(지상국은 수신하고 COSMOS는 수신하지 않음), 우주 링크(위성만 송신, 교신 구간 밖 포함), 위성 송신 멈춤(위성도 송신하지 않음).
-_Avoid_: 공백, 손실(손실 패킷 수를 말할 때만 쓴다)
-
-**시나리오 (scenario)**:
-공격자 하나가 순서대로 수행하는 공격 단계의 묶음. 현재 SC1(공급망 우회)과 SC2(지상 명령 우회)가 있다.
-_Avoid_: 공격 케이스
-
-**우회 시도 (bypass attempt)**:
-정책이 허용하지 않은 경로로 다른 구역·기관에 접근하려는 시나리오 단계.
-
-**실험 (experiment)**:
-실행 폴더의 기록에서 수치를 다시 산출하는 모듈 E1–E6.
-_Avoid_: 손 실습(아래 항목)
-
-**창 (window)**:
-실험 E6가 실행 하나를 나누는 시간 구간: 시나리오 전, 시나리오 중(첫 단계부터 마지막 단계 이후 영향이 남는 시간까지), 시나리오 후. 시나리오가 없으면 실행 전체가 창 하나다.
-_Avoid_: 구간(망 경로의 일부를 가리킬 때만 쓴다)
-
-**손 실습 (hands-on exercise)**:
-실험 안내서에서 사용자가 컨테이너 안에서 직접 수행하는 실습 1–12.
-_Avoid_: 실험
-
-## 혼동하기 쉬운 이름
-
-- **성숙도**: 테스트베드 계획 §2와 `scenarios/*.yaml`의 `level`은 우회 공격 대응 단계를, 논문 초안은 충실도 단계를 뜻한다. 공식 용어는 아직 정하지 않았다. 정할 때까지 위 두 이름으로 구분해 쓴다.
-- **S1–S4와 시나리오 1·2**: S1–S4는 우주 링크·NOS3 정책 흐름의 번호다. 논문 초안의 "시나리오 1·2"(신뢰 경로 공급망 공격)는 아직 파일이 없다. 파일을 만들 때 SC3·SC4로 부르면 기존 SC1·SC2, 흐름 번호와 겹치지 않는다.
-- **scenario.json**: 실행 폴더의 `scenario.json`은 궤도 epoch 파일이고, `scenario-SC1.json`은 시나리오 보고다. 서로 다른 파일이다.
-- **sc01**: `scenarios/sc01_*.yaml`은 시나리오 파일이고, NOS3 컨테이너 이름의 `sc01_`은 NOS3의 위성 번호다.
-- **실험**: E1–E6는 실험, 실험 안내서의 1–12는 손 실습이다.
-- **프레임과 패킷**: TM 프레임 하나에는 텔레메트리 패킷이 여러 개 실리거나 하나도 실리지 않는다(유휴 프레임). 지상국 수신 프레임 수와 COSMOS 수신 패킷 수의 비는 전달률이 아니다.
-- **계층**: Purdue는 수준, 그림 1의 세 줄은 층, 제안 모델 장의 ①–④는 아직 계층이라 부른다. 제안 모델 장을 고칠 때 층으로 맞춘다.
-- **단계**: 충실도 단계(L1–L5), 우회 공격 대응 단계(`scenarios/*.yaml`의 `level`), 운용 단계(P1–P4)는 서로 다르다. 앞의 수식어를 빼고 '단계'라고만 쓰지 않는다.
-- **영역과 구역**: 영역(실험 관리·운용 시스템·시뮬레이터)은 구성요소를 기능으로 나눈 것이고, 구역은 보안 요구가 같은 망 장비의 묶음이다. 혼용하지 않는다.
-- **장애 대응과 FDIR**: 장애 대응(P4)은 임무관제가 수행하는 운용 단계다. 위성이 자체 수행하는 장애 처리(FDIR)와 다르다.
-- **대역 내와 대역 외**: 대역 내 명령 경로는 망 트윈을 경유하므로 방화벽 규칙과 관측점을 통과한다. 대역 외(관리 경로, 시뮬레이터 제어 채널)는 망 트윈을 경유하지 않는다.
-- **관측점과 흐름 프로브**: 관측점은 통과하는 패킷을 기록만 하고(수동), 흐름 프로브는 연결을 직접 시도한다(능동).
-- **통과와 연결됨**: 통과는 연결 하나가 차단되지 않았다는 관측(관측점 기록 또는 응답 수신)이고, 연결됨은 정상 운용 연결이 기대값대로 통과했다는 표시다. 막아야 할 경로가 통과하면 차단 실패다.
-- **DT·OT**: 테스트베드 이름(OT/ICS 네트워크 디지털 트윈)과 코드(libdtwin)에서 DT는 디지털 트윈, OT는 운영기술이다. 위성 소프트웨어 IV&V에서 말하는 DT·OT는 개발시험평가(DT&E)·운용시험평가(OT&E)다. 시험을 가리킬 때는 DT&E·OT&E나 한국어 이름으로 쓰고, DT·OT만 따로 쓰지 않는다. 시나리오 탭의 대조 지점 카드 이름도 'A · 배포본 불일치(DT&E)'·'B · 운용 설정 불일치(OT&E)'다. 논문은 개발시험(DT)·운용시험(OT)로 줄여 쓰지만, 이 저장소의 화면과 문서는 운영기술(OT)·디지털 트윈(DT)과 구분하기 위해 DT&E·OT&E로 쓴다.
-- **임무 운용과 운용시험평가**: 임무 운용(운용기관)은 시험이 아니다. 운용시험평가(OT&E)는 OT&E 클러스터(제조·시험기관)에서 수행한다. '운용 시험'을 임무 운용으로 읽지 않는다.
+**Verdict (판정)**:
+The two conclusions for one test unit: the mismatch verdict (match, mismatch, not checked) and the impact verdict (impact confirmed, no difference in observed range, verdict withheld). The two verdicts are given separately and do not go beyond what the evidence supports.
+_Avoid_: result
+
+**Outcome (결과)**:
+The result of one flow probe. One connection is shown as pass, blocked or not checked. The network policy table compares it with the expected value and shows paths to block as blocked or block failed, and normal operations connections as connected or connection failed. Other values are before result, skipped and not checked.
+_Avoid_: verdict, held or broken through (former names of blocked and block failed)
+
+**Test unit (시험 단위)**:
+One acceptance criterion, one run configuration, and one pass with the same command schedule. The Scenarios tab calls it 'test' for short.
+_Avoid_: scenario (a set of attack steps), experiment (E1–E6), run (one ▶▶)
+
+**Baseline test / comparison test (기준 시험 / 비교 시험)**:
+A test with no changed condition / a test with only one condition changed. The initial state, orbit, command schedule and other inputs are the same.
+
+**Release mismatch (배포본 불일치)**:
+The mismatch of developmental test and evaluation. The hash of the approved release differs from the hash checked at another point.
+
+**Operational configuration mismatch (운용 설정 불일치)**:
+The mismatch of operational test and evaluation. The approved mission profile differs from the setting read from the equipment before the pass.
+
+**Operational configuration (운용 형상)**:
+The record of the software version and settings approved for satellite operations.
+
+**Approved mission profile (승인 임무 프로파일)**:
+The set of approved setting values to apply to a pass, part of the operational configuration.
+_Avoid_: plan document
+
+**Judgment deadline (판정 시한)**:
+The time within which the matching satellite report must be received after a command is sent.
+_Avoid_: timeout
+
+**Command processing delay (명령 처리 지연)**:
+On-board processing time minus ground send time. It can be measured only when there is a simulator record.
+
+**Ground-observed round trip (지상 관측 왕복시간)**:
+Ground reception time of the matching satellite report minus ground send time.
+
+**Perspective (관점)**:
+The range of evidence used for judgment: developer, operator (during a pass), post-run analyst. Each perspective has a fixed set of viewpoints it can use.
+_Avoid_: viewpoint (refers to the source of a value), role (node role)
+
+**Run (실행)**:
+One simulation from ▶▶ in Qtenv until it stops. Its records are stored in one run folder.
+_Avoid_: session
+
+**Pass (교신 구간)**:
+The time the satellite takes to cross the visibility range of the ground station once. The space link is connected only during it. It starts at AOS (acquisition of signal) and ends at LOS (loss of signal).
+_Avoid_: "pass" transliterated (use only in code and file names)
+
+**Telecommand / telemetry (원격명령 / 텔레메트리)**:
+A command sent from the ground to the satellite / status and measurement data the satellite sends to the ground.
+_Avoid_: "command" transliterated, status message, status value
+
+**Idle frame (유휴 프레임)**:
+A TM frame the satellite sends with idle data only when there is no telemetry to send. Most TM frames received by the ground station are idle frames.
+_Avoid_: fill frame, empty frame
+
+**Ground leg (지상 구간)**:
+The leg over which telemetry goes from the ground station RF to COSMOS. It goes through CryptoLib.
+_Avoid_: ground segment (use only for the whole ground station and control facilities)
+
+**Telemetry gap (끊김)**:
+A gap in which COSMOS received no telemetry for longer than the gap threshold. It is split by location: ground leg (the ground station receives and COSMOS does not), space link (only the satellite sends, including outside the pass), satellite output stopped (the satellite does not send either).
+_Avoid_: blank, loss (use only for a count of lost packets)
+
+**Scenario (시나리오)**:
+A set of attack steps one attacker carries out in order. There are currently SC1 (supply chain bypass) and SC2 (ground command bypass).
+_Avoid_: attack case
+
+**Bypass attempt (우회 시도)**:
+A scenario step that tries to reach another zone or organisation over a path the policy does not allow.
+
+**Experiment (실험)**:
+The modules E1–E6 that recompute figures from the records in a run folder.
+_Avoid_: hands-on exercise (next entry)
+
+**Window (창)**:
+The time spans into which experiment E6 divides one run: before the scenario, during the scenario (from the first step until the effect after the last step ends), after the scenario. Without a scenario, the whole run is one window.
+_Avoid_: segment (use only for part of a network path)
+
+**Hands-on exercise (손 실습)**:
+The exercises 1–12 in the experiment guide that the user carries out inside containers.
+_Avoid_: experiment
+
+## Names that are easy to confuse
+
+- **Maturity**: in §2 of the testbed plan and `level` in `scenarios/*.yaml` it means the defense maturity level. In the paper draft it means the fidelity level. No official term has been chosen yet. Until then, use the two names above.
+- **S1–S4 and scenarios 1·2**: S1–S4 are the numbers of the space link and NOS3 policy flows. The paper draft's "scenarios 1·2" (supply chain attacks on the trusted path) have no files yet. Calling them SC3·SC4 when the files are made avoids overlap with the existing SC1·SC2 and the flow numbers.
+- **scenario.json**: `scenario.json` in a run folder is the orbit epoch file, and `scenario-SC1.json` is the scenario report. They are different files.
+- **sc01**: `scenarios/sc01_*.yaml` is a scenario file, and `sc01_` in NOS3 container names is the NOS3 satellite number.
+- **Experiment**: E1–E6 are experiments, and 1–12 in the experiment guide are hands-on exercises.
+- **Frames and packets**: one TM frame carries several telemetry packets or none (idle frame). The ratio between the count of frames received by the ground station and the count of packets received by COSMOS is not a delivery rate.
+- **Layer**: Purdue has levels, the three rows of Figure 1 are layers, and ①–④ in the proposed model chapter are still called tiers. Align them to layers when the proposed model chapter is revised.
+- **Level**: fidelity level (L1–L5), defense maturity level (`level` in `scenarios/*.yaml`) and mission phase (P1–P4) are different. Do not drop the qualifier and write 'level' alone.
+- **Plane and zone**: a plane (experiment management, operational system, simulator) divides components by function. A zone is a set of network devices with the same security requirements. Do not mix them.
+- **Contingency operations and FDIR**: contingency operations (P4) is a mission phase carried out by mission control. It is different from the fault handling the satellite does on its own (FDIR).
+- **In-band and out-of-band**: the in-band command path goes through the network model, so it passes firewall rules and observation points. Out-of-band (management path, simulator control channel) does not go through the network model.
+- **Observation point and flow probe**: an observation point only records passing packets (passive). A flow probe tries a connection itself (active).
+- **Pass and connected**: pass is the observation that one connection was not blocked (observation point record or response received). Connected means a normal operations connection passed as expected. When a path to block passes, it is block failed.
+- **DT·OT**: in code identifiers (libdtwin, dtwin), DT is digital twin, the project's earlier working name, and OT is operational technology. DT·OT in satellite software IV&V means developmental test and evaluation (DT&E) and operational test and evaluation (OT&E). For the tests, write DT&E·OT&E or the full names, never DT·OT alone. The check point cards in the Scenarios tab are also named 'A · Release mismatch (DT&E)' and 'B · Operational configuration mismatch (OT&E)'. The paper shortens them to DT and OT, but the screens and documents in this repository write DT&E·OT&E to keep them apart from operational technology (OT) and digital twin (DT).
+- **Mission operations and operational test and evaluation**: mission operations (operations organisation) is not a test. Operational test and evaluation (OT&E) is carried out in the OT&E cluster (manufacturing and test organisation). Do not read 'operations test' as mission operations.

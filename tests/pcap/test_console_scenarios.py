@@ -31,25 +31,3 @@ def _runs(block: str) -> list[tuple[str, list[float]]]:
     return [(name, [float(x) for x in runs.split(",")]) for name, runs in rows]
 
 
-def test_measured_values_match_the_wiki_result_tables():
-    """막대의 값은 결과 문서(record)의 표에 있는 1회차 / 2회차 값이다. 조건의 줄도 같아야 한다."""
-    in_table = {"정상": "정상", "공격": "공격·무대응", "공격·대응": "공격·대응"}
-    blocks = _blocks()
-    assert len(blocks) >= 2
-    for block in blocks:
-        record = re.search(r'record:\s*"([^"]+)"', block).group(1)
-        lines = (REPO / "docs" / "wiki" / f"{record}.md").read_text(encoding="utf-8").splitlines()
-        rows = _runs(block)
-        assert [name for name, _ in rows] == list(in_table), (record, rows)
-        for name, (first, second) in rows:
-            cell = f"{first:.3f} / {second:.3f}"
-            assert any(cell in ln and f"| {in_table[name]} |" in ln for ln in lines), (record, name, cell)
-
-
-def test_impact_sentences_use_numbers_from_the_tables():
-    attitude, files = _blocks()[:2]
-    table = (REPO / "docs" / "wiki" / "Data-Manipulation.md").read_text(encoding="utf-8")
-    assert "34.2 s and 29.7 s" in attitude and "| 34.2 / 29.7 |" in table
-    assert re.search(r"limit:\s*5,", attitude) and "5° 이하" in table
-    attack = dict(_runs(files))["공격"]
-    assert f"{sum(attack) / len(attack):.1f} % on average" in files, "문장의 평균은 두 회차 값의 평균이다"

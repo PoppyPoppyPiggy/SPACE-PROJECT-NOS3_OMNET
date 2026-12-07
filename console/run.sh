@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 웹 통제 콘솔 실행. 한 번에 다 한다:
-#   1) 같은 포트에 옛 콘솔(다른 창에서 띄운 것 포함)이 떠 있으면 내린다. 다른 포트의 콘솔은 그대로 둔다
-#   2) 새로 띄운다. 그 밖의 옵션은 server.py로 넘긴다(--live, --sot, --port, --token …)
-#   3) 서버가 받기 시작하면 출력된 주소(토큰 포함)를 기본 브라우저로 연다. WSL이면 Windows 쪽 브라우저
-#      브라우저를 열지 않으려면 CONSOLE_OPEN_CMD=true (다른 명령을 주면 그 명령에 주소를 넘긴다)
+# Starts the web control console. Does everything in one go:
+#   1) if an old console (including one started from another window) is running on the same port, stop it. Consoles on other ports are left alone
+#   2) start a new one. Other options are passed to server.py (--live, --sot, --port, --token …)
+#   3) when the server starts accepting, open the printed address (with token) in the default browser. On WSL, the Windows-side browser
+#      to not open a browser, set CONSOLE_OPEN_CMD=true (any other command receives the address)
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
@@ -15,7 +15,7 @@ for ((i = 1; i <= $#; i++)); do
     esac
 done
 
-# 1) 이 포트를 쥔 console/server.py만 내린다(정상 종료를 10초 기다리고, 그래도 남으면 강제로)
+# 1) stop only the console/server.py holding this port (wait 10 s for a clean exit, then force it if still running)
 is_console() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q 'console/server\.py'; }
 for pid in $(ss -Hltnp "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
     if is_console "$pid"; then
@@ -26,7 +26,7 @@ for pid in $(ss -Hltnp "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | cut
     fi
 done
 
-open_when_ready() {  # 주소의 포트에서 서버가 받기 시작하면 브라우저로 연다(최대 60초 기다린다)
+open_when_ready() {  # open the browser when the server starts accepting on the address's port (waits at most 60 s)
     local url="$1" hp
     hp="${url#http://}"; hp="${hp%%/*}"
     for _ in $(seq 300); do
@@ -41,10 +41,10 @@ open_when_ready() {  # 주소의 포트에서 서버가 받기 시작하면 브�
     done
 }
 
-# 2)·3) 토큰은 서버가 만들어 출력하는 주소 줄에서 읽는다(명령줄에 토큰을 싣지 않는다)
-export PYTHONUNBUFFERED=1   # 출력이 파이프를 지나므로, 주소 줄과 기록이 바로 보이게 한다
+# 2)·3) the token is read from the address line the server creates and prints (the token is not put on the command line)
+export PYTHONUNBUFFERED=1   # output goes through a pipe, so make the address line and logs appear immediately
 python3 console/server.py "$@" | {
-    trap '' INT   # Ctrl+C는 서버가 받아 정리한다. 이 줄 읽기는 서버 출력이 끝날 때까지 남는다
+    trap '' INT   # Ctrl+C is caught by the server, which cleans up. This line reader stays until the server output ends
     opened=""
     while IFS= read -r line; do
         printf '%s\n' "$line"

@@ -1,30 +1,30 @@
-// 시나리오 탭의 임무 성능: 운용 요구조건 표와 추이 그래프 둘(자세오차, 파일 수신율).
-// 자료는 /api/ivv의 mission(이 시험의 기록) · mission_base(기준 시험의 기록) · mission_req(요구조건 표의 행)이다.
-// 판정 낱말과 유보 사유 문장은 판정 칸(judge.js)에만 둔다. 여기는 근거다: 읽은 값과 추이를 보이고, 요구조건을 벗어난 값은
-// 붉게 쓴다. 칸의 유보 사유는 툴팁에 둔다(같은 문장이 판정 줄에 있다).
-// 자세오차는 시뮬레이터 기록이라 운용자 관점의 응답에는 값이 없다(hidden). 그때는 표의 칸만 가리고 그래프를 그리지 않는다.
+// mission performance in the Scenario tab: operational requirement table and two trend charts (attitude error, file reception).
+// data are mission (this test's record), mission_base (the baseline test's record) and mission_req (rows of the requirement table) from /api/ivv.
+// verdict words and withheld-reason sentences stay only in the verdict cell (judge.js). This is evidence: it shows values read and trends, and values outside the requirement
+// are written in red. A cell's withheld reason goes into the tooltip (the same sentence is in the verdict row).
+// attitude error is a simulator record, so responses for the operator view carry no value (hidden). Then only the table cell is masked and no chart is drawn.
 import { el, fmtCount, pad2, svg, svgText } from "./dom.js";
 import { tr } from "./i18n.js";
 
-const W = 480, H = 156;                          // 그래프 좌표계. 화면에서는 칸 폭에 맞춰 늘어난다
-const PAD = { l: 36, r: 96, t: 12, b: 24 };      // 오른쪽 여백에는 줄 끝 이름과 기준선 이름이 들어간다
-const LABEL_GAP = 13;                            // 줄 끝 이름이 이보다 가까우면 위아래로 벌린다
+const W = 480, H = 156;                          // chart coordinate system. On screen it stretches to the cell width
+const PAD = { l: 36, r: 96, t: 12, b: 24 };      // the right margin holds the line end names and the reference line name
+const LABEL_GAP = 13;                            // line end names closer than this are spread up and down
 const SRC = { g: "Ground", s: "Satellite", m: "Simulator" };
 const UNMET_TIP = "The operational requirement is not met";
 const WAIT_TIP = "Calculated from the records after the pass ends";
 
-// 읽은 값은 판정과 어긋나 보이지 않는 쪽으로 자른다: 자세오차는 올림(5.04° → 5.1°), 수신율은 내림(99.98 % → 99.9 %).
-// 반올림하면 허용 기준을 넘은 값이 기준과 같은 숫자로 보인다
+// values read are cut in the direction that cannot look inconsistent with the verdict: attitude error rounded up (5.04° → 5.1°), reception rounded down (99.98 % → 99.9 %).
+// with normal rounding a value above the requirement would show as the same number as the requirement
 const up1 = (x) => (Math.ceil(Number(x) * 10 - 1e-9) / 10).toFixed(1);
 const down1 = (x) => (Math.floor(Number(x) * 10 + 1e-9) / 10).toFixed(1);
 const deg = (x) => `${up1(x)}°`;
 const pct = (x) => `${down1(x)} %`;
-// 기준값은 읽은 값이 아니다: 운용 요구조건 칸과 같게 반올림해 쓴다
+// the reference value is not a value read: rounded the same way as the operational requirement cell
 const limitDeg = (x) => `${Number(x).toFixed(1)}°`;
 const limitPct = (x) => `${Number(x).toFixed(1)} %`;
 const clock = (sec) => `${Math.floor(sec / 60)}:${pad2(Math.round(sec % 60))}`;
 
-// 값 칸의 두 줄: 판정에 쓰는 값, 그 아래 작은 글씨로 딸린 값
+// two lines in the value cell: the value used for the verdict, and below it the accompanying value in small text
 function valueLines(key, v) {
   if (key === "attitude") return [`Maximum ${deg(v.max)}`, `Last-${Math.round(v.tail_s)} s mean ${deg(v.tail_mean)}`];
   return [pct(v.pct), `${fmtCount(Number(v.received))} / ${fmtCount(Number(v.size))} B`];
@@ -56,13 +56,13 @@ function requirementTable(s) {
       cell(r.key, r.cmp)))));
 }
 
-function niceMax(v) {   // 세로축 끝: 1·2·5 × 10ⁿ 가운데 v 이상인 가장 작은 값
+function niceMax(v) {   // top of the vertical axis: the smallest of 1·2·5 × 10ⁿ that is at least v
   const mag = 10 ** Math.floor(Math.log10(v)), f = v / mag;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
 }
 
-// 줄 끝 이름이 겹치지 않게 세로로 벌린다. 가까이 모인 이름들은 그 가운데를 중심으로 벌리고, 그래프 영역(lo ~ hi) 밖으로
-// 내보내지 않는다: 두 시험이 모두 100 %이거나 0°에 가까우면 이름 셋이 한 자리에 모이고, 아래쪽은 가로축 설명과 닿는다
+// spread line end names vertically so they do not overlap. Names gathered close together are spread around their centre, and not pushed outside the chart area (lo ~ hi):
+// if both tests are at 100 % or near 0°, three names gather in one spot, and the lower ones touch the horizontal axis label
 function spread(items, lo, hi) {
   items.sort((a, b) => a.y - b.y);
   for (let i = 0; i < items.length;) {
@@ -84,8 +84,8 @@ function spread(items, lo, hi) {
   return items;
 }
 
-// 선 그래프 하나. 가로축은 교신 시작부터의 초(0 ~ span), 세로축은 0 ~ yMax다.
-// lines: [{name, cls, pts: [[초, 값], ...]}], limit: {y, name}, band: [초, 초](평가 구간), mark: 초(세로 점선)
+// one line chart. The horizontal axis is seconds from pass start (0 ~ span), the vertical axis 0 ~ yMax.
+// lines: [{name, cls, pts: [[s, value], ...]}], limit: {y, name}, band: [s, s] (evaluation window), mark: s (vertical dashed line)
 function chart({ id, label, span, yMax, yFmt, lines, limit, band, mark }) {
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const X = (t) => PAD.l + (Math.max(0, Math.min(span, t)) / span) * iw;
@@ -137,7 +137,7 @@ function figure(title, node, note) {
     note ? el("p", { class: "m-note" }, note) : "");
 }
 
-// 자세오차 추이. 세로축은 평가 구간의 값과 허용 기준에 맞춘다: 선회 구간의 큰 값은 축 밖으로 나간다
+// attitude error trend. The vertical axis fits the values in the evaluation window and the requirement: large values during the slew go off the axis
 function attitudeFigure(s) {
   const m = s.mission, a = m && m.attitude;
   if (!a || a.hidden || a.pending || !(a.series || []).length) return "";
@@ -150,7 +150,7 @@ function attitudeFigure(s) {
   const seen = lines.flatMap((l) => inWindow(l.pts, band[0], band[1]));
   const yMax = niceMax(Math.max(2 * a.limit_deg, 1.15 * Math.max(0, ...seen)));
   const cut = lines.some((l) => l.pts.some((p) => p[1] > yMax));
-  const peak = (l) => {   // 평가 구간에 표본이 없는 줄에는 최대값을 적지 않는다(0°는 측정한 값이 아니다)
+  const peak = (l) => {   // no maximum is written for a line without samples in the evaluation window (0° is not a measured value)
     const v = inWindow(l.pts, band[0], band[1]);
     return v.length ? `maximum ${deg(Math.max(...v))} in the evaluation window` : "no samples in the evaluation window";
   };
@@ -160,7 +160,7 @@ function attitudeFigure(s) {
     `Shaded band = evaluation window (from ${Math.round(band[0])} s after pass start).${cut ? " Vertical axis = value range of the evaluation window (values above it are not drawn)." : ""}`);
 }
 
-// 파일 수신율 추이(누적). 끝난 시험은 마지막 값을 교신 끝까지 잇는다
+// file reception trend (cumulative). For a finished test the last value is extended to the end of the pass
 function fileFigure(s) {
   const m = s.mission, f = m && m.file;
   if (!f || f.pending || f.sent == null) return "";
@@ -179,7 +179,7 @@ function fileFigure(s) {
     "Vertical dotted line = time the transfer command of this test was sent.");
 }
 
-// 2. 영향 판정 안의 임무 성능 칸. 임무 과업이 없는 시험과 개발 담당자 관점에서는 빈 글자를 돌려준다
+// mission performance cell inside 2. impact verdict. Returns empty text for tests without mission tasks and for the developer view
 export function missionBlock(s) {
   if (!(s.mission_req || []).length) return "";
   const figs = [attitudeFigure(s), fileFigure(s)].filter(Boolean);

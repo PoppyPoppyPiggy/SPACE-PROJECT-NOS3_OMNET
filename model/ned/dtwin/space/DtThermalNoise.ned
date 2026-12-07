@@ -2,7 +2,7 @@ package dtwin.space;
 
 import inet.physicallayer.wireless.common.contract.packetlevel.IBackgroundNoise;
 
-// 열잡음: 전력 밀도 × 수신기 대역폭 + 잡음지수. 대역폭이 다른 수신기(상향 1 MHz, 하향 4 MHz)를 한 매체에 둘 수 있다.
+// Thermal noise: power density × receiver bandwidth + noise figure. Allows receivers with different bandwidths (uplink 1 MHz, downlink 4 MHz) on one medium.
 module DtThermalNoise like IBackgroundNoise
 {
     parameters:

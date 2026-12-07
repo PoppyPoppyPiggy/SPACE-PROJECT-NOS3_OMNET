@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""다음 교신으로: 교신이 없는 동안 위성 궤도 시각을 다음 교신 직전으로 옮긴다(실험 관리 영역의 조작).
+"""To the next contact: while there is no contact, moves the satellite orbit time to just before the next contact (an action of experiment management).
 
-runtime/scenario.json의 epoch만 바꾸고, 건너뛴 기록을 같은 파일의 jumps에 덧붙인다.
-- INET(DtOrbitMobility)이 실행 중에 새 epoch를 받아들인다. 시뮬레이션 시각 기준(clock0_unix)은 그대로다.
-- follow 감시가 epoch가 바뀐 것을 보고 NOS3(42)를 다시 맞춘다(약 40 s).
-- 컨테이너(비행역학·위성 본체)는 다음 차례에 새 epoch로 계산한다.
-교신 중이거나 곧 교신이면 바꾸지 않는다. 교신 공백은 현실대로 두고, 기다릴지 건너뛸지만 고른다.
+Changes only the epoch in runtime/scenario.json and appends a record of the skip to jumps in the same file.
+- INET (DtOrbitMobility) takes the new epoch during the run. The simulation time base (clock0_unix) stays.
+- The follow watcher sees that the epoch changed and re-sets NOS3 (42) (about 40 s).
+- The containers (flight dynamics, satellite bus) compute with the new epoch in their next round.
+No change during a contact or just before one. Contact gaps are kept as in reality; the only choice is to wait or to skip.
 
   python3 tools/space/pass_skip.py SCENARIO [--lead 90]
-종료 코드: 0 옮김, 1 옮기지 않음(교신 중·곧 교신·36시간 안에 교신 없음), 2 파일 없음
+Exit codes: 0 moved, 1 not moved (in contact, contact soon, no contact within 36 hours), 2 file missing
 """
 from __future__ import annotations
 
@@ -22,18 +22,18 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "live_ot" / "services"))
-import ot_sim  # noqa: E402  궤도 식의 기준 구현(OrbitMath.h와 같다)
+import ot_sim  # noqa: E402  reference implementation of the orbit equations (same as OrbitMath.h)
 
-LEAD_S = 90.0            # 옮긴 뒤 교신이 시작될 때까지. ▶▶ 때와 같다(그사이 follow가 NOS3를 다시 맞춘다)
-SOON_MARGIN_S = 30.0     # 다음 교신이 LEAD_S + 이 값 안이면 옮기지 않는다(기다리는 편이 낫다)
-HORIZON_S = 36 * 3600    # 다음 교신을 찾는 범위
-STEP_S = 10.0            # 찾는 간격. 찾은 뒤 0.1 s까지 좁힌다
-MIN_PEAK_EL = 15.0       # 이보다 최고 앙각이 낮은 교신은 건너뛴다. NOS3 텔레메트리는 차폐각 + 3°(8°)를 넘어야 켜고,
-                         # 낮은 교신은 신호가 약해 몇 분 쓰지 못한다(DtGroundStation: 10°에서 +2 dB, 20°에서 +5 dB)
+LEAD_S = 90.0            # until the contact starts after the move. Same as at ▶▶ (follow re-sets NOS3 meanwhile)
+SOON_MARGIN_S = 30.0     # no move if the next contact is within LEAD_S + this value (better to wait)
+HORIZON_S = 36 * 3600    # range for finding the next contact
+STEP_S = 10.0            # search step. Narrowed to 0.1 s after a hit
+MIN_PEAK_EL = 15.0       # contacts with a peak elevation below this are skipped. NOS3 telemetry is enabled only above the mask angle + 3° (8°),
+                         # and low contacts have a weak signal and are usable for only a few minutes (DtGroundStation: +2 dB at 10°, +5 dB at 20°)
 
 
 def next_rise(sc: dict, tt: float, mask: float, horizon_s: float = HORIZON_S) -> float | None:
-    """시나리오 시각 tt 뒤 앙각이 처음 mask를 넘는 시나리오 시각. 범위 안에 없으면 None."""
+    """First scenario time after tt when elevation exceeds mask. None if not within range."""
     def el(t: float) -> float:
         return ot_sim.orbit_azel(sc, t)[1]
     prev_t, prev = tt, el(tt)
@@ -51,7 +51,7 @@ def next_rise(sc: dict, tt: float, mask: float, horizon_s: float = HORIZON_S) ->
 
 
 def pass_peak(sc: dict, rise: float, mask: float) -> tuple[float, float]:
-    """rise(시나리오 시각)에 뜬 교신의 (최고 앙각°, 지는 시나리오 시각)."""
+    """(peak elevation °, set scenario time) of the contact that rises at rise (scenario time)."""
     peak, t = mask, rise
     while (el := ot_sim.orbit_azel(sc, t)[1]) >= mask:
         peak = max(peak, el)
@@ -60,9 +60,9 @@ def pass_peak(sc: dict, rise: float, mask: float) -> tuple[float, float]:
 
 
 def plan_skip(sc: dict, now: float, lead: float = LEAD_S) -> dict:
-    """옮길 epoch와 건너뛸 궤도 시간(s). 최고 앙각이 MIN_PEAK_EL보다 낮은 교신은 건너뛰고 그다음 교신으로 간다.
-    옮기지 않으면 ok가 거짓이고 reason에 까닭을 쓴다."""
-    if "clock0_unix" not in sc:   # ▶▶ 때 INET이 쓴다. 없으면 실행 중 epoch를 받아들이지 못하는 예전 모델이다
+    """epoch to move to and orbit time to skip (s). Contacts with a peak elevation below MIN_PEAK_EL are skipped in favour of the next one.
+    If not moved, ok is false and reason gives the cause."""
+    if "clock0_unix" not in sc:   # written by INET at ▶▶. Missing means an older model that cannot take an epoch during the run
         return {"ok": False, "reason": "지금 실행은 궤도 시각 옮기기를 받지 못한다(모델을 다시 빌드하고 실행을 다시 시작한다)"}
     epoch = float(sc["epoch"])
     mask = float(sc.get("horizon_mask_deg", ot_sim.DEFAULT_MASK_DEG))
@@ -85,7 +85,7 @@ def plan_skip(sc: dict, now: float, lead: float = LEAD_S) -> dict:
 
 
 def apply_skip(path: Path, now: float | None = None, lead: float = LEAD_S) -> dict:
-    """시나리오 파일의 epoch를 옮기고 jumps에 남긴다(임시 파일 + 이름 바꾸기). 옮기지 않으면 파일을 그대로 둔다."""
+    """Moves the epoch of the scenario file and records it in jumps (temporary file + rename). If not moved, the file stays as it is."""
     now = time.time() if now is None else now
     sc = json.loads(Path(path).read_text(encoding="utf-8"))
     plan = plan_skip(sc, now, lead)

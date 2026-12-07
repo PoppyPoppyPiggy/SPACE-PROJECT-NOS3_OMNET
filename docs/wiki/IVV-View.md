@@ -16,7 +16,7 @@ The operational (OT&E) flow consists of the pre-pass check, commands and satelli
 | After the pass | Satellite receive times, on-board processing records, true attitude | Simulator internal record | 2. Impact verdict (analyst view) on the Scenarios tab |
 
 - The 'Operational observation (OT&E)' rows in [Impact by scenario](Impact-By-Scenario.md) list only the values the operator obtains before and during the pass.
-- The antenna pointing error is carried in the antenna control unit (ACU) response and collected at a ground observation point, but the value is computed by the ground-station antenna model of the network twin.
+- The antenna pointing error is carried in the antenna control unit (ACU) response and collected at a ground observation point, but the value is computed by the ground-station antenna model of the network model.
 - Scenarios whose operational observation is 'None' are not identified through ground observation and satellite reports during the pass. In that case, the means of identification are the comparison at the check points and the simulator internal records afterwards.
 
 ## Sources of evidence
@@ -104,6 +104,6 @@ These are the two flight software scenarios with measured values. They cover the
 - The two cards in '1. Mismatch verdict' on the Scenarios tab are A · Release mismatch (DT&E) and B · Operational configuration mismatch (OT&E). Each card shows the risk, the comparison (a table of the values read) and the evidence. '2. Impact verdict' matches ground send, satellite receipt, on-board processing, satellite report and ground receipt for each command, and shows the source of evidence in each cell.
 - B reads one item, the pointing azimuth error, from the flight dynamics (FDS) configuration and compares it with the approved mission profile in the operations DB. If there is no profile record, the verdict is not checked.
 - A compares the hashes recorded in the business DBs. It compares the build server and the AIT test input against the hash of the approved baseline, and operational acceptance against the hash in the development organisation's release list. Because the business servers are placeholders, the files themselves are not compared.
-- Two pairs of judgment tests are defined, each a baseline test and a comparison test (pointing azimuth error +3.0°). T-0116 and T-0117 are a NOOP command schedule; T-0120 and T-0121 are the mission operations scenario (attitude task, file downlink). The judgment test runner reads the equipment configuration without going through the network twin.
+- Two pairs of judgment tests are defined, each a baseline test and a comparison test (pointing azimuth error +3.0°). T-0116 and T-0117 are a NOOP command schedule; T-0120 and T-0121 are the mission operations scenario (attitude task, file downlink). The judgment test runner reads the equipment configuration without going through the network model.
 - The mission operations scenario tests show mission performance in '2. Impact verdict' on the Scenarios tab. Attitude error is computed from simulator internal records (the attitude record of 42), so it is judged only from the analyst view; file reception is computed from ground observation (file data that reached COSMOS).
-- The hashes and measured values of the flight software scenarios are records from the `research` branch. They are not linked to the console's verdicts.
+- The hashes and measured values of the flight software scenarios come from standalone NOS3 runs (`results/`). They are not linked to the console's verdicts.

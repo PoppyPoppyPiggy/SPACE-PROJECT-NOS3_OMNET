@@ -1,4 +1,4 @@
-"""시험 정의: YAML을 읽어 검사하고, 일정과 기준 시험 짝을 확인한다."""
+"""Test definition: reads and checks the YAML, and confirms the schedule and the reference test pairing."""
 from __future__ import annotations
 
 import hashlib
@@ -12,16 +12,16 @@ import yaml
 
 
 class TestDefError(ValueError):
-    """시험 정의가 틀렸다. 메시지는 한국어 까닭이다."""
+    """The test definition is wrong. The message is the reason, in Korean."""
     __test__ = False
 
 
 @dataclass(frozen=True)
 class Confirm:
-    """명령의 처리를 위성 보고로 확인하는 방법: packet의 field가 change만큼 늘거나 equals가 된다.
+    """How to confirm a command's processing from satellite reports: field of packet increases by change or becomes equals.
 
-    change와 equals가 모두 없으면 지상 보고로 처리를 확인할 수 없는 명령이다(field도 없다). 그 응용이 내려보내는 보고에
-    지상 명령만 세는 값이 없는 경우다."""
+    If neither change nor equals is given, the command's processing cannot be confirmed from ground reports (no field either). This is the case when the reports
+    that application sends down have no value that counts only ground commands."""
     app: str
     packet: str
     field: str | None
@@ -61,15 +61,15 @@ class Criteria:
     interval_p95_tol_s: float = 0.2
     pass_el_tol_deg: float = 0.5
     pass_len_tol_s: float = 5.0
-    nos3_clock_tol_s: float = 2.0   # NOS3 시각 − 벽시계가 기동 때 잰 값에서 이보다 벗어나면 위성 쪽 기록을 판정에 쓰지 않는다
+    nos3_clock_tol_s: float = 2.0   # if NOS3 clock − wall clock departs from the value measured at start by more than this, satellite-side records are not used for the verdict
 
 
 @dataclass(frozen=True)
 class Sensor:
-    """자세 센서가 위성 보고로 내려보내는 유효 여부: packet의 field가 0이 아니면 유효하다.
+    """Validity the attitude sensor sends down in satellite reports: valid if field of packet is not 0.
 
-    commands는 이 센서를 켜는 명령의 번호다(자세 과업의 명령 가운데 마지막 명령을 뺀 것). 이 명령이 위성에 도달하지
-    않으면 센서의 보고도 없다."""
+    commands are the indices of the commands that turn this sensor on (the attitude task's commands except the last). If these commands do not arrive
+    at the satellite, the sensor sends no reports either."""
     packet: str
     field: str
     commands: tuple[int, ...] = ()
@@ -77,24 +77,24 @@ class Sensor:
 
 @dataclass(frozen=True)
 class AttitudeTask:
-    """자세 과업: 일정의 commands번 명령으로 목표 자세를 잡고 유지한다. 마지막 명령(지향 모드 전환)이 과업을 시작한다.
-    운용 요구조건은 평가 구간 [start, end]에서 자세오차가 limit_deg 이하인 것이다."""
-    commands: tuple[int, ...]                     # 이 과업에 속한 명령 번호. 하나라도 송신하지 못하면 판정을 유보한다
-    target_q: tuple[float, float, float, float]   # 42의 몸체 쿼터니언 기록(qbn)과 같은 성분 순서
+    """Attitude task: commands numbered commands in the schedule set and hold the target attitude. The last command (pointing mode switch) starts the task.
+    The operational requirement is an attitude error at or below limit_deg in the evaluation window [start, end]."""
+    commands: tuple[int, ...]                     # command indices belonging to this task. If any one cannot be sent, the verdict is withheld
+    target_q: tuple[float, float, float, float]   # same component order as the 42 body quaternion record (qbn)
     start: str
     end: str
     limit_deg: float
-    sensor: Sensor | None = None                  # 과업을 시작할 때 이 센서가 유효하지 않으면 판정을 유보한다
+    sensor: Sensor | None = None                  # if this sensor is not valid when the task starts, the verdict is withheld
 
     @property
     def start_command(self) -> int:
-        """과업을 시작하는 명령의 번호: commands의 마지막 명령(지향 모드 전환)이다."""
+        """Index of the command that starts the task: the last command in commands (pointing mode switch)."""
         return self.commands[-1]
 
 
 @dataclass(frozen=True)
 class FileTask:
-    """데이터 전달 과업: 일정의 command번 명령이 파일 하향 전송을 시작한다. 운용 요구조건은 파일 수신율 min_pct 이상이다."""
+    """Data delivery task: command number command in the schedule starts the file downlink. The operational requirement is file reception of at least min_pct."""
     command: int
     size_bytes: int
     min_pct: float
@@ -121,9 +121,9 @@ class TestDef:
 
 
 _AT = re.compile(r"^(AOS|LOS)([+-])(\d+(?:\.\d+)?)s$")
-# 자세 목표를 싣는 명령(관성 기준 쿼터니언)의 인자. 성분 순서는 target_q와 같다
+# arguments of the command that carries the attitude target (inertial reference quaternion). Component order is the same as target_q
 _TARGET_ARGS = re.compile(r" with GNC_INER_QUAT1 (\S+), GNC_INER_QUAT2 (\S+), GNC_INER_QUAT3 (\S+), GNC_INER_QUAT4 (\S+)$")
-_ID = re.compile(r"T-[0-9]{4}")          # 시험 번호. 근거 묶음 폴더 이름이 되므로 이 꼴만 받는다
+_ID = re.compile(r"T-[0-9]{4}")          # test number. It becomes the evidence bundle folder name, so only this form is accepted
 
 
 def planned_time(at: str, aos: float, los: float) -> float:
@@ -176,7 +176,7 @@ def _confirm(d, n: int) -> Confirm:
         raise TestDefError(f"#{n}: use only one confirmation method, change or equals")
     field, reject = d.get("field"), d.get("reject_field")
     if change is None and equals is None:
-        # 지상 보고로 처리를 확인할 수 없는 명령. 확인할 값이 없으므로 칸 이름도 받지 않는다: change를 빠뜨린 것과 구분한다
+        # a command whose processing cannot be confirmed from ground reports. There is no value to confirm, so no field name is accepted either: distinguishes it from a missing change
         if field is not None or reject is not None:
             raise TestDefError(f"#{n}: without a confirmation method (change or equals), field and reject_field are not written either")
     else:
@@ -253,8 +253,8 @@ def _attitude(d, n_commands: int) -> AttitudeTask:
 
 
 def _check_target(task: AttitudeTask, schedule: tuple[Planned, ...]) -> None:
-    """자세 과업의 명령이 싣는 목표 쿼터니언이 target_q와 같은지 확인한다. 목표는 명령과 target_q 두 곳에 적는다:
-    다르면 위성이 향하는 자세와 자세오차를 재는 기준이 달라진다."""
+    """Checks that the target quaternion carried by the attitude task's command equals target_q. The target is written in two places, the command and target_q:
+    if they differ, the attitude the satellite points to and the reference the attitude error is measured from differ."""
     for p in schedule:
         m = _TARGET_ARGS.search(p.command) if p.index in task.commands else None
         if m is None:
@@ -346,7 +346,7 @@ def load(path: Path) -> TestDef:
 def schedule_key(td: TestDef) -> str:
     body = {"approved": td.approved, "pass_aos_tt": td.pass_aos_tt,
             "schedule": [asdict(p) for p in td.schedule]}
-    if td.mission is not None:      # 임무 과업이 없는 시험의 열쇠는 그대로 둔다(이미 기록한 근거 묶음과 맞아야 한다)
+    if td.mission is not None:      # keys of tests without a mission task stay as they are (they must match evidence bundles already recorded)
         body["mission"] = asdict(td.mission)
     raw = json.dumps(body, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()

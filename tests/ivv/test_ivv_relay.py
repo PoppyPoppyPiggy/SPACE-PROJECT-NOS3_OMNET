@@ -1,7 +1,7 @@
-"""판정 시험의 일정 명령과 COSMOS 명령 중계(live_ot/nos3/gsw_relay.rb)의 허용 목록이 서로 맞는지 본다.
+"""Checks that the schedule commands of the judgment tests and the allow list of the COSMOS command relay (live_ot/nos3/gsw_relay.rb) agree.
 
-중계는 Ruby로 COSMOS 컨테이너 안에서 돈다. 여기서는 실행기가 교신 전에 쓰는 것과 같은 읽기(equip.relay_patterns)로
-ALLOWED의 정규식 리터럴을 Python 정규식으로 옮겨 쓴다(\\z → \\Z, 숫자는 ASCII만: Ruby의 \\d와 같게 한다)."""
+The relay runs in Ruby inside the COSMOS container. Here the regex literals of ALLOWED are turned into Python regexes with the same reading the runner uses before the pass
+(equip.relay_patterns) (\\z → \\Z, digits ASCII only, like Ruby's \\d)."""
 from __future__ import annotations
 
 import sys
@@ -18,7 +18,7 @@ PATTERNS = equip.relay_patterns(RELAY.read_text(encoding="utf-8"))
 
 
 def allowed(command: str) -> bool:
-    return any(p.search(command) for p in PATTERNS)     # Ruby의 match?처럼 찾는다. 양 끝은 정규식의 \A·\z가 묶는다
+    return any(p.search(command) for p in PATTERNS)     # searches like Ruby's match?. Both ends are bound by \A·\z in the regex
 
 
 def test_reader_finds_every_pattern_and_each_is_anchored_at_both_ends():
@@ -58,23 +58,23 @@ TX_OK = {"cls": 0, "keep": 1, "chan": 0, "dest": 21, "src": "/data/dummy.txt", "
 
 
 @pytest.mark.parametrize("command", [
-    "CFS_RADIO CFE_ES_RESTART with RESTART_TYPE 1",                                        # 목록에 없는 명령
-    "GENERIC_ADCS GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'INERTIAL_MODE'",                 # 무선 경로 대상이 아니다
-    "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'PASSIVE_MODE'",            # 제어를 끄는 모드
+    "CFS_RADIO CFE_ES_RESTART with RESTART_TYPE 1",                                        # command not in the list
+    "GENERIC_ADCS GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'INERTIAL_MODE'",                 # not a radio path target
+    "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'PASSIVE_MODE'",            # mode that turns control off
     "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 3",
-    "GENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 1, STATE 'OFF'",           # 전원을 끄는 명령
-    "GENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 0, STATE 'ON'",            # 다른 전원 스위치
+    "GENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 1, STATE 'OFF'",           # command that turns power off
+    "GENERIC_EPS_RADIO GENERIC_EPS_SWITCH_CC with SWITCH_NUMBER 0, STATE 'ON'",            # another power switch
     "GENERIC_STAR_TRACKER_RADIO GENERIC_STAR_TRACKER_DISABLE_CC",
     QUAT.format("2.0"), QUAT.format("1.5"), QUAT.format("-1.000000001"), QUAT.format("1e3"), QUAT.format("NaN"),
-    QUAT.format("0.0").rsplit(", ", 1)[0],                                                  # 성분이 셋뿐이다
-    QUAT.format("0.0").replace("QUAT4 1.0", "QUAT4 0.0"),                                   # 성분이 모두 0이다: 회전이 아니다
+    QUAT.format("0.0").rsplit(", ", 1)[0],                                                  # only three components
+    QUAT.format("0.0").replace("QUAT4 1.0", "QUAT4 0.0"),                                   # all components are 0: not a rotation
     QUAT.format("-0").replace("QUAT2 0.0", "QUAT2 0").replace("QUAT4 1.0", "QUAT4 -0.000"),
     QUAT.format("0.0") + ", EXTRA 1",
-    TX.format(**{**TX_OK, "cls": 1}),                                                       # 확인 모드
-    TX.format(**{**TX_OK, "keep": 0}),                                                      # 원본을 지운다
+    TX.format(**{**TX_OK, "cls": 1}),                                                       # acknowledged mode
+    TX.format(**{**TX_OK, "keep": 0}),                                                      # deletes the original
     TX.format(**{**TX_OK, "chan": 1}),
     TX.format(**{**TX_OK, "dest": 1}),
-    TX.format(**{**TX_OK, "src": "/cf/fm.so"}),                                             # /data 밖의 파일
+    TX.format(**{**TX_OK, "src": "/cf/fm.so"}),                                             # file outside /data
     TX.format(**{**TX_OK, "src": "/data/../cf/fm.so"}),
     TX.format(**{**TX_OK, "src": "/data/a b.txt"}),
     TX.format(**{**TX_OK, "dst": "/tmp/nos3/data/../x"}),
@@ -85,7 +85,7 @@ def test_commands_outside_the_allowed_range_are_refused(command):
 
 
 def test_the_relay_judges_only_the_first_line_of_a_connection():
-    # 중계는 연결에서 첫 줄만 읽어 앞뒤 공백을 떼고 대조한다. 둘째 줄은 읽지 않으므로 COSMOS에 닿지 않는다
+    # the relay reads only the first line of the connection, strips leading and trailing whitespace and compares. The second line is not read, so it does not reach COSMOS
     text = RELAY.read_text(encoding="utf-8")
     assert "line = Timeout.timeout(5) { client.gets }" in text and "command = line.to_s.scrub('?').strip" in text
     two = "CFS_RADIO TO_NOOP\nCFS_RADIO CFE_ES_RESTART with RESTART_TYPE 1"

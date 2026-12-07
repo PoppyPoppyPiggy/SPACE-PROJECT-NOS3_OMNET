@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""SoT에서 OMNeT++/INET 입력과 Docker 접속 스크립트를 생성한다.
+"""Generates OMNeT++/INET input and Docker attachment scripts from the SoT.
 
     python3 tools/gen/sot_to_omnet.py sot/ot_target --network LiveOt -o live_ot/simulations/generated
 
-생성물(모두 같은 디렉터리):
-  <Network>.ned      네트워크. 노드 타입은 model/ned/dtwin/node, 채널은 INET Eth* (지연 = 길이 / 2e8)
-  ipv4config.xml     Ipv4NetworkConfigurator 주소(ipam.yaml 그대로)
-  generated.ini      [General] 안에 include하는 항목: 구성기 XML, 실제 단말의 TAP·MAC·MTU, STP, 방화벽 규칙, 표시 이름
-  bindings.json      실제 단말 ↔ 컨테이너 ↔ 호스트 인터페이스 대응표(02 §10 binding inventory)
-  net-up.sh          sudo로 실행: TAP·veth를 만들어 tc로 직접 잇고, 컨테이너에 실험 NIC 하나를 붙인다
-  net-down.sh        sudo로 실행: net-up.sh가 만든 것만 지운다(예전 bridge 방식의 잔여물 포함)
+Generated files (all in the same directory):
+  <Network>.ned      network. Node types from model/ned/dtwin/node, channels are INET Eth* (delay = length / 2e8)
+  ipv4config.xml     Ipv4NetworkConfigurator addresses (as in ipam.yaml)
+  generated.ini      items included inside [General]: configurator XML, TAP, MAC and MTU of real terminals, STP, firewall rules, display names
+  bindings.json      real terminal ↔ container ↔ host interface table (02 §10 binding inventory)
+  net-up.sh          run with sudo: creates TAP and veth, joins them directly with tc, and attaches one experiment NIC to each container
+  net-down.sh        run with sudo: removes only what net-up.sh created (including leftovers of the earlier bridge method)
 
-생성 전에 구조 검사기(check_topology)를 돌려 오류가 있으면 멈춘다. 생성물은 손으로 고치지 않는다.
+Before generating, the structure checker (check_topology) runs and stops on errors. Generated files are not edited by hand.
 """
 from __future__ import annotations
 
@@ -28,22 +28,22 @@ sys.path.insert(0, str(REPO / "tools" / "check"))
 sys.path.insert(0, str(REPO / "tools" / "gen"))
 import check_topology as ct  # noqa: E402
 
-# model/ned/dtwin/node에 NED 구현이 있는 노드 타입. SoT에 type이 없으면 역할로 정한다
+# Node types with a NED implementation in model/ned/dtwin/node. If the SoT has no type, the role decides
 NED_TYPES = {"DtRouter", "DtSwitch", "DtHost", "RealEndpoint", "DtFirewall", "DtGroundStation", "DtSatelliteRf"}
 ROLE_DEFAULT_TYPE = {"router": "DtRouter", "switch": "DtSwitch", "host": "DtHost", "server": "DtHost"}
-# 무선 채널: 케이블이 아니므로 NED 연결을 만들지 않는다. 양 끝은 wlanN 인터페이스이고, 신호는 radioMedium으로 오간다
+# Radio channel: not a cable, so no NED connection is made. Both ends are wlanN interfaces and the signal goes through radioMedium
 RADIO_CHANNELS = {"SpaceS"}
 WLAN_IFNAME = re.compile(r"wlan\d+")
 CHANNEL_BITRATE = {"Eth10M": "10Mbps", "Eth100M": "100Mbps", "Eth1G": "1Gbps", "Eth10G": "10Gbps"}
 LAB_IFNAME = "lab0"
 MTU = 1500
 
-# Qtenv 캔버스(px). 위쪽에는 여백 말고도 제목·범례 자리를 둔다. 오른쪽 여백은 바닥판 라벨과 보조 모듈 자리다
+# Qtenv canvas (px). The top holds the title and legend besides the margin. The right margin is for plate labels and auxiliary modules
 HEADER_H = 190
 PAD_LEFT, PAD_TOP, PAD_RIGHT, PAD_BOTTOM = 60, 20, 260, 80
 LEGEND_LINE_H = 19
 
-# Qtenv 아이콘: 역할로 먼저 고르고, 단말·서버는 노드 ID 끝말로 고른다(위에서부터 처음 맞는 것)
+# Qtenv icons: chosen by role first, terminals and servers by the end of the node ID (first match from the top)
 ROLE_ICONS = {"router": "abstract/router", "switch": "device/switch", "firewall": "device/firewall"}
 SUFFIX_ICONS = (
     ("-db", "abstract/db"),
@@ -51,8 +51,8 @@ SUFFIX_ICONS = (
     ("-gw", "abstract/dispatcher"),
     ("-api", "device/server2"),
     ("-egse", "device/satellite"),
-    ("-fep", "device/modem"),          # 기저대역 모뎀·프레임 처리
-    ("-sat", "device/cpu"),            # 위성 본체(탑재 컴퓨터)
+    ("-fep", "device/modem"),          # baseband modem and frame processing
+    ("-sat", "device/cpu"),            # satellite bus (on-board computer)
     ("-acu", "device/receiverdish"),
     ("-plc", "device/card"),
     (("-ccs", "-mcs", "-fds", "-scada"), "device/pc3"),
@@ -71,30 +71,30 @@ def iface_index(ifname: str) -> int:
 
 
 def inet_ifname(ifname: str) -> str:
-    """SoT 인터페이스 이름 → INET 인터페이스 이름. ethN·pN → ethN(유선 게이트 번호), wlanN → wlanN(무선)."""
+    """SoT interface name → INET interface name. ethN, pN → ethN (wired gate number), wlanN → wlanN (radio)."""
     if WLAN_IFNAME.fullmatch(ifname):
         return ifname
     return f"eth{iface_index(ifname)}"
 
 
 def mac_from_ip(ip: str) -> str:
-    """02:00:<IPv4 4바이트>. 로컬 관리 유니캐스트이며, 주소가 유일하면(G5) MAC도 유일하다."""
+    """02:00:<4 IPv4 bytes>. Locally administered unicast; if the address is unique (G5), the MAC is unique too."""
     return "02:00:" + ":".join(f"{b:02x}" for b in ipaddress.IPv4Address(ip).packed)
 
 
 def host_names(nid: str) -> dict:
-    """호스트 쪽 인터페이스 이름. 노드 ID 해시 6자리를 붙여 IFNAMSIZ(15자) 안에 들게 한다."""
+    """Host-side interface name. A 6-character hash of the node ID is appended to stay within IFNAMSIZ (15 characters)."""
     h = hashlib.sha1(nid.encode()).hexdigest()[:6]
     return {"tap": f"dtt{h}", "veth_host": f"dth{h}", "veth_ctr": f"dtc{h}", "legacy_bridge": f"dtb{h}"}
 
 
-# ---------------------------------------------------------------- Qtenv 캔버스
+# ---------------------------------------------------------------- Qtenv canvas
 
 def canvas_layout(sot_dir: Path) -> dict:
-    """view.yaml이 있으면 draw.io 그림과 같은 배치를 Qtenv 캔버스 좌표로 만든다.
+    """If view.yaml exists, makes the same layout as the draw.io diagram in Qtenv canvas coordinates.
 
-    돌려주는 것: 노드 위치, 구역 바닥판 다각형(아이소메트릭 평행사변형), 사이트 라벨, 캔버스 크기.
-    바닥판 계산은 sot_to_drawio와 같다(u-v 직사각형 = 화면의 평행사변형).
+    Returns: node positions, zone plate polygons (isometric parallelograms), site labels, canvas size.
+    The plate calculation is the same as sot_to_drawio (u-v rectangle = parallelogram on screen).
     """
     if not (sot_dir / "view.yaml").exists():
         return {"pos": {}, "plates": [], "sites": [], "size": (900, 700), "view": {}}
@@ -120,11 +120,11 @@ def canvas_layout(sot_dir: Path) -> dict:
     for sid, at in page.view.get("site_labels", {}).items():
         X, Y = page.to_xy(at)
         role = page.view.get("site_roles", {}).get(sid, page.sites[sid]["role"])
-        # 머리말은 §4 클러스터 이름(site_roles)이 앞선다. 지역은 그 안에 '가정'으로 남는다.
-        # 그래프는 사이트 id로 머리말을 찾으므로(graph.js) 지역으로 시작하지 않아도 된다.
+        # The header leads with the §4 cluster name (site_roles). The region stays inside it as an 'assumption'.
+        # The graph finds headers by site id (graph.js), so it need not start with the region.
         sites.append({"id": sid, "text": role, "at": page.xy(X, Y)})
 
-    # 모든 그림 요소를 덮는 범위를 구해, 왼쪽 위가 (0, 0) 근처에 오도록 옮긴다
+    # Find the extent covering all drawn elements and shift it so that the top left is near (0, 0)
     allx = ([x for x, _ in pts.values()] + [x for pl in plates for x, _ in pl["points"]]
             + [st["at"][0] for st in sites] + [st["at"][0] + sd.SITE_LABEL_W for st in sites])
     ally = [y for _, y in pts.values()] + [y for pl in plates for _, y in pl["points"]] + [st["at"][1] for st in sites]
@@ -157,32 +157,32 @@ def node_icon(n: dict) -> str:
 
 
 def load_explain(sot_dir: Path) -> dict:
-    """쉬운 설명(explain.yaml). 웹 콘솔과 같은 원천이다. 없으면 빈 것."""
+    """Plain explanations (explain.yaml). Same source as the web console. Empty if missing."""
     path = sot_dir / "explain.yaml"
     return ct.load_rules(path) if path.exists() else {}
 
 
 def display_text(text: str) -> str:
-    """display string 값에 넣을 글자. 쉼표(인자 구분)·세미콜론(태그 구분)·등호를 다른 글자로, 따옴표·역슬래시·줄바꿈을 뺀다."""
+    """Text for a display string value. Commas (argument separator), semicolons (tag separator) and equals signs are replaced; quotes, backslashes and line breaks are removed."""
     for a, b in ((", ", " · "), (",", " · "), (";", "."), ("=", "＝"), ('"', "'"), ("\\", "/"), ("\n", " ")):
         text = text.replace(a, b)
     return text.strip()
 
 
 def node_tooltip(n: dict, explain: dict) -> str | None:
-    """Qtenv에서 노드에 마우스를 올렸을 때의 쉬운 풀이(tt): "무엇 — 하는 일". 웹 콘솔 툴팁과 같은 말이다."""
+    """Plain explanation shown when hovering over a node in Qtenv (tt): "what — what it does". Same words as the web console tooltip."""
     e = (explain.get("systems") or {}).get(n["id"]) or (explain.get("roles") or {}).get(n["role"])
     return display_text(f"{e['what']} — {e['does']}") if e else None
 
 
 def node_display(n: dict, ip: str | None, explain: dict | None = None) -> str:
-    """역할·기능별 아이콘과 라벨. 실제 Docker 단말은 초록 상태 점(i2)과 초록 IP 라벨로 구분한다."""
+    """Icon and label per role and function. Real Docker terminals are marked with a green status dot (i2) and a green IP label."""
     d = [f"i={node_icon(n)}"]
     tip = node_tooltip(n, explain or {})
     if tip:
         d.append(f"tt={tip}")
-    # 한국어 이름은 아이콘 아래 이름 자리에 나온다(generated.ini의 display-name). 여기 t= 에는 주소·실현 방식만 둔다.
-    # 실제 Docker 단말은 초록 점과 초록 글씨. 방화벽의 t= 는 DtFirewallAcl이 허용·차단 집계로 채운다
+    # The Korean name appears in the name slot below the icon (display-name in generated.ini). t= here holds only the address and realisation.
+    # Real Docker terminals get a green dot and green text. For firewalls, DtFirewallAcl fills t= with the allow and drop counts
     if n.get("realization") == "docker":
         d.append("i2=status/green")
         d.append(f"t={ip or ''} · 실제 Docker,r,#1A7F37")
@@ -192,18 +192,18 @@ def node_display(n: dict, ip: str | None, explain: dict | None = None) -> str:
 
 
 def ned_quote(s: str) -> str:
-    """NED 문자열 값 안에 넣을 글자. 큰따옴표는 작은따옴표로 바꾼다."""
+    """Text for inside a NED string value. Double quotes become single quotes."""
     return s.replace('"', "'")
 
 
 def text_width(text: str, size: int = 11) -> float:
-    """글자 폭 어림(px): 한글은 전각, 나머지는 반각."""
+    """Rough text width (px): Hangul is full width, the rest half width."""
     return sum(size if ord(ch) > 0x2E80 else size * 0.58 for ch in text)
 
 
 def ned_figures(layout: dict, network_title: str, explain: dict | None = None, zone_level: dict | None = None) -> list[str]:
-    """구역 바닥판·라벨·제목·범례를 NED @figure로. 바닥판은 장비 아래(zIndex<0)에 그린다.
-    explain이 있으면 구역 라벨 뒤에 그 층의 쉬운 풀이(levels.hint)를, 범례는 qtenv_legend를 쓴다."""
+    """Zone plates, labels, title and legend as NED @figure. Plates are drawn below the devices (zIndex<0).
+    With explain, the plain explanation of the level (levels.hint) follows the zone label, and the legend uses qtenv_legend."""
     explain, zone_level = explain or {}, zone_level or {}
     levels = explain.get("levels") or {}
     figs = []
@@ -222,7 +222,7 @@ def ned_figures(layout: dict, network_title: str, explain: dict | None = None, z
         figs.append(f'        @figure[site{i}](type=text; pos={x:.0f},{y:.0f}; text="{ned_quote(st["text"])}"; '
                     f'color="#24292F"; font=,18,bold; zIndex=-1);')
     view = layout["view"]
-    # 제목·범례 상자. Qtenv가 맨 왼쪽 위에 네트워크 이름을 쓰므로 그 아래(y=30)부터 둔다
+    # Title and legend box. Qtenv writes the network name at the very top left, so they start below it (y=30)
     legend = explain.get("qtenv_legend") or view.get("omnet_legend", [])
     box_h = 44 + LEGEND_LINE_H * len(legend)
     box_w = max(860, round(28 + max((text_width(t) for _, t in legend), default=0)))
@@ -236,10 +236,10 @@ def ned_figures(layout: dict, network_title: str, explain: dict | None = None, z
     return figs
 
 
-# ---------------------------------------------------------------- 생성
+# ---------------------------------------------------------------- generation
 
 def generate(sot_dir: Path, network: str, out: Path, accept: set[str] | None = None) -> dict:
-    """accept: 알고 있는 미충족 규칙(예: 02 구조의 G2·G8). 오류가 이 규칙에만 있을 때 생성하고, 생성물에 남긴다."""
+    """accept: known unmet rules (e.g. G2 and G8 of the 02 structure). Generates when errors are only in these rules, and records it in the generated files."""
     accept = accept or set()
     rep = ct.run(sot_dir)
     errors = rep.errors()
@@ -281,7 +281,7 @@ def generate(sot_dir: Path, network: str, out: Path, accept: set[str] | None = N
 
 def ned_network(sot_dir: Path, network: str, header: str, topo: dict, ipam: dict,
                 nodes: dict) -> tuple[str, list[tuple[str, str]]]:
-    """NED 네트워크 파일 내용과 무선 링크(양 끝 노드 쌍) 목록. 무선 링크는 연결선 없이 radioMedium으로 잇는다."""
+    """NED network file content and the list of radio links (node pairs at both ends). Radio links are joined through radioMedium without connection lines."""
     gates: dict[str, int] = {}
     conns = []
     channels = set()
@@ -316,7 +316,7 @@ def ned_network(sot_dir: Path, network: str, header: str, topo: dict, ipam: dict
             disp = f"p={pos[nid][0]:.0f},{pos[nid][1]:.0f};" + disp
         subs.append(f'        {ned_id(nid)}: {n["_ned"]} {{ parameters: @display("{disp}"); gates: ethg[{gates.get(nid, 0)}]; }}')
     w, h = layout["size"]
-    bx, by = w - 150, h - 40  # 보조 모듈(구성기·시나리오·시각화)은 오른쪽 아래 구석에 작게 둔다
+    bx, by = w - 150, h - 40  # auxiliary modules (configurator, scenario, visualisation) go small in the lower right corner
     radio_import = []
     radio_module = []
     if radio_links:
@@ -363,7 +363,7 @@ def ipv4config_xml(ipam: dict, header: str) -> str:
 
 
 def endpoint_bindings(network: str, ipam: dict, nodes: dict) -> list[dict]:
-    """실제 단말(realization: docker) 대응표: INET 모듈·인터페이스, 컨테이너 주소·경로, 호스트 인터페이스 이름."""
+    """Table of real terminals (realization: docker): INET module and interface, container address and routes, host interface name."""
     addr = {i["if"]: ipaddress.ip_interface(i["addr"]) for i in ipam["interfaces"]}
     gw = {e["node"]: e for e in ipam["endpoints"]}
     bindings = []
@@ -389,9 +389,9 @@ def endpoint_bindings(network: str, ipam: dict, nodes: dict) -> list[dict]:
 
 def generated_ini(network: str, header: str, sot: dict, nodes: dict, bindings: list[dict],
                   radio_links: list[tuple[str, str]]) -> list[str]:
-    """generated.ini 줄(omnetpp.ini의 [General] 바로 아래에서 include한다)."""
+    """generated.ini lines (included right below [General] in omnetpp.ini)."""
     ini = [f"# {header}", f"network = {network}", '*.configurator.config = xmldoc("ipv4config.xml")']
-    # Ext 인터페이스는 비트율 기본값이 nan이라 채널 비트율과 맞춰 주어야 한다(INET이 둘이 다르면 멈춘다)
+    # The Ext interface bit rate defaults to nan, so it must be set to match the channel bit rate (INET stops if the two differ)
     channel_of = {end: l["channel"] for l in sot["topology"]["links"] for end in (l["a"], l["b"])}
     for b in bindings:
         m = f"*.{ned_id(b['node'])}.{b['inet_interface']}"
@@ -399,12 +399,12 @@ def generated_ini(network: str, header: str, sot: dict, nodes: dict, bindings: l
         ini += [f'{m}.device = "{b["tap"]}"', f'{m}.address = "{b["mac"]}"', f"{m}.mtu = {b['mtu']}B",
                 f"{m}.bitrate = {CHANNEL_BITRATE[channel_of[end]]}"]
     ini += firewall_ini(sot, nodes)
-    # 지상국 안테나가 위성 방향 오차를 보이도록(자동 추적 시험에도 쓴다) 무선 링크 맞은편 위성의 궤도 모듈을 알려 준다
+    # Tell the ground station antenna the orbit module of the satellite at the other end of the radio link, so that it shows the error to the satellite direction (also used by the auto tracking test)
     for a, b in radio_links:
         for gs, sat in ((a, b), (b, a)):
             if nodes[gs]["_ned"] == "DtGroundStation" and nodes[sat]["_ned"] == "DtSatelliteRf":
                 ini.append(f'*.{ned_id(gs)}.mount.targetMobilityModule = "^.^.{ned_id(sat)}.orbit"')
-    # Qtenv 아이콘 아래 이름: 모듈 이름(dj_fw) 대신 SoT의 한국어 이름. run.sh가 Qtenv 이름 형식을 "표시 이름"으로 맞춘다
+    # Name below the Qtenv icon: the Korean SoT name instead of the module name (dj_fw). run.sh sets the Qtenv name format to "display name"
     ini += [f'*.{ned_id(nid)}.display-name = "{n["label"]}"' for nid, n in nodes.items() if n.get("label")]
     for nid, n in nodes.items():
         if n["role"] == "switch" and n.get("stp", "none") != "none":
@@ -414,9 +414,9 @@ def generated_ini(network: str, header: str, sot: dict, nodes: dict, bindings: l
 
 
 def firewall_ini(sot: dict, nodes: dict) -> list[str]:
-    """방화벽마다 인터페이스→구역 대응과 허용 규칙(관로 규칙)을 DtFirewallAcl 파라미터로 만든다.
+    """Makes, for each firewall, the interface→zone map and the allow rules (conduit rules) as DtFirewallAcl parameters.
 
-    규칙의 src/dst는 원본 선택자를 주소로 푼다: 노드 ID → 그 노드 주소/32, 구역 ID → 그 구역 노드들의 서브넷, * → *.
+    The src/dst of rules resolve the source selectors to addresses: node ID → that node address/32, zone ID → subnets of the nodes in that zone, * → *.
     """
     topo, ipam, policy = sot["topology"], sot["ipam"], sot["policy"]
     addrs: dict[str, list] = {}
@@ -437,7 +437,7 @@ def firewall_ini(sot: dict, nodes: dict) -> list[str]:
                 out += [f"{a.ip}/32" for a in addrs.get(item, [])]
             else:
                 out += sorted(zone_nets.get(item, []))
-        return ",".join(out) if out else "0.0.0.0/32"   # 아무 주소도 없으면 어디에도 맞지 않는 주소
+        return ",".join(out) if out else "0.0.0.0/32"   # an address that matches nothing when there are no addresses
 
     def ports(sel) -> str:
         if sel == "*":
@@ -466,16 +466,16 @@ def firewall_ini(sot: dict, nodes: dict) -> list[str]:
     return lines
 
 
-# ---------------------------------------------------------------- 호스트 스크립트
+# ---------------------------------------------------------------- host scripts
 
 def net_up(bindings: list[dict], header: str) -> str:
-    """02 §4 경로: 컨테이너 lab0 → veth → (tc mirred) → TAP(호스트 IP 없음) → INET.
+    """02 §4 path: container lab0 → veth → (tc mirred) → TAP (no host IP) → INET.
 
-    처음에는 단말 전용 Linux bridge로 veth와 TAP을 이었다. 실제 Docker 호스트에서는 Docker가
-    net.bridge.bridge-nf-call-iptables=1을 전역으로 켜 두어, bridge를 지나는 IPv4가 iptables FORWARD
-    (Docker 기본 DROP)에서 버려졌다. bridge별 nf_call_iptables 0은 전역 설정을 끄지 못한다
-    (2026-11-10 실측: veth 수신 +5, TAP 송신 +0, ARP만 통과). tc mirred 리다이렉트는 bridge와
-    netfilter를 거치지 않고, 호스트 방화벽도 건드리지 않는다.
+    At first a terminal-only Linux bridge joined the veth and the TAP. On a real Docker host, Docker
+    sets net.bridge.bridge-nf-call-iptables=1 globally, so IPv4 crossing the bridge was dropped in iptables FORWARD
+    (Docker default DROP). Per-bridge nf_call_iptables 0 does not turn the global setting off
+    (measured 2026-11-10: veth receive +5, TAP send +0, only ARP passed). tc mirred redirection does not go through the bridge or
+    netfilter and does not touch the host firewall.
     """
     s = [
         "#!/usr/bin/env bash",
@@ -509,7 +509,7 @@ def net_up(bindings: list[dict], header: str) -> str:
     ]
     for b in bindings:
         t, vh, vc, ifname = b["tap"], b["veth_host"], b["veth_ctr"], b["ifname"]
-        # attach: extra — 컨테이너의 원래 NIC(기본 경로)를 두고 실험 NIC를 하나 더 붙인다
+        # attach: extra — keep the original NIC of the container (default route) and attach one more experiment NIC
         extra = b["attach"] == "extra"
         s += [
             "",

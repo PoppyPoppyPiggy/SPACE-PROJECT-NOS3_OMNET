@@ -1,15 +1,15 @@
-// [NOS3] 탭: 운용자 명령이 위성까지 가는 사슬과 위성 텔레메트리가 돌아오는 사슬을 traceroute처럼 표시한다.
-// 노드(임무관제(MCS) → COSMOS → CryptoLib → 지상국 RF ⟿ 위성 RF → 위성 무선) 사이 구간마다 관측점에서 센 수·초당·앞 구간 대비·손실을 적고,
-// 구간을 누르면 속도 추이·최근 패킷·그래프 경로를 연다. 구간 정의(보내는 곳·받는 곳·시점)는 explain.yaml nos3_steps
+// [NOS3] tab: shows, like traceroute, the chain by which operator commands reach the satellite and the chain by which satellite telemetry comes back.
+// for each segment between nodes (mission control (MCS) → COSMOS → CryptoLib → ground station RF ⟿ satellite RF → satellite radio) it writes the count at the observation points, per second, ratio to the previous segment and loss;
+// clicking a segment opens the rate trend, recent packets and graph path. Segment definitions (sender, receiver, view) are nos3_steps in explain.yaml
 import { el, svg, fmtCount } from "./dom.js";
 import { stepOf, commandPlain, telemetryPlain, viewBadge } from "./explain.js";
 
 const RATIO_OK = 0.99;
 const RATIO_WARN = 0.9;
-const HISTORY = 60;            // 구간마다 기억하는 집계(3초마다 → 3분)
+const HISTORY = 60;            // counts kept per segment (every 3 s → 3 min)
 const GROUP_ORDER = ["Power", "Position", "Attitude", "Communications", "cFE core services", "Data management", "Operations", "Payload", "Other"];
-const history = new Map();     // "흐름@관측점" → [{t, count, rate}]
-let open = null;               // 펼친 구간 키
+const history = new Map();     // "flow@observation point" → [{t, count, rate}]
+let open = null;               // key of the unfolded segment
 let CTX = null;
 
 export function fmtAge(sec) {
@@ -57,7 +57,7 @@ function nodeRow(id, i) {
     el("div", {}, el("b", {}, n.label), el("span", { class: "mono muted" }, ` ${id}${n.ip ? ` · ${n.ip}` : ""}`)));
 }
 
-// 구간 한 줄: 흐름·프로토콜 | 시점·관측점 | 누적 · 초당 · 앞 구간 대비 · 손실 · 마지막
+// one segment row: flow and protocol | view and observation point | total · per second · ratio to previous segment · loss · last
 function linkRow(h, prev, step) {
   const k = keyOf(h);
   const loss = prev && prev.count > h.count ? prev.count - h.count : 0;
@@ -77,7 +77,7 @@ function linkRow(h, prev, step) {
   return row;
 }
 
-// 우주 구간: 지상국 RF와 위성 RF 사이. 손실은 두 관측점의 차이(시뮬레이터만 안다)
+// space segment: between ground station RF and satellite RF. Loss is the difference between the two observation points (known only to the simulator)
 function spaceRow(sent, got, up) {
   const lost = sent && got && sent.count > got.count ? sent.count - got.count : 0;
   const share = sent && sent.count ? got.count / sent.count : null;
@@ -125,7 +125,7 @@ function chain(list, hops, up) {
   hops.forEach((h, i) => {
     const step = stepOf(h.flow, h.site) || { title: h.label, spec: "", from: null, to: null, view: "ground" };
     const prevStep = i ? stepOf(hops[i - 1].flow, hops[i - 1].site) || {} : null;
-    // 앞 구간의 받는 곳과 이 구간의 보내는 곳이 다르면 그 사이가 우주 구간이다(지상국 RF ⟿ 위성 RF)
+    // if the previous segment's receiver differs from this segment's sender, the gap between them is the space segment (ground station RF ⟿ satellite RF)
     if (prevStep && prevStep.to && step.from && prevStep.to !== step.from) {
       items.push(nodeRow(prevStep.to, idx++));
       items.push(spaceRow(hops[i - 1], h, up));
@@ -137,7 +137,7 @@ function chain(list, hops, up) {
   list.replaceChildren(...items);
 }
 
-// 맨 위 수치 요약
+// numeric summary at the top
 function summary(n) {
   const cmds = n.commands || [];
   const sent = cmds.filter((c) => c.via === "operator").length;
@@ -163,12 +163,12 @@ function commandRows(cmds, upHops) {
   return cmds.map((c) => {
     const plain = commandPlain(c.name);
     const dots = el("span", { class: "hop-dots" }, ...upHops.map((h, i) =>
-      // 점 글자는 지나는 차례(1, 2, 3…). 구간 이름과 정책 흐름 코드는 말풍선에만 둔다
+      // the dot text is the order of passing (1, 2, 3…). Segment names and policy flow codes go only into the tooltip
       el("i", { class: c.hops && c.hops[i] ? "on" : "", title: `${(stepOf(h.flow, h.site) || {}).title || CTX.siteLabel(h.site)}: ${c.hops && c.hops[i] ? "delivered" : "not delivered"} (policy flow ${h.flow})` }, String(i + 1))));
     return el("tr", {},
       el("td", { class: "num nowrap" }, `${c.t.toFixed(1)} s`),
       el("td", {}, el("div", { class: "mono" }, c.name), plain ? el("small", { class: "muted" }, plain) : ""),
-      el("td", {}, el("span", { class: `chip v-${c.via === "operator" ? "active" : "staged"}`, title: c.via === "operator" ? "Mission control (MCS) shell or console → network twin mission control network → COSMOS relay" : "Run in the COSMOS container with docker exec (outside the network twin)" },
+      el("td", {}, el("span", { class: `chip v-${c.via === "operator" ? "active" : "staged"}`, title: c.via === "operator" ? "Mission control (MCS) shell or console → network model mission control network → COSMOS relay" : "Run in the COSMOS container with docker exec (outside the network model)" },
         c.via === "operator" ? "In-band" : "Out-of-band")),
       el("td", {}, dots),
       el("td", { class: "num nowrap" }, c.latency_ms !== null && c.latency_ms !== undefined ? `${fmtCount(c.latency_ms)} ms` : c.delivered ? "–" : "Not delivered"));
@@ -215,7 +215,7 @@ export function renderNos3Tab(n, ctx) {
   render(n);
 }
 
-// 탭을 그리지 않을 때도 속도 추이는 쌓는다
+// the rate trend accumulates even while the tab is not drawn
 export function rememberNos3(n) {
   remember([...n.up, ...n.down]);
 }

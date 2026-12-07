@@ -45,7 +45,7 @@ MSGFILES =
 SMFILES =
 
 # Other makefile variables (-K)
-# 손으로 고침: 환경 변수로 바꿀 수 있게 ?=와 $(HOME)을 쓴다. opp_makemake를 다시 돌리면 이 줄을 되살린다
+# Edited by hand: ?= and $(HOME) so that environment variables can override. Restore this line if opp_makemake is run again
 INET_PROJ ?= $(HOME)/inet-4.5.4-emu
 
 #------------------------------------------------------------------------------

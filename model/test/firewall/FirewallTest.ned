@@ -1,4 +1,4 @@
-// DtFirewall 단독 시험망: 구역 a(hostA, hostA2)와 구역 b(hostB)를 방화벽 하나로 잇는다.
+// Stand-alone DtFirewall test network: zone a (hostA, hostA2) and zone b (hostB) joined by one firewall.
 import dtwin.node.DtFirewall;
 import inet.node.inet.StandardHost;
 import inet.node.ethernet.Eth1G;

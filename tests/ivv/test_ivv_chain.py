@@ -1,4 +1,4 @@
-"""기록 → 명령 사슬."""
+"""Records → command chains."""
 import sys
 from pathlib import Path
 
@@ -26,14 +26,14 @@ TELEMETRY CF CF_HKPACKET LITTLE_ENDIAN "CF housekeeping"
 
 def test_decode_reports_reads_counters_and_sequence():
     d = nos3.Dictionary.from_texts([CF_HK])
-    # 머리 6바이트(순서 번호 7, 상위 두 비트는 플래그) + 시각·여분 8바이트, 그 뒤 CMDCOUNTER 5, ERRCOUNTER 0
+    # header 6 bytes (sequence count 7, top two bits are flags) + time and spare 8 bytes, then CMDCOUNTER 5, ERRCOUNTER 0
     data = bytes([0x08, 0xB0, 0xC0, 0x07, 0x00, 0x09]) + bytes(8) + (5).to_bytes(2, "little") + (0).to_bytes(2, "little")
     tm_log = [(1, 0x08B0, "CF CF_HKPACKET", 3.0, data), (2, 0x0800, "CFS CFE_ES_HKPACKET", 3.5, b"")]
     assert chain.decode_reports(tm_log, d, {"CF CF_HKPACKET"}) == [
         {"t": 3.0, "packet": "CF CF_HKPACKET", "seq": 7, "values": {"CMDCOUNTER": 5, "ERRCOUNTER": 0}}]
 
 
-# ---- Task 3: 사슬 잇기 ----
+# ---- Task 3: linking chains ----
 
 def rep(t, v, e=0, seq=0, packet="CF CF_HKPACKET"):
     return {"t": t, "packet": packet, "seq": seq, "values": {"CMDCOUNTER": v, "ERRCOUNTER": e}}
@@ -78,9 +78,9 @@ def test_reject_counter():
 
 
 def test_nochange_needs_a_report_after_one_full_period():
-    early = [rep(99.5, 4), rep(100.6, 4)]                      # 보낸 뒤 0.6초: 명령이 닿기 전일 수 있다
+    early = [rep(99.5, 4), rep(100.6, 4)]                      # 0.6 s after sending: may be before the command arrives
     assert chain.find_report(CF, 100.0, 110.0, early, others=[]) is None
-    late = early + [rep(102.5, 4)]                              # 보낸 때 + 주기 1초 + 1초 뒤
+    late = early + [rep(102.5, 4)]                              # send time + period 1 s + 1 s later
     assert chain.find_report(CF, 100.0, 110.0, late, others=[]).kind == "nochange"
 
 
@@ -95,22 +95,22 @@ def test_report_after_deadline_is_not_used():
 
 
 def test_other_app_command_does_not_count_and_second_same_app_command_does():
-    # R1: CFE_ES 명령은 CF의 others가 아니다. 같은 CF의 두 번째 명령은 뺀다.
+    # R1: a CFE_ES command is not among CF's others. The second command to the same CF is subtracted.
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     def cmd(t, name):
         return {"t": t, "name": name, "mid": 1, "fc": 0, "via": "operator", "hops": {}}
     reps = [rep(1119.0, 4), rep(1123.0, 6)]
     cmds = [cmd(1120.3, "CF CF_NOOP"), cmd(1121.0, "CFE_ES CFE_ES_NOOP")]
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, cmds, reps, [], {})
-    assert chains[0].report is None                              # 6-4=2, CFE_ES는 빼지 않는다
+    assert chains[0].report is None                              # 6-4=2, CFE_ES is not subtracted
     cmds = [cmd(1120.3, "CF CF_NOOP"), cmd(1121.0, "CF CF_WRITE_QUEUE")]
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, cmds, reps, [], {})
-    assert chains[0].report.kind == "ok"                         # 둘째 CF 명령 하나를 뺀다
+    assert chains[0].report.kind == "ok"                         # one second CF command is subtracted
     assert [c["t"] for c in classes["unplanned"]] == [1121.0]
 
 
 def test_no_report_before_sent_gives_none():
-    # R2: 기준값이 없다
+    # R2: no reference value
     assert chain.find_report(CF, 100.0, 110.0, [rep(101.2, 5)], others=[]) is None
     assert chain.find_report(DEV, 100.0, 110.0, [dev(101.2, 3)], others=[]) is None
 
@@ -123,7 +123,7 @@ def test_other_packet_reports_are_ignored():
 def test_equals_mode():
     ok = chain.find_report(DEV, 100.0, 110.0, [dev(99.5, 1), dev(101.0, 3)], others=[])
     assert ok.kind == "ok"
-    # 같은 응용으로 간 다른 명령이 사이에 있으면 어느 쪽 효과인지 갈라낼 수 없다
+    # if another command to the same application lies in between, which one had the effect cannot be told apart
     assert chain.find_report(DEV, 100.0, 110.0, [dev(99.5, 1), dev(101.0, 3)], others=[100.5]) is None
     assert chain.find_report(DEV, 100.0, 110.0, [dev(99.5, 1), dev(102.2, 1)], others=[100.5]) is None
     assert chain.find_report(DEV, 100.0, 110.0, [dev(99.5, 3), dev(101.0, 3)], others=[]) is None
@@ -147,7 +147,7 @@ def test_build_chains_matches_schedule_and_sorts_out_auto_and_unplanned():
                          "S3@space": rf, "S3@sat": sat}}
     cmds = [cmd(1040.0, "TO TO_ENABLE_OUTPUT", via="management"),
             cmd(1120.3, "CF CF_NOOP", rf=1120.5, sat=1120.6),
-            cmd(1300.0, "CF CF_NOOP")]                           # 일정에 없는 두 번째 NOOP
+            cmd(1300.0, "CF CF_NOOP")]                           # a second NOOP not in the schedule
     chains, classes = chain.build_chains(td, aos, los, cmds, [rep(1119.0, 4), rep(1121.4, 5)], [],
                                          {"rf": "S3@space", "sat": "S3@sat"})
     c1 = chains[0]
@@ -162,12 +162,12 @@ def test_build_chains_window_one_to_one_and_unmatched_chain_is_bare():
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     def cmd(t, name, via="operator"):
         return {"t": t, "name": name, "mid": 1, "fc": 0, "via": via, "hops": {}}
-    # 계획 1120: 1117.9(2.1초 이르다)·1150.1(30.1초 늦다)는 짝이 못 된다, 1118.0은 된다
+    # planned 1120: 1117.9 (2.1 s early) and 1150.1 (30.1 s late) cannot pair, 1118.0 can
     cmds = [cmd(1117.9, "CF CF_NOOP"), cmd(1118.0, "CF CF_NOOP"), cmd(1150.1, "CF CF_NOOP")]
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, cmds, [], [], {})
     assert chains[0].sent == 1118.0
     assert [c["t"] for c in classes["unplanned"]] == [1117.9, 1150.1]
-    # 짝이 없는 일정 칸은 보낸 때·보고 없이 계획 시각 기준 시한만 갖는다
+    # a schedule slot with no pair has no send time or report, only the time limit from the planned time
     assert chains[1].sent is None and chains[1].report is None and chains[1].deadline_at == 1180.0 + 10.0
 
 
@@ -179,16 +179,16 @@ def test_build_chains_non_management_auto_tail_is_unplanned():
 
 
 def test_build_chains_matches_commands_that_carry_arguments():
-    """일정의 명령은 인자까지 든 한 줄이다. COSMOS가 낸 명령(이름만)과도, COSMOS에 닿지 못한 운용자 줄과도 짝을 짓는다."""
+    """A schedule command is one line including arguments. It pairs both with a command COSMOS issued (name only) and with an operator line that did not reach COSMOS."""
     td = testdef.load(REPO / "ivv/tests/T-0120.yaml")
     def cmd(t, name):
         return {"t": t, "name": name, "mid": 1, "fc": 2, "via": "operator", "hops": {}}
     cmds = [cmd(1120.2, "GENERIC_EPS GENERIC_EPS_SWITCH_CC"),
             cmd(1135.2, "GENERIC_STAR_TRACKER GENERIC_STAR_TRACKER_ENABLE_CC"),
             cmd(1150.2, "GENERIC_ADCS GENERIC_ADCS_INERTIAL_QUATERNION_CC"),
-            cmd(1165.2, "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'INERTIAL_MODE'"),   # 운용자 줄 그대로
+            cmd(1165.2, "GENERIC_ADCS_RADIO GENERIC_ADCS_SET_MODE_CC with GNC_MODE 'INERTIAL_MODE'"),   # the operator line as is
             cmd(1180.2, "CF CF_TX_FILE"),
-            cmd(1230.0, "GENERIC_ADCS GENERIC_ADCS_SET_MODE_CC")]                                       # 일정에 없다
+            cmd(1230.0, "GENERIC_ADCS GENERIC_ADCS_SET_MODE_CC")]                                       # not in the schedule
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, cmds, [], [], {})
     assert [c.sent for c in chains] == [1120.2, 1135.2, 1150.2, 1165.2, 1180.2]
     assert [c["t"] for c in classes["unplanned"]] == [1230.0]
@@ -200,8 +200,8 @@ def test_build_chains_proc_event():
     sched[0] = dataclasses.replace(sched[0], event="NOOP command")
     td = dataclasses.replace(td, schedule=tuple(sched))
     cmds = [{"t": 1120.3, "name": "CF CF_NOOP", "mid": 1, "fc": 0, "via": "operator", "hops": {}}]
-    events = [{"t": 1120.0, "app": "CF", "text": "NOOP command"},        # 보내기 전
-              {"t": 1120.8, "app": "CFE_ES", "text": "NOOP command"},    # 다른 응용
+    events = [{"t": 1120.0, "app": "CF", "text": "NOOP command"},        # before sending
+              {"t": 1120.8, "app": "CFE_ES", "text": "NOOP command"},    # another application
               {"t": 1121.0, "app": "CF", "text": "NOOP command ok"},
               {"t": 1122.0, "app": "CF", "text": "NOOP command ok"}]
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, cmds, [], events, {})
@@ -210,7 +210,7 @@ def test_build_chains_proc_event():
 
 
 def test_tm_stats_counts_late_start_and_mid_stream_loss():
-    reps = [rep(100.0 + i, 0, seq=i) for i in range(10, 60) if i not in (30, 31)]   # 10초 늦게 시작, 둘 빠짐
+    reps = [rep(100.0 + i, 0, seq=i) for i in range(10, 60) if i not in (30, 31)]   # starts 10 s late, two missing
     s = chain.tm_stats(reps, "CF CF_HKPACKET", 1.0, 100.0, 160.0, auto=[])
     assert (s["expected"], s["received"], s["missing_head"]) == (60, 48, 10)
     assert s["missing_total"] == 12 and s["missing_other"] == 2
@@ -229,7 +229,7 @@ def test_tm_stats_no_reports_auto_and_sequence_wrap():
     assert s["received"] == 3 and s["interval_median"] == 1.0 and s["interval_p95"] == 1.0
 
 
-# ---- 고침 1: 갈라낼 수 없으면 확인으로 쓰지 않는다 ----
+# ---- fix 1: if it cannot be told apart, it is not used as confirmation ----
 
 def test_nochange_and_reject_with_other_commands_are_not_claimed():
     assert chain.find_report(CF, 100.0, 110.0, [rep(99.5, 4), rep(102.5, 5)], others=[100.5]) is None
@@ -250,9 +250,9 @@ def test_ambiguous_report_is_skipped_but_a_later_ok_wins():
 
 def test_other_near_or_at_base_edge_blocks_attribution():
     reps = [rep(99.5, 4), rep(101.2, 5)]
-    assert chain.find_report(CF, 100.0, 110.0, reps, others=[99.5]) is None     # 기준 시각 그대로
-    assert chain.find_report(CF, 100.0, 110.0, reps, others=[98.0]) is None     # 여유(주기 1 + 1초) 안
-    assert chain.find_report(CF, 100.0, 110.0, reps, others=[97.0]).kind == "ok"  # 여유 밖은 막지 않는다
+    assert chain.find_report(CF, 100.0, 110.0, reps, others=[99.5]) is None     # reference time as is
+    assert chain.find_report(CF, 100.0, 110.0, reps, others=[98.0]) is None     # within the margin (period 1 + 1 s)
+    assert chain.find_report(CF, 100.0, 110.0, reps, others=[97.0]).kind == "ok"  # outside the margin it does not block
     assert chain.find_report(CF, 100.0, 110.0, reps, others=[99.45]) is None
 
 
@@ -278,7 +278,7 @@ def test_proc_is_withheld_when_another_same_app_command_is_near():
     assert chains[0].proc is None
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, [cmd(1120.3, "CF CF_NOOP"), cmd(1119.5, "CF CF_WRITE_QUEUE")],
                                    [], events, {})
-    assert chains[0].proc is None                                # 1초 전 명령도 막는다
+    assert chains[0].proc is None                                # a command 1 s before also blocks
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, [cmd(1120.3, "CF CF_NOOP"), cmd(1100.0, "CF CF_WRITE_QUEUE")],
                                    [], events, {})
     assert chains[0].proc == 1121.0
@@ -291,18 +291,18 @@ def test_commands_outside_the_pass_are_not_matched_or_classified_but_still_block
     cmds = [cmd(990.0, "CF CF_NOOP"), cmd(997.9, "CF CF_NOOP"), cmd(1120.3, "CF CF_NOOP"),
             cmd(1578.5, "CF CF_NOOP")]
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, cmds, [], [], {})
-    assert classes["unplanned"] == [] and chains[0].sent == 1120.3      # 교신 구간(aos−2.0~los) 밖은 뺀다
+    assert classes["unplanned"] == [] and chains[0].sent == 1120.3      # outside the pass (aos−2.0 to los) is excluded
     assert chains[0].report is None
-    # 구간 밖 명령(990.0)이 기준 보고 뒤에 있으면 어느 효과인지 갈라낼 수 없어 확인으로 쓰지 않는다
+    # if a command outside the window (990.0) comes after the reference report, which had the effect cannot be told apart, so it is not used as confirmation
     cmds = [cmd(990.0, "CF CF_NOOP"), cmd(1120.3, "CF CF_NOOP")]
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, cmds, [rep(989.5, 4), rep(1121.4, 5)], [], {})
     assert classes["unplanned"] == [] and chains[0].sent == 1120.3 and chains[0].report is None
-    # 구간 밖이지만 기준 시각 훨씬 앞이면 막지 않는다
+    # outside the window but far before the reference time: does not block
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, cmds, [rep(1119.0, 4), rep(1121.4, 5)], [], {})
     assert chains[0].report.kind == "ok"
 
 
-# ---- 최종 검토 고침(F-C1·F-C2): 다 차지 않은 구간, 읽지 못한 탑재 처리 기록 ----
+# ---- final review fixes (F-C1·F-C2): window not full, on-board processing record not read ----
 
 def test_tm_stats_carries_its_window_and_counts_only_up_to_now():
     reps = [rep(100.0 + i, 0, seq=i) for i in range(60)]
@@ -310,8 +310,8 @@ def test_tm_stats_carries_its_window_and_counts_only_up_to_now():
     assert (full["w0"], full["w1"], full["upto"]) == (100.0, 160.0, 160.0) and full["expected"] == 60
     mid = chain.tm_stats(reps, "CF CF_HKPACKET", 1.0, 100.0, 160.0, auto=[{"t": 140.0}], upto=130.0)
     assert (mid["w0"], mid["w1"], mid["upto"]) == (100.0, 160.0, 130.0)
-    assert (mid["expected"], mid["received"], mid["missing_total"]) == (30, 30, 0)   # 기대 수도 지난 만큼만
-    assert mid["auto_count"] == 0                                    # 아직 오지 않은 때의 명령은 세지 않는다
+    assert (mid["expected"], mid["received"], mid["missing_total"]) == (30, 30, 0)   # the expected count is also only what has elapsed
+    assert mid["auto_count"] == 0                                    # commands from a time not yet reached are not counted
     early = chain.tm_stats(reps, "CF CF_HKPACKET", 1.0, 100.0, 160.0, auto=[], upto=90.0)
     assert (early["upto"], early["expected"], early["received"], early["missing_total"]) == (100.0, 0, 0, 0)
     late = chain.tm_stats(reps, "CF CF_HKPACKET", 1.0, 100.0, 160.0, auto=[], upto=500.0)
@@ -331,9 +331,9 @@ def test_unread_events_withhold_processing_of_every_chain_that_looks_for_one():
             {"t": 1180.3, "name": "CFE_ES CFE_ES_NOOP", "mid": 2, "fc": 0, "via": "operator", "hops": {}}]
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, cmds, [], None, {})
     assert (chains[0].proc, chains[0].proc_withheld, chains[0].proc_cause) == (None, True, "unread")
-    assert (chains[1].proc_withheld, chains[1].proc_cause) == (False, None)          # 찾을 사건이 없는 명령
-    assert (chains[2].sent, chains[2].proc_withheld, chains[2].proc_cause) == (None, False, None)   # 보내지 않은 명령
-    read, _ = chain.build_chains(td, 1000.0, 1578.0, cmds, [], [], {})                # 읽었는데 없다: 빼지 않는다
+    assert (chains[1].proc_withheld, chains[1].proc_cause) == (False, None)          # a command with no event to look for
+    assert (chains[2].sent, chains[2].proc_withheld, chains[2].proc_cause) == (None, False, None)   # a command that was not sent
+    read, _ = chain.build_chains(td, 1000.0, 1578.0, cmds, [], [], {})                # read and none: not excluded
     assert (read[0].proc, read[0].proc_withheld, read[0].proc_cause) == (None, False, None)
 
 
@@ -350,8 +350,8 @@ def test_near_guard_names_its_cause():
 
 
 def test_an_operator_line_seen_twice_does_not_take_the_slot_from_the_command_it_became():
-    """운용자 줄이 두 번 관측되고 뒤의 것만 COSMOS 명령과 짝지어졌다(TCP 재전송): 짝지어진 쪽이 일정 칸에 든다.
-    앞의 줄이 들면 위성까지 간 명령이 지상국 RF에 도달하지 못한 것으로 읽힌다."""
+    """The operator line was observed twice and only the later one was paired with a COSMOS command (TCP retransmission): the paired one goes into the schedule slot.
+    If the earlier line went in, a command that reached the satellite would read as not arrived at the ground station RF."""
     td = testdef.load(REPO / "ivv/tests/T-0120.yaml")
     keys = {"rf": "S3@space", "sat": "S3@sat"}
     dup = {"t": 1165.05, "name": td.schedule[3].command, "mid": None, "fc": None, "via": "operator",
@@ -361,18 +361,18 @@ def test_an_operator_line_seen_twice_does_not_take_the_slot_from_the_command_it_
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, [dup, real], [], [], keys)
     assert (chains[3].sent, chains[3].rf, chains[3].sat_rx) == (1165.3, 1165.35, 1165.4)
     assert [c["t"] for c in classes["unplanned"]] == [1165.05], "다시 관측된 줄은 계획 밖 명령으로 남는다"
-    # 뒤따르는 짝지어진 명령이 없으면(중계가 거부한 줄) 그 줄이 칸에 든다
+    # if no paired command follows (a line the relay refused), that line goes into the slot
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, [dup], [], [], keys)
     assert (chains[3].sent, chains[3].rf) == (1165.05, None) and classes["unplanned"] == []
-    # SAME_SEND_S보다 늦은 짝지어진 명령은 다른 송신이다: 앞의 줄이 칸에 들고 뒤의 명령은 계획 밖이다
+    # a paired command later than SAME_SEND_S is a different send: the earlier line goes into the slot and the later command is unplanned
     late = {**real, "t": 1165.05 + chain.SAME_SEND_S + 0.1}
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, [dup, late], [], [], keys)
     assert chains[3].sent == 1165.05 and [c["t"] for c in classes["unplanned"]] == [late["t"]]
 
 
 def test_a_command_is_not_sent_when_only_the_operator_command_was_observed():
-    """송신 여부는 지상 관측으로 정한다: 운용자 명령만 관측되고 COSMOS가 낸 명령 기록(mid)이 없으면 위성으로 송신되지 않은
-    명령이다. 실행기가 받은 응답은 판정에 쓰지 않는다."""
+    """Whether it was sent is decided by ground observation: if only the operator command was observed and there is no record (mid) of COSMOS issuing it, the command was not sent
+    to the satellite. The reply the runner got is not used for the verdict."""
     td = testdef.load(REPO / "ivv/tests/T-0120.yaml")
     keys = {"rf": "S3@space", "sat": "S3@sat"}
     line = {"t": 1165.05, "name": td.schedule[3].command, "mid": None, "fc": None, "via": "operator",
@@ -397,7 +397,7 @@ def test_a_record_after_the_ground_send_means_the_command_was_sent():
 
 
 def test_a_command_without_a_confirm_method_never_has_a_report():
-    # 보고마다 5씩 저절로 느는 계수(탑재 스케줄러의 요청)에 지상 명령 하나가 더해졌다: +6
+    # one ground command was added to a counter that rises by 5 on its own per report (requests from the on-board scheduler): +6
     reports = [rep(9.0, 220, seq=1), rep(10.5, 226, seq=2), rep(11.5, 231, seq=3)]
     assert chain.find_report(CF, 10.0, 20.0, reports, []) is None, "+1을 찾는 확인은 이런 계수에서 성립하지 않는다"
     blind = testdef.Confirm("CF", "CF CF_HKPACKET", None, None, None, None, 1.0)

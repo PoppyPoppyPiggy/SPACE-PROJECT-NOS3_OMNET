@@ -1,4 +1,4 @@
-# 02 설계 §3의 제안 주소. 아직 할당하지 않은 값이다.
+# Proposed addresses from design 02 §3. Not assigned yet.
 subnets:
   - {id: wan-dj, prefix: 10.0.1.0/30}
   - {id: wan-gn, prefix: 10.0.2.0/30}

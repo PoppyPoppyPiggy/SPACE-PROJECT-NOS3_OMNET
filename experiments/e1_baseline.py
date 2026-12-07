@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""실험 E1 테스트베드 기본 성능: 규모, 실행 환경, 시뮬레이션, 관측 자료 크기, 흐름 판정을 한 장으로.
+"""Experiment E1 testbed baseline performance: scale, run environment, simulation, observation data size and flow verdicts on one sheet.
 
     experiments/e1_baseline.py [--run-dir R] [--out DIR]
 
-입력(실행 폴더): manifest.json, *.sca, sim.log, *.pcap, *.vec, *-drops.csv, flows-once.json(있으면).
-pcap·.vec는 수 GB라 크기만 본다. 출력: DIR/e1_baseline.json, .md(기본 DIR = <실행 폴더>/experiments).
+Input (run folder): manifest.json, *.sca, sim.log, *.pcap, *.vec, *-drops.csv, flows-once.json (if present).
+pcap and .vec are several GB, so only their size is read. Output: DIR/e1_baseline.json, .md (default DIR = <run folder>/experiments).
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _json(path: Path) -> dict | None:
 
 
 def _time_limit(run_dir: Path) -> str | None:
-    """.sca 헤더의 config sim-time-limit 값. scalar 줄이 나오면 더 읽지 않는다."""
+    """config sim-time-limit value in the .sca header. Stops reading when a scalar line appears."""
     sca = next(iter(sorted(run_dir.glob("*.sca"))), None)
     if sca is None:
         return None
@@ -50,7 +50,7 @@ def _time_limit(run_dir: Path) -> str | None:
 
 
 def _rt_reads(run_dir: Path) -> dict | None:
-    """sim.log의 실시간 스케줄러 줄: 뒤처진 동안 외부 입력을 읽으려 한 횟수와 읽은 프레임 수."""
+    """Real-time scheduler lines in sim.log: number of attempts to read external input while lagging, and number of frames read."""
     log = run_dir / "sim.log"
     m = RT_LINE.search(log.read_text(encoding="utf-8", errors="replace")) if log.exists() else None
     return {"tried": int(m.group(1)), "frames": int(m.group(2))} if m else None
@@ -79,14 +79,14 @@ def summarize(run_dir: Path, sot: dict) -> dict:
                         "largest": [list(x) for x in pcaps[:3]],
                         "vector_bytes": sum(vectors) if vectors else None,
                         "drop_rows": len(runs.flows_tool().read_drops(run_dir))},
-        # 옛 flows-once.json에는 skipped 칸이 없다(2026-11-10 무렵). 없는 칸은 None
+        # older flows-once.json has no skipped field (around 2026-11-10). A missing field is None
         "flows": ({**{k: once.get(k) for k in ("passed", "total", "skipped", "deny_logged")},
                    "flows_in_run": len(once.get("results", []))} if once else None),
     }
 
 
 def size(n: float | None) -> str:
-    """사람이 읽는 크기."""
+    """Human-readable size."""
     if n is None:
         return NONE
     for unit in ("B", "KB", "MB", "GB"):
@@ -100,7 +100,7 @@ def _v(x) -> str:
 
 
 def sot_note(matches: bool | None) -> list[str]:
-    """그 실행이 지금 SoT 기준이 아니면 그렇다고 밝히는 줄(맞으면 빈 목록)."""
+    """Line stating that the run is not on the current SoT baseline (empty list if it is)."""
     if matches is False:
         return ["이 실행은 지금과 다른 SoT(정책·주소) 기준이다. 규모와 정책 흐름 수는 지금 SoT 기준이다.", ""]
     if matches is None:

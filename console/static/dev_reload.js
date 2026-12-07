@@ -1,10 +1,10 @@
-// 작업 미리보기(console/preview.sh, server.py --dev)에서만 싣는다. 평소 콘솔에는 없다.
-// 화면 파일이 바뀌거나 서버가 다시 뜨면 화면을 다시 읽고, 보던 탭·시험·관점·스크롤 위치로 돌아온다.
+// loaded only in the working preview (console/preview.sh, server.py --dev). Not in the normal console.
+// when screen files change or the server restarts, reloads the page and returns to the same tab, test, view and scroll position.
 const KEY = "devReload";
 const POLL_MS = 1000;
 let seen = null;
 
-function place() {   // 지금 보고 있는 자리
+function place() {   // position currently viewed
   const panel = document.querySelector(".tab.active");
   const views = [...document.querySelectorAll("#tab-judge .m-segbtn")];
   return {
@@ -15,7 +15,7 @@ function place() {   // 지금 보고 있는 자리
   };
 }
 
-function until(find, ms = 6000) {   // 화면이 그려질 때까지 기다린다
+function until(find, ms = 6000) {   // wait until the screen is drawn
   return new Promise((done) => {
     const end = Date.now() + ms;
     (function look() {
@@ -28,7 +28,7 @@ function until(find, ms = 6000) {   // 화면이 그려질 때까지 기다린�
 
 async function restore(at) {
   const button = at.tab && document.querySelector(`.tabs [data-tab="${at.tab}"]`);
-  if (button) {   // 화면이 탭 단추를 연결한 뒤에야 눌린다(모델을 받은 뒤다): 눌릴 때까지 다시 누른다
+  if (button) {   // tab buttons respond only after the screen wires them (after the model arrives): keep clicking until it takes
     await until(() => {
       if (!button.classList.contains("active")) button.click();
       return button.classList.contains("active");
@@ -43,7 +43,7 @@ async function restore(at) {
     const view = at.view >= 0 && await until(() => document.querySelectorAll("#tab-judge .m-segbtn")[at.view]);
     if (view && !view.classList.contains("on")) view.click();
   }
-  for (const wait of [300, 1200, 2500]) {   // 내용이 늦게 그려지는 탭이 있어 몇 번 맞춘다
+  for (const wait of [300, 1200, 2500]) {   // some tabs draw their content late, so align a few times
     setTimeout(() => {
       const panel = document.querySelector(".tab.active");
       if (panel) panel.scrollTop = at.top;
@@ -51,7 +51,7 @@ async function restore(at) {
   }
 }
 
-function badge() {   // 운용 중인 콘솔과 헷갈리지 않게, 그리고 고친 것이 언제 반영됐는지 보이게
+function badge() {   // so it is not confused with the operating console, and so it shows when an edit took effect
   const b = document.createElement("div");
   b.id = "dev-badge";
   const d = new Date(), two = (n) => String(n).padStart(2, "0");
@@ -67,13 +67,13 @@ async function poll() {
     if (r.ok) {
       const s = JSON.stringify(await r.json());
       if (seen !== null && s !== seen) {
-        try { sessionStorage.setItem(KEY, JSON.stringify(place())); } catch (_) { /* 자리를 기억하지 못해도 다시 읽는다 */ }
+        try { sessionStorage.setItem(KEY, JSON.stringify(place())); } catch (_) { /* reload even if the position could not be kept */ }
         location.reload();
         return;
       }
       seen = s;
     }
-  } catch (_) { /* 서버를 다시 띄우는 중이다: 뜰 때까지 다시 묻는다 */ }
+  } catch (_) { /* the server is restarting: keep asking until it is up */ }
   setTimeout(poll, POLL_MS);
 }
 
@@ -82,5 +82,5 @@ try {
   const at = JSON.parse(sessionStorage.getItem(KEY) || "null");
   sessionStorage.removeItem(KEY);
   if (at) restore(at);
-} catch (_) { /* 기억한 자리를 읽지 못하면 첫 화면에 둔다 */ }
+} catch (_) { /* if the kept position cannot be read, stay on the first screen */ }
 poll();

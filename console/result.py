@@ -1,23 +1,23 @@
-"""결과 칸 조립: 증거만 아는 conns.py 위에 정책 맥락을 더해, 모든 행동 결과를
-같은 다섯 칸(결과·위치·흐름·근거·의미)으로 낸다.
+"""Builds the result fields: adds policy context on top of conns.py, which only knows evidence, so every action result
+comes out in the same five fields (result, location, flow, evidence, meaning).
 
-결과 문장은 근거만큼만 세게 쓴다: 차단 기록이 있을 때만 '차단', 응답이 없을 뿐이면
-'확인 안 됨'. 숫자가 아니라 "방금 무슨 일"을 사람이 읽을 문장으로 돌려준다.
+The result sentence is only as strong as the evidence: 'blocked' only when there is a drop record; with just no response it is
+'not checked'. Returns "what just happened" as a sentence a person reads, not a number.
 """
 
-# conns.ConnLog.rows()가 내는 result 문자열을 세 묶음으로 가른다.
-# 통과: 방화벽을 지나 수신 측에 도달. refused는 수신 측이 RST로 거부했으나
-#       방화벽은 막지 않았으므로 통과다.
+# splits the result strings from conns.ConnLog.rows() into three groups.
+# pass: went through the firewall and reached the receiver. refused means the receiver rejected with RST, but
+#       the firewall did not block it, so it is a pass.
 _PASSED = {"connected", "answered", "reached", "refused"}
-# 차단: 방화벽이 막은 하나.
+# blocked: the one the firewall dropped.
 _BLOCKED = {"blocked"}
-# 그 밖(응답 없음·응답 대기·경유 장비 응답·도달 불가)과 모르는 값은 확인 안 됨.
+# everything else (no response, waiting for response, reply from a device on the path, unreachable) and unknown values are not checked.
 
 
 def outcome(result: str) -> str:
-    """conns의 result 문자열을 사람이 읽는 결과로 옮긴다.
+    """Turns a conns result string into a result a person reads.
 
-    통과 | 차단 | 확인 안 됨. 모르는 값은 터지지 않고 '확인 안 됨'으로 떨어진다.
+    통과 (pass) | 차단 (blocked) | 확인 안 됨 (not checked). Unknown values do not raise; they fall back to 'not checked'.
     """
     if result in _PASSED:
         return "통과"
@@ -26,7 +26,7 @@ def outcome(result: str) -> str:
     return "확인 안 됨"
 
 
-# '확인 안 됨' 상태를 사람 말로. 차단 기록이 아니라 "왜 아직 모르는지"를 적는다.
+# the 'not checked' state in plain words. States "why it is not known yet", not a drop record.
 _INCONCLUSIVE_WORDS = {
     "no-reply": "No response",
     "waiting": "Awaiting response",
@@ -36,7 +36,7 @@ _INCONCLUSIVE_WORDS = {
 
 
 def _proto(row) -> str:
-    """L4·포트를 'TCP 443'처럼. 한쪽이 없어도 깨지지 않는다."""
+    """L4 and port as 'TCP 443'. Does not break if one side is missing."""
     l4 = (row.get("l4") or "").upper()
     port = row.get("port")
     if l4 and port:
@@ -47,11 +47,11 @@ def _proto(row) -> str:
 
 
 def flow_meaning(flow_info, principles, is_block):
-    """흐름의 '의미' 한 줄. 차단 흐름은 원칙 이름을 앞세우고(explain.principles[p].name),
-    없으면 why로 떨어진다. 허용 흐름은 why. 서버가 explain으로 미리 풀어 흐름에 담는다.
+    """The 'meaning' line of a flow. A blocked flow leads with the principle name (explain.principles[p].name),
+    falling back to why. An allowed flow uses why. The server fills it from explain in advance and stores it in the flow.
 
-    flow_info: explain["flows"][id] = {stage, p?, why?} 또는 None.
-    principles: explain["principles"] = {번호 → {name, plain}}.
+    flow_info: explain["flows"][id] = {stage, p?, why?} or None.
+    principles: explain["principles"] = {number → {name, plain}}.
     """
     info = flow_info or {}
     if is_block:
@@ -62,24 +62,24 @@ def flow_meaning(flow_info, principles, is_block):
 
 
 def result_fields(row, flow, labels) -> dict:
-    """한 연결을 같은 다섯 칸으로 조립한다: 결과·위치·흐름·근거·의미.
+    """Builds one connection into the same five fields: result, location, flow, evidence, meaning.
 
-    row: conns.rows() 한 줄(dst_ip·l4·port·result·fw·reason·sites). src_ip는 없다.
-    flow: 맞는 정책 흐름(id·src_label·dst_label·kind·meaning…) 또는 None. '의미'는 흐름이 담아 온다.
-    labels: {"fw": {id→이름}, "ip": {ip→노드 이름}, "site": {관측점 키→이름}}. "site"가 없으면 관측점 키를 그대로 쓴다.
+    row: one conns.rows() row (dst_ip, l4, port, result, fw, reason, sites). There is no src_ip.
+    flow: the matching policy flow (id, src_label, dst_label, kind, meaning…) or None. The flow carries 'meaning'.
+    labels: {"fw": {id→name}, "ip": {ip→node name}, "site": {observation point key→name}}. Without "site" the observation point key is used as is.
     """
     r = row.get("result")
     oc = outcome(r)
     fw_labels = (labels or {}).get("fw", {})
     ip_labels = (labels or {}).get("ip", {})
 
-    # 위치: 차단일 때만 방화벽 이름(라벨 없으면 원 ID로 떨어짐).
+    # location: firewall name only when blocked (falls back to the raw ID without a label).
     where = None
     if oc == "차단":
         fw = row.get("fw")
         where = fw_labels.get(fw, fw)
 
-    # 흐름: 정책 흐름이 있으면 이름으로, 없으면 도착점만(출발은 호출자가 안다).
+    # flow: the name if there is a policy flow, otherwise only the destination (the caller knows the source).
     proto = _proto(row)
     if flow:
         head = f'{flow.get("id")} · {flow.get("src_label")} → {flow.get("dst_label")}'
@@ -88,7 +88,7 @@ def result_fields(row, flow, labels) -> dict:
         dst = ip_labels.get(row.get("dst_ip"), row.get("dst_ip"))
         flow_str = f"{dst} · {proto}" if proto else str(dst)
 
-    # 근거: 결과만큼만 세게. 차단 기록이 있을 때만 '차단 기록'.
+    # evidence: only as strong as the result. 'drop record' only when there is a drop record.
     if oc == "차단":
         evidence = f'Drop record: {row.get("reason")}'
     elif oc == "통과":
@@ -98,7 +98,7 @@ def result_fields(row, flow, labels) -> dict:
     else:
         evidence = _INCONCLUSIVE_WORDS.get(r, "Not checked")
 
-    # 의미: 흐름이 미리 담아 온 한 줄(서버가 explain으로 푼다). 흐름이 없으면 없음.
+    # meaning: the one line the flow carries (the server fills it from explain). None without a flow.
     meaning = flow.get("meaning") if flow else None
 
     return {"outcome": oc, "where": where, "flow": flow_str,
@@ -107,13 +107,13 @@ def result_fields(row, flow, labels) -> dict:
 
 
 def match_flow(row, flows, bindings):
-    """연결(dst_ip·l4·port)에 맞는 정책 흐름을 찾는다. 없으면 None.
+    """Finds the policy flow matching a connection (dst_ip, l4, port). None if there is none.
 
-    bindings로 흐름의 도착 노드(dst)를 IP로 풀어 연결의 dst_ip와 맞추고, proto·port도 본다.
-    연결 행에 출발 노드(src)가 있으면(이 연결을 보낸 노드) 그걸로 먼저 좁힌다 — 같은 도착·포트의
-    서로 다른 흐름(예: N5·N15)을 가린다. 그래도 여럿이거나 src를 모르면 결과로 가른다:
-    차단된 연결은 차단 흐름에, 통과한 연결은 허용 흐름에 맞춘다. 그래야 차단된 연결에
-    허용 흐름의 의미가, 공격자 연결에 업무 흐름의 의미가 잘못 붙지 않는다.
+    bindings resolve the flow's destination node (dst) to an IP to match the connection's dst_ip; proto and port are checked too.
+    If the connection row has a source node (src, the node that sent this connection), narrow by it first — this tells apart
+    different flows with the same destination and port (e.g. N5, N15). If several remain or src is unknown, decide by result:
+    a blocked connection matches a blocked flow, a passed connection an allowed flow. This keeps an allowed flow's meaning
+    off a blocked connection, and a business flow's meaning off an attacker connection.
     """
     dst_ip, l4, port = row.get("dst_ip"), row.get("l4"), row.get("port")
     cands = [f for f in flows if bindings.get(f.get("dst")) == dst_ip
@@ -124,7 +124,7 @@ def match_flow(row, flows, bindings):
     if src:
         by_src = [f for f in cands if f.get("src") == src]
         if not by_src:
-            return None   # src를 아는데 그 출발지의 흐름이 없다 → 엉뚱한 출발지 흐름을 빌리지 않는다(흐름 없음)
+            return None   # src is known but there is no flow from that source → do not borrow a flow from another source (no flow)
         cands = by_src
     want = {"차단": "block", "통과": "allow"}.get(outcome(row.get("result")))
     if want:
@@ -135,9 +135,9 @@ def match_flow(row, flows, bindings):
 
 
 def attach_fields(rows, flows, labels, bindings):
-    """각 연결 행에 다섯 칸(fields)을 더해 돌려준다. 기존 칸은 그대로 둔다.
+    """Returns each connection row with the five fields (fields) added. Existing fields are kept.
 
-    '의미'는 흐름(flows의 각 항목)이 미리 담아 온다(server.Model.result_flows가 flow_meaning으로 푼다).
+    'meaning' is carried by the flow (each item of flows) in advance (server.Model.result_flows fills it with flow_meaning).
     """
     out = []
     for row in rows:

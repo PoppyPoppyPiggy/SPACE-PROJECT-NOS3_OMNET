@@ -1,4 +1,4 @@
-"""웹 콘솔의 네트워크 점검 명령: 컨테이너에 있는 도구만 쓰고, 붙여 넣을 수 있게 실제 주소를 넣는다."""
+"""Network check commands in the web console: only tools present in the container are used, with real addresses filled in so they can be pasted."""
 import sys
 from pathlib import Path
 
@@ -20,9 +20,9 @@ def test_busybox_node_gets_ttl_and_hop_commands_with_real_addresses():
     got = cmds(BUSYBOX)
     assert "ip route" in got and "ip neigh" in got and "ip addr show lab0" in got
     assert "ping -c 3 10.10.40.1" in got
-    assert "ping -c 1 -t 1 10.20.35.10" in got                       # TTL 1: 첫 홉에서 버려진다
+    assert "ping -c 1 -t 1 10.20.35.10" in got                       # TTL 1: dropped at the first hop
     assert "traceroute -n -q 1 -w 2 -m 8 10.20.35.10" in got
-    assert "traceroute -n -q 1 -w 2 -m 8 10.20.30.12" in got         # 막혀야 하는 상대도 본다
+    assert "traceroute -n -q 1 -w 2 -m 8 10.20.30.12" in got         # also looks at peers that should be blocked
     assert "nc -w 3 10.20.35.10 443 < /dev/null && echo reached || echo not reached" in got
     assert not any("<IP>" in c for c in got)
 
@@ -51,7 +51,7 @@ def test_pick_peers_takes_one_allowed_and_one_denied_outgoing_first():
              {"src": "e", "dst": "a", "port": 22, "expect": "allow"}]
     assert netcmds.pick_peers("a", flows) == [{"node": "b", "port": 443, "expect": "allow"},
                                              {"node": "d", "port": 502, "expect": "deny"}]
-    assert netcmds.pick_peers("b", flows) == [{"node": "a", "port": None, "expect": "allow"}]   # 받기만 하는 노드
+    assert netcmds.pick_peers("b", flows) == [{"node": "a", "port": None, "expect": "allow"}]   # a node that only receives
 
 
 def test_tools_from_ignores_unknown_lines():

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""시나리오별 Attack Flow 파일(.afb)을 만든다.
+"""Builds the Attack Flow files (.afb) per scenario.
 
-Attack Flow Builder(MITRE CTID, https://center-for-threat-informed-defense.github.io/attack-flow/ui/)가 여는 형식이다.
-실험은 임무 과업에 따라 두 시나리오로 수행했으므로 흐름도 둘이다: 시나리오 1(자세 제어), 시나리오 2(데이터 전달).
-국문판은 콘솔과 위키가 쓴다. 행위의 이름과 설명은 docs/wiki의 시나리오 문서(제목, 제목 아래 한 줄 요약)에서 읽고,
-전술·기법 번호는 SPARTA다(docs/wiki/Technique-Mapping.md의 표와 같다). 영문판은 논문 그림용이며 행위의 이름은 시나리오 문서의
-영문 이름이다(SPARTA 기법이 있는 행위는 그 기법의 이름).
-공격 절차·명령·페이로드는 넣지 않는다.
+This is the format Attack Flow Builder (MITRE CTID, https://center-for-threat-informed-defense.github.io/attack-flow/ui/) opens.
+The experiments were run as two scenarios according to the mission task, so there are two flows: Scenario 1 (attitude control), Scenario 2 (data delivery).
+The Korean version is used by the console and the wiki. Action names and descriptions are read from the scenario pages in docs/wiki (title, one-line summary below the title),
+and tactic and technique numbers are SPARTA (same as the table in docs/wiki/Technique-Mapping.md). The English version is for the paper figures, and action names are the
+English names of the scenario pages (for an action with a SPARTA technique, that technique's name).
+No attack procedures, commands or payloads are included.
 
-    python3 tools/attack_flow/scenario_flows.py                # docs/wiki/attack-flow/<시나리오>.afb 두 개
-    python3 tools/attack_flow/scenario_flows.py OUTDIR         # 국문판을 OUTDIR에
-    python3 tools/attack_flow/scenario_flows.py --lang en OUTDIR   # 영문판 <시나리오>-en.afb 두 개
+    python3 tools/attack_flow/scenario_flows.py                # two files docs/wiki/attack-flow/<scenario>.afb
+    python3 tools/attack_flow/scenario_flows.py OUTDIR         # Korean version into OUTDIR
+    python3 tools/attack_flow/scenario_flows.py --lang en OUTDIR   # two English files <scenario>-en.afb
 
-빌더에서 배치나 글을 고쳐 저장한 파일을 같은 자리에 두면 콘솔은 그 파일을 그대로 읽는다. 이 스크립트를 다시 실행하면
-빌더에서 고친 내용이 덮인다. 그림(.png)과 STIX 묶음은 빌더의 File 메뉴로 내보낸다.
+If a file whose layout or text was edited and saved in the builder is put in the same place, the console reads that file as is. Running this script again
+overwrites what was edited in the builder. Images (.png) and STIX bundles are exported from the builder's File menu.
 """
 import json
 import re
@@ -24,14 +24,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WIKI = ROOT / "docs" / "wiki"
 OUT = WIKI / "attack-flow"
-NS = uuid.UUID("5e0a1c1e-6f0b-4b7e-9a51-0d1f2c3b4a59")   # 다시 만들어도 같은 식별자가 나오게 하는 이름 공간
+NS = uuid.UUID("5e0a1c1e-6f0b-4b7e-9a51-0d1f2c3b4a59")   # name space so that rebuilding gives the same identifiers
 
 TACTIC = {
     "ko": {"rec": "ST0001 정찰", "rd": "ST0002 자원 개발", "ia": "ST0003 초기 접근", "ex": "ST0004 실행", "imp": "ST0009 영향"},
     "en": {"rec": "ST0001 Reconnaissance", "rd": "ST0002 Resource Development", "ia": "ST0003 Initial Access",
            "ex": "ST0004 Execution", "imp": "ST0009 Impact"},
 }
-# 행위: 열쇠 → (위키 문서, 전술, SPARTA 기법). 기법이 없는 행위는 위키가 전술까지만 대응시킨 문서다
+# Actions: key → (wiki page, tactic, SPARTA technique). An action without a technique is a page the wiki maps only down to the tactic
 ACTION = {
     "src": ("Source-Design-Analysis", "rec", "REC-0001.01 Gather Spacecraft Design Information: Software Design"),
     "adcs": ("ADCS-Candidate-Preparation", "rd", "RD-0003.01 Obtain Cyber Capabilities: Exploit/Payload"),
@@ -46,7 +46,7 @@ ACTION = {
     "flood": ("Telemetry-Flooding", "ex", "EX-0013.01 Flooding: Valid Commands"),
     "rc": ("Resource-Contention", "imp", "IMP-0013 Resource Exhaustion or Contention"),
 }
-# 조건 · 자산 · 대조 지점의 글(국문판). 영문판은 EN에 있다
+# text of conditions, assets and check points (Korean version). The English version is in EN
 KO = {
     "condition": {
         "deployed": "승인본과 다른 모듈이 인계 지점을 통과해 비행 소프트웨어에 탑재된다",
@@ -109,9 +109,9 @@ EN = {
     "ref": "Scenario documents of this testbed",
 }
 
-# 시나리오: 가운데 열(x = 0)에 행위와 조건을 위에서 아래로 놓고, 오른쪽 열(x = SIDE)에 그 행의 자산과 대조 지점을 놓는다.
-#   main: (종류, 열쇠, 세로 좌표). 차례대로 잇는다(조건 뒤는 참 가지). side: (종류, 열쇠, 붙는 상자). 자산은 행위 → 자산,
-#   대조 지점은 대조 지점 → 조건으로 잇는다.
+# Scenario: actions and conditions go top to bottom in the middle column (x = 0), and the assets and check points of that row in the right column (x = SIDE).
+#   main: (kind, key, vertical coordinate). Linked in order (after a condition, the true branch). side: (kind, key, box it attaches to). Assets are linked action → asset,
+#   check points are linked check point → condition.
 SCENARIOS = [
     {"id": "scenario-1-attitude-control",
      "name": {"ko": "시나리오 1: 자세 제어", "en": "Scenario 1: attitude control"},
@@ -134,18 +134,18 @@ SCENARIOS = [
      "main": [("action", "bus", 0), ("action", "cmd", 330), ("action", "tlm", 690), ("action", "sc", 1020), ("condition", "deployed", 1340),
               ("action", "pnt", 1640), ("condition", "elevation", 1960), ("action", "flood", 2250), ("action", "rc", 2600),
               ("condition", "file", 2920)],
-     # 논문 표 2와 같이 시나리오 2의 실행은 EX-0002(지상국 앙각 조건 발동)와 EX-0013.01이다(EX-0010은 시나리오 1의 활성화에만 둔다)
+     # as in Table 2 of the paper, the execution of Scenario 2 is EX-0002 (ground station elevation trigger) and EX-0013.01 (EX-0010 is only in the activation of Scenario 1)
      "side": [("asset", "release", "sc"), ("check", "a", "deployed"), ("asset", "fsw", "pnt"), ("asset", "path", "flood"), ("check", "b2", "file")]},
 ]
 
-SIDE = 520         # 오른쪽 열의 가로 좌표(빌더 좌표). 상자의 좌표는 중심이다
+SIDE = 520         # horizontal coordinate of the right column (builder coordinates). Box coordinates are centres
 ANGLES = ["0", "30", "60", "90", "120", "150", "180", "210", "240", "270", "300", "330"]
 COND_ANGLES = ["0", "30", "60", "90", "120", "150", "180", "210", "330", "branch:True", "branch:False"]
 HORIZONTAL = {"0", "30", "150", "180", "210", "330"}
 
 
 def page_text(name):
-    """위키 문서의 제목과 제목 아래 한 줄 요약."""
+    """Title of the wiki page and the one-line summary below the title."""
     text = (WIKI / f"{name}.md").read_text(encoding="utf-8")
     title = re.search(r"^# (.+)$", text, re.M).group(1).strip()
     lede = re.search(r"^\*(.+)\*\s*$", text, re.M)
@@ -153,7 +153,7 @@ def page_text(name):
 
 
 def block_props(kind, key, lang):
-    """상자 하나의 빌더 틀 이름과 속성(빌더가 저장하는 순서와 빈 칸까지 같게)."""
+    """Builder template name and properties of one box (same order and empty fields as the builder saves)."""
     words = EN if lang == "en" else KO
     if kind == "action":
         page, tactic, technique = ACTION[key]
@@ -175,14 +175,14 @@ def build(scn, lang="ko"):
     uid = lambda *parts: str(uuid.uuid5(NS, "/".join((sid,) + parts)))
     y_of = {key: y for _, key, y in scn["main"]}
     placed = [(kind, key, 0, y) for kind, key, y in scn["main"]] + [(kind, key, SIDE, y_of[at]) for kind, key, at in scn["side"]]
-    # 연결: 가운데 열은 차례대로(조건에서 나갈 때는 참 가지), 자산은 행위의 오른쪽에서, 대조 지점은 왼쪽으로 조건에
+    # links: the middle column in order (the true branch when leaving a condition), assets from the right of the action, check points to the condition on the left
     links = []
     for (kind, a, _), (_, b, _) in zip(scn["main"], scn["main"][1:]):
         links.append((a, b, "branch:True" if kind == "condition" else "270", "90"))
     for kind, key, at in scn["side"]:
         links.append((at, key, "0", "180") if kind == "asset" else (key, at, "180", "0"))
 
-    blocks, anchors, latches, handles, layout, children, lines, anchor_ids = [], [], [], [], {}, [], [], {}   # lines: 빌더는 선을 상자보다 먼저 적는다
+    blocks, anchors, latches, handles, layout, children, lines, anchor_ids = [], [], [], [], {}, [], [], {}   # lines: the builder writes lines before boxes
     for kind, key, x, y in placed:
         template, props = block_props(kind, key, lang)
         inst = uid("block", key)

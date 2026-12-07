@@ -1,13 +1,13 @@
-"""노드 셸에서 망을 살펴보는 명령: 주소·경로·이웃, 게이트웨이, TTL, 홉 추적, 포트.
+"""Commands to inspect the network from a node shell: addresses, routes, neighbours, gateway, TTL, hop trace, ports.
 
-컨테이너마다 든 도구가 다르다(업무 컨테이너는 busybox, OT 장비는 python3뿐). 그래서 있는 도구만으로 만든다.
-명령은 그대로 붙여 넣어 돌릴 수 있게 실제 주소를 넣는다.
+Each container has different tools (business containers have busybox, OT devices only python3), so commands are built from the tools present.
+Commands contain real addresses so they can be pasted and run as is.
 """
 
-# 컨테이너에 있는지 묻는 도구. 순서는 뜻이 없다
+# tools to ask the container about. The order has no meaning
 import re
 
-# 정책 흐름 번호처럼 생긴 글자(F1, O7, N11, F0a …)
+# text that looks like a policy flow number (F1, O7, N11, F0a …)
 FLOW_CODE = re.compile(r"(?<![A-Za-z0-9])[FNOSC][0-9]{1,2}[a-e]?(?![A-Za-z0-9])")
 
 TOOLS = ("ip", "ping", "traceroute", "arping", "nc", "ss", "netstat", "python3", "cat")
@@ -15,13 +15,13 @@ PROBE = "for t in " + " ".join(TOOLS) + "; do command -v $t >/dev/null 2>&1 && e
 
 
 def tools_from(output: str) -> set[str]:
-    """PROBE를 컨테이너에서 돌린 출력에서 도구 이름만 고른다."""
+    """Pick only tool names from the output of running PROBE in the container."""
     return {line.strip() for line in output.splitlines()} & set(TOOLS)
 
 
 def pick_peers(node: str, flows: list[dict]) -> list[dict]:
-    """이 노드와 정책 흐름으로 이어진 상대 가운데 허용 하나, 차단 하나. 나가는 흐름을 먼저 본다.
-    돌려주는 항목: {"node", "port"(나가는 흐름일 때만), "expect"}"""
+    """Among the peers linked to this node by policy flows, one allowed and one blocked. Outgoing flows are checked first.
+    Returned item: {"node", "port" (only for outgoing flows), "expect"}"""
     out = [{"node": f["dst"], "port": f["port"], "expect": f["expect"]} for f in flows if f["src"] == node]
     inc = [{"node": f["src"], "port": None, "expect": f["expect"]} for f in flows if f["dst"] == node]
     peers, seen = [], set()
@@ -35,18 +35,18 @@ def pick_peers(node: str, flows: list[dict]) -> list[dict]:
 
 
 def _ttl_connect(ip: str, port: int, ttl: int) -> str:
-    """ping이 없는 컨테이너에서 TTL을 정해 TCP 연결을 걸어 보는 python 한 줄."""
+    """Python one-liner that sets the TTL and tries a TCP connection, for containers without ping."""
     return ('python3 -c "import socket as s; c = s.socket(); c.settimeout(3); '
             f"c.setsockopt(s.IPPROTO_IP, s.IP_TTL, {ttl}); print(c.connect_ex(('{ip}', {port})))\"")
 
 
 def _nc_reach(ip: str, port: int) -> str:
-    """nc로 TCP 포트에 도달하는지 보는 한 줄. 연결 실패가 방화벽 차단을 뜻하지는 않으므로 관측한 것만 출력한다."""
+    """One line that checks with nc whether a TCP port is reachable. A failed connection does not mean a firewall drop, so only what was observed is printed."""
     return f"nc -w 3 {ip} {port} < /dev/null && echo reached || echo not reached"
 
 
 def reach_command(ip: str, port: int, proto: str, tools: set[str]) -> str | None:
-    """경로 하나의 TCP 도달 확인 한 줄. UDP이거나 nc·python3이 둘 다 없으면 None."""
+    """One TCP reachability check line for a path. None for UDP or when neither nc nor python3 exists."""
     if proto != "tcp":
         return None
     if "nc" in tools:
@@ -58,14 +58,14 @@ def reach_command(ip: str, port: int, proto: str, tools: set[str]) -> str | None
 
 
 def net_commands(me: dict, peers: list[dict], tools: set[str]) -> list[dict]:
-    """네트워크 점검 명령 목록. 항목: {"cmd", "why", "kind": "net"}.
+    """Network check command list. Item: {"cmd", "why", "kind": "net"}.
 
-    me: {"ip", "gateway", "ifname"}, peers: [{"label", "ip", "port"(없으면 None), "expect"}], tools: 컨테이너에 있는 도구.
+    me: {"ip", "gateway", "ifname"}, peers: [{"label", "ip", "port" (None if absent), "expect"}], tools: tools present in the container.
     """
     rows: list[tuple[str, str]] = []
     dev, gw = me.get("ifname") or "lab0", me.get("gateway")
 
-    # 이 노드 자신
+    # this node itself
     if "ip" in tools:
         rows += [(f"ip addr show {dev}", "Address and MAC of this node"),
                  ("ip route", "Routing table: the gateway for packets to other networks"),
@@ -80,13 +80,13 @@ def net_commands(me: dict, peers: list[dict], tools: set[str]) -> list[dict]:
     elif "netstat" in tools:
         rows.append(("netstat -tln", "TCP ports this node is listening on"))
 
-    # 게이트웨이(구역을 나가는 첫 홉)
+    # gateway (first hop out of the zone)
     if gw and "ping" in tools:
         rows.append((f"ping -c 3 {gw}", "Round-trip time to the gateway (firewall). The ttl= value is the TTL left in the reply packet"))
     if gw and "arping" in tools:
         rows.append((f"arping -c 2 -I {dev} {gw}", "Finds the MAC address of the gateway with an ARP request"))
 
-    # 다른 노드까지: 왕복, TTL, 홉, 포트
+    # to another node: round trip, TTL, hops, port
     for i, p in enumerate(peers):
         name, ip, port = p["label"], p["ip"], p.get("port")
         deny = " (to be blocked by policy)" if p["expect"] == "deny" else ""
@@ -112,8 +112,8 @@ def net_commands(me: dict, peers: list[dict], tools: set[str]) -> list[dict]:
 
 
 def screen_commands(rows: list[dict]) -> list[dict]:
-    """빠른 명령 줄을 화면용으로: 설명에서 정책 흐름 번호를 빼 flows에 옮기고 남는 구두점을 다듬는다.
-    명령 글자(cmd)는 셸에 그대로 넣는 것이라 건드리지 않는다."""
+    """Quick command rows for the screen: move policy flow numbers from the description to flows and tidy the leftover punctuation.
+    The command text (cmd) goes into the shell as is, so it is not touched."""
     out = []
     for r in rows:
         why = r.get("why") or ""
@@ -121,7 +121,7 @@ def screen_commands(rows: list[dict]) -> list[dict]:
         if codes:
             why = FLOW_CODE.sub("", why)
             why = re.sub(r"\s*,\s*(?=[)\]]|$)", "", why)      # "(차단 대상, )" → "(차단 대상)"
-            why = re.sub(r"\(\s*,?\s*\)", "", why)           # 빈 괄호
+            why = re.sub(r"\(\s*,?\s*\)", "", why)           # empty parentheses
             why = re.sub(r"\(\s*,\s*", "(", why)             # "(, 값" → "(값"
             why = re.sub(r"\s*,\s*,", ",", why)
             why = re.sub(r"\s{2,}", " ", why).strip()

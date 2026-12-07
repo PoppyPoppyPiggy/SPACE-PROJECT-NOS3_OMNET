@@ -1,4 +1,4 @@
-"""DB 기록 읽기: 배포본 불일치(DT&E) 표와 승인 임무 프로파일. DB는 가짜 query(DB 노드, SQL)로만 읽는다."""
+"""Reading DB records: the release mismatch (DT&E) table and the approved mission profile. The DBs are read only through a fake query(DB node, SQL)."""
 import sys
 from pathlib import Path
 
@@ -21,7 +21,7 @@ VALS = {"dev-db.approvals.artifact_digest": "9f3c21a7", "dev-db.artifacts.object
 
 
 def fake_db(calls: list, missing: set = frozenset(), down: set = frozenset()):
-    """승인 번호·릴리스 번호가 맞는 SQL에만 값을 준다. down에 든 DB는 읽지 못한다(None)."""
+    """Gives values only to SQL with matching approval and release numbers. DBs in down cannot be read (None)."""
     def query(db: str, sql: str):
         calls.append((db, sql))
         if db in down:
@@ -49,7 +49,7 @@ def test_reader_reads_each_column_for_this_tests_approval_and_release():
 def test_reader_returns_none_for_a_missing_row_an_unreadable_db_and_an_unknown_column():
     assert ledger.reader(fake_db([], missing={"handoffs"}), APPROVED)("ops-db.handoffs.manifest_digest") is None
     assert ledger.reader(fake_db([], down={"dev-db"}), APPROVED)("dev-db.approvals.artifact_digest") is None
-    # 시험 입력은 개발 DB의 시험 요청 번호를 거쳐 읽는다: 그 번호를 못 읽으면 시험 DB에 묻지 않는다
+    # test input is read through the test request number in the development DB: if that number cannot be read, the test DB is not asked
     calls = []
     assert ledger.reader(fake_db(calls, down={"dev-db"}), APPROVED)("test-db.test_jobs.input_digest") is None
     assert [db for db, _ in calls] == ["dev-db"]

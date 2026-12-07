@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""INET이 기록하는 pcap을 실시간으로 읽어 패킷과 데이터 내용을 보여 주는 콘솔.
+"""Console that reads the pcap recorded by INET in real time and shows packets and their data.
 
     packet_console.py --run-root live_ot/results --file dj_fw.pcap --sot sot/ot_target \\
         --bindings live_ot/simulations/generated/bindings.json [--node dev-api] [--port 5432] [--hex]
 
-- results/LATEST가 가리키는 실행 폴더의 pcap을 따라간다. 시뮬레이션을 다시 시작하면 새 파일로 옮겨 간다.
-- 주소를 원본(SoT)의 노드 이름으로 바꾸고, 정책의 흐름 ID(F1, F2a …)를 붙인다.
-- 데이터 해석: HTTP 요청·응답 줄과 본문 일부, PostgreSQL 메시지(시작, 질의 SQL, 행 데이터, 완료), CCSDS·Modbus·ACU, ICMP, ARP.
-- 라우터 pcap은 한 패킷을 받을 때와 보낼 때 두 번 기록하므로, 같은 IP 패킷(출발·도착·IP ID)은 한 번만 보인다.
-- 지금 서비스는 TLS가 없어 내용이 보인다. TLS를 쓰면 내용 대신 "TLS 암호화"로만 표시된다.
+- Follows the pcap of the run folder that results/LATEST points to. Moves to the new file when the simulation restarts.
+- Replaces addresses with source (SoT) node names and adds the policy flow ID (F1, F2a …).
+- Data decoding: HTTP request and response lines and part of the body, PostgreSQL messages (startup, query SQL, row data, completion), CCSDS, Modbus, ACU, ICMP, ARP.
+- Router pcaps record a packet twice, on receive and on send, so the same IP packet (source, destination, IP ID) is shown once.
+- The current services have no TLS, so the content is visible. With TLS it is shown only as "TLS 암호화" (TLS encrypted) instead of the content.
 """
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "console"))
-import dissect  # noqa: E402  OT·우주 프로토콜(CCSDS·Modbus·ACU) 해석은 웹 콘솔과 같은 코드를 쓴다
-# 프로토콜 값(EtherType·포트·PostgreSQL 코드 등)도 웹 콘솔 해석기와 한 곳에서 쓴다
+import dissect  # noqa: E402  OT&E and space protocol (CCSDS, Modbus, ACU) decoding uses the same code as the web console
+# Protocol values (EtherType, ports, PostgreSQL codes, etc.) are shared with the web console decoder too
 from dissect import (ACU_PORT, ETHERTYPE_ARP, ETHERTYPE_IPV4, HTTP_PORTS, HTTP_STARTS, IP_ICMP, IP_TCP,  # noqa: E402
                      MODBUS_PORT, PG_FIELD_META_LEN, PG_PORT, PG_PROTOCOL_V3, PG_SSL_REQUEST, TCP_FLAGS)
 
@@ -39,9 +39,9 @@ OT_PORTS = set(dissect.CCSDS_PORTS) | {MODBUS_PORT, ACU_PORT}
 SERVICE_PORTS = HTTP_PORTS | {PG_PORT} | OT_PORTS
 
 PCAP_HEADER_LEN, PCAP_RECORD_LEN = 24, 16
-PCAP_MAGIC_LE = (0xA1B2C3D4, 0xA1B23C4D)   # little-endian으로 읽어 맞으면 little-endian 파일(마이크로초·나노초)
-SEEN_MAX = 5000                             # 중복을 가리려고 기억하는 최근 IP 패킷 수
-DATA_INDENT = " " * 14                      # 데이터 줄을 패킷 줄 내용과 맞추는 들여쓰기
+PCAP_MAGIC_LE = (0xA1B2C3D4, 0xA1B23C4D)   # read as little-endian; if it matches, a little-endian file (microseconds, nanoseconds)
+SEEN_MAX = 5000                             # number of recent IP packets remembered to filter duplicates
+DATA_INDENT = " " * 14                      # indent that aligns data lines with the packet line content
 
 
 def color(s: str, c: str) -> str:
@@ -49,7 +49,7 @@ def color(s: str, c: str) -> str:
 
 
 class Names:
-    """IP·MAC → 노드 이름, (출발, 도착, 포트) → 흐름 ID."""
+    """IP, MAC → node name; (source, destination, port) → flow ID."""
 
     def __init__(self, sot: Path, bindings: Path):
         ipam = yaml.safe_load((sot / "ipam.yaml").read_text(encoding="utf-8"))
@@ -62,7 +62,7 @@ class Names:
         if bindings.exists():
             for e in json.loads(bindings.read_text())["endpoints"]:
                 self.mac[e["mac"]] = e["node"]
-        self.node_ip = {}                       # 노드 → 첫 주소(--node 거르기에 쓴다)
+        self.node_ip = {}                       # node → first address (used for --node filtering)
         for ip, node in self.ip.items():
             self.node_ip.setdefault(node, ip)
         self.flows = {(f["src"], f["dst"], f["port"]): f["id"] for f in policy["flows"]}
@@ -73,12 +73,12 @@ class Names:
         return self.ip.get(ip, ip)
 
     def name(self, ip: str) -> str:
-        """화면 이름: SoT의 한국어 이름(label). 없으면 노드 ID, 그것도 없으면 IP."""
+        """Screen name: Korean SoT name (label). If missing, the node ID; if that is missing too, the IP."""
         n = self.ip.get(ip)
         return self.label.get(n, n) if n else ip
 
     def flow(self, src: str, dst: str, sport: int, dport: int) -> str | None:
-        """흐름 ID. 응답 방향(흐름의 도착 → 출발)이면 ID 뒤에 ↩를 붙인다."""
+        """Flow ID. In the reply direction (destination → source of the flow), ↩ is appended to the ID."""
         a, b = self.node(src), self.node(dst)
         forward = self.flows.get((a, b, dport))
         if forward:
@@ -122,7 +122,7 @@ PG_BACK = {b"R": "인증", b"S": "파라미터", b"K": "키", b"Z": "준비", b"
 
 
 def _pg_startup(payload: bytes) -> str | None:
-    """클라이언트의 첫 메시지(StartupMessage·SSLRequest). 형식 바이트 없이 길이와 코드로 시작한다."""
+    """First client message (StartupMessage, SSLRequest). Starts with length and code, without a type byte."""
     length, code = struct.unpack("!II", payload[:8])
     if code == PG_PROTOCOL_V3 and length <= len(payload):
         kv = payload[8:length].split(b"\0")
@@ -164,7 +164,7 @@ def decode_pg(payload: bytes, to_server: bool) -> str | None:
     msgs = []
     table = PG_FRONT if to_server else PG_BACK
     off = 0
-    while off + 5 <= len(payload):          # 메시지 = 형식 1바이트 + 길이 4바이트(자신 포함) + 본문
+    while off + 5 <= len(payload):          # message = type 1 byte + length 4 bytes (including itself) + body
         t = payload[off:off + 1]
         (n,) = struct.unpack("!I", payload[off + 1:off + 5])
         if t not in table or n < 4 or off + 1 + n > len(payload):
@@ -179,14 +179,14 @@ def decode_pg(payload: bytes, to_server: bool) -> str | None:
         elif t == b"C":
             msgs.append(color("완료 ", "green") + body.rstrip(b"\0").decode(errors="replace"))
         elif t == b"E":
-            fields = [f[1:].decode(errors="replace") for f in body.split(b"\0") if f[:1] == b"M"]   # 메시지 필드만
+            fields = [f[1:].decode(errors="replace") for f in body.split(b"\0") if f[:1] == b"M"]   # message fields only
             msgs.append(color("오류 " + "; ".join(fields), "red"))
         elif t == b"R":
             (code,) = struct.unpack("!I", body[:4])
             msgs.append(color("인증 " + ("OK" if code == 0 else f"방식 {code}"), "green"))
         elif t == b"T":
             msgs.append(_pg_row_description(body))
-        elif t not in (b"S", b"K"):         # 서버의 파라미터(S)·키(K) 메시지는 보이지 않는다
+        elif t not in (b"S", b"K"):         # server parameter (S) and key (K) messages are not shown
             msgs.append(color(table[t], "green"))
         off += 1 + n
     if not msgs:
@@ -194,7 +194,7 @@ def decode_pg(payload: bytes, to_server: bool) -> str | None:
     return "  ".join(msgs)
 
 
-# ---------------------------------------------------------------- 프레임
+# ---------------------------------------------------------------- frames
 
 def service_color(port: int) -> str:
     if port == PG_PORT:
@@ -215,7 +215,7 @@ def ot_layer(payload: bytes, svc_port: int, dport: int) -> dict | None:
 
 
 def describe_tcp_data(payload: bytes, svc_port: int, dport: int) -> str:
-    """TCP 데이터 설명 한 줄. 서비스 포트로 해석기를 고르고, 맞는 것이 없으면 내용을 그대로 보인다."""
+    """One line describing TCP data. The decoder is chosen by service port; if none matches, the content is shown as is."""
     if svc_port in OT_PORTS:
         layer = ot_layer(payload, svc_port, dport)
         if layer:
@@ -228,10 +228,10 @@ def describe_tcp_data(payload: bytes, svc_port: int, dport: int) -> str:
     if data is not None:
         return data
     if svc_port in HTTP_PORTS and b"\r\n\r\n" in payload:
-        # 응답이 여러 세그먼트로 나뉘면 두 번째부터는 헤더 나머지와 본문이 온다
+        # When a reply is split into several segments, the rest of the header and the body come from the second on
         _, _, rest = payload.partition(b"\r\n\r\n")
         return color("HTTP 계속 ", "blue") + color("본문: ", "dim") + printable(rest, 100)
-    # TLS 레코드 머리: 형식 0x16(핸드셰이크)·0x17(응용 데이터), 버전 3.1(TLS 1.0)·3.3(TLS 1.2)
+    # TLS record header: type 0x16 (handshake), 0x17 (application data), version 3.1 (TLS 1.0), 3.3 (TLS 1.2)
     if payload[:1] in (b"\x16", b"\x17") and payload[1:3] in (b"\x03\x01", b"\x03\x03"):
         return color("TLS 암호화 데이터(내용은 보이지 않음)", "dim")
     return color("데이터: ", "dim") + printable(payload)
@@ -244,7 +244,7 @@ def decode_arp(f: bytes, names: Names, args) -> str | None:
     spa, tpa = str(ipaddress.IPv4Address(f[28:32])), str(ipaddress.IPv4Address(f[38:42]))
     if args.node and names.node_ip.get(args.node) not in (spa, tpa):
         return None
-    if op == 1:   # 요청
+    if op == 1:   # request
         return color(f"ARP  요청 {names.name(spa)} → {names.name(tpa)}({tpa})의 MAC 질의", "gray")
     src_mac = ":".join(f"{b:02x}" for b in f[6:12])
     return color(f"ARP  응답 {names.name(spa)}({spa}) = {src_mac}", "gray")
@@ -296,7 +296,7 @@ def decode_frame(f: bytes, names: Names, seen: OrderedDict, args) -> str | None:
     line = (f"{tag}{color('TCP', service_color(svc_port))}  {who}  {sport}→{dport} "
             f"{color(flag_text, 'magenta')} len={len(payload)}")
     if not payload:
-        # 데이터 없는 세그먼트는 SYN·FIN·RST만 보인다(--verbose면 ACK도)
+        # Segments without data show only SYN, FIN, RST (ACK too with --verbose)
         return line if args.verbose or flags & TCP_FIN_SYN_RST else None
     out = line + "\n" + DATA_INDENT + describe_tcp_data(payload, svc_port, dport)
     if args.hex:
@@ -304,7 +304,7 @@ def decode_frame(f: bytes, names: Names, seen: OrderedDict, args) -> str | None:
     return out
 
 
-# ---------------------------------------------------------------- 따라가기
+# ---------------------------------------------------------------- following
 
 def follow(args) -> None:
     names = Names(Path(args.sot), Path(args.bindings))
@@ -321,7 +321,7 @@ def follow(args) -> None:
     while True:
         latest = (root / "LATEST").read_text().strip() if (root / "LATEST").exists() else None
         path = Path(latest) / args.file if latest else None
-        if path != current:               # 시뮬레이션을 다시 시작해 실행 폴더가 바뀌었다
+        if path != current:               # the simulation restarted and the run folder changed
             if fh:
                 fh.close()
             fh, current = None, path
@@ -335,7 +335,7 @@ def follow(args) -> None:
         if fh is None:
             time.sleep(0.5)
             continue
-        # 기록이 다 쓰이지 않았으면 같은 자리에서 다시 읽는다
+        # If the record is not fully written, read again from the same position
         fh.seek(off)
         rec = fh.read(PCAP_RECORD_LEN)
         if len(rec) < PCAP_RECORD_LEN:

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# dev-up.sh — WSL 켠 뒤 한 번에:
-#   이전 실행 정리 → SoT 생성·모델 빌드 → 컨테이너·NOS3 up → 망 접속 → 웹 콘솔(백그라운드) → Qtenv
-# 멈출 때: Qtenv 창을 닫고
+# dev-up.sh — one step after starting WSL:
+#   clean up the previous run → SoT generation and model build → containers and NOS3 up → network attach → web console (background) → Qtenv
+# To stop: close the Qtenv window, then
 #   sudo ./live_ot/simulations/generated/net-down.sh && ./live_ot/scripts/run.sh down
 set -u
-cd "$(dirname "$(readlink -f "$0")")" || exit 1   # 이 스크립트가 있는 저장소 루트
+cd "$(dirname "$(readlink -f "$0")")" || exit 1   # repository root that holds this script
 
 if ! docker info >/dev/null 2>&1; then
     echo "Docker가 아직 안 떴어. Docker Desktop(또는 데몬)을 켜고 다시 실행해."

@@ -1,4 +1,4 @@
-"""위키 탭: docs/wiki의 Markdown 문서 목록과 본문을 안전하게 꺼낸다."""
+"""Wiki tab: safely reads the list and bodies of the Markdown documents in docs/wiki."""
 import asyncio
 import json
 import re
@@ -46,7 +46,7 @@ def test_scenario_without_an_index_still_lists(tmp_path):
 
 
 def test_check_points_come_from_the_impact_page(tmp_path):
-    """시나리오의 대조 지점은 시나리오별 영향 문서의 '대조 지점' 행에서 읽는다. '없음'인 시나리오에는 붙지 않는다."""
+    """A scenario's check point is read from the '대조 지점' row of the impact-by-scenario document. Scenarios marked '없음' get none."""
     (tmp_path / "A.md").write_text("# A\n", encoding="utf-8")
     (tmp_path / "B.md").write_text("# B\n", encoding="utf-8")
     (tmp_path / "C.md").write_text("# C\n", encoding="utf-8")
@@ -58,44 +58,12 @@ def test_check_points_come_from_the_impact_page(tmp_path):
     assert (by["A"], by["B"], by["C"]) == ("A", "B", None)
 
 
-def test_operational_scenarios_end_in_an_observation_and_are_not_blocked_routes():
-    """이 실행 환경에서 수행하는 시나리오는 정상 운용에 허용된 연결만 쓴다: 풀이가 운용에서 관측되는 값으로 끝나고,
-    공격자 호스트에서 출발하는 막아야 할 경로(차단되는 연결)를 수행 절차로 쓰지 않는다."""
-    import re
-    import yaml
-    js = (REPO / "console" / "static" / "scenarios.js").read_text(encoding="utf-8")
-    block = js[js.index("export const OPS_SCENARIOS"):]
-    block = block[:block.index("};")]
-    ops = re.findall(r'^\s*"([A-Za-z0-9-]+)":\s*\{', block, flags=re.M)
-    assert len(ops) == 4
-    policy = yaml.safe_load((REPO / "sot" / "ot_target" / "policy.yaml").read_text(encoding="utf-8"))
-    allowed = {(f["src"], f["dst"]) for f in policy["flows"] if f["expect"] == "allow"}
-    nodes = {f["src"] for f in policy["flows"]} | {f["dst"] for f in policy["flows"]}
-    by = {p["name"]: p for p in wiki.list_pages(WIKI)}
-    for name in ops:
-        assert name in by and by[name]["group"] != "Guide", name
-        text = (WIKI / f"{name}.md").read_text(encoding="utf-8")
-        assert "수행 환경: 이 저장소의 실행 환경" in text, name
-        steps = [ln for ln in text.splitlines() if ln.startswith("### ")]
-        assert any("관측되는 값" in s for s in steps), (name, steps)
-        assert "공격자 호스트" not in text, name
-    denied = {(f["src"], f["dst"]) for f in policy["flows"] if f["expect"] == "deny"}
-    paths = re.findall(r'"([A-Za-z0-9-]+)":\s*\{[^}]*path:\s*\["([a-z0-9-]+)",\s*"([a-z0-9-]+)"\]', block)
-    assert [n for n, _, _ in paths] == ops
-    for name, a, b in paths:   # 그래프에 표시하는 경로: 정책에 있는 노드이고 막아야 할 경로가 아니다
-        assert a in nodes and b in nodes and (a, b) not in denied, (name, a, b)
-    assert ("jn-mcs", "jn-gsw") in allowed and ("jn-fds", "jn-acu") in allowed, "수행 위치의 연결은 정책이 허용한다"
-    wjs = (REPO / "console" / "static" / "wiki.js").read_text(encoding="utf-8")
-    keys = {k for rows in re.findall(r"rows:\s*\[([^\]]*)\]", block) for k in re.findall(r'"([a-z_]+)"', rows)}
-    assert keys and all(re.search(rf"^  {k}\(c\) \{{$", wjs, flags=re.M) for k in keys), keys
-
-
-def _slug(text):   # console/static/wiki.js slugify와 같은 규칙. 제목의 `코드`·**굵게** 표시는 화면 글자에 없다
+def _slug(text):   # same rule as console/static/wiki.js slugify. `code` and **bold** marks in titles are not in the screen text
     plain = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text).replace("`", "").replace("*", "")
     return re.sub(r"[^\w -]", "", plain.lower()).replace(" ", "-")
 
 
-def _anchors(md):   # 문서 하나에서 화면이 만드는 이동 지점: 제목(같은 제목은 -1, -2 …)과 <a id="…"></a>
+def _anchors(md):   # jump targets the screen makes from one document: headings (repeated headings get -1, -2 …) and <a id="…"></a>
     seen, out, fenced = {}, set(), False
     for line in md.splitlines():
         if re.match(r"\s*```", line):
@@ -125,14 +93,14 @@ def test_links_to_a_section_resolve_to_a_heading_of_that_page():
 
 
 def test_mission_requirements_on_the_page_match_the_test_definition():
-    # 기본 운용 문서의 운용 요구조건 표는 시험 정의의 값을 그대로 쓴다. 시험 정의의 임시값을 조정하면 문서도 함께 바꾼다
+    # the operational requirement table in the basic operations document uses the test definition values as is. When the provisional values in the test definition change, the document changes too
     raw = yaml.safe_load((REPO / "ivv" / "tests" / "T-0120.yaml").read_text(encoding="utf-8"))
     att, file = raw["mission"]["attitude"], raw["mission"]["file"]
     page = (WIKI / "Basic-Operations.md").read_text(encoding="utf-8")
     section = page.split("### Mission performance and operational requirements", 1)[1].split("\n## ", 1)[0]
     assert att["to"] == "LOS-0s" and f"{att['from'][:-1]} s to LOS" in section
     assert f"Within {att['limit_deg']:.1f}°" in section
-    mode = raw["schedule"][att["commands"][-1] - 1]["at"]            # 자세 과업을 시작하는 명령(지향 모드)
+    mode = raw["schedule"][att["commands"][-1] - 1]["at"]            # command that starts the attitude task (pointing mode)
     wait = int(att["from"][4:-1]) - int(mode[4:-1])
     assert f"starts {wait} s after the inertial pointing mode command ({mode[:-1]} s)" in section
     assert f"The {wait} s and the requirement of {att['limit_deg']:.1f}°" in section

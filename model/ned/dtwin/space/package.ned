@@ -1,2 +1,2 @@
-// 우주 구간: 위성 궤도 이동, 지상국 안테나 받침과 지향 명령 수신, 지구 가림, 열잡음, 우주 링크 MAC.
+// Space link: satellite orbit motion, ground station antenna mount and pointing command receiver, Earth occlusion, thermal noise, space link MAC.
 package dtwin.space;

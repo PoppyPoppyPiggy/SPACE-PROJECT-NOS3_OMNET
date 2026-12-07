@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""실험 E6 시나리오 영향: NOS3 명령·텔레메트리 구간을 시나리오 전·중·후로 나눠 잰다.
+"""Experiment E6 scenario impact: measures the NOS3 command and telemetry segments split into before, during and after the scenario.
 
     experiments/e6_impact.py [--run-dir R] [--out DIR] [--bindings bindings.json] [--gap S] [--settle S]
 
-입력(실행 폴더): 관측점 pcap(jn_sup_sw·jn_fw_ctl·jn_gs_rf·jn_sat_rf), 방화벽 차단 기록(*-drops.csv),
-시나리오 보고(scenario-*.json의 단계별 시작·끝 UTC), 시각 기준(scenario.json의 epoch, sim.log의 실행 시작 궤도 시각).
-출력: DIR/e6_impact.json, .md(기본 DIR = <실행 폴더>/experiments).
+Input (run folder): observation point pcaps (jn_sup_sw·jn_fw_ctl·jn_gs_rf·jn_sat_rf), firewall drop records (*-drops.csv),
+scenario reports (start and end UTC per step in scenario-*.json), time reference (epoch in scenario.json, run start orbit time in sim.log).
+Output: DIR/e6_impact.json, .md (default DIR = <run folder>/experiments).
 
-구간(창): 시나리오 단계가 있으면 전(0 ~ 첫 단계 시작), 중(첫 단계 시작 ~ 마지막 단계 끝 + 정착 시간), 후(그 뒤).
-없으면 실행 전체가 한 창이다. 창마다 잰다:
-- 구간별 수와 속도: O7·C1·S3(지상국)·S3(위성)·S4(위성)·S4(지상국)·C2. 관측점과 구간은 live_ot/console.yaml의 nos3를 따른다.
-  IP 단편을 재조립한 패킷을 센다. IP 단편을 하나라도 손실한 프레임은 수신 없음으로 센다(수신 측도 처리하지 못한다)
-- 전달률: 우주 링크 상향(S3 위성 / S3 지상국), 하향(S4 지상국 / S4 위성, 교신 구간 밖 포함),
-  교신 중 하향(지상국 수신 프레임 / (수신 프레임 + 마스터 채널 프레임 카운트로 센 손실 프레임)),
-  지상 구간(지상국 수신 프레임에 실린 TM 패킷 가운데 COSMOS에 도달한 비율, MID·순서 번호로 대조한다).
-  TM 프레임 대부분은 송신할 텔레메트리가 없는 유휴 프레임이므로 지상 구간을 프레임 수로 나누지 않는다
-- 명령: 송신 수, 위성 도달 수, 지연(중앙값·p95·최대), 지터(지연의 표준편차). 명령 맞추기는 웹 콘솔과 같다(MID·기능 코드·순서)
-- 텔레메트리: COSMOS 도착 패킷 수, 도착 간격(중앙값·p95, 프레임 하나에 실린 패킷 묶음 사이), 지터(간격의 표준편차),
-  순서 번호로 센 손실 패킷(COSMOS 기준), 지상 구간 손실 패킷, 교신 중 손실 TM 프레임, 끊김(--gap초 넘는 공백).
-  끊김마다 그 시간을 어디서 끊겼는지로 나눠 초를 더하고, 가장 긴 쪽으로 한 번 센다:
-  지상 구간(지상국 수신, COSMOS 수신 없음) · 우주 링크(위성만 송신, 교신 구간 밖 포함) · 위성 송신 멈춤(위성도 송신 없음).
-  수신·송신 중은 텔레메트리 패킷이 실린 프레임이 --gap초 이내 간격으로 이어진 동안이다(유휴 프레임은 제외)
-- 같은 관측점에서 1초 이내에 다시 관측된 같은 IP 단편(방화벽 수신 시와 송신 시)은 한 번만 센다(웹 콘솔과 같다)
-- 망: 방화벽별 차단 수
-시각: pcap과 차단 기록은 시뮬레이션 시각, 시나리오 단계는 벽시계다.
-시뮬레이션 시각 = 벽시계 − epoch − 실행 시작 궤도 시각. 실시간 스케줄러가 뒤처지지 않았다고 본다.
+Windows: if there are scenario steps, before (0 to start of first step), during (start of first step to end of last step + settling time), after (the rest).
+Otherwise the whole run is one window. Measured per window:
+- count and rate per segment: O7·C1·S3 (ground station)·S3 (satellite)·S4 (satellite)·S4 (ground station)·C2. Observation points and segments follow nos3 in live_ot/console.yaml.
+  Packets reassembled from IP fragments are counted. A frame that lost any IP fragment counts as not received (the receiver cannot process it either)
+- delivery ratio: space link uplink (S3 satellite / S3 ground station), downlink (S4 ground station / S4 satellite, including outside the pass),
+  downlink during the pass (ground station received frames / (received frames + lost frames counted from the master channel frame count)),
+  ground segment (share of TM packets in frames received by the ground station that arrived at COSMOS, compared by MID and sequence count).
+  Most TM frames are idle frames with no telemetry to send, so the ground segment is not divided by frame count
+- commands: number sent, number delivered to the satellite, latency (median, p95, maximum), jitter (standard deviation of latency). Command matching is the same as in the web console (MID, function code, order)
+- telemetry: packets arriving at COSMOS, arrival interval (median, p95, between groups of packets carried in one frame), jitter (standard deviation of the interval),
+  lost packets counted by sequence count (at COSMOS), lost packets on the ground segment, lost TM frames during the pass, outages (gaps over --gap s).
+  For each outage its time is split by where it broke off and the seconds are added up; it is counted once under the longest part:
+  ground segment (ground station received, COSMOS did not) · space link (only the satellite sent, including outside the pass) · satellite stopped sending (the satellite did not send either).
+  Receiving or sending lasts as long as frames carrying telemetry packets follow each other within --gap s (idle frames excluded)
+- the same IP fragment observed again at the same observation point within 1 s (firewall receive and send) is counted once (same as the web console)
+- network: drops per firewall
+Time: pcap and drop records use simulation time, scenario steps use the wall clock.
+simulation time = wall clock − epoch − run start orbit time. Assumes the real-time scheduler did not lag.
 """
 from __future__ import annotations
 
@@ -46,10 +46,10 @@ REPO = Path(__file__).resolve().parents[1]
 CONSOLE_YAML = REPO / "live_ot" / "console.yaml"
 RUNTIME = Path(os.environ.get("LIVE_RUNTIME", REPO / "live_ot" / "runtime"))
 PROTO_NUM = {"tcp": 6, "udp": 17}
-DEDUP_S = 1.0     # 같은 관측점에서 이 안에 다시 본 같은 IP 조각(방화벽이 받을 때와 보낼 때)은 한 번만 센다. 웹 콘솔과 같다
-REASM_S = 1.0     # 한 IP 패킷의 조각은 이 안에 다 와야 다시 맞춘다
-BURST_S = 0.01    # 이보다 가까운 TM 도착은 한 묶음(프레임 하나에 실린 패킷들)으로 보고 간격을 잰다
-MATCH_S = 5.0     # 지상국이 받은 TM 패킷을 이 안에 COSMOS에서 같은 MID·순서 번호로 보면 지상 구간을 지난 것이다
+DEDUP_S = 1.0     # the same IP fragment seen again at the same observation point within this (firewall receive and send) is counted once. Same as the web console
+REASM_S = 1.0     # fragments of one IP packet must all arrive within this to be reassembled
+BURST_S = 0.01    # TM arrivals closer than this are treated as one group (packets carried in one frame) when measuring intervals
+MATCH_S = 5.0     # a TM packet received by the ground station, seen at COSMOS with the same MID and sequence count within this, passed the ground segment
 WINDOW_NAMES = {"baseline": "시나리오 전", "during": "시나리오 중", "after": "시나리오 후", "run": "실행 전체"}
 GAP_PLACES = {"source": "위성 송신 멈춤", "space_link": "우주 링크", "ground": "지상 구간"}
 
@@ -63,28 +63,28 @@ def _load(name: str, path: Path):
 
 runs = _load("dt_runs", REPO / "tools" / "runs.py")
 sys.path.insert(0, str(REPO / "console"))
-import dissect  # noqa: E402  웹 콘솔과 같은 해석기(운용자 명령 줄)
-import nos3_link  # noqa: E402  웹 콘솔과 같은 NOS3 프레임 해석·구간 집계
-import space as console_space  # noqa: E402  실행 시작 궤도 시각(sim.log 앞부분)
+import dissect  # noqa: E402  same parser as the web console (operator command line)
+import nos3_link  # noqa: E402  same NOS3 frame parsing and segment aggregation as the web console
+import space as console_space  # noqa: E402  run start orbit time (start of sim.log)
 
-nos3_link.COMMAND_LOG = 1_000_000   # 실행 전체의 명령을 다 맞춘다(콘솔은 최근 30개만 본다)
+nos3_link.COMMAND_LOG = 1_000_000   # matches the commands of the whole run (the console looks only at the latest 30)
 
 
-# ---------------------------------------------------------------- 시각과 창
+# ---------------------------------------------------------------- time and windows
 def _is_latest(run_dir: Path) -> bool:
     latest = runs.RESULTS / "LATEST"
     return latest.exists() and latest.read_text(encoding="utf-8").strip() == str(run_dir.resolve())
 
 
 def time_base(run_dir: Path) -> dict:
-    """벽시계 → 시뮬레이션 시각에 쓸 epoch와 실행 시작 궤도 시각. 도는 중인 마지막 실행은 ▶▶ 때 고쳐 쓴 runtime 쪽 epoch를 쓴다."""
+    """Epoch and run start orbit time for wall clock → simulation time. For the last run, still running, uses the runtime epoch rewritten at ▶▶."""
     own, live = run_dir / "scenario.json", RUNTIME / "scenario.json"
     src = own
     if live.exists() and (not own.exists() or (_is_latest(run_dir) and live.stat().st_mtime > own.stat().st_mtime)):
         src = live
     sc = json.loads(src.read_text(encoding="utf-8")) if src.exists() else {}
     epoch, run_start = sc.get("epoch"), console_space.run_start(run_dir) or 0.0
-    # 시뮬레이션 시각 0의 벽시계. INET이 ▶▶ 때 clock0_unix로 쓴다. 실행 중 '다음 교신으로'로 epoch를 옮겨도 그대로다
+    # wall clock at simulation time 0. INET writes it as clock0_unix at ▶▶. It stays the same even if 'to next pass' moves the epoch during the run
     clock0 = sc.get("clock0_unix") or (epoch + run_start if epoch is not None else None)
     return {"epoch": epoch, "run_start": run_start, "clock0": clock0, "source": "runtime" if src == live else "run"}
 
@@ -116,9 +116,9 @@ def _which(t: float, wins: list[dict]) -> int | None:
     return None
 
 
-# ---------------------------------------------------------------- pcap 읽기
+# ---------------------------------------------------------------- reading pcap
 def iter_records(path: Path):
-    """pcap 기록마다 (시뮬레이션 시각, 이더넷 프레임)."""
+    """(simulation time, Ethernet frame) for each pcap record."""
     if not path.exists():
         return
     with path.open("rb") as fh:
@@ -138,17 +138,17 @@ def iter_records(path: Path):
 
 
 class Reassembler:
-    """pcap 기록을 IPv4 TCP·UDP 패킷으로 되돌린다(IP 조각까지 다시 맞춘다). TM 프레임은 조각 둘로 온다.
-    같은 조각을 DEDUP_S 안에 다시 보면(방화벽이 받을 때와 보낼 때) 한 번만 쓴다.
-    조각을 잃어 맞추지 못한 패킷은 내지 않는다. 받는 쪽(CryptoLib·COSMOS)도 그 패킷을 쓰지 못한다."""
+    """Turns pcap records back into IPv4 TCP and UDP packets (reassembling IP fragments too). A TM frame arrives as two fragments.
+    If the same fragment is seen again within DEDUP_S (firewall receive and send), it is used once.
+    A packet that cannot be reassembled because a fragment was lost is not emitted. The receiver (CryptoLib, COSMOS) cannot use that packet either."""
 
     def __init__(self, flows: set[tuple]):
-        self.flows = flows                       # 볼 (출발 4 B, 도착 4 B, 프로토콜)
+        self.flows = flows                       # (source 4 B, destination 4 B, protocol) to watch
         self.seen: dict[tuple, float] = {}
         self.parts: dict[tuple, dict] = {}
 
     def push(self, t: float, raw: bytes):
-        """맞춘 패킷이 생기면 (첫 조각 시각, 출발, 도착, 프로토콜, 출발 포트, 도착 포트, 데이터). 아니면 None."""
+        """When a packet is reassembled, (time of first fragment, source, destination, protocol, source port, destination port, data). Otherwise None."""
         if len(raw) < 34 or raw[12:14] != b"\x08\x00":
             return None
         ip = raw[14:]
@@ -173,7 +173,7 @@ class Reassembler:
 
     def _join(self, key: tuple, t: float, off: int, more: bool, body: bytes) -> tuple[float, bytes | None]:
         p = self.parts.get(key)
-        if p is None or t - p["t"] > REASM_S:          # IP ID는 돌아 쓰이므로 오래된 조각과 섞지 않는다
+        if p is None or t - p["t"] > REASM_S:          # IP IDs wrap around, so old fragments are not mixed in
             p = self.parts[key] = {"t": t, "chunks": {}, "end": None}
         p["chunks"][off] = body
         if not more:
@@ -213,14 +213,14 @@ def _nos3_info(proto: int, sport: int, dport: int, data: bytes) -> dict | None:
     if proto == 17:
         app = nos3_link.udp_app(data, sport, dport, detail=False)
         return app.get("nos3") if app else None
-    layer = dissect.relay_layer(data, to_server=True)   # 운용자 명령 한 줄(관제실 → COSMOS 중계)
+    layer = dissect.relay_layer(data, to_server=True)   # one operator command line (control room → COSMOS relay)
     return layer.get("nos3") if layer else None
 
 
 def scan(run_dir: Path, ip: dict[str, str], flows: dict, wins: list[dict],
          tm_log: int = 1, command_log: int | None = None) -> tuple[list, list, list, float]:
-    """NOS3 관측점 pcap을 읽어 창마다 구간 집계기(LinkMonitor), 구간별 도착 시각, 구간별로 실려 온 우주 패킷
-    (시각, MID, 순서 번호)을 만든다. command_log를 안 주면 집계기는 모듈의 COMMAND_LOG(위에서 실행 전체로 늘림)를 쓴다."""
+    """Reads the NOS3 observation point pcaps and builds, per window, the segment aggregator (LinkMonitor), arrival times per segment, and the space packets carried per segment
+    (time, MID, sequence count). If command_log is not given, the aggregator uses the module's COMMAND_LOG (raised above to cover the whole run)."""
     cfg = yaml.safe_load(CONSOLE_YAML.read_text(encoding="utf-8"))
     spec, pcaps = cfg["nos3"], cfg["pcaps"]
     hops = [(h["flow"], h["site"]) for h in spec["up"] + spec["down"]]
@@ -260,7 +260,7 @@ def scan(run_dir: Path, ip: dict[str, str], flows: dict, wins: list[dict],
     return monitors, times, packets, last_t
 
 
-# ---------------------------------------------------------------- 지표
+# ---------------------------------------------------------------- indicators
 def _ratio(a: int, b: int) -> float | None:
     return round(a / b, 3) if b else None
 
@@ -271,7 +271,7 @@ def _p95(xs: list[float]) -> float:
 
 
 def _bursts(ts: list[float], eps: float = BURST_S) -> list[float]:
-    """가까이 붙은 도착을 한 묶음으로: 묶음마다 첫 시각."""
+    """Groups arrivals that are close together: the first time of each group."""
     out, last = [], None
     for t in ts:
         if last is None or t - last > eps:
@@ -281,8 +281,8 @@ def _bursts(ts: list[float], eps: float = BURST_S) -> list[float]:
 
 
 def _active(ts: list[float], gap_s: float) -> list[list[float]]:
-    """이웃 도착 사이가 gap_s 안쪽인 동안을 '그 구간이 살아 있던 때'로 본 구간들. 외딴 도착 하나는 길이가 0이다.
-    도착 앞뒤로 여유를 주면 끊김 양 끝의 도착이 끊김 안으로 시간을 빌려 온다."""
+    """Spans taken as 'when that segment was alive' while neighbouring arrivals are within gap_s. A single isolated arrival has length 0.
+    Adding margin around arrivals would let the arrivals at both ends of an outage borrow time into it."""
     out: list[list[float]] = []
     for t in ts:
         if out and t - out[-1][1] <= gap_s:
@@ -293,7 +293,7 @@ def _active(ts: list[float], gap_s: float) -> list[list[float]]:
 
 
 def _overlap(intervals: list[list[float]], a: float, b: float) -> float:
-    """구간들이 (a, b)와 겹치는 길이."""
+    """Length by which the spans overlap (a, b)."""
     i = max(0, bisect.bisect_right([s for s, _ in intervals], a) - 1)
     total = 0.0
     while i < len(intervals) and intervals[i][0] < b:
@@ -303,7 +303,7 @@ def _overlap(intervals: list[list[float]], a: float, b: float) -> float:
 
 
 def _matched(src: list[tuple], dst: list[tuple]) -> int:
-    """src 패킷(시각, MID, 순서 번호) 가운데 dst에서 MATCH_S 안에 같은 MID·순서 번호로 다시 본 수. dst는 시각 순이다."""
+    """Number of src packets (time, MID, sequence count) seen again at dst within MATCH_S with the same MID and sequence count. dst is in time order."""
     at: dict[tuple, list[float]] = {}
     for t, mid, seq in dst:
         at.setdefault((mid, seq), []).append(t)
@@ -321,15 +321,15 @@ def telemetry(times: dict, packets: dict, mon, gap_s: float) -> dict:
     ground_ok = _matched(gs_pk, cosmos_pk)
     events = _bursts(c2)
     flowing = [b - a for a, b in zip(events, events[1:]) if b - a <= gap_s]
-    # 패킷이 실린 프레임만 본다. 채움만 실린 프레임이 오는 동안 COSMOS가 조용한 것은 보낼 텔레메트리가 없어서다
+    # only frames carrying packets are looked at. COSMOS being quiet while frames with only fill arrive means there is no telemetry to send
     gs_on = _active([t for t, _, _ in gs_pk], gap_s)
     sat_on = _active([t for t, _, _ in packets["S4@sat"]], gap_s)
     gaps = {k: {"count": 0, "seconds": 0.0} for k in GAP_PLACES}
     for a, b in zip(events, events[1:]):
         if b - a <= gap_s:
             continue
-        ground = _overlap(gs_on, a, b)                      # 지상국은 받았는데 COSMOS가 못 받음
-        space_link = max(0.0, _overlap(sat_on, a, b) - ground)   # 위성만 보냄(패스 밖 포함)
+        ground = _overlap(gs_on, a, b)                      # ground station received but COSMOS did not
+        space_link = max(0.0, _overlap(sat_on, a, b) - ground)   # only the satellite sent (including outside the pass)
         share = {"ground": ground, "space_link": space_link, "source": max(0.0, (b - a) - ground - space_link)}
         gaps[max(share, key=share.get)]["count"] += 1
         for k, v in share.items():
@@ -391,7 +391,7 @@ def summarize(run_dir: Path, sot: dict, ip: dict[str, str], *, gap_s: float = 3.
             "windows": out}
 
 
-# ---------------------------------------------------------------- 보고
+# ---------------------------------------------------------------- report
 def _fmt(v, unit: str = "") -> str:
     if v is None:
         return "–"
