@@ -2559,7 +2559,7 @@ async function main() {
   }
   setTheme(loadPref("dt_theme") === "light" ? "light" : "dark", false);
   MODEL = await api("/api/model");
-  $("#title").textContent = MODEL.title || "SSSpace";
+  $("#title").textContent = MODEL.title || "SOS";
   document.title = $("#title").textContent;
   MODEL.nodes.forEach((n) => (NODES[n.id] = n));
   setExplain(MODEL.explain);

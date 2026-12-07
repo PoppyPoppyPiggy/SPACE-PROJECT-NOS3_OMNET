@@ -1,6 +1,5 @@
 # Satellite industry OT/ICS network digital twin · OMNeT++ × NASA NOS3
 
-Some wiki pages are available in Korean only.
 
 A network digital twin that reproduces, with OMNeT++ 6 / INET 4.5, the networks of three organisations that carry out satellite development, manufacturing and test (AIT), and ground station operations. It has three components.
 
@@ -10,9 +9,7 @@ A network digital twin that reproduces, with OMNeT++ 6 / INET 4.5, the networks 
 
 Every packet can be inspected layer by layer in Qtenv and the web console.
 
-![OT/ICS structure shown in Qtenv. Text above nodes = live allowed and blocked counts, ground-station antenna pointing angle, satellite elevation](docs/images/qtenv_live_ot.png)
 
-<sub>Qtenv live view (during a pass). Green dots = real Docker containers, purple arrows = OT and space traffic, text above firewalls = allowed and blocked counts, ground-station text = antenna pointing angle and satellite elevation.</sub>
 
 ## First 15 minutes
 
@@ -32,7 +29,7 @@ Processing order: `sot/ot_target` (YAML) → `run.sh gen` → `live_ot/simulatio
 | [`experiments/`](experiments/README.md) | Experiments (E1, E4, E6): compute figures and reports from the records in a run folder | `python3 experiments/e4_controls.py` |
 | `live_ot/results/<run>/` | Run folder: pcap, drop logs, verdicts, reports | [Stored items](experiments/README.md#실행-폴더의-저장-항목) |
 | [`tests/`](tests/) | Tests (pytest). The default run leaves out the slow set. Slow set: `-m slow`; everything: `-m "slow or not slow"` | `python3 -m pytest -q` |
-| [`docs/`](docs/) | Wiki (user guide, scenarios, impact assessment; read by the console's Wiki tab), experiment guide (hands-on exercises 1–12), diagrams, screenshots | [User guide](docs/wiki/User-Guide.md) |
+| [`docs/`](docs/) | Wiki (user guide, scenarios, impact assessment; read by the console's Wiki tab), experiment guide (hands-on exercises 1–12), diagrams | [User guide](docs/wiki/User-Guide.md) |
 
 **Reading order by purpose**
 
@@ -44,18 +41,12 @@ Processing order: `sot/ot_target` (YAML) → `run.sh gen` → `live_ot/simulatio
 
 | | |
 | --- | --- |
-| ![Web console NOS3 tab](docs/images/console_nos3.png) | ![Network policy table on the Scenarios tab: path-to-block cards](docs/images/console_flows.png) |
 | **NOS3 tab.** Packet counts per leg on the uplink (operator command → satellite) and downlink (satellite telemetry → COSMOS) paths. Each leg shows the cumulative count, per second, ratio to the previous leg, loss and latest observation | **Network policy table on the Scenarios tab.** Path-to-block card = impact if blocking fails, principle and SPARTA technique, path, outcome and evidence. This table checks only whether traffic passes the network boundary; operational impact is handled in the impact verdict |
-| ![NOS3 telemetry packet detail](docs/images/console_packet_nos3.png) | ![SQL query decoding](docs/images/console_packet_sql.png) |
 | **Packet detail.** Layer-by-layer decoding of the TM transfer frame, SDLS security header and cFS telemetry fields (GPS position and velocity computed by 42) | **Business DB traffic.** Real SQL queries from the development business server to the development DB go through the network twin |
-| ![Operator seat card on the Shell tab](docs/images/console_shell.png) | ![Traffic per container](docs/images/console_node_traffic.png) |
 | **Shell tab.** Seat card = this seat's goal, tasks per stage, evidence available. [Open shell] opens a real shell inside the container; choosing a quick command (allowed connection, network check, equipment command or direct send) types it into the shell | **Nodes tab.** Container state, sent and received packet counts, traffic by type, peers. Expanding the network policy table also shows that node's policy flows |
-| ![NOS3 42 map](docs/images/nos3_42_map.png) | ![COSMOS command and telemetry server](docs/images/nos3_cosmos.png) |
 | **NOS3 42.** The satellite on the same orbit as the network twin, and the ground station (`Ground station` on the 42 map) | **COSMOS.** Bytes received on the RADIO interface (space link) |
 
-Figures in the NOS3 tab screenshot: ground-station reception is 9.2% of the TM frames sent by the satellite. The satellite also sends outside the pass, so this is not a loss rate. The 17% for COSMOS reception is likewise packets divided by frames, so it is not a loss rate either (most frames are idle frames). Experiment E6 computes the delivery rate per leg by matching packet by packet.
 
-![Web console full screen: network graph, pass strip, Packets tab](docs/images/console_full.png)
 
 ## Reproduction scope
 
@@ -109,7 +100,7 @@ flowchart LR
 
 ## Network structure
 
-![OT/ICS target structure](docs/diagrams/ot_target.png)
+The diagram is the second page of [`docs/diagrams/network.drawio`](docs/diagrams/network.drawio); open it in draw.io.
 
 It consists of the networks of the three organisations and the space segment; connections between organisations go through the carrier WAN. Panel colour = Purdue level.
 

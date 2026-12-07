@@ -1,5 +1,5 @@
---- a/src/inet/linklayer/ieee8021d/common/Ieee8021dBpduSerializer.cc	2026-11-10 18:08:40.179647655 +0900
-+++ b/src/inet/linklayer/ieee8021d/common/Ieee8021dBpduSerializer.cc	2026-11-10 18:08:40.203736412 +0900
+--- a/src/inet/linklayer/ieee8021d/common/Ieee8021dBpduSerializer.cc
++++ b/src/inet/linklayer/ieee8021d/common/Ieee8021dBpduSerializer.cc
 @@ -25,7 +25,6 @@
      switch (bpduBase->getBpduType()) {
          case BPDU_CFG: {

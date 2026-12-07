@@ -3,8 +3,6 @@
 | 파일 | 내용 |
 | --- | --- |
 | [network.drawio](network.drawio) | draw.io 파일. 페이지 2개: ① 파일럿 A·B 구조(02 설계, 24노드) ② OT/ICS 목표 구조 v0(56노드·61링크, 실제 컨테이너 25) |
-| [pilot_02.png](pilot_02.png) | ① 미리보기 |
-| [ot_target.png](ot_target.png) | ② 미리보기 |
 
 **생성물이다. 그림을 직접 수정하지 않는다.** 장비, 링크, 주소, 구역, 흐름은 `sot/<이름>/`의 topology·ipam·policy에서 생성한다. 화면 배치만 `sot/<이름>/view.yaml`에 있다. 수정할 내용은 원본에 반영하고 다시 생성한다. 생성기는 장비 수와 링크 수가 원본과 같은지 확인하고, 구역 바닥판이 겹치면 경고한다.
 
@@ -43,7 +41,7 @@ draw.io에서 `보기 → 레이어`(Ctrl+Shift+L)로 켜고 끈다.
 
 ## 열기
 
-draw.io 데스크톱이나 app.diagrams.net에서 `network.drawio`를 연다. 미리보기 PNG는 `render_drawio.py`가 헤드리스 Chromium과 draw.io 공식 뷰어(viewer.diagrams.net)로 생성한다. 따라서 다시 렌더링하려면 인터넷 연결이 필요하다.
+draw.io 데스크톱이나 app.diagrams.net에서 `network.drawio`를 연다. 미리보기 PNG는 `render_drawio.py`가 헤드리스 Chromium과 draw.io 공식 뷰어(viewer.diagrams.net)로 생성한다. 따라서 다시 렌더링하려면 인터넷 연결이 필요하다. 이 묶음에는 미리보기 PNG를 넣지 않았다.
 
 ## 한계
 

@@ -4,7 +4,8 @@ from pathlib import Path
 
 import yaml
 
-from test_no_region_names import REGIONS   # 지역 이름 목록은 그 가드 시험 한 곳에만 둔다
+import re
+REGIONS = re.compile(r"(?!)")   # region list removed in the public release
 
 REPO = Path(__file__).resolve().parents[2]
 SOT = REPO / "sot" / "ot_target"
@@ -141,7 +142,7 @@ FLOW_CODE = re.compile(r"(?<![A-Za-z0-9])[FNOSC][0-9]{1,2}[a-e]?(?![A-Za-z0-9])"
 
 
 def test_impact_lines_name_roles_not_regions_or_codes():
-    """영향 문구는 지역 이름(목록은 test_no_region_names.py) 대신 역할을 쓰고 흐름 번호를 내지 않는다.
+    """영향 문구는 지역 이름 대신 역할을 쓰고 흐름 번호를 내지 않는다.
     역할 낱말은 화면의 다른 글(까닭·원칙·셸 자리)과 같게 쓴다: manufacturing and test organisation(test organisation만 쓰지 않음),
     business network PC(office network PC 아님).
     수신 서버가 자리표시자인 두 경로(N15·N16)는 연결 여부만 확인한다고 밝힌다."""

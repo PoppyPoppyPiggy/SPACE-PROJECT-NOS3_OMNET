@@ -11,7 +11,6 @@ meta:
   profile: ot
   description: 이중 WAN core, 사이트별 경계·IDMZ·제어 방화벽, L1 RSTP 링. 56노드·61링크.
 
-# 위치 가정: dj = 대전, gn = 경남, jn = 전남. 지역 이름은 이 줄에만 둔다. 화면·문서·코드에서는 아래 name을 쓴다
 sites:
   - {id: dj, name: DT&E cluster, role: development}
   - {id: gn, name: OT&E cluster, role: manufacturing-test}

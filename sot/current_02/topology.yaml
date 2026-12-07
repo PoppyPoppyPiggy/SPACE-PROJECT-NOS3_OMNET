@@ -9,9 +9,9 @@ meta:
   description: 단일 WAN core 트리, 방화벽 없음. 24노드·23링크.
 
 sites:
-  - {id: dj, name: 대전, role: development}
-  - {id: gn, name: 경남, role: manufacturing-test}
-  - {id: jn, name: 전남, role: operations}
+  - {id: dj, name: 개발기관, role: development}
+  - {id: gn, name: 제조·시험기관, role: manufacturing-test}
+  - {id: jn, name: 운용기관, role: operations}
 
 zones:
   - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: WAN core와 지역 router(사업자 지역망으로 본다)}
@@ -21,19 +21,19 @@ zones:
 
 nodes:
   - {id: wan-core, label: 사업자 WAN 코어, role: router, zone: wan, type: DtRouter}
-  - {id: dj-reg, label: 대전 지역망 라우터, role: router, zone: wan, type: DtRouter}
-  - {id: gn-reg, label: 경남 지역망 라우터, role: router, zone: wan, type: DtRouter}
-  - {id: jn-reg, label: 전남 지역망 라우터, role: router, zone: wan, type: DtRouter}
-  - {id: dj-edge, label: 대전 경계 라우터, role: router, zone: dj-site, type: DtRouter}
-  - {id: gn-edge, label: 경남 경계 라우터, role: router, zone: gn-site, type: DtRouter}
-  - {id: jn-edge, label: 전남 경계 라우터, role: router, zone: jn-site, type: DtRouter}
-  - {id: dj-user-sw, label: 대전 사용자망 스위치, role: switch, zone: dj-site, type: DtSwitch}
-  - {id: dj-app-sw, label: 대전 업무망 스위치, role: switch, zone: dj-site, type: DtSwitch}
-  - {id: dj-data-sw, label: 대전 데이터망 스위치, role: switch, zone: dj-site, type: DtSwitch}
-  - {id: gn-app-sw, label: 경남 업무망 스위치, role: switch, zone: gn-site, type: DtSwitch}
-  - {id: gn-data-sw, label: 경남 데이터망 스위치, role: switch, zone: gn-site, type: DtSwitch}
-  - {id: jn-app-sw, label: 전남 업무망 스위치, role: switch, zone: jn-site, type: DtSwitch}
-  - {id: jn-data-sw, label: 전남 데이터망 스위치, role: switch, zone: jn-site, type: DtSwitch}
+  - {id: dj-reg, label: 개발기관 지역망 라우터, role: router, zone: wan, type: DtRouter}
+  - {id: gn-reg, label: 제조·시험기관 지역망 라우터, role: router, zone: wan, type: DtRouter}
+  - {id: jn-reg, label: 운용기관 지역망 라우터, role: router, zone: wan, type: DtRouter}
+  - {id: dj-edge, label: 개발기관 경계 라우터, role: router, zone: dj-site, type: DtRouter}
+  - {id: gn-edge, label: 제조·시험기관 경계 라우터, role: router, zone: gn-site, type: DtRouter}
+  - {id: jn-edge, label: 운용기관 경계 라우터, role: router, zone: jn-site, type: DtRouter}
+  - {id: dj-user-sw, label: 개발기관 사용자망 스위치, role: switch, zone: dj-site, type: DtSwitch}
+  - {id: dj-app-sw, label: 개발기관 업무망 스위치, role: switch, zone: dj-site, type: DtSwitch}
+  - {id: dj-data-sw, label: 개발기관 데이터망 스위치, role: switch, zone: dj-site, type: DtSwitch}
+  - {id: gn-app-sw, label: 제조·시험기관 업무망 스위치, role: switch, zone: gn-site, type: DtSwitch}
+  - {id: gn-data-sw, label: 제조·시험기관 데이터망 스위치, role: switch, zone: gn-site, type: DtSwitch}
+  - {id: jn-app-sw, label: 운용기관 업무망 스위치, role: switch, zone: jn-site, type: DtSwitch}
+  - {id: jn-data-sw, label: 운용기관 데이터망 스위치, role: switch, zone: jn-site, type: DtSwitch}
   - {id: workload-driver, label: 업무 요청 단말, role: host, zone: dj-site, realization: docker, type: RealEndpoint}
   - {id: dev-api, label: 개발 업무 서버, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
   - {id: dev-objects, label: 개발 파일 저장소, role: server, zone: dj-site, realization: docker, type: RealEndpoint}

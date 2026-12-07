@@ -1,6 +1,6 @@
 # 웹 콘솔 설정(console/run.sh --live live_ot)
 sot: sot/ot_target
-title: SSSpace
+title: SOS
 pcaps:
   wan1: {file: wan_core1.pcap, label: WAN core 1}
   wan2: {file: wan_core2.pcap, label: WAN core 2}

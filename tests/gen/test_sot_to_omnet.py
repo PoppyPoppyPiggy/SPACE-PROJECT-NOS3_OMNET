@@ -123,7 +123,7 @@ def test_ot_target_qtenv_shows_plain_explanations(tmp_path):
 
 def test_ot_target_labels_use_cluster_names(tmp_path):
     """사이트 이름은 DT&E cluster · OT&E cluster · Mission operations이다. 이름만 바뀌고 노드 ID(dj-·gn-·jn-)는 그대로다.
-    생성물에 지역 이름이 남지 않는지는 tests/pcap/test_no_region_names.py가 확인한다."""
+    """
     assert gen(tmp_path, "ot_target", "LiveOt").returncode == 0
     ned = (tmp_path / "LiveOt.ned").read_text()
     ini = (tmp_path / "generated.ini").read_text()

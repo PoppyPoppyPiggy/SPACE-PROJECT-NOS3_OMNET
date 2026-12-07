@@ -66,7 +66,7 @@ KO = {
         "b1": ("임무 영향 평가(OT&E)", "OT&E", "자세오차를 운용 요구조건(5° 이하)과 비교한다", "시뮬레이터 내부 기록의 실제 몸체 자세"),
         "b2": ("임무 영향 평가(OT&E)", "OT&E", "파일 수신율을 운용 요구조건(정상 조건의 수신율)과 비교한다", "지상 수신 기록"),
     },
-    "author": "SSSpace 테스트베드",
+    "author": "SOS 테스트베드",
     "ref": "이 테스트베드의 공격 시나리오 문서",
 }
 EN = {
@@ -221,7 +221,7 @@ def build(scn, lang="ko"):
             [uuid.uuid5(NS, "ref/sparta").hex, [["source_name", "SPARTA"], ["description", "Space Attack Research and Tactic Analysis"],
                                                ["url", "https://sparta.aerospace.org/"]]],
             [uuid.uuid5(NS, "ref/wiki").hex, [["source_name", "docs/wiki/Attack-Scenarios.md"], ["description", words["ref"]], ["url", None]]]]],
-        ["created", {"time": "2026-12-04T09:00:00.000+09:00", "zone": "Asia/Seoul"}]], "objects": lines + children}
+        ["created", {"time": "2026-12-04T00:00:00.000+00:00", "zone": "UTC"}]], "objects": lines + children}
     return {"schema": "attack_flow_v2", "objects": [flow] + blocks + anchors + latches + handles,
             "layout": layout, "camera": {"x": SIDE // 2, "y": (min(ys) + max(ys)) // 2, "k": 0.28}}
 
