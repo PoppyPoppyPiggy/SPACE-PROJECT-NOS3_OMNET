@@ -135,19 +135,19 @@ class Page:
             neighbors[b].append(a)
         for sw, spec in self.view.get("rows", {}).items():
             if sw not in pos:
-                raise SystemExit(f"{self.sot_dir}: rows의 {sw}에 위치가 없음")
+                raise SystemExit(f"{self.sot_dir}: {sw} in rows has no position")
             eps = [n for n in neighbors[sw] if self.nodes[n]["role"] in ("host", "server")]
             x0, y0 = pos[sw]
             sx, sy = spec["start"]
             dx, dy = spec["step"]
             for k, ep in enumerate(eps):
                 if ep in pos:
-                    raise SystemExit(f"{self.sot_dir}: {ep} 위치가 place와 rows에 모두 있음")
+                    raise SystemExit(f"{self.sot_dir}: position of {ep} is in both place and rows")
                 pos[ep] = (x0 + sx + k * dx, y0 + sy + k * dy)
         missing = sorted(set(self.nodes) - set(pos))
         extra = sorted(set(pos) - set(self.nodes))
         if missing or extra:
-            raise SystemExit(f"{self.sot_dir}: view 위치 누락 {missing}, 없는 노드 {extra}")
+            raise SystemExit(f"{self.sot_dir}: view positions missing {missing}, unknown nodes {extra}")
         if uv_mode:
             pos = {k: self.XY(u, v) for k, (u, v) in pos.items()}
         return pos
@@ -242,12 +242,12 @@ class Page:
         for za, zb in itertools.combinations(sorted(rects), 2):
             (au0, au1, av0, av1), (bu0, bu1, bv0, bv1) = rects[za], rects[zb]
             if au0 < bu1 and bu0 < au1 and av0 < bv1 and bv0 < av1:
-                self.warnings.append(f"바닥판 겹침: {za} ↔ {zb}")
+                self.warnings.append(f"plates overlap: {za} ↔ {zb}")
         for n, (X, Y) in self.pos.items():
             u, v = self.uv(X, Y)
             for zid, (u0, u1, v0, v1) in rects.items():
                 if self.nodes[n].get("zone") != zid and u0 < u < u1 and v0 < v < v1:
-                    self.warnings.append(f"{n}이(가) 다른 구역 {zid}의 바닥판 위에 있음")
+                    self.warnings.append(f"{n} lies on the plate of another zone {zid}")
 
     def node_label(self, n: dict) -> str:
         nid = n["id"]
@@ -258,7 +258,7 @@ class Page:
         if n.get("realization") == "docker":
             tag = '<font color="#1A7F37">● Docker</font>'
         else:
-            tag = '<font color="#6E7781">○ INET 시뮬레이션</font>'
+            tag = '<font color="#6E7781">○ INET simulation</font>'
         label = f"<b>{nid}</b><br>{self.addr.get(nid, '')}<br>{tag}"
         # Only the short name before brackets or middle dots of the function description is added
         short = (n.get("function") or "").split("(")[0].split("·")[0].strip()
@@ -301,7 +301,7 @@ class Page:
             if wan:
                 label = f"{link['channel']} · {link['length_m'] / 1000:g} km"
             elif radio:
-                label = "S밴드 무선 · 605–2,270 km"
+                label = "S-band radio · 605–2,270 km"
             else:
                 label = ""
             self.edge(f"l-{link['id']}", label, style, f"n-{a}", f"n-{b}", "L-links")
@@ -382,19 +382,19 @@ class Page:
         digest = ct.sot_digest(self.sot_dir)[:12]
         docker = sum(1 for n in self.nodes.values() if n.get("realization") == "docker")
         sim = sum(1 for n in self.nodes.values() if n.get("realization") == "simulated")
-        sub = (f"SoT <b>{meta['name']}</b> ({meta['status']}) · 노드 {len(self.nodes)} · 링크 {len(self.links)} · "
-               f"실제 Docker 단말 {docker} · INET 시뮬레이션 단말 {sim} · SoT sha256 {digest} · 생성 {date.today()}")
+        sub = (f"SoT <b>{meta['name']}</b> ({meta['status']}) · nodes {len(self.nodes)} · links {len(self.links)} · "
+               f"real Docker endpoints {docker} · INET simulated endpoints {sim} · SoT sha256 {digest} · generated {date.today()}")
         self.add("title", f"<b>{self.view['title']}</b>", "text;html=1;align=left;fontSize=22;fontColor=#24292F;"
                  "whiteSpace=nowrap;", x0, y0, 900, 34, "L-context")
         self.add("subtitle", sub, "text;html=1;align=left;fontSize=11;fontColor=#57606A;whiteSpace=nowrap;",
                  x0, y0 + 34, 900, 20, "L-context")
         legend = [
-            ("#1A7F37", "● = 실제 컨테이너. 업무 TCP 트래픽이 망 트윈을 경유한다"),
-            ("#6E7781", "○ = INET 시뮬레이션 단말. 트래픽 모델을 정하기 전까지 구조 검증에만 쓴다"),
-            ("#C05A00", "벽돌 = 방화벽(관로 장비). 구역 간 연결은 방화벽만 경유한다"),
-            ("#1F6FEB", "파란 점선 = 기관 간 허용 업무 흐름. 화살표 = 연결을 시작하는 방향"),
-            ("#0F9D8A", "청록 점선 = 기관 내부 구역 간 흐름 / 보라 점선 = OT 내부 흐름(확장 범위)"),
-            ("#CF222E", "빨간 ✕ = 차단 흐름. '차단 확인' 레이어를 켜면 표시한다"),
+            ("#1A7F37", "● = real container. Business TCP traffic passes through the network model"),
+            ("#6E7781", "○ = INET simulated endpoint. Used only for structure checks until a traffic model is set"),
+            ("#C05A00", "Brick = firewall (conduit device). Connections between zones pass only through firewalls"),
+            ("#1F6FEB", "Blue dashed line = allowed business flow between organisations. Arrow = direction that opens the connection"),
+            ("#0F9D8A", "Teal dashed line = flow between zones inside an organisation / purple dashed line = flow inside OT (extended scope)"),
+            ("#CF222E", "Red ✕ = denied flow. Shown when the 'Block check' layer is turned on"),
         ]
         legend = self.view.get("legend_override", legend)
         for i, (color, text) in enumerate(legend):
@@ -423,9 +423,9 @@ class Page:
         self.draw_flows()
         self.draw_context()
         self.draw_header()
-        layers = [("L-plates", "구역 바닥판(Purdue 수준)", True), ("L-links", "링크", True),
-                  ("L-nodes", "장비", True), ("L-flows", "허용 업무 흐름", True),
-                  ("L-deny", "차단 확인(N 흐름)", False), ("L-context", "제목·범례·모델 밖 맥락", True)]
+        layers = [("L-plates", "Zone plates (Purdue levels)", True), ("L-links", "Links", True),
+                  ("L-nodes", "Devices", True), ("L-flows", "Allowed business flows", True),
+                  ("L-deny", "Block check (N flows)", False), ("L-context", "Title, legend and context outside the model", True)]
         head = '<mxCell id="0"/>' + "".join(
             f'<mxCell id="{lid}" value="{esc(name)}" parent="0"{"" if vis else " visible=\"0\""}/>'
             for lid, name, vis in layers)
@@ -447,7 +447,7 @@ def main() -> int:
         pages.append(page.build(i))
         n_nodes = sum(1 for c in page.cells if c.startswith('<mxCell id="n-'))
         n_links = sum(1 for c in page.cells if c.startswith('<mxCell id="l-'))
-        print(f"{d}: 장비 {n_nodes}/{len(page.nodes)}, 링크 {n_links}/{len(page.links)}")
+        print(f"{d}: devices {n_nodes}/{len(page.nodes)}, links {n_links}/{len(page.links)}")
         if (n_nodes, n_links) != (len(page.nodes), len(page.links)):
             ok = False
         for w in page.warnings:

@@ -1,7 +1,7 @@
 # Structure diagram layout (screen only). The pilot A and B structure as in design 02.
 # coords: uv — larger u goes to the lower right of the screen, larger v to the lower left.
-title: 위성산업 네트워크 디지털 트윈 · 파일럿 A·B 구조 (02 설계)
-page_name: 파일럿 A·B 구조 (02 설계, 현행)
+title: Satellite industry network model · pilot A and B structure (design 02)
+page_name: Pilot A and B structure (design 02, current)
 coords: uv
 grid: [95, 55]
 plate_margin: 0.55
@@ -36,21 +36,21 @@ site_labels:
   gn: [4.6, 8.2]
   jn: [0.6, -7.6]
 site_roles:
-  dj: 개발기관
-  gn: 제조·시험기관
-  jn: 운용기관
+  dj: Development organisation
+  gn: Manufacturing and test organisation
+  jn: Operations organisation
 
 context:
-  - {id: wan-cloud, shape: mxgraph.citrix.cloud, label: "사업자 WAN", at: [-1.4, -3.0], size: [110, 72]}
+  - {id: wan-cloud, shape: mxgraph.citrix.cloud, label: "Carrier WAN", at: [-1.4, -3.0], size: [110, 72]}
 
 legend_override:
-  - ["#1A7F37", "● 실제 Docker 단말: 업무 TCP가 실제 컨테이너에서 나와 INET 망을 지난다"]
-  - ["#1F6FEB", "파란 점선 = 사이트 간 실제 업무 흐름(02 F1–F7). 화살표는 연결을 시작하는 방향"]
-  - ["#9A6700", "방화벽과 구역 통제가 없다. 구역 바닥판은 사이트 구분일 뿐 보안 경계가 아니다(02 §1)"]
-  - ["#57606A", "구조 검사: G2(단일 WAN core)·G8(경계 방화벽 없음) 미충족은 02가 밝힌 그대로다"]
-note: "실제 트래픽은 이 구조에서 먼저 관측한다(파일럿 A: Docker↔INET 접속, 파일럿 B: 실제 업무 한 건). 이후 OT 목표 구조로 옮긴다(설계 03 §8.1)."
+  - ["#1A7F37", "● Real Docker endpoint: business TCP leaves a real container and crosses the INET network"]
+  - ["#1F6FEB", "Blue dashed line = real business flow between sites (02 F1–F7). The arrow points in the direction that opens the connection"]
+  - ["#9A6700", "No firewalls and no zone control. Zone plates only separate sites; they are not security boundaries (02 §1)"]
+  - ["#57606A", "Structure check: G2 (single WAN core) and G8 (no boundary firewall) are unmet, as design 02 states"]
+note: "Real traffic is observed in this structure first (pilot A: Docker↔INET connection, pilot B: one real business transaction). It then moves to the OT target structure (design 03 §8.1)."
 # Qtenv canvas legend (colours match the visualisation settings in archive/live_02/simulations/omnetpp.ini)
 omnet_legend:
-  - ["#1F6FEB", "파랑 화살표: HTTP 443 업무 요청이 방금 지난 링크(2초 뒤 사라짐)"]
-  - ["#1A7F37", "초록 화살표: PostgreSQL 5432 DB 질의 · 초록 글씨와 점: 실제 Docker 컨테이너"]
-  - ["#8C959F", "회색 화살표: ARP·ping 등 그 밖의 프레임 · 구역 판은 사이트 구분(02 구조는 방화벽 없음)"]
+  - ["#1F6FEB", "Blue arrow: link an HTTP 443 business request just crossed (disappears after 2 s)"]
+  - ["#1A7F37", "Green arrow: PostgreSQL 5432 DB query · green text and dot: real Docker container"]
+  - ["#8C959F", "Grey arrow: other frames such as ARP and ping · zone plates separate sites (the 02 structure has no firewalls)"]

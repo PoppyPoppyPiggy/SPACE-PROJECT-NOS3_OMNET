@@ -297,8 +297,8 @@ def test_redundant_zone_chain_has_articulation_point(tmp_path):
     add_link(sot, "T1", "sup-sw.p2", "sup-sw2.p0")
     add_link(sot, "T2", "sup-sw2.p1", "sup-sw3.p0")
     msgs = [f.message for f in run(tmp_path, sot, rules).errors("G2")]
-    assert any("단절점 sup-sw2" in m for m in msgs)
-    assert any("단절 링크" in m for m in msgs)
+    assert any("cut vertex sup-sw2" in m for m in msgs)
+    assert any("bridge link" in m for m in msgs)
 
 
 def test_redundant_zone_ring_passes(tmp_path):
@@ -314,11 +314,11 @@ def test_spof_needs_acceptance(tmp_path):
     rules["redundancy"]["spof_requires_acceptance"] = True
     sot = base_sot()
     msgs = [f.message for f in run(tmp_path, sot, rules).errors("G2")]
-    spofs = {re.match(r"단일 장애점 (\S+)에 ", m).group(1) for m in msgs}
+    spofs = {re.match(r"single point of failure (\S+) has ", m).group(1) for m in msgs}
     # Hand calculation: fw1 (splits the site in three), ops-sw (between fw1 and fw2), fw2 (cuts off sup)
     assert spofs == {"fw1", "ops-sw", "fw2"}
     for nid in spofs:
-        node(sot, nid)["spof_accepted"] = "시험용 수용 사유입니다"
+        node(sot, nid)["spof_accepted"] = "Acceptance reason for the test"
     assert run(tmp_path, sot, rules).errors() == []
 
 
@@ -327,7 +327,7 @@ def test_spof_needs_acceptance(tmp_path):
 def test_duplicate_address(tmp_path):
     sot = base_sot()
     sot["ipam"]["interfaces"][7]["addr"] = "10.1.30.1/24"  # fw1.eth2 address on o1
-    assert any("주소 중복" in f.message for f in run(tmp_path, sot).errors("G5"))
+    assert any("duplicate address" in f.message for f in run(tmp_path, sot).errors("G5"))
 
 
 def test_address_outside_segment_subnet(tmp_path):
@@ -351,14 +351,14 @@ def test_route_via_l1_firewall_address_is_rejected(tmp_path):
 def test_overlapping_subnets(tmp_path):
     sot = base_sot()
     sot["ipam"]["subnets"].append({"id": "wide", "prefix": "10.1.0.0/16"})
-    assert any("겹침" in f.message for f in run(tmp_path, sot).errors("G5"))
+    assert any("overlap" in f.message for f in run(tmp_path, sot).errors("G5"))
 
 
 def test_router_with_two_interfaces_on_one_segment(tmp_path):
     sot = base_sot()
     add_link(sot, "X2", "fw1.eth3", "ent-sw.p3")
     sot["ipam"]["interfaces"].append({"if": "fw1.eth3", "addr": "10.1.40.2/24"})
-    assert any("같은 L2 세그먼트" in f.message for f in run(tmp_path, sot).errors("G5"))
+    assert any("same L2 segment" in f.message for f in run(tmp_path, sot).errors("G5"))
 
 
 def test_public_address_outside_allowed_range(tmp_path):
@@ -413,4 +413,4 @@ def test_warns_when_static_route_prefers_firewall_without_rule(tmp_path):
     sot["policy"]["conduits"].append({"id": "c3", "device": "fw3", "zones": ["a-ent", "a-dmz"], "rules": []})
     rep = run(tmp_path, sot)
     assert rep.errors() == [], [f.message for f in rep.errors()]
-    assert any(f.message.startswith("A1: 최단 물리 경로") and "fw3" in f.message for f in rep.warnings("G1"))
+    assert any(f.message.startswith("A1: shortest physical path") and "fw3" in f.message for f in rep.warnings("G1"))

@@ -16,17 +16,17 @@ BIND = {"rel-gw": {"ip": "10.30.35.10"}, "jn-fep": {"ip": "10.30.40.12"}}
 
 
 def test_attacker_paths_get_commands_impacts_and_last_results():
-    seat = {"role": "공격자", "note": "침해 가정", "lede": "", "can_see": "", "meaning": {},
-            "paths": [{"flow": "N16", "name": "운용기관 릴리스 창구에 닿기", "touches": "dt"},
-                      {"flow": "N99", "name": "UDP 창구에 닿기", "touches": "impact"}]}
-    ex_flows = {"N16": {"why": "위조 배포본", "impact": "운용 인수 지문이 달라진다"}, "N99": {"why": "명령 주입"}}
-    conns = [{"fields": {"outcome": "차단", "flow_id": "N16", "where": "DT&E 경계 방화벽"}},
-             {"fields": {"outcome": "통과", "flow_id": "F0a"}}]
+    seat = {"role": "Attacker", "note": "Compromise premise", "lede": "", "can_see": "", "meaning": {},
+            "paths": [{"flow": "N16", "name": "Reach the operations organisation release gateway", "touches": "dt"},
+                      {"flow": "N99", "name": "Reach the UDP gateway", "touches": "impact"}]}
+    ex_flows = {"N16": {"why": "Forged release", "impact": "The operations acceptance fingerprint changes"}, "N99": {"why": "Command injection"}}
+    conns = [{"fields": {"outcome": "Blocked", "flow_id": "N16", "where": "DT&E boundary firewall"}},
+             {"fields": {"outcome": "Pass", "flow_id": "F0a"}}]
     v = seats.seat_view("atk-it", seat, FLOWS, ex_flows, BIND, {"nc"}, [], conns)
     n16, n99 = v["paths"]
-    assert n16["cmd"].startswith("nc -w 3 10.30.35.10 443") and n16["impact"] == "운용 인수 지문이 달라진다"
-    assert n16["last"]["outcome"] == "차단"
-    assert n99["cmd"] is None and n99["impact"] == "명령 주입" and n99["last"] is None
+    assert n16["cmd"].startswith("nc -w 3 10.30.35.10 443") and n16["impact"] == "The operations acceptance fingerprint changes"
+    assert n16["last"]["outcome"] == "Blocked"
+    assert n99["cmd"] is None and n99["impact"] == "Command injection" and n99["last"] is None
     unbound = seats.seat_view("atk-it", seat, FLOWS, ex_flows, {}, {"nc"}, [], [])   # receiver address unknown
     assert [p["cmd"] for p in unbound["paths"]] == [None, None]
 

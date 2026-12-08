@@ -25,7 +25,7 @@ def container_images(bindings_path: Path) -> dict:
         for e in bindings["endpoints"]:
             out = subprocess.run(["docker", "inspect", "-f", "{{.Image}} {{.State.Pid}}", e["container"]],
                                  capture_output=True, text=True)
-            containers[e["container"]] = out.stdout.strip() or f"(없음: {out.stderr.strip()})"
+            containers[e["container"]] = out.stdout.strip() or f"(none: {out.stderr.strip()})"
     except Exception as exc:
         containers["error"] = str(exc)
     return containers

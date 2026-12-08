@@ -19,7 +19,7 @@ def test_flow_pairs_list_only_connections_the_policy_allows():
     pairs = nb.flow_pairs("atk-it", POLICY, IP)
     assert [why.split(" ")[0] for _, why in pairs] == ["F1"]
     assert not any("10.30.10.10" in cmd for cmd, _ in pairs)
-    assert not any("차단" in why for _, why in pairs)
+    assert not any("blocked" in why for _, why in pairs)
 
 
 def test_no_node_is_handed_a_connection_the_policy_blocks():

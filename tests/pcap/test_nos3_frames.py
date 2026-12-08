@@ -52,7 +52,7 @@ TELEMETRY NOVATEL_OEM615 NOVATEL_OEM615_DATA_TLM <%= CosmosCfsConfig::PROCESSOR_
   APPEND_ITEM CCSDS_LENGTH 16 UINT "CCSDS Packet Data Length" BIG_ENDIAN
   APPEND_ITEM CCSDS_SECONDS 32 UINT "" BIG_ENDIAN
   APPEND_ITEM CCSDS_SUBSECS 16 UINT "" BIG_ENDIAN
-  APPEND_ITEM WEEKS 16 UINT "GPS weeks"   # 줄 끝 주석
+  APPEND_ITEM WEEKS 16 UINT "GPS weeks"   # end-of-line comment
     UNITS weeks w
   APPEND_ITEM SPARE 16 UINT ""
   APPEND_ITEM SECONDS_INTO_WEEK 32 UINT "Seconds into the week"
@@ -198,10 +198,10 @@ def test_dissect_ot_sim_space_link_stays_ccsds():
 # ---------------------------------------------------------------- link section aggregation
 
 HOPS = {"up": [{"flow": "C1", "site": "ctl", "label": "COSMOS → CryptoLib"},
-               {"flow": "S3", "site": "gs", "label": "지상국 송신"},
-               {"flow": "S3", "site": "sat", "label": "위성 수신"}],
-        "down": [{"flow": "S4", "site": "sat", "label": "위성 송신"},
-                 {"flow": "S4", "site": "gs", "label": "지상국 수신"},
+               {"flow": "S3", "site": "gs", "label": "ground station sends"},
+               {"flow": "S3", "site": "sat", "label": "satellite receives"}],
+        "down": [{"flow": "S4", "site": "sat", "label": "satellite sends"},
+                 {"flow": "S4", "site": "gs", "label": "ground station receives"},
                  {"flow": "C2", "site": "ctl", "label": "CryptoLib → COSMOS"}]}
 
 
@@ -293,7 +293,7 @@ def test_link_monitor_delivery_is_order_independent():
 
 # ---------------------------------------------------------------- in-band command path (control room → COSMOS relay) and arrival per stage
 
-OP_HOPS = {"up": [{"flow": "O7", "site": "sup", "label": "관제실 → COSMOS"}] + HOPS["up"], "down": HOPS["down"]}
+OP_HOPS = {"up": [{"flow": "O7", "site": "sup", "label": "control room → COSMOS"}] + HOPS["up"], "down": HOPS["down"]}
 
 
 def test_command_records_each_hop_reached_and_latency():

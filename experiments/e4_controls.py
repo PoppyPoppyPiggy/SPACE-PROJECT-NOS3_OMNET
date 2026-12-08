@@ -43,9 +43,9 @@ def summarize(run_dir: Path, sot: dict, ip: dict[str, str]) -> dict:
     judged = len(deny)
     matches = runs.sot_match(run_dir)
     if matches is False:   # the policy changed after that run: the denominator is the number of paths to block that run judged
-        total, total_source = sum(1 for r in once["results"] if r["expect"] == "deny"), "이 실행"
+        total, total_source = sum(1 for r in once["results"] if r["expect"] == "deny"), "this run"
     else:
-        total, total_source = sum(1 for f in sot["flows"].values() if f["expect"] == "deny"), "지금 SoT"
+        total, total_source = sum(1 for f in sot["flows"].values() if f["expect"] == "deny"), "current SoT"
 
     drops = runs.flows_tool().read_drops(run_dir)
     same = runs.flows_tool().same_flow   # same rule as the flow verdict tool (source, destination, protocol, port)
@@ -64,7 +64,7 @@ def summarize(run_dir: Path, sot: dict, ip: dict[str, str]) -> dict:
             entry["flows"].append(r["id"])
             entry["blocked_logged"] += r["status"] == "PASS" and bool(r.get("firewall_logged"))
 
-    sdls = {fid: results.get(fid, {}).get("status", "판정 없음") for fid in (*NOS3_PATH, BYPASS)}
+    sdls = {fid: results.get(fid, {}).get("status", "no verdict") for fid in (*NOS3_PATH, BYPASS)}
     sdls["bypass_logged"] = bool(results.get(BYPASS, {}).get("firewall_logged"))
     sdls["ok"] = all(sdls[fid] == "PASS" for fid in (*NOS3_PATH, BYPASS)) and sdls["bypass_logged"]
 
@@ -88,10 +88,10 @@ def summarize(run_dir: Path, sot: dict, ip: dict[str, str]) -> dict:
 def sot_note(matches: bool | None) -> list[str]:
     """Line stating that the run is not on the current SoT baseline (empty list if it is)."""
     if matches is False:
-        return ["이 실행은 지금과 다른 SoT(정책·주소) 기준이다. 차단 흐름 수는 그 실행이 판정한 수이고, "
-                "SPARTA 대응과 구간 설명은 지금 explain.yaml 기준이다.", ""]
+        return ["This run is based on a different SoT (policy and addresses) from the current one. The denied flow count is the number that run judged, "
+                "and the SPARTA mapping and segment descriptions are based on the current explain.yaml.", ""]
     if matches is None:
-        return ["manifest.json이 없어 이 실행의 SoT를 확인하지 못했다. 차단 흐름 수는 지금 SoT 기준이다.", ""]
+        return ["There is no manifest.json, so the SoT of this run could not be checked. The denied flow count is based on the current SoT.", ""]
     return []
 
 
@@ -103,56 +103,56 @@ def to_markdown(s: dict, explain: dict) -> str:
     techniques = explain.get("sparta", {}).get("techniques", {})
     flows = explain.get("flows", {})
     d = s["deny"]
-    label = "차단 흐름" if d["total_source"] == "지금 SoT" else "이 실행의 차단 흐름"
-    lines = ["# E4 통제 효과성", "",
-             f"실행 폴더 {s['run_dir']} · 읽은 판정 기록: {', '.join(s['sources']) or '없음'}", "",
+    label = "Denied flows" if d["total_source"] == "current SoT" else "Denied flows of this run"
+    lines = ["# E4 control effectiveness", "",
+             f"Run folder {s['run_dir']} · verdict records read: {', '.join(s['sources']) or 'none'}", "",
              *sot_note(s["sot_matches_run"]),
-             f"{label} {d['total']}개 중 판정 {d['judged']} · 차단·기록됨 {d['blocked_logged']}"
-             f"({pct(d['blocked_logged_rate'])})", "",
-             f"차단·기록됨은 연결에 실패하고 방화벽 차단 기록에도 남은 흐름이다. 연결 실패는 {d['blocked']}개, "
-             f"차단 기록이 있는 흐름은 {d['logged']}개다.", "", "## 방화벽별", ""]
+             f"{label}: {d['total']}, judged {d['judged']} · blocked and logged {d['blocked_logged']}"
+             f" ({pct(d['blocked_logged_rate'])})", "",
+             f"Blocked and logged means the connection failed and the flow is also in the firewall drop log. Connection failures: {d['blocked']}, "
+             f"flows with a drop record: {d['logged']}.", "", "## By firewall", ""]
     if s["by_firewall"]:
-        lines += ["| 방화벽 | 차단·기록된 흐름 |", "| --- | --- |"]
+        lines += ["| Firewall | Blocked and logged flows |", "| --- | --- |"]
         lines += [f"| {fw} | {n} |" for fw, n in sorted(s["by_firewall"].items())]
     else:
-        lines.append("기록된 차단 흐름이 없다.")
+        lines.append("No blocked flow was logged.")
 
-    lines += ["", "## SPARTA 기법별", ""]
+    lines += ["", "## By SPARTA technique", ""]
     if s["sparta"]:
-        lines += ["| 기법 | 설명 | 차단 흐름 | 차단·기록됨 |", "| --- | --- | --- | --- |"]
+        lines += ["| Technique | Description | Denied flows | Blocked and logged |", "| --- | --- | --- | --- |"]
         for t, e in sorted(s["sparta"].items()):
             lines.append(f"| {t} | {techniques.get(t, {}).get('ko', '')} | {', '.join(e['flows'])} | "
                          f"{e['blocked_logged']}/{len(e['flows'])} |")
     else:
-        lines.append("판정된 차단 흐름이 없다.")
+        lines.append("No denied flow was judged.")
 
-    lines += ["", "## 암호 경로(NOS3 SDLS)", "", "| 구간 | 내용 | 판정 |", "| --- | --- | --- |"]
+    lines += ["", "## Encrypted path (NOS3 SDLS)", "", "| Segment | Content | Verdict |", "| --- | --- | --- |"]
     lines += [f"| {fid} | {flows.get(fid, {}).get('why', '')} | {s['sdls'][fid]} |" for fid in NOS3_PATH]
-    bypass_mark = "" if s["sdls"]["bypass_logged"] else " · 차단 기록 없음"
+    bypass_mark = "" if s["sdls"]["bypass_logged"] else " · no drop record"
     lines.append(f"| {BYPASS} | {flows.get(BYPASS, {}).get('why', '')} | {s['sdls'][BYPASS]}{bypass_mark} |")
-    lines += ["", "CryptoLib을 거치는 구간은 모두 통과했고, CryptoLib을 우회하는 경로는 차단·기록됐다." if s["sdls"]["ok"]
-              else "암호 경로를 입증하지 못했다. 판정이 없거나 실패한 구간이 있거나, 우회 경로의 차단 기록이 없다."]
+    lines += ["", "All segments through CryptoLib passed, and the path that bypasses CryptoLib was blocked and logged." if s["sdls"]["ok"]
+              else "The encrypted path was not shown. A segment has no verdict or failed, or the bypass path has no drop record."]
 
-    lines += ["", "## 시나리오", ""]
+    lines += ["", "## Scenarios", ""]
     if s["scenarios"]:
-        lines += ["| 시나리오 | 단계 | 차단·기록됨 | 공격자가 도달한 단계 | 판정 |", "| --- | --- | --- | --- | --- |"]
+        lines += ["| Scenario | Steps | Blocked and logged | Steps the attacker reached | Verdict |", "| --- | --- | --- | --- | --- |"]
         lines += [f"| {x['id']} | {x['steps']} | {x['blocked_and_logged']} | {x['attacker_progress']} | "
-                  f"{'통과' if x['passed'] else '실패'} |" for x in s["scenarios"]]
+                  f"{'Pass' if x['passed'] else 'Fail'} |" for x in s["scenarios"]]
     else:
-        lines.append("시나리오 보고 없음(scenarios/run.py로 생성).")
+        lines.append("No scenario report (created by scenarios/run.py).")
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--run-dir", help="실행 폴더(기본: live_ot/results/LATEST)")
-    ap.add_argument("--out", help="보고를 쓸 폴더(기본: <실행 폴더>/experiments)")
-    ap.add_argument("--bindings", type=Path, default=runs.BINDINGS, help="노드 주소표(기본: 생성물 bindings.json)")
+    ap.add_argument("--run-dir", help="run folder (default: live_ot/results/LATEST)")
+    ap.add_argument("--out", help="folder to write the report to (default: <run folder>/experiments)")
+    ap.add_argument("--bindings", type=Path, default=runs.BINDINGS, help="node address table (default: generated bindings.json)")
     a = ap.parse_args(argv)
 
     run_dir = runs.resolve_run_dir(a.run_dir)
     if not (run_dir / "flows-once.json").exists() and not any(run_dir.glob("scenario-*.json")):
-        runs.die("판정 기록 없음. ./live_ot/scripts/run.sh flows once 또는 scenarios/run.py를 먼저 실행한다")
+        runs.die("No verdict records. Run ./live_ot/scripts/run.sh flows once or scenarios/run.py first")
     sot = runs.load_sot()
     s = summarize(run_dir, sot, runs.bindings_ip(a.bindings))
     out = Path(a.out) if a.out else run_dir / "experiments"
@@ -161,9 +161,9 @@ def main(argv: list[str] | None = None) -> int:
     md = out / "e4_controls.md"
     md.write_text(to_markdown(s, sot["explain"]), encoding="utf-8")
     d = s["deny"]
-    print(f"E4: 차단 흐름 판정 {d['judged']} · 차단 {d['blocked']} · 기록 {d['logged']} · "
-          f"암호 경로 {'입증' if s['sdls']['ok'] else '미입증'}")
-    print(f"보고: {md}")
+    print(f"E4: denied flows judged {d['judged']} · blocked {d['blocked']} · logged {d['logged']} · "
+          f"encrypted path {'shown' if s['sdls']['ok'] else 'not shown'}")
+    print(f"Report: {md}")
     return 0
 
 

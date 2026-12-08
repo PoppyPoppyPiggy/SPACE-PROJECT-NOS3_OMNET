@@ -28,9 +28,9 @@ def test_doctor_reports_missing_omnet_and_keeps_going(tmp_path):
             env={"LIVE_OMNET_ROOT": str(tmp_path / "x"), "LIVE_INET_EMU": str(tmp_path / "y"),
                  "NOS3_DIR": str(tmp_path / "z")})
     assert r.returncode == 1
-    assert re.search(r"^\[없음\] OMNeT\+\+", r.stdout, re.M)
-    assert re.search(r"^\[(ok|없음)\] Python", r.stdout, re.M)
-    assert re.search(r"^필수 \d+개 중 \d+개 준비됨$", r.stdout, re.M)
+    assert re.search(r"^\[missing\] OMNeT\+\+", r.stdout, re.M)
+    assert re.search(r"^\[(ok|missing)\] Python", r.stdout, re.M)
+    assert re.search(r"^\d+ of \d+ required items ready$", r.stdout, re.M)
 
 
 def test_doctor_accepts_fake_installs(tmp_path):
@@ -44,7 +44,7 @@ def test_doctor_accepts_fake_installs(tmp_path):
     (inet / "src" / "libINET.so").write_text("")
     r = run(["bash", "tools/setup/doctor.sh"], env={"LIVE_OMNET_ROOT": str(omnet), "LIVE_INET_EMU": str(inet)})
     assert re.search(r"^\[ok\] OMNeT\+\+ — .*6\.0\.3", r.stdout, re.M)
-    assert re.search(r"^\[ok\] INET 에뮬레이션 빌드", r.stdout, re.M)
+    assert re.search(r"^\[ok\] INET emulation build", r.stdout, re.M)
 
 
 def _env_hint(env):

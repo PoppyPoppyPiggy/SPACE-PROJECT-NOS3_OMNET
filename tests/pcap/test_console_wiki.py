@@ -17,17 +17,17 @@ WIKI = REPO / "docs" / "wiki"
 
 
 def test_title_falls_back_to_stem_and_groups(tmp_path):
-    crumb = "[위키](Home.md) > [공격 시나리오](Attack-Scenarios.md) > {} > 제목\n"
+    crumb = "[Wiki](Home.md) > [Attack scenarios](Attack-Scenarios.md) > {} > Title\n"
     (tmp_path / "Notes.md").write_text("no heading here\n## second level\n", encoding="utf-8")
     (tmp_path / "Attack-Scenarios.md").write_text(
-        "# S\n\n| 정찰 | 실행 |\n| --- | --- |\n| [b](B.md) | [x](X.md) |\n| [a](A.md) | |\n", encoding="utf-8")
-    (tmp_path / "A.md").write_text("# A\n\n_요약_\n\n" + crumb.format("정찰"), encoding="utf-8")
-    (tmp_path / "B.md").write_text("intro\n# Real Title\n\n" + crumb.format("정찰"), encoding="utf-8")
-    (tmp_path / "X.md").write_text("# X\n\n" + crumb.format("실행"), encoding="utf-8")
-    (tmp_path / "Stray.md").write_text("# 색인에 없는 시나리오\n\n" + crumb.format("정찰"), encoding="utf-8")
+        "# S\n\n| Reconnaissance | Execution |\n| --- | --- |\n| [b](B.md) | [x](X.md) |\n| [a](A.md) | |\n", encoding="utf-8")
+    (tmp_path / "A.md").write_text("# A\n\n_Summary_\n\n" + crumb.format("Reconnaissance"), encoding="utf-8")
+    (tmp_path / "B.md").write_text("intro\n# Real Title\n\n" + crumb.format("Reconnaissance"), encoding="utf-8")
+    (tmp_path / "X.md").write_text("# X\n\n" + crumb.format("Execution"), encoding="utf-8")
+    (tmp_path / "Stray.md").write_text("# Scenario not in the index\n\n" + crumb.format("Reconnaissance"), encoding="utf-8")
     (tmp_path / "Home.md").write_text("# H\n\n- [z](Zeta.md)\n- [g](Guide.md)\n", encoding="utf-8")
-    (tmp_path / "Guide.md").write_text("# G\n\n[위키](Home.md) > G\n", encoding="utf-8")
-    (tmp_path / "Zeta.md").write_text("# Z\n\n[위키](Home.md) > Z\n", encoding="utf-8")
+    (tmp_path / "Guide.md").write_text("# G\n\n[Wiki](Home.md) > G\n", encoding="utf-8")
+    (tmp_path / "Zeta.md").write_text("# Z\n\n[Wiki](Home.md) > Z\n", encoding="utf-8")
     (tmp_path / "_Sidebar.md").write_text("- [a](A.md)\n", encoding="utf-8")
     (tmp_path / "skip.txt").write_text("# not markdown\n", encoding="utf-8")
     (tmp_path / "sub").mkdir()
@@ -41,18 +41,18 @@ def test_title_falls_back_to_stem_and_groups(tmp_path):
 
 
 def test_scenario_without_an_index_still_lists(tmp_path):
-    (tmp_path / "A.md").write_text("# A\n\n[위키](Home.md) > [공격 시나리오](Attack-Scenarios.md) > 정찰 > A\n", encoding="utf-8")
+    (tmp_path / "A.md").write_text("# A\n\n[Wiki](Home.md) > [Attack scenarios](Attack-Scenarios.md) > Reconnaissance > A\n", encoding="utf-8")
     assert wiki.list_pages(tmp_path) == [{"name": "A", "title": "A", "group": "Reconnaissance", "point": None}]
 
 
 def test_check_points_come_from_the_impact_page(tmp_path):
-    """A scenario's check point is read from the '대조 지점' row of the impact-by-scenario document. Scenarios marked '없음' get none."""
+    """A scenario's check point is read from the 'Check point' row of the impact-by-scenario document. Scenarios marked 'None' get none."""
     (tmp_path / "A.md").write_text("# A\n", encoding="utf-8")
     (tmp_path / "B.md").write_text("# B\n", encoding="utf-8")
     (tmp_path / "C.md").write_text("# C\n", encoding="utf-8")
     (tmp_path / "Impact-By-Scenario.md").write_text(
-        "# 시나리오별 영향\n\n## 실행\n\n### [A](A.md)\n\n| 항목 | 내용 |\n| --- | --- |\n| 대조 지점 | A · 배포본 불일치(DT&E) |\n\n"
-        "### [B](B.md)\n\n| 대조 지점 | B · 운용 설정 불일치(OT&E) |\n\n### [C](C.md)\n\n| 대조 지점 | 없음(영향 판정에서 확인) |\n",
+        "# Impact by scenario\n\n## Execution\n\n### [A](A.md)\n\n| Item | Content |\n| --- | --- |\n| Check point | A · release mismatch (DT&E) |\n\n"
+        "### [B](B.md)\n\n| Check point | B · operational settings mismatch (OT&E) |\n\n### [C](C.md)\n\n| Check point | None (checked in the impact verdict) |\n",
         encoding="utf-8")
     by = {p["name"]: p["point"] for p in wiki.list_pages(tmp_path)}
     assert (by["A"], by["B"], by["C"]) == ("A", "B", None)
@@ -107,9 +107,9 @@ def test_mission_requirements_on_the_page_match_the_test_definition():
     assert "[" + ", ".join(f"{q:g}" for q in att["target_q"]) + "]" in section
     assert f"{file['size_bytes']:,} bytes" in section and f"{file['min_pct']:g} %" in section
     row = next(line for line in page.splitlines() if line.startswith("| T-0120 "))
-    assert all(f"+{item['at'][4:-1]} s" in row for item in raw["schedule"]), "명령 일정의 시각"
+    assert all(f"+{item['at'][4:-1]} s" in row for item in raw["schedule"]), "times of the command schedule"
     other = yaml.safe_load((REPO / "ivv" / "tests" / "T-0121.yaml").read_text(encoding="utf-8"))
-    assert (other["schedule"], other["mission"]) == (raw["schedule"], raw["mission"]), "비교 시험은 조건만 다르다"
+    assert (other["schedule"], other["mission"]) == (raw["schedule"], raw["mission"]), "the comparison test differs only in its conditions"
 
 
 def test_missing_dir_is_empty(tmp_path):
@@ -117,7 +117,7 @@ def test_missing_dir_is_empty(tmp_path):
 
 
 def test_read_page_rejects_unsafe_and_unknown_names():
-    for bad in ["../README", "a/b", "..", ".", "", "Home.md/../x", "a\\b", "Home\n", "없는문서"]:
+    for bad in ["../README", "a/b", "..", ".", "", "Home.md/../x", "a\\b", "Home\n", "NoSuchPage"]:
         assert wiki.read_page(WIKI, bad) is None, bad
 
 

@@ -15,7 +15,7 @@ from toolchain import INET, INET_LIB, OMNET, REPO
 SRC = Path(__file__).with_name("drop_filter_check.cc")
 
 pytestmark = pytest.mark.skipif(not (INET_LIB.exists() and shutil.which("clang++")),
-                                reason="INET 빌드 또는 clang++ 없음")
+                                reason="no INET build or clang++")
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +36,7 @@ def checker(tmp_path_factory):
 def test_live_drop_filter_draws_only_firewall_drops(checker):
     ini = (REPO / "live_ot" / "simulations" / "omnetpp.ini").read_text(encoding="utf-8")
     m = re.search(r'^\*\.visualizer\.packetDropVisualizer\[0\]\.detailsFilter\s*=\s*"([^"]*)"', ini, re.M)
-    assert m, "live_ot omnetpp.ini에 detailsFilter가 없다"
+    assert m, "no detailsFilter in live_ot omnetpp.ini"
     assert checker(m.group(1)) == "acl=1 queue=0"
 
 

@@ -193,12 +193,12 @@ def chamber_registers() -> list[int]:
             c["pump"], int(uptime()) & 0xFFFF, 0]
 
 
-PLC_REGS = [("챔버 압력", lambda v: f"{reg_to_mbar(v):.2e} mbar"),
-            ("챔버 온도", lambda v: f"{reg_to_celsius(v):.1f} °C"),
-            ("슈라우드 온도", lambda v: f"{reg_to_celsius(v):.1f} °C"),
-            ("진공 펌프", lambda v: {1: "러핑", 2: "고진공"}.get(v, str(v))),
-            ("PLC 시각", str),
-            ("예비", str)]
+PLC_REGS = [("Chamber pressure", lambda v: f"{reg_to_mbar(v):.2e} mbar"),
+            ("Chamber temperature", lambda v: f"{reg_to_celsius(v):.1f} °C"),
+            ("Shroud temperature", lambda v: f"{reg_to_celsius(v):.1f} °C"),
+            ("Vacuum pump", lambda v: {1: "roughing", 2: "high vacuum"}.get(v, str(v))),
+            ("PLC time", str),
+            ("Spare", str)]
 
 
 # ---------------------------------------------------------------- space link: orbit (same equations as INET OrbitMath.h)
@@ -296,7 +296,7 @@ def sat_main(env: dict) -> None:
     fep = (env["FEP"], FEP_TM_PORT)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("0.0.0.0", SAT_TC_PORT))
-    log(f"위성 본체 시작: TC 수신 UDP {SAT_TC_PORT}, 비컨 → {fep[0]}:{fep[1]}")
+    log(f"Satellite bus started: TC receive UDP {SAT_TC_PORT}, beacon → {fep[0]}:{fep[1]}")
 
     def beacon():
         n = 0
@@ -307,14 +307,14 @@ def sat_main(env: dict) -> None:
             try:
                 s.sendto(ccsds_pack(APID_SAT_BEACON, False, n & 0x3FFF, tm), fep)
             except OSError as e:
-                log(f"비컨 송신 실패: {e}")
+                log(f"Beacon send failed: {e}")
             time.sleep(1)
     threading.Thread(target=beacon, daemon=True).start()
     while True:
         data, peer = s.recvfrom(65535)
         m = ccsds_unpack(data)
         if not m:
-            log(f"해석할 수 없는 데이터그램 {len(data)} B from {peer[0]}:{peer[1]}")
+            log(f"Undecodable datagram {len(data)} B from {peer[0]}:{peer[1]}")
             continue
         meta, tc = m
         tm = sat_state(load_scenario())
@@ -323,7 +323,7 @@ def sat_main(env: dict) -> None:
             s.sendto(ccsds_pack(APID_SAT_TM, False, meta["seq"], tm), peer)
             log(f"TC {tc.get('cmd')} from {peer[0]}:{peer[1]} → TM")
         except OSError as e:
-            log(f"TC {tc.get('cmd')} from {peer[0]}:{peer[1]} → TM 송신 실패: {e}")
+            log(f"TC {tc.get('cmd')} from {peer[0]}:{peer[1]} → TM send failed: {e}")
 
 
 BEACON_WINDOW_S = 10   # period for counting beacons (beacons_10s of LINK_STATUS)
@@ -344,7 +344,7 @@ class FepLink:
         self.state = "LOS"
         threading.Thread(target=self._rx, daemon=True).start()
         threading.Thread(target=self._monitor, daemon=True).start()
-        log(f"우주 링크: TC → 위성 {sat_ip}:{SAT_TC_PORT}, TM·비컨 ← UDP {FEP_TM_PORT}")
+        log(f"Space link: TC → satellite {sat_ip}:{SAT_TC_PORT}, TM · beacon ← UDP {FEP_TM_PORT}")
 
     def _rx(self):
         while True:
@@ -363,7 +363,7 @@ class FepLink:
                     self.beacons = [x for x in self.beacons if now - x < BEACON_WINDOW_S] + [now]
                 if self.state == "LOS":
                     self.state = "AOS"
-                    log(f"AOS: 위성 신호 획득 (비컨 {tm['beacon']}, 위성 위치 {tm.get('lat')}, {tm.get('lon')})")
+                    log(f"AOS: satellite signal acquired (beacon {tm['beacon']}, satellite position {tm.get('lat')}, {tm.get('lon')})")
             if "tc_seq" in tm:
                 with self.lock:
                     slot = self.pending.get(tm["tc_seq"])
@@ -379,9 +379,9 @@ class FepLink:
             n += 1
             if self.state == "AOS" and time.time() - self.last_beacon > LOS_AFTER_S:
                 self.state = "LOS"
-                log("LOS: 위성 신호 상실 (비컨 3초 이상 없음)")
+                log("LOS: satellite signal lost (no beacon for 3 s or more)")
             if self.state == "AOS" and n % BEACON_WINDOW_S == 0:
-                log(f"링크 AOS · 최근 10초 비컨 {self.status()['beacons_10s']}개")
+                log(f"Link AOS · {self.status()['beacons_10s']} beacons in the last 10 s")
 
     def status(self) -> dict:
         now = time.time()
@@ -440,7 +440,7 @@ class Handler(socketserver.BaseRequestHandler):
             elif self.role == "acu":
                 self._serve_acu(sock, peer)
         except (OSError, ValueError, json.JSONDecodeError) as e:
-            log(f"연결 종료 {peer}: {e}")
+            log(f"Connection closed {peer}: {e}")
 
     def _serve_ccsds(self, sock: socket.socket, peer: str) -> None:
         while (msg := ccsds_read(sock)) is not None:
@@ -454,7 +454,7 @@ class Handler(socketserver.BaseRequestHandler):
                 tm.update(ack=tc.get("cmd"), tc_seq=meta["seq"])
                 sock.sendall(ccsds_pack(APID_FEP_TM, False, meta["seq"], tm))
                 result = "LOS" if tm.get("link") == "LOS" else "TM"
-                log(f"TC {tc.get('cmd')} from {peer} → 위성 → {result}")
+                log(f"TC {tc.get('cmd')} from {peer} → satellite → {result}")
                 continue
             if self.role == "egse":
                 tm, apid = satellite_bus(), APID_EGSE_TM
@@ -494,7 +494,7 @@ def serve(role: str, port: int) -> None:
     Handler.role = role
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     with socketserver.ThreadingTCPServer(("0.0.0.0", port), Handler) as srv:
-        log(f"{role} 서버 시작 :{port}")
+        log(f"{role} server started :{port}")
         srv.serve_forever()
 
 
@@ -556,25 +556,25 @@ def ccs_step(env: dict, n: int) -> None:
     tm = ccsds_session(env["EGSE"], EGSE_PORT, ["HK_REQ", "PWR_ON" if n % 5 == 0 else "TM_DUMP"], APID_CCS_TC)
     log(f"EGSE TM {tm}")
     if n % 3 == 0:
-        log("시험 업무 서버 " + http_get(env["TEST_API"], HTTP_PORT, f"/O1?report={n}")[:60])
+        log("Test business server " + http_get(env["TEST_API"], HTTP_PORT, f"/O1?report={n}")[:60])
 
 
 def scada_step(env: dict, n: int) -> None:
     """Reads the chamber PLC registers and logs them as pressure and temperature."""
     regs = modbus_read(env["PLC"])
-    log(f"챔버 압력 {reg_to_mbar(regs[0]):.2e} mbar, 온도 {reg_to_celsius(regs[1]):.1f} °C, "
-        f"슈라우드 {reg_to_celsius(regs[2]):.1f} °C, 펌프 {regs[3]}")
+    log(f"Chamber pressure {reg_to_mbar(regs[0]):.2e} mbar, temperature {reg_to_celsius(regs[1]):.1f} °C, "
+        f"shroud {reg_to_celsius(regs[2]):.1f} °C, pump {regs[3]}")
 
 
 def mcs_step(env: dict, n: int) -> None:
     """Two TCs to the FEP. Every 4th, query the approved configuration from the operations business server (O4)."""
     tm = ccsds_session(env["FEP"], FEP_PORT, ["PING", "ADCS_STATUS"], APID_MCS_TC)
     if tm and all(x.get("link") == "LOS" for x in tm):
-        log("위성 링크 없음(LOS): FEP가 위성 TM을 받지 못했다")
+        log("No satellite link (LOS): the FEP received no satellite TM")
     else:
-        log(f"위성 TM {tm}")
+        log(f"Satellite TM {tm}")
     if n % 4 == 0:
-        log("운용 업무 서버 " + http_get(env["OPS_API"], HTTP_PORT, f"/O4?config={n}")[:60])
+        log("Ops business server " + http_get(env["OPS_API"], HTTP_PORT, f"/O4?config={n}")[:60])
 
 
 def fds_step(env: dict, n: int) -> None:
@@ -591,17 +591,17 @@ def fds_step(env: dict, n: int) -> None:
     az, el, rng = orbit_azel(sc, tt)
     if el >= 0:
         bias = read_bias()
-        note = f"위성 앙각 {el:.1f}° 방위 {az:.1f}° 거리 {rng / 1000:.0f} km"
+        note = f"Satellite elevation {el:.1f}° azimuth {az:.1f}° range {rng / 1000:.0f} km"
         if bias:
-            note += f" · 방위 오차 주입 {bias:+.1f}°"
+            note += f" · azimuth error injected {bias:+.1f}°"
         az = (az + bias) % 360
     else:
         nxt = next_aos(sc, tt, horizon_mask(sc))
         if nxt:
             az, el = nxt[1], horizon_mask(sc)
-            note = f"위성 지평선 아래 · 다음 AOS {nxt[0] - tt:.0f} s 뒤 방위 {az:.0f}°에 대기"
+            note = f"Satellite below the horizon · next AOS in {nxt[0] - tt:.0f} s, waiting at azimuth {az:.0f}°"
         else:
-            az, el, note = 0.0, 90.0, "다음 패스 없음 · 천정 대기"
+            az, el, note = 0.0, 90.0, "No next pass · waiting at zenith"
     log(f"{note} → " + acu_point(env["ACU"], ACU_PORT, az, el))
 
 
@@ -617,7 +617,7 @@ def client_loop(role: str, env: dict) -> None:
         try:
             step(env, n)
         except OSError as e:
-            log(f"통신 실패: {e}")
+            log(f"Communication failed: {e}")
         time.sleep(float(env.get("PERIOD", "3")))
 
 
@@ -649,7 +649,7 @@ def probe(kind: str, host: str, port: int, name: str = "") -> int:
                 print("tcp-ok")
         return 0
     except OSError as e:
-        print(f"실패: {e}")
+        print(f"Failed: {e}")
         return 1
 
 
@@ -667,8 +667,8 @@ def manual_regs(a: list[str]) -> int:
     start = int(a[1]) if len(a) > 1 else 0
     count = int(a[2]) if len(a) > 2 else 6
     for i, v in enumerate(modbus_read(host, PLC_PORT, start, count), start):
-        name, fmt = PLC_REGS[i] if i < len(PLC_REGS) else (f"레지스터 {i}", str)
-        print(f"[{i}] {name:<8} {v:>6} → {fmt(v)}")
+        name, fmt = PLC_REGS[i] if i < len(PLC_REGS) else (f"Register {i}", str)
+        print(f"[{i}] {name:<19} {v:>6} → {fmt(v)}")
     return 0
 
 
@@ -692,13 +692,13 @@ def manual_send(a: list[str]) -> int:
             data = s.recv(65536)
         except socket.timeout:
             data = b""
-    print(f"보냄 {len(payload)} B · 받음 {len(data)} B: {data[:300].decode(errors='replace')!r}")
+    print(f"Sent {len(payload)} B · received {len(data)} B: {data[:300].decode(errors='replace')!r}")
     return 0
 
 
 def manual_listen(a: list[str]) -> int:
     srv = socket.create_server(("0.0.0.0", int(a[0])))
-    print(f"TCP {a[0]} 수신 대기(Ctrl+C로 끝)", flush=True)
+    print(f"TCP {a[0]} listening (Ctrl+C to end)", flush=True)
     while True:
         c, peer = srv.accept()
         with c:
@@ -718,17 +718,17 @@ def manual_listen(a: list[str]) -> int:
 def manual_pass(a: list[str]) -> int:
     sc = load_scenario()
     if not sc:
-        print(f"시나리오 파일 없음: {SCENARIO}")
+        print(f"No scenario file: {SCENARIO}")
         return 1
     tt = scenario_time(sc)
     az, el, rng = orbit_azel(sc, tt)
     lat, lon = subpoint(sc, tt)
-    print(f"시나리오 시각 {tt:.0f} s · 앙각 {el:.1f}° 방위 {az:.1f}° 거리 {rng / 1000:.0f} km · 위성 직하점 {lat:.2f}, {lon:.2f}")
+    print(f"Scenario time {tt:.0f} s · elevation {el:.1f}° azimuth {az:.1f}° range {rng / 1000:.0f} km · sub-satellite point {lat:.2f}, {lon:.2f}")
     mask = horizon_mask(sc)
     if el < mask:
         nxt = next_aos(sc, tt, mask)
         if nxt:
-            print(f"다음 AOS: {nxt[0] - tt:.0f} s 뒤, 방위 {nxt[1]:.0f}°")
+            print(f"Next AOS: in {nxt[0] - tt:.0f} s, azimuth {nxt[1]:.0f}°")
     return 0
 
 
@@ -740,7 +740,7 @@ def manual_udptc(a: list[str]) -> int:
         seq = int(time.time() * 10) & 0x3FFF
         u.sendto(ccsds_pack(APID_MANUAL_TC, True, seq, {"cmd": cmd, "src": NODE}), (host, port))
         m = ccsds_unpack(u.recv(65535))
-    reply = json.dumps(m[1], ensure_ascii=False) if m else "(해석 불가)"
+    reply = json.dumps(m[1], ensure_ascii=False) if m else "(undecodable)"
     print(f"TC {cmd} → TM {reply}")
     return 0
 
@@ -760,11 +760,11 @@ def manual_bias(a: list[str]) -> int:
     if v:
         with open(BIAS_FILE, "w") as f:
             f.write(str(v))
-        print(f"FDS 지향 방위 오차 {v:+.1f}° 주입(끄려면 bias 0)")
+        print(f"FDS pointing azimuth error {v:+.1f}° injected (bias 0 to turn it off)")
     else:
         if os.path.exists(BIAS_FILE):
             os.remove(BIAS_FILE)
-        print("FDS 지향 오차 끔")
+        print("FDS pointing error off")
     return 0
 
 
@@ -773,7 +773,7 @@ def manual_nos3(a: list[str]) -> int:
     It goes from the control room through the OMNeT++ control network to COSMOS, and from there on CryptoLib → space link → satellite."""
     host, port, command = a[0], int(a[1]), " ".join(a[2:])
     if not command:
-        raise ValueError("보낼 COSMOS 명령이 없다. 예: 'CFS_RADIO TO_NOOP'")
+        raise ValueError("No COSMOS command to send. E.g. 'CFS_RADIO TO_NOOP'")
     with socket.create_connection((host, port), timeout=8) as s:
         s.sendall((command + "\n").encode())
         s.settimeout(15)
@@ -781,12 +781,12 @@ def manual_nos3(a: list[str]) -> int:
     try:
         r = json.loads(reply)
     except ValueError:
-        print(f"실패: 중계가 알 수 없는 답을 했다: {reply!r}")
+        print(f"Failed: the relay gave an unknown reply: {reply!r}")
         return 1
     if r.get("ok"):
-        print(f"보냄 {r.get('at', '')}: {r['sent']} (COSMOS → CryptoLib → 우주 링크 → 위성)")
+        print(f"Sent {r.get('at', '')}: {r['sent']} (COSMOS → CryptoLib → space link → satellite)")
         return 0
-    print(f"거절됨: {r.get('error')}")
+    print(f"Refused: {r.get('error')}")
     return 1
 
 
@@ -803,7 +803,7 @@ def manual(cmd: str, a: list[str]) -> int:
     try:
         return run(a)
     except (OSError, IndexError, ValueError) as e:
-        print(f"실패: {e}")
+        print(f"Failed: {e}")
         return 1
 
 

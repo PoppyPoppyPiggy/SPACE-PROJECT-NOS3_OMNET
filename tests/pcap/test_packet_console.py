@@ -31,7 +31,7 @@ def test_pg_result_rows():
     datarow = msg(b"D", struct.pack("!H", 1) + struct.pack("!i", 8) + b"flow-F0c")
     done = msg(b"C", b"SELECT 1\0")
     out = plain(pc.decode_pg(rowdesc + datarow + done + msg(b"Z", b"I"), to_server=False))
-    assert "열 ?column?" in out and "행 flow-F0c" in out and "완료 SELECT 1" in out
+    assert "Columns ?column?" in out and "Row flow-F0c" in out and "Complete SELECT 1" in out
 
 
 def test_pg_error():

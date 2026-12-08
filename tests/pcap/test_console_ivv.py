@@ -77,12 +77,12 @@ def test_payload_offers_read_settings_and_uses_last_reading():
     p = ivv_view.payload(td, "operator", "none", None, None, 0.0, [],
                          settings={"read_unix": 5.0, "pointing_bias_deg": 3.0},
                          profile={"pointing_bias_deg": 0.0, "tm_enable_el_deg": 8.0})
-    assert p["can_read_settings"] is True and p["mismatch"]["ot"]["label"] == "불일치"
+    assert p["can_read_settings"] is True and p["mismatch"]["ot"]["label"] == "Mismatch"
 
 
-DT_READ = {"label": "일치", "note": "업무 서버가 자리표시자라 파일 대신 DB에 기록된 해시값을 대조한다", "rows": [
-    {"point": "approval", "what": "승인한 파일", "ref": "h1", "seen": None, "role": "baseline"},
-    {"point": "ops", "what": "배포 목록", "ref": "m1", "seen": "m1"}]}
+DT_READ = {"label": "Match", "note": "The business servers are placeholders, so the hashes recorded in the DB are compared instead of the files", "rows": [
+    {"point": "approval", "what": "Approved file", "ref": "h1", "seen": None, "role": "baseline"},
+    {"point": "ops", "what": "Release manifest", "ref": "m1", "seen": "m1"}]}
 
 
 def test_without_a_test_record_the_dt_box_is_the_last_db_reading():
@@ -90,8 +90,8 @@ def test_without_a_test_record_the_dt_box_is_the_last_db_reading():
     p = ivv_view.payload(td, "developer", "none", None, None, 0.0, [], dt=DT_READ)
     assert p["mismatch"]["dt"] == DT_READ
     p = ivv_view.payload(td, "developer", "none", None, None, 0.0, [], dt=None)
-    assert p["mismatch"]["dt"] == {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}
-    assert p["mismatch"]["ot"] == {"label": "확인 안 됨", "rows": [], "note": "Pre-pass settings not read yet"}
+    assert p["mismatch"]["dt"] == {"label": "Not checked", "rows": [], "note": "Not read yet"}
+    assert p["mismatch"]["ot"] == {"label": "Not checked", "rows": [], "note": "Pre-pass settings not read yet"}
 
 
 def test_an_unread_profile_is_not_reported_as_missing():
@@ -106,9 +106,9 @@ def test_an_unread_profile_is_not_reported_as_missing():
 def test_a_bundle_keeps_the_dt_box_its_test_recorded(tmp_path):
     # comparison records of past tests are not replaced with values read from the DB now
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
-    recorded = {"label": "불일치", "rows": [{"point": "ops", "what": "배포 목록", "ref": "m1", "seen": "m9"}], "note": None}
+    recorded = {"label": "Mismatch", "rows": [{"point": "ops", "what": "Release manifest", "ref": "m1", "seen": "m9"}], "note": None}
     folder = bundle.write(tmp_path / "r1", td, "", {"chains": [], "tm": None}, {},
-                          {"finished_unix": 1.0, "mismatch": {"dt": recorded, "ot": {"label": "확인 안 됨", "rows": []}}})
+                          {"finished_unix": 1.0, "mismatch": {"dt": recorded, "ot": {"label": "Not checked", "rows": []}}})
     data = bundle.read(folder)
     data["folder"] = folder
     p = ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1", dt=DT_READ)
@@ -133,18 +133,18 @@ def _chains(td, sent, with_report=True):
 
 def test_payload_from_bundle_takes_recorded_verdicts(tmp_path):
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
-    recorded = {"operator": {"commands": [{"label": "일치", "rule": 6, "text": "기록", "metric": None}], "state": None}}
+    recorded = {"operator": {"commands": [{"label": "Match", "rule": 6, "text": "Record", "metric": None}], "state": None}}
     folder = bundle.write(tmp_path / "r1", td, "", {"chains": _chains(td, 1120.0), "tm": {"received": 3},
                                                     "classes": {"auto": [{"t": 1}], "unplanned": []}},
                           recorded, {"finished_unix": 1.0, "pass": {"max_el": 64.0, "length_s": 578},
-                                     "pcaps": [{"file": "a.pcap"}], "mismatch": {"dt": {"label": "일치", "rows": [], "note": "n"},
-                                                                                "ot": {"label": "일치", "rows": []}}})
+                                     "pcaps": [{"file": "a.pcap"}], "mismatch": {"dt": {"label": "Match", "rows": [], "note": "n"},
+                                                                                "ot": {"label": "Match", "rows": []}}})
     data = bundle.read(folder)
     data["folder"] = folder
     p = ivv_view.payload(td, "operator", "bundle", data, None, 0.0, [], run="r2")
     assert p["verdicts"] == recorded["operator"]
     assert p["message"] == "Result of the earlier run r1."
-    assert p["unit"]["pass"] == {"max_el": 64.0, "length_s": 578} and p["mismatch"]["dt"]["label"] == "일치"
+    assert p["unit"]["pass"] == {"max_el": 64.0, "length_s": 578} and p["mismatch"]["dt"]["label"] == "Match"
     assert p["classes"]["auto"] == [{"t": 1}] and p["tm"] == {"received": 3}
     assert p["chains"][0]["hidden"] == ["sat_rx", "proc"] and p["chains"][0]["sat_rx"] is None
     assert p["baseline_usable"] == [judge.baseline_usable(c, "operator") for c in data["record"]["chains"]]
@@ -297,7 +297,7 @@ def test_live_analyst_with_unread_events_never_reads_a_missing_processing_record
 
 
 def _ot(seen, read_unix):
-    return {"label": "확인 안 됨", "rows": [{"item": "pointing_bias_deg", "name": "Pointing azimuth error", "ref": None,
+    return {"label": "Not checked", "rows": [{"item": "pointing_bias_deg", "name": "Pointing azimuth error", "ref": None,
                                           "seen": seen, "tol": 0.1, "unit": "°", "ref_text": None, "seen_text": None,
                                           "read_at": read_unix, "source": "Flight dynamics (jn-fds) setting"}],
             "note": "No approved mission profile in the DB"}
@@ -307,7 +307,7 @@ def test_live_ot_box_is_the_later_of_the_runner_reading_and_the_seat_reading():
     # F-I1: the verdict uses the last read
     td = testdef.load(REPO / "ivv/tests/T-0117.yaml")
     rec = {"chains": [], "tm": None, "classes": {"auto": [], "unplanned": []}}
-    marker = {"test": "T-0117", "run": "r1", **_PASS, "mismatch": {"dt": {"label": "확인 안 됨", "rows": []},
+    marker = {"test": "T-0117", "run": "r1", **_PASS, "mismatch": {"dt": {"label": "Not checked", "rows": []},
                                                                   "ot": _ot(0.0, 100.0)}}
     def ot(settings):
         p = ivv_view.payload(td, "operator", "live", {"active": marker, "record": rec}, None, 0.0, [], settings=settings)
@@ -316,8 +316,8 @@ def test_live_ot_box_is_the_later_of_the_runner_reading_and_the_seat_reading():
     assert ot({"read_unix": 50.0, "pointing_bias_deg": 3.0})["rows"][0]["seen"] == 0.0       # the runner read comes later
     assert ot(None)["rows"][0]["seen"] == 0.0
     assert marker["mismatch"]["ot"]["rows"][0]["seen"] == 0.0                               # progress marker unchanged
-    unread = {**marker, "mismatch": {"dt": {"label": "확인 안 됨", "rows": []},
-                                     "ot": {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}}}
+    unread = {**marker, "mismatch": {"dt": {"label": "Not checked", "rows": []},
+                                     "ot": {"label": "Not checked", "rows": [], "note": "Not read yet"}}}
     p = ivv_view.payload(td, "operator", "live", {"active": unread, "record": rec}, None, 0.0, [],
                          settings={"read_unix": 50.0, "pointing_bias_deg": 3.0})
     assert p["mismatch"]["ot"]["rows"][0]["seen"] == 3.0                                    # before the runner has read
@@ -326,7 +326,7 @@ def test_live_ot_box_is_the_later_of_the_runner_reading_and_the_seat_reading():
 def test_bundle_ot_box_is_what_the_verdict_used_and_none_reads_settings_without_profile(tmp_path):
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     folder = bundle.write(tmp_path / "r1", td, "", {"chains": [], "tm": None}, {},
-                          {"finished_unix": 1.0, "mismatch": {"dt": {"label": "확인 안 됨", "rows": []}, "ot": _ot(0.0, 100.0)}})
+                          {"finished_unix": 1.0, "mismatch": {"dt": {"label": "Not checked", "rows": []}, "ot": _ot(0.0, 100.0)}})
     data = bundle.read(folder)
     data["folder"] = folder
     p = ivv_view.payload(td, "operator", "bundle", data, None, 0.0, [], run="r1",
@@ -335,16 +335,16 @@ def test_bundle_ot_box_is_what_the_verdict_used_and_none_reads_settings_without_
     p = ivv_view.payload(td, "operator", "none", None, None, 0.0, [],
                          settings={"read_unix": 200.0, "pointing_bias_deg": 3.0}, profile=None)
     ot = p["mismatch"]["ot"]
-    assert ot["label"] == "확인 안 됨" and ot["note"] == "No approved mission profile in the DB"
+    assert ot["label"] == "Not checked" and ot["note"] == "No approved mission profile in the DB"
     assert (ot["rows"][0]["ref"], ot["rows"][0]["seen"], ot["rows"][0]["read_at"]) == (None, 3.0, 200.0)
 
 
 def test_payload_carries_the_last_run_and_bundle_notes(tmp_path):
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
-    last = {"test": "T-0116", "finished_unix": 5.0, "outcome": "refused", "message": "시작하지 않았다: x"}
+    last = {"test": "T-0116", "finished_unix": 5.0, "outcome": "refused", "message": "Not started: x"}
     assert ivv_view.payload(td, "operator", "none", None, None, 0.0, [], last=last)["last"] == last
     assert ivv_view.payload(td, "operator", "none", None, None, 0.0, [])["last"] is None
-    note = "탑재 처리 기록을 읽지 못했다: 처리 지연 대신 왕복시간으로 판정한다"
+    note = "Could not read the on-board processing record: judged by round-trip time instead of processing delay"
     folder = bundle.write(tmp_path / "r1", td, "", {"chains": [], "tm": None}, {},
                           {"finished_unix": 1.0, "notes": [note]})
     data = bundle.read(folder)
@@ -362,7 +362,7 @@ def test_non_finite_reading_reads_as_unconfirmed():
         p = ivv_view.payload(td, "operator", "none", None, None, 0.0, [],
                              settings={"read_unix": 5.0, "pointing_bias_deg": bad},
                              profile={"pointing_bias_deg": 0.0, "tm_enable_el_deg": 8.0})
-        assert p["mismatch"]["ot"]["rows"][0]["seen"] is None and p["mismatch"]["ot"]["label"] == "확인 안 됨"
+        assert p["mismatch"]["ot"]["rows"][0]["seen"] is None and p["mismatch"]["ot"]["label"] == "Not checked"
 
 
 # ---------------------------------------------------------------- mission performance (attitude error · file reception)
@@ -401,9 +401,9 @@ def test_filter_mission_by_view():
     op = ivv_view.filter_mission(rec, "operator")
     assert op["attitude"] == {"w0": 1255.0, "w1": 1578.0, "limit_deg": 5.0, "hidden": True}
     assert op["file"] == rec["file"] and (op["aos"], op["los"]) == (1000.0, 1578.0)
-    assert "max" in rec["attitude"], "원본은 건드리지 않는다"
+    assert "max" in rec["attitude"], "the original is not touched"
     unread = ivv_view.filter_mission({"aos": 1.0, "los": 2.0, "attitude": None, "file": _file(100.0)}, "operator")
-    assert unread["attitude"] is None, "읽지 못한 기록은 그대로 없다"
+    assert unread["attitude"] is None, "a record not read stays absent"
 
 
 def test_tests_without_mission_tasks_have_no_mission_block(tmp_path):
@@ -412,7 +412,7 @@ def test_tests_without_mission_tasks_have_no_mission_block(tmp_path):
     assert (p["mission"], p["mission_base"], p["mission_req"]) == (None, None, [])
     mission_td = testdef.load(REPO / "ivv/tests/T-0120.yaml")
     none = ivv_view.payload(mission_td, "analyst", "none", None, None, 0.0, [])
-    assert (none["mission"], none["mission_req"]) == (None, []), "판정한 시험이 없으면 임무 성능 표도 없다"
+    assert (none["mission"], none["mission_req"]) == (None, []), "without a judged test there is no mission performance table"
 
 
 def test_mission_payload_from_bundles_by_view(tmp_path):
@@ -432,7 +432,7 @@ def test_mission_payload_from_bundles_by_view(tmp_path):
     op = ivv_view.payload(td, "operator", "bundle", data, base, 0.0, [], run="r1")
     text = json.dumps(op, ensure_ascii=False)
     for simulator_value in ("31.4375", "31.375", "31.3125", "31.1875", "1.1875", "1.125", "1.0625", "0.9375", "161.8125", "1300.5", "170.0"):
-        assert simulator_value not in text, f"운용자 응답에 시뮬레이터 기록 {simulator_value}이 있다"
+        assert simulator_value not in text, f"the operator response contains the simulator record {simulator_value}"
     assert op["mission"]["attitude"] == {"w0": 1255.0, "w1": 1578.0, "limit_deg": 5.0, "hidden": True}
     assert op["mission_base"]["attitude"]["hidden"] is True
     assert op["mission_req"][0]["cmp"] == op["mission_req"][0]["base"] == {"state": "hidden", "note": None, "values": None}
@@ -447,7 +447,7 @@ def test_mission_payload_from_bundles_by_view(tmp_path):
     assert alone["mission_base"] is None and alone["mission_req"][0]["base"] == {"state": "hold", "note": "No baseline test", "values": None}
     own = ivv_view.payload(base_td, "analyst", "bundle", base, None, 0.0, [], run="r0")    # the baseline test itself
     assert [r["base"] for r in own["mission_req"]] == [None, None]
-    assert [v["label"] for v in own["verdicts"]["mission"]] == ["요구조건 충족", "요구조건 충족"]
+    assert [v["label"] for v in own["verdicts"]["mission"]] == ["Requirement met", "Requirement met"]
 
 
 def test_live_mission_counts_file_data_received_so_far_and_leaves_attitude_for_after_the_pass():
@@ -472,7 +472,7 @@ def test_live_mission_counts_file_data_received_so_far_and_leaves_attitude_for_a
     assert mid["mission_req"][1]["cmp"]["state"] == "wait" and mid["mission_req"][1]["cmp"]["values"]["received"] == 400
     assert mid["mission_req"][0]["cmp"] == {"state": "wait", "note": None, "values": None}
     after = ivv_view.payload(td, "analyst", "live", {"active": marker, "record": rec}, None, 1600.0, [])
-    assert [v["label"] for v in after["verdicts"]["mission"]] == [judge.WAIT, "요구조건 미충족"], "자세 기록은 실행기가 모은 뒤에 판정한다"
+    assert [v["label"] for v in after["verdicts"]["mission"]] == [judge.WAIT, "Requirement not met"], "the attitude record is judged after the runner collects it"
     op = ivv_view.payload(td, "operator", "live", {"active": marker, "record": rec}, None, 1200.0, [])
     assert op["mission"]["attitude"] == {"limit_deg": 5.0, "pending": True, "hidden": True}
     assert op["mission"]["file"]["received"] == 400
@@ -488,13 +488,13 @@ def test_a_bundle_recorded_under_an_older_definition_says_so_and_keeps_its_own_l
     edited = dataclasses.replace(td, mission=dataclasses.replace(td.mission, attitude=att))
     now = ivv_view.payload(edited, "analyst", "bundle", data, None, 0.0, [], run="r1")
     assert now["message"] == "The test definition changed after this evidence bundle was recorded."
-    assert now["mission_req"][0]["need"] == "Within 5.0° in the evaluation window", "요구조건 칸은 이 기록을 판정한 기준이다"
+    assert now["mission_req"][0]["need"] == "Within 5.0° in the evaluation window", "the requirement cell is the criterion this record was judged by"
     assert now["mission_req"][0]["cmp"]["state"] == "met" and now["mission"]["attitude"]["limit_deg"] == 5.0
     other = ivv_view.payload(edited, "analyst", "bundle", data, None, 0.0, [], run="r2")
     assert other["message"] == "Result of the earlier run r1. The test definition changed after this evidence bundle was recorded."
     del data["manifest"]["schedule_key"]
     unknown = ivv_view.payload(edited, "analyst", "bundle", data, None, 0.0, [], run="r1")
-    assert unknown["message"] is None, "정의를 가리키는 열쇠가 없는 묶음에는 바뀌었다고 말하지 않는다"
+    assert unknown["message"] is None, "a bundle without a key pointing to the definition is not reported as changed"
 
 
 def test_a_baseline_bundle_recorded_again_after_the_verdict_is_named(tmp_path):
@@ -502,7 +502,7 @@ def test_a_baseline_bundle_recorded_again_after_the_verdict_is_named(tmp_path):
     base = _mission_bundle(tmp_path, "r0", base_td, {"attitude": _attitude(1.1875), "file": _file(100.0)})
     data = _mission_bundle(tmp_path, "r1", td, {"attitude": _attitude(31.4375, 170.0), "file": _file(16.25)}, base)
     say = lambda: ivv_view.payload(td, "analyst", "bundle", data, base, 0.0, [], run="r1")["message"]   # noqa: E731
-    assert say() is None, "판정에 쓴 기준 묶음을 적지 않은 옛 묶음은 대조하지 않는다"
+    assert say() is None, "an old bundle that does not record the baseline bundle used for the verdict is not compared"
     data["manifest"]["baseline_finished_unix"] = base["manifest"]["finished_unix"]
     assert say() is None
     base["manifest"]["finished_unix"] = 9.0                        # the baseline test was run again in the same run folder
@@ -519,7 +519,7 @@ def test_live_record_reads_an_unsent_command_from_the_capture_and_does_not_judge
     plain = ivv_view.live_record(td, sent, lambda log, pk: [], 1000.0, 1578.0, 1030.0, now=1600.0)
     assert plain["chains"][4].send_failed is False and plain["mission"]["file"]["sent"] == 1180.3
     judged = ivv_view.payload(td, "analyst", "live", {"active": marker, "record": plain}, None, 1600.0, [])
-    assert judged["verdicts"]["mission"][1]["label"] == "요구조건 미충족", "COSMOS가 낸 명령이면 받지 못한 파일로 판정한다"
+    assert judged["verdicts"]["mission"][1]["label"] == "Requirement not met", "if COSMOS sent the command, it is judged as a file not received"
 
     link = _Link([{"t": 1180.3, "name": td.schedule[4].command, "mid": None, "fc": None, "via": "operator", "hops": {}}])
     rec = ivv_view.live_record(td, link, lambda log, pk: [], 1000.0, 1578.0, 1030.0, now=1600.0)
@@ -555,7 +555,7 @@ def test_an_unusable_record_shows_its_reason_in_the_cells_and_is_not_a_usable_ba
     got = ivv_view.payload(td, "analyst", "bundle", data, None, 0.0, [], run="r1")
     assert got["baseline_usable"] == [False]
     assert [(r["cmp"]["state"], r["cmp"]["note"]) for r in got["mission_req"]] == [("hold", why), ("hold", why)]
-    assert got["mission_req"][0]["cmp"]["values"]["max"] == 1.1875, "읽은 값은 그대로 보인다"
+    assert got["mission_req"][0]["cmp"]["values"]["max"] == 1.1875, "the value read is shown as is"
     # on the comparison test screen the baseline test field is withheld for that reason too
     cmp_td = testdef.load(REPO / "ivv/tests/T-0121.yaml")
     cmp = _mission_bundle(tmp_path, "r2", cmp_td, {"attitude": _attitude(1.25), "file": _file(100.0)}, data)

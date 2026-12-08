@@ -8,7 +8,7 @@
 - Replaces addresses with source (SoT) node names and adds the policy flow ID (F1, F2a …).
 - Data decoding: HTTP request and response lines and part of the body, PostgreSQL messages (startup, query SQL, row data, completion), CCSDS, Modbus, ACU, ICMP, ARP.
 - Router pcaps record a packet twice, on receive and on send, so the same IP packet (source, destination, IP ID) is shown once.
-- The current services have no TLS, so the content is visible. With TLS it is shown only as "TLS 암호화" (TLS encrypted) instead of the content.
+- The current services have no TLS, so the content is visible. With TLS it is shown only as "TLS encrypted data" instead of the content.
 """
 from __future__ import annotations
 
@@ -108,17 +108,17 @@ def decode_http(payload: bytes) -> str | None:
         if sep:
             headers[name.lower()] = value.strip()
     if "content-length" in headers:
-        out += color(f"  (본문 {headers['content-length']} B)", "dim")
+        out += color(f"  (body {headers['content-length']} B)", "dim")
     if body:
-        out += "\n" + DATA_INDENT + color("본문: ", "dim") + printable(body.encode("latin-1"), 100)
+        out += "\n" + DATA_INDENT + color("Body: ", "dim") + printable(body.encode("latin-1"), 100)
     return out
 
 
 # ---------------------------------------------------------------- PostgreSQL
 
-PG_FRONT = {b"Q": "질의", b"P": "Parse", b"B": "Bind", b"E": "Execute", b"S": "Sync", b"X": "종료", b"p": "비밀번호"}
-PG_BACK = {b"R": "인증", b"S": "파라미터", b"K": "키", b"Z": "준비", b"T": "열 정의", b"D": "행", b"C": "완료",
-           b"E": "오류", b"N": "알림", b"1": "Parse완료", b"2": "Bind완료"}
+PG_FRONT = {b"Q": "Query", b"P": "Parse", b"B": "Bind", b"E": "Execute", b"S": "Sync", b"X": "Terminate", b"p": "Password"}
+PG_BACK = {b"R": "Auth", b"S": "Parameter", b"K": "Key", b"Z": "Ready", b"T": "Row description", b"D": "Row", b"C": "Complete",
+           b"E": "Error", b"N": "Notice", b"1": "ParseComplete", b"2": "BindComplete"}
 
 
 def _pg_startup(payload: bytes) -> str | None:
@@ -127,9 +127,9 @@ def _pg_startup(payload: bytes) -> str | None:
     if code == PG_PROTOCOL_V3 and length <= len(payload):
         kv = payload[8:length].split(b"\0")
         params = dict(zip(kv[0::2], kv[1::2]))
-        return color("시작 ", "green") + " ".join(f"{k.decode()}={v.decode()}" for k, v in params.items() if k)
+        return color("Startup ", "green") + " ".join(f"{k.decode()}={v.decode()}" for k, v in params.items() if k)
     if code == PG_SSL_REQUEST:
-        return color("SSL 요청(서버 거절 시 평문으로 진행)", "green")
+        return color("SSL request (continues in plain text if the server refuses)", "green")
     return None
 
 
@@ -141,7 +141,7 @@ def _pg_data_row(body: bytes) -> str:
         p += 4
         vals.append("NULL" if ln < 0 else body[p:p + ln].decode(errors="replace"))
         p += max(ln, 0)
-    return color("행 ", "green") + " | ".join(vals)
+    return color("Row ", "green") + " | ".join(vals)
 
 
 def _pg_row_description(body: bytes) -> str:
@@ -151,7 +151,7 @@ def _pg_row_description(body: bytes) -> str:
         end = body.index(b"\0", p)
         names.append(body[p:end].decode(errors="replace"))
         p = end + 1 + PG_FIELD_META_LEN
-    return color("열 ", "green") + ", ".join(names)
+    return color("Columns ", "green") + ", ".join(names)
 
 
 def decode_pg(payload: bytes, to_server: bool) -> str | None:
@@ -160,7 +160,7 @@ def decode_pg(payload: bytes, to_server: bool) -> str | None:
         if startup is not None:
             return startup
     if payload in (b"N", b"S"):
-        return color(f"SSL 응답 {payload.decode()}", "green")
+        return color(f"SSL response {payload.decode()}", "green")
     msgs = []
     table = PG_FRONT if to_server else PG_BACK
     off = 0
@@ -177,13 +177,13 @@ def decode_pg(payload: bytes, to_server: bool) -> str | None:
         elif t == b"D":
             msgs.append(_pg_data_row(body))
         elif t == b"C":
-            msgs.append(color("완료 ", "green") + body.rstrip(b"\0").decode(errors="replace"))
+            msgs.append(color("Complete ", "green") + body.rstrip(b"\0").decode(errors="replace"))
         elif t == b"E":
             fields = [f[1:].decode(errors="replace") for f in body.split(b"\0") if f[:1] == b"M"]   # message fields only
-            msgs.append(color("오류 " + "; ".join(fields), "red"))
+            msgs.append(color("Error " + "; ".join(fields), "red"))
         elif t == b"R":
             (code,) = struct.unpack("!I", body[:4])
-            msgs.append(color("인증 " + ("OK" if code == 0 else f"방식 {code}"), "green"))
+            msgs.append(color("Auth " + ("OK" if code == 0 else f"method {code}"), "green"))
         elif t == b"T":
             msgs.append(_pg_row_description(body))
         elif t not in (b"S", b"K"):         # server parameter (S) and key (K) messages are not shown
@@ -230,11 +230,11 @@ def describe_tcp_data(payload: bytes, svc_port: int, dport: int) -> str:
     if svc_port in HTTP_PORTS and b"\r\n\r\n" in payload:
         # When a reply is split into several segments, the rest of the header and the body come from the second on
         _, _, rest = payload.partition(b"\r\n\r\n")
-        return color("HTTP 계속 ", "blue") + color("본문: ", "dim") + printable(rest, 100)
+        return color("HTTP continued ", "blue") + color("Body: ", "dim") + printable(rest, 100)
     # TLS record header: type 0x16 (handshake), 0x17 (application data), version 3.1 (TLS 1.0), 3.3 (TLS 1.2)
     if payload[:1] in (b"\x16", b"\x17") and payload[1:3] in (b"\x03\x01", b"\x03\x03"):
-        return color("TLS 암호화 데이터(내용은 보이지 않음)", "dim")
-    return color("데이터: ", "dim") + printable(payload)
+        return color("TLS encrypted data (content not visible)", "dim")
+    return color("Data: ", "dim") + printable(payload)
 
 
 def decode_arp(f: bytes, names: Names, args) -> str | None:
@@ -245,9 +245,9 @@ def decode_arp(f: bytes, names: Names, args) -> str | None:
     if args.node and names.node_ip.get(args.node) not in (spa, tpa):
         return None
     if op == 1:   # request
-        return color(f"ARP  요청 {names.name(spa)} → {names.name(tpa)}({tpa})의 MAC 질의", "gray")
+        return color(f"ARP  request {names.name(spa)} → MAC query for {names.name(tpa)}({tpa})", "gray")
     src_mac = ":".join(f"{b:02x}" for b in f[6:12])
-    return color(f"ARP  응답 {names.name(spa)}({spa}) = {src_mac}", "gray")
+    return color(f"ARP  reply {names.name(spa)}({spa}) = {src_mac}", "gray")
 
 
 def decode_frame(f: bytes, names: Names, seen: OrderedDict, args) -> str | None:
@@ -278,7 +278,7 @@ def decode_frame(f: bytes, names: Names, seen: OrderedDict, args) -> str | None:
             return None
         icmp_type = body[0]
         ident, seq = struct.unpack("!HH", body[4:8])
-        kind = {8: "ping 요청", 0: "ping 응답"}.get(icmp_type, f"ICMP type {icmp_type}")
+        kind = {8: "ping request", 0: "ping reply"}.get(icmp_type, f"ICMP type {icmp_type}")
         return color(f"ICMP {who}  {kind} id={ident} seq={seq} TTL={ttl}", "gray")
     if proto != IP_TCP or len(body) < 20:
         return color(f"IP   {who} proto={proto}", "gray")
@@ -311,13 +311,13 @@ def follow(args) -> None:
     root = Path(args.run_root)
     seen: OrderedDict = OrderedDict()
     current, fh, off, endian = None, None, 0, "<"
-    title = f"패킷 콘솔 · {args.file}"
+    title = f"Packet console · {args.file}"
     if args.node:
-        title += f" · 노드 {args.node}"
+        title += f" · node {args.node}"
     if args.port:
-        title += f" · 포트 {args.port}"
+        title += f" · port {args.port}"
     print(color(title, "bold"))
-    print(color("파랑=HTTP 443 · 초록=PostgreSQL 5432 · 회색=ARP/ping · [F..]=원본 정책의 업무 흐름 ID · ↩=응답 방향", "dim"))
+    print(color("blue=HTTP 443 · green=PostgreSQL 5432 · gray=ARP/ping · [F..]=business flow ID in the source policy · ↩=reply direction", "dim"))
     while True:
         latest = (root / "LATEST").read_text().strip() if (root / "LATEST").exists() else None
         path = Path(latest) / args.file if latest else None
@@ -326,7 +326,7 @@ def follow(args) -> None:
                 fh.close()
             fh, current = None, path
             if path:
-                print(color(f"\n── 실행 {Path(latest).name} ──", "cyan"))
+                print(color(f"\n── run {Path(latest).name} ──", "cyan"))
         if fh is None and current and current.exists() and current.stat().st_size >= PCAP_HEADER_LEN:
             fh = current.open("rb")
             magic = struct.unpack("<I", fh.read(PCAP_HEADER_LEN)[:4])[0]
@@ -354,15 +354,15 @@ def follow(args) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--run-root", required=True, help="results 폴더(LATEST 파일이 있는 곳)")
-    ap.add_argument("--file", required=True, help="실행 폴더 안의 pcap 파일 이름")
+    ap.add_argument("--run-root", required=True, help="results folder (where the LATEST file is)")
+    ap.add_argument("--file", required=True, help="name of the pcap file in the run folder")
     ap.add_argument("--sot", required=True)
     ap.add_argument("--bindings", required=True)
-    ap.add_argument("--node", help="이 노드가 보내거나 받는 패킷만")
-    ap.add_argument("--port", type=int, help="이 TCP 포트만(443, 5432 …)")
+    ap.add_argument("--node", help="only packets this node sends or receives")
+    ap.add_argument("--port", type=int, help="only this TCP port (443, 5432 …)")
     ap.add_argument("--no-arp", action="store_true")
-    ap.add_argument("--verbose", action="store_true", help="데이터 없는 ACK도 표시한다")
-    ap.add_argument("--hex", action="store_true", help="데이터 앞 64바이트를 16진수로도 표시한다")
+    ap.add_argument("--verbose", action="store_true", help="also show ACKs without data")
+    ap.add_argument("--hex", action="store_true", help="also show the first 64 bytes of data in hex")
     args = ap.parse_args()
     try:
         follow(args)

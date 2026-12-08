@@ -117,7 +117,7 @@ def compass(az: float) -> str:
     return names[int(((az % 360) + 22.5) // 45) % 8]
 
 
-RUN_START_RE = re.compile(r"DtOrbitMobility: 실행 시작 — 궤도 시각 ([-+0-9.eE]+) s부터")
+RUN_START_RE = re.compile(r"DtOrbitMobility: run started at orbit time ([-+0-9.eE]+) s")
 RUN_START_SCAN = 64 * 1024   # this line appears on ▶▶ near the start of sim.log (the log can exceed 10 MB)
 
 

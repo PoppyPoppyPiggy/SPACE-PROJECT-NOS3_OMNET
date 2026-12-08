@@ -51,11 +51,11 @@ def space_visible() -> tuple[bool, str]:
         sys.path.insert(0, str(SERVICES))
     import ot_sim
     if not SCENARIO.exists():
-        return False, "시나리오 파일 없음"
+        return False, "no scenario file"
     sc = json.loads(SCENARIO.read_text())
     el = ot_sim.elevation_now(sc)
     mask = ot_sim.horizon_mask(sc)
-    return el >= mask + 1, f"앙각 {el:.1f}° (차폐 {mask}°)"
+    return el >= mask + 1, f"elevation {el:.1f}° (mask {mask}°)"
 
 
 def pcap_mark(run_dir: Path, pcap: str) -> int:
@@ -171,10 +171,10 @@ def in_drops(log: list[dict], ip: dict, f: dict) -> bool:
 def logged_cell(r: dict) -> str:
     """Drop record column of the verdict table: not applicable to allowed flows."""
     if r.get("firewall_logged"):
-        return "예"
+        return "yes"
     if r["expect"] == "allow":
         return "–"
-    return "아니오"
+    return "no"
 
 
 def loop_allowed(mode: str, pids: dict, flows: list[dict], ip: dict, minutes: float, interval: float) -> int:
@@ -194,7 +194,7 @@ def enable_nos3_tm() -> None:
     out = subprocess.run([str(NOS3), "enable-radio-tm"], capture_output=True, text=True, timeout=60)
     lines = out.stdout.strip().splitlines()
     said = lines[-1] if lines else out.stderr.strip()[-80:]   # env.sh warnings are mixed into stderr
-    print(f"       NOS3: COSMOS로 텔레메트리 송신 켜기 → {said}", flush=True)
+    print(f"       NOS3: enable telemetry sending through COSMOS → {said}", flush=True)
     time.sleep(6)
 
 
@@ -211,17 +211,17 @@ def report(run_dir: Path, mode: str, results: list[dict], ip: dict) -> int:
     skipped = sum(r["status"] == "SKIP" for r in results)
     judged = len(results) - skipped
 
-    skipped_note = f" (건너뜀 {skipped}: 위성이 가시 범위 밖이거나 리허설에 NOS3가 없음)" if skipped else ""
-    print(f"\n{passed}/{judged} PASS{skipped_note} · 차단 흐름 {len(denied)}개 중 방화벽 차단 기록으로 확인 {logged}개")
+    skipped_note = f" (skipped {skipped}: satellite out of visibility or no NOS3 in the rehearsal)" if skipped else ""
+    print(f"\n{passed}/{judged} PASS{skipped_note} · {logged} of {len(denied)} denied flows confirmed by firewall drop records")
 
     summary = {"checked_utc": datetime.now(timezone.utc).isoformat(), "mode": mode, "passed": passed,
                "total": judged, "skipped": skipped, "deny_logged": logged, "results": results}
     (run_dir / "flows-once.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
 
-    md_skipped = f" · 건너뜀 {skipped}" if skipped else ""
-    lines = [f"# OT 구조 흐름 판정 ({mode})", "",
-             f"{passed}/{judged} PASS{md_skipped} · 차단 흐름 차단 기록 확인 {logged}/{len(denied)}", "",
-             "| 흐름 | 기대 | 출발 → 도착 | 판정 | 시간 | 차단 기록 |", "| --- | --- | --- | --- | --- | --- |"]
+    md_skipped = f" · skipped {skipped}" if skipped else ""
+    lines = [f"# OT structure flow verdict ({mode})", "",
+             f"{passed}/{judged} PASS{md_skipped} · denied flows with drop record {logged}/{len(denied)}", "",
+             "| Flow | Expected | Source → destination | Verdict | Time | Drop record |", "| --- | --- | --- | --- | --- | --- |"]
     for r in results:
         lines.append(f"| {r['id']} | {r['expect']} | {r['src']} → {r['dst']}:{r['port']} | {r['status']} | {r['seconds']} s | "
                      f"{logged_cell(r)} |")
@@ -257,7 +257,7 @@ def main() -> int:
         if f.get("scope") == "nos3":
             visible, why = space_visible()
             if a.mode != "docker" or not visible:
-                reason = "리허설에는 NOS3가 없다" if a.mode != "docker" else f"위성이 가시 범위 밖({why})"
+                reason = "no NOS3 in the rehearsal" if a.mode != "docker" else f"satellite out of visibility ({why})"
                 record(f, "SKIP", 0, reason, f" {reason}")
                 continue
             if nos3_marks is None:   # First time: note the current pcap size and enable radio telemetry
@@ -267,13 +267,13 @@ def main() -> int:
             pcap = NOS3_OBSERVE[f["id"]]
             n = observed(a.run_dir, pcap, ip[f["src"]], ip[f["dst"]], f["port"], nos3_marks[pcap])
             dropped = in_drops(read_drops(a.run_dir), ip, f)
-            text = f"{pcap}에서 {n}개 관측" + (" · 차단 기록 있음" if dropped else "")
+            text = f"{n} observed in {pcap}" + (" · drop record present" if dropped else "")
             record(f, "PASS" if n > 0 and not dropped else "FAIL", time.monotonic() - t0, text, f" {text}")
             continue
         if f.get("scope") == "space-pass":
             visible, why = space_visible()
             if not visible:
-                record(f, "SKIP", 0, f"위성이 가시 범위 밖이라 판정하지 않음: {why}", f" 위성이 가시 범위 밖({why})")
+                record(f, "SKIP", 0, f"not judged, satellite out of visibility: {why}", f" satellite out of visibility ({why})")
                 continue
         cmd, want = flow_cmd(a.mode, f, ip[f["dst"]])
         t0 = time.monotonic()

@@ -6,13 +6,13 @@ flows:
   - {id: F0b, src: dev-api, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F0}
   - {id: F0c, src: dev-api, dst: dev-db, proto: tcp, port: 5432, expect: allow, ref: 02 DB-D}
   - {id: F1, src: dev-api, dst: test-api, proto: tcp, port: 443, expect: allow, ref: 02 F1}
-  - {id: F2a, src: test-api, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F2 입력 GET}
+  - {id: F2a, src: test-api, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F2 input GET}
   - {id: F2b, src: test-api, dst: test-objects, proto: tcp, port: 443, expect: allow, ref: 02 F2/F3}
   - {id: F2c, src: test-api, dst: test-db, proto: tcp, port: 5432, expect: allow, ref: 02 DB-G}
-  - {id: F4a, src: test-api, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F4 통지}
-  - {id: F4b, src: dev-api, dst: test-objects, proto: tcp, port: 443, expect: allow, ref: 02 F4 보고서 GET}
-  - {id: F6a, src: dev-api, dst: ops-api, proto: tcp, port: 443, expect: allow, ref: 02 F6 제안}
-  - {id: F6b, src: ops-api, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F6 패키지 GET}
+  - {id: F4a, src: test-api, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F4 notice}
+  - {id: F4b, src: dev-api, dst: test-objects, proto: tcp, port: 443, expect: allow, ref: 02 F4 report GET}
+  - {id: F6a, src: dev-api, dst: ops-api, proto: tcp, port: 443, expect: allow, ref: 02 F6 proposal}
+  - {id: F6b, src: ops-api, dst: dev-objects, proto: tcp, port: 443, expect: allow, ref: 02 F6 package GET}
   - {id: F6c, src: ops-api, dst: ops-objects, proto: tcp, port: 443, expect: allow, ref: 02 F6}
   - {id: F6d, src: ops-api, dst: ops-db, proto: tcp, port: 5432, expect: allow, ref: 02 DB-J}
   - {id: F7, src: ops-api, dst: dev-api, proto: tcp, port: 443, expect: allow, ref: 02 F7 receipt}

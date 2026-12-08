@@ -88,7 +88,7 @@ function inShadow(lat, lon, altKm, sun) {
 function healthLine(status) {
   if (!status || !status.received) {
     return el("div", { class: "sat-health none" }, el("p", {}, "No telemetry received. Turn it on during a pass with ",
-      el("b", {}, "[Turn on telemetry output] in the NOS3 tab"), ". If ", term("따라가기", "Follow"), " is on, it turns on automatically at elevation 8° or more."));
+      el("b", {}, "[Turn on telemetry output] in the NOS3 tab"), ". If ", term("Follow"), " is on, it turns on automatically at elevation 8° or more."));
   }
   const m = status.mode;
   const lines = [];
@@ -374,8 +374,8 @@ export function renderSat(parts, v) {
     el("h3", {}, "Ground station sky map ", viewBadge("ground")),
     skyPlot(sp, dt, now, clock, ant),
     el("div", { class: "sky-notes" },
-      el("p", { class: "sat-cap" }, "Centre = zenith, outer circle = horizon, dotted line = ", term("차폐각", `mask angle ${sp.mask}°`, "mask angle"),
-        " (contact only inside it). Line = satellite track of the current or next ", term("교신 구간", "pass"), ", dots = 1 min apart."),
+      el("p", { class: "sat-cap" }, "Centre = zenith, outer circle = horizon, dotted line = ", term("Mask angle", `mask angle ${sp.mask}°`, "mask angle"),
+        " (contact only inside it). Line = satellite track of the current or next ", term("Pass", "pass"), ", dots = 1 min apart."),
       ...(antText ? [el("p", { class: `sat-cap ant${ant && ant.out ? " out" : ""}` }, antText)] : [])));
   const zoomBtn = (on, label) => el("button", { class: `small${ZOOM === on ? " on" : ""}`, "aria-pressed": String(ZOOM === on),
     onclick: () => { ZOOM = on; renderSat(parts, v); } }, label);
@@ -386,8 +386,8 @@ export function renderSat(parts, v) {
     world.node,
     el("p", { class: "sat-cap" },
       el("i", { class: "key sat" }), "Satellite (network model calculation) ",
-      el("i", { class: "key track" }), term("지상 궤적", "Ground track"), " (past part faded) ",
-      el("i", { class: "key foot" }), term("교신 가능 범위", "Contact range"), " ",
+      el("i", { class: "key track" }), term("Ground track"), " (past part faded) ",
+      el("i", { class: "key foot" }), term("Contact range"), " ",
       el("i", { class: "key night" }), "Night area ",
       el("i", { class: "key gps" }), status && status.gps
         ? `GPS-reported position (received ${ageText(status.gps.age)}, small dots = earlier reports)` : "GPS-reported position (not received)"),

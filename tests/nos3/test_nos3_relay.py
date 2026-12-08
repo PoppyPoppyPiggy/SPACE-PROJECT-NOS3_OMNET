@@ -23,10 +23,10 @@ SCRIPT = REPO / "live_ot" / "nos3" / "nos3.sh"
 OMNET = Path(os.environ.get("LIVE_OMNET_ROOT", Path.home() / "omnetpp-6.0.3"))
 INET = Path(os.environ.get("LIVE_INET_EMU", Path.home() / "inet-4.5.4-emu"))
 NEEDS = [OMNET / "setenv", INET / "setenv", INET / "src" / "libINET.so", REPO / "model" / "src" / "libdtwin.so"]
-pytestmark = pytest.mark.skipif(not all(p.exists() for p in NEEDS), reason="live_ot 실행 환경(OMNeT++·INET 빌드)이 없다")
+pytestmark = pytest.mark.skipif(not all(p.exists() for p in NEEDS), reason="no live_ot run environment (OMNeT++ · INET build)")
 
 PROC = ["exec", "jn-gsw", "pgrep", "-f", equip.RELAY_PROCESS]
-STARTED = "04:37:36 relay COSMOS 명령 중계 시작: TCP 7701\n"
+STARTED = "04:37:36 relay COSMOS command relay started: TCP 7701\n"
 
 FAKE_DOCKER = textwrap.dedent('''\
     #!/usr/bin/env python3
@@ -46,18 +46,18 @@ FAKE_DOCKER = textwrap.dedent('''\
     with open(os.path.join(box, "calls.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(argv, ensure_ascii=False) + "\\n")
     if argv[:3] == ["exec", "jn-gsw", "pgrep"]:
-        left = get("ends_after")                    # 새 중계가 이만큼 확인된 뒤에 끝난다
+        left = get("ends_after")                    # ends after the new relay has been checked this many times
         if get("started") == "1" and left:
             put("ends_after", str(int(left) - 1))
             if int(left) <= 0:
                 put("running", "0")
         sys.exit(0 if get("running") == "1" else 1)
     if argv[:3] == ["exec", "jn-gsw", "pkill"]:
-        if "-9" in argv or get("stubborn") != "1":   # stubborn: 끝내라는 신호만으로는 끝나지 않는 옛 중계
+        if "-9" in argv or get("stubborn") != "1":   # stubborn: an old relay that does not end on the terminate signal alone
             put("running", "0")
         sys.exit(0)
-    if argv[:2] == ["exec", "-d"]:                   # 새 중계를 띄운다
-        if get("running") == "1":                    # 옛 중계가 아직 포트를 쥐고 있다: 새 중계는 뜨지 못한다
+    if argv[:2] == ["exec", "-d"]:                   # starts the new relay
+        if get("running") == "1":                    # the old relay still holds the port: the new relay cannot start
             sys.exit(0)
         mode = get("mode", "ok")
         put("started", "1")
@@ -96,13 +96,13 @@ def test_relay_reports_the_start_only_after_the_new_relay_opened_its_port(box):
     (box.dir / "running").write_text("1")                                   # the old relay is running
     p, calls = relay(box)
     assert p.returncode == 0 and p.stderr == ""
-    assert p.stdout.strip() == "COSMOS 명령 중계를 띄웠다(TCP 7701, 로그: docker logs jn-gsw)"
+    assert p.stdout.strip() == "COSMOS command relay started (TCP 7701, log: docker logs jn-gsw)"
     kinds = [c[2] if c[:2] == ["exec", "jn-gsw"] else c[0] if c[0] != "exec" else "start" for c in calls]
     assert kinds[0] == "pkill" and kinds.index("cp") < kinds.index("start") < kinds.index("logs")
     assert calls[0] == ["exec", "jn-gsw", "pkill", "-f", equip.RELAY_PROCESS]
-    assert kinds.index("pgrep") < kinds.index("cp"), "옛 중계가 끝난 것을 확인한 뒤에 사본을 바꾼다"
+    assert kinds.index("pgrep") < kinds.index("cp"), "the copy is replaced only after the old relay is confirmed ended"
     logs = next(c for c in calls if c[0] == "logs")
-    assert logs[1] == "--since" and float(logs[2]) > 1e9 and logs[3] == "jn-gsw", "이번에 띄운 뒤의 기록만 본다"
+    assert logs[1] == "--since" and float(logs[2]) > 1e9 and logs[3] == "jn-gsw", "only the records after this start are read"
 
 
 def test_relay_looks_for_the_process_without_a_shell(box):
@@ -118,7 +118,7 @@ def test_relay_fails_when_the_new_relay_did_not_stay_up(box):
     (box.dir / "mode").write_text("dies")                                   # ended at once, e.g. from a syntax error
     p, _calls = relay(box)
     assert p.returncode == 1 and p.stdout == ""
-    assert p.stderr.strip() == "COSMOS 명령 중계가 뜨지 못했다. docker logs jn-gsw 에서 이유를 확인한다"
+    assert p.stderr.strip() == "COSMOS command relay did not start. Check docker logs jn-gsw for the reason"
 
 
 def test_relay_fails_when_the_relay_ends_before_it_opens_its_port(box):
@@ -126,8 +126,8 @@ def test_relay_fails_when_the_relay_ends_before_it_opens_its_port(box):
     (box.dir / "mode").write_text("late")
     (box.dir / "ends_after").write_text("2")
     p, calls = relay(box)
-    assert p.returncode == 1 and "뜨지 못했다" in p.stderr
-    assert sum(1 for c in calls if c[0] == "logs") >= 2, "시작 기록이 나올 때까지 다시 본다"
+    assert p.returncode == 1 and "did not start" in p.stderr
+    assert sum(1 for c in calls if c[0] == "logs") >= 2, "reads again until the start record appears"
 
 
 def test_relay_does_not_take_an_older_start_record_for_this_start(box):

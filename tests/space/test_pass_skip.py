@@ -48,7 +48,7 @@ def test_skip_goes_past_low_passes():
         if rise and pass_skip.pass_peak(sc, rise, mask)[0] < pass_skip.MIN_PEAK_EL:
             break
     else:
-        pytest.fail("다음 교신이 낮은 때를 찾지 못했다")
+        pytest.fail("found no time when the next contact is low")
     plan = pass_skip.plan_skip(sc, NOW)
     moved = dict(sc, epoch=plan["epoch"])
     rise_moved = NOW + plan["aos_in_s"] - moved["epoch"]
@@ -61,17 +61,17 @@ def test_refuses_when_the_running_simulation_cannot_follow():
     sc = sc_at(1000.0)
     del sc["clock0_unix"]
     plan = pass_skip.plan_skip(sc, NOW)
-    assert not plan["ok"] and "다시 빌드" in plan["reason"]
+    assert not plan["ok"] and "rebuild" in plan["reason"]
 
 
 def test_refuses_during_a_pass():
     plan = pass_skip.plan_skip(sc_at(300.0), NOW)
-    assert not plan["ok"] and "교신 중" in plan["reason"]
+    assert not plan["ok"] and "in contact" in plan["reason"]
 
 
 def test_refuses_when_the_next_pass_is_close():
     plan = pass_skip.plan_skip(sc_at(30.0), NOW, lead=90.0)   # rises about 60 s later
-    assert not plan["ok"] and "곧" in plan["reason"]
+    assert not plan["ok"] and "soon" in plan["reason"]
 
 
 def test_apply_changes_only_the_orbit_clock_and_records_the_jump(tmp_path):
@@ -105,5 +105,5 @@ def test_cli_exit_codes(tmp_path):
     run = lambda p: subprocess.run([sys.executable, str(REPO / "tools/space/pass_skip.py"), str(p)],
                                    capture_output=True, text=True)
     refused = run(path)
-    assert refused.returncode == 1 and "교신 중" in refused.stdout
-    assert run(tmp_path / "없음.json").returncode == 2
+    assert refused.returncode == 1 and "in contact" in refused.stdout
+    assert run(tmp_path / "missing.json").returncode == 2

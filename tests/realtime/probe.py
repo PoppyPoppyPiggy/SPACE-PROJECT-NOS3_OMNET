@@ -44,7 +44,7 @@ def main() -> int:
         time.sleep(TAP_WAIT_STEP)
     else:
         sim.kill()
-        print(json.dumps({"error": "TAP이 생기지 않았다", "log": log_path.read_text()[-1500:]}, ensure_ascii=False))
+        print(json.dumps({"error": "the TAP was not created", "log": log_path.read_text()[-1500:]}, ensure_ascii=False))
         return 1
     Path(f"/proc/sys/net/ipv6/conf/{TAP}/disable_ipv6").write_text("1")  # blocks the IPv6 ND the kernel sends on its own
     subprocess.run(["ip", "link", "set", TAP, "up"], check=True)

@@ -161,7 +161,7 @@ def _set_line(text: str, comment: str, value: str) -> str:
     """Replaces the value column of a 42 input line followed by '! comment' with value (the description stays)."""
     pat = re.compile(r"^.*?(!\s*" + re.escape(comment) + r".*)$", re.M)
     m = pat.search(text)
-    assert m, f"줄을 찾지 못했다: {comment}"
+    assert m, f"Line not found: {comment}"
     return text[:m.start()] + f"{value:<{INP_VALUE_WIDTH}}{m.group(1)}" + text[m.end():]
 
 
@@ -277,7 +277,7 @@ def parse_gps(lines) -> list[tuple[float, float, list[float]]]:
 def measure(samples, scenario: dict) -> dict:
     """Clock difference (NOS3 − wall clock) and the difference (km) between the 42 position (GPS ECEF) and our orbit (INET, FDS) position at the same wall clock."""
     if not samples:
-        return {"ok": False, "why": "GPS 모의기에 유효한 42 자료가 없다(42가 아직 돌지 않는다)"}
+        return {"ok": False, "why": "The GPS simulator has no valid 42 data (42 is not running yet)"}
     epoch = float(scenario["epoch"])
     offs = [nos - wall for wall, nos, _ in samples]
     errs = []
@@ -287,8 +287,8 @@ def measure(samples, scenario: dict) -> dict:
     m = {"ok": True, "samples": len(samples), "offset_s": statistics.median(offs), "offset_spread_s": max(offs) - min(offs),
          "pos_err_km": statistics.median(errs), "pos_err_max_km": max(errs)}
     m["steady"] = m["offset_spread_s"] < STEADY_S
-    m["text"] = (f"NOS3 시각 − 벽시계 {m['offset_s']:+.3f} s · 42 ↔ 우리 궤도(INET·FDS) 위치 차 {m['pos_err_km']:.2f} km"
-                 f"(최대 {m['pos_err_max_km']:.2f}) · 표본 {m['samples']}개")
+    m["text"] = (f"NOS3 time − wall clock {m['offset_s']:+.3f} s · 42 ↔ our orbit (INET·FDS) position difference {m['pos_err_km']:.2f} km"
+                 f" (max {m['pos_err_max_km']:.2f}) · {m['samples']} samples")
     return m
 
 
@@ -297,10 +297,10 @@ def learn(timing: dict, m: dict) -> str:
 
     offset is always rewritten. delta (delay from run to first tick, used at the next start) is learned only from steady measurements."""
     if not m.get("ok"):
-        return "시각 차를 재지 못했다(" + m.get("why", "GPS 자료 없음") + "). 'nos3.sh sync'로 다시 본다"
+        return "Could not measure the clock difference (" + m.get("why", "no GPS data") + "). Check again with 'nos3.sh sync'"
     timing["offset"] = round(m["offset_s"], 4)
     if not m["steady"]:
-        return m["text"] + f" — 아직 들쭉날쭉하다(편차 {m['offset_spread_s']:.2f} s): 보정값 delta는 그대로 둔다"
+        return m["text"] + f" — still uneven (spread {m['offset_spread_s']:.2f} s): the correction delta is left as it is"
     timing["delta"] = round(min(1.0, max(0.0, timing.get("delta", 0.1) - m["offset_s"])), 3)
     return m["text"]
 
@@ -332,7 +332,7 @@ def main() -> int:
     p.add_argument("--graphics", action="store_true")
     p = sub.add_parser("measure")
     p.add_argument("--scenario", type=Path, required=True)
-    p.add_argument("--text", action="store_true", help="JSON 대신 사람이 읽는 한 줄")
+    p.add_argument("--text", action="store_true", help="one human-readable line instead of JSON")
     p = sub.add_parser("learn")
     p.add_argument("time", type=Path)
     p.add_argument("measured")

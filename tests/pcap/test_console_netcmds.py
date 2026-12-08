@@ -7,8 +7,8 @@ sys.path.insert(0, str(REPO / "console"))
 import netcmds  # noqa: E402
 
 ME = {"ip": "10.10.40.10", "gateway": "10.10.40.1", "ifname": "lab0"}
-PEERS = [{"label": "시험 DMZ 중계", "ip": "10.20.35.10", "port": 443, "expect": "allow"},
-         {"label": "시험 DB", "ip": "10.20.30.12", "port": 5432, "expect": "deny"}]
+PEERS = [{"label": "Test DMZ relay", "ip": "10.20.35.10", "port": 443, "expect": "allow"},
+         {"label": "Test DB", "ip": "10.20.30.12", "port": 5432, "expect": "deny"}]
 BUSYBOX = {"ip", "ping", "traceroute", "arping", "nc", "cat"}
 
 

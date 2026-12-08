@@ -6,13 +6,13 @@ import math
 from .chain import STEPS, Chain
 from .testdef import Criteria, TestDef
 
-IMPACT = "영향 확인"
-SAME = "관측 범위 내 차이 없음"
-HOLD = "판정 유보"
-WAIT = "기다리는 중"
-MATCH = "일치"
-DIFF = "불일치"
-UNKNOWN = "확인 안 됨"
+IMPACT = "Impact confirmed"
+SAME = "No difference in observed range"
+HOLD = "Verdict withheld"
+WAIT = "Waiting"
+MATCH = "Match"
+DIFF = "Mismatch"
+UNKNOWN = "Not checked"
 VIEWS = ("developer", "operator", "analyst")
 NO_BASE = "No baseline test"
 

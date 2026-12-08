@@ -12,7 +12,7 @@ import yaml
 
 
 class TestDefError(ValueError):
-    """The test definition is wrong. The message is the reason, in Korean."""
+    """The test definition is wrong. The message is the reason."""
     __test__ = False
 
 

@@ -29,13 +29,13 @@ def make_run(tmp_path):
     (tmp_path / "Run-#0.sca").write_text("version 3\nattr network LiveOt\nconfig sim-time-limit 7200s\n"
                                          "scalar LiveOt.dj_fw packetsDropped 3\n", encoding="utf-8")
     (tmp_path / "sim.log").write_text("Setting up Qtenv...\n"
-                                      "DtRealTimeScheduler: 뒤처진 동안 외부 입력 읽기 1248641회 시도, 837170회 프레임 읽음\n"
+                                      "DtRealTimeScheduler: tried reading external input 1248641 times while behind, read 837170 frames\n"
                                       "End.\n", encoding="utf-8")
     (tmp_path / "dj_fw.pcap").write_bytes(b"\0" * 100)
     (tmp_path / "jn_gs_rf.pcap").write_bytes(b"\0" * 30)
     (tmp_path / "dj_fw-drops.csv").write_text("simtime,firewall,in_zone,out_zone,src,dst,proto,sport,dport,reason\n"
-                                              "1.0,dj_fw,a,b,10.10.40.11,10.20.35.10,6,1,443,허용 규칙 없음\n"
-                                              "2.0,dj_fw,a,b,10.10.40.11,10.30.35.10,6,2,443,허용 규칙 없음\n",
+                                              "1.0,dj_fw,a,b,10.10.40.11,10.20.35.10,6,1,443,no allow rule\n"
+                                              "2.0,dj_fw,a,b,10.10.40.11,10.30.35.10,6,2,443,no allow rule\n",
                                               encoding="utf-8")
     return tmp_path
 
@@ -65,7 +65,7 @@ def test_missing_records_are_none(tmp_path):
     (tmp_path / "manifest.json").write_text('{"containers": {}}', encoding="utf-8")
     s = e1.summarize(tmp_path, runs.load_sot())
     assert s["sim"] == {"time_limit": None, "rt_reads": None}
-    assert "기록 없음" in e1.to_markdown(s)
+    assert "No record" in e1.to_markdown(s)
 
 
 def test_old_flows_once_without_skipped_key(tmp_path):
@@ -76,14 +76,14 @@ def test_old_flows_once_without_skipped_key(tmp_path):
     (run / "flows-once.json").write_text(json.dumps(old), encoding="utf-8")
     s = e1.summarize(run, runs.load_sot())
     assert s["flows"]["passed"] == 31 and s["flows"]["skipped"] is None and s["flows"]["flows_in_run"] == 31
-    assert "31/31 통과" in e1.to_markdown(s)
+    assert "31/31 passed" in e1.to_markdown(s)
 
 
 def test_flags_run_made_with_other_sot(tmp_path):
     """If the policy and address fingerprints in the manifest differ from the current SoT, it states that scale and flow counts are on the current SoT baseline."""
     s = e1.summarize(make_run(tmp_path), runs.load_sot())     # the manifest of make_run has no SoT fingerprint
     assert s["sot_matches_run"] is False
-    assert "지금과 다른 SoT" in e1.to_markdown(s)
+    assert "different SoT (policy and addresses) from the current one" in e1.to_markdown(s)
 
 
 def test_cli_writes_reports_without_judgements(tmp_path):
@@ -93,4 +93,4 @@ def test_cli_writes_reports_without_judgements(tmp_path):
                         "--out", str(out)], cwd=REPO, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert json.loads((out / "e1_baseline.json").read_text(encoding="utf-8"))["observation"]["pcap_bytes"] == 130
-    assert (out / "e1_baseline.md").read_text(encoding="utf-8").startswith("# E1 테스트베드 기본 성능")
+    assert (out / "e1_baseline.md").read_text(encoding="utf-8").startswith("# E1 testbed baseline performance")

@@ -53,8 +53,8 @@ cEvent *DtRealTimeScheduler::takeNextEvent()
 void DtRealTimeScheduler::endRun()
 {
     if (behindPolls > 0)
-        std::cout << "DtRealTimeScheduler: 뒤처진 동안 외부 입력 읽기 " << behindPolls << "회 시도, "
-                  << behindReads << "회 프레임 읽음" << std::endl;
+        std::cout << "DtRealTimeScheduler: tried reading external input " << behindPolls << " times while behind, read "
+                  << behindReads << " frames" << std::endl;
     inet::RealTimeScheduler::endRun();
 }
 

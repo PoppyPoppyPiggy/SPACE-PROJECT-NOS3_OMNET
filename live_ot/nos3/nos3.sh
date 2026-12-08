@@ -58,7 +58,7 @@ if default:
 else:
     print(d[key])' "$@" 2>/dev/null
 }
-need() { [[ -e "$1" ]] || { echo "NOS3 빌드가 없다: $1 (cd $NOS3_DIR && make)" >&2; exit 1; }; }
+need() { [[ -e "$1" ]] || { echo "No NOS3 build: $1 (cd $NOS3_DIR && make)" >&2; exit 1; }; }
 
 need_cwn() {
     [[ -x "$CWN" && "$CWN" -nt "$LIVE_REPO/tools/space/cwn42.c" ]] && return
@@ -141,7 +141,7 @@ onboard_start() {
     python3 -c "import time; time.sleep(max(0.0, $start + 2 - time.time()))"   # until the time driver starts ticking
     # If the boundary container jn-nos3 exists, also restart the radio simulator with the new settings copy (start time)
     if docker inspect jn-nos3 >/dev/null 2>&1; then radio_start; fi
-    echo "$(date -u +%T) NOS3 위성 안 ${#ONBOARD[@]}개를 띄웠다: 시각 기준 $(date -u -d @"$start" +%T) UTC, 42 소켓 $ipc"
+    echo "$(date -u +%T) Started ${#ONBOARD[@]} NOS3 onboard containers: time base $(date -u -d @"$start" +%T) UTC, 42 socket $ipc"
     # Measure the clock difference (GPS simulator log = 42 truth). It is uneven while 42 catches up with ticks queued before start, so wait until it is steady
     local m=""
     for _ in $(seq 1 30); do
@@ -157,7 +157,7 @@ RELAY_SRC="$(dirname -- "${BASH_SOURCE[0]}")/gsw_relay.rb"
 RELAY_PORT=7701
 # Command line of the relay process. Searching through sh -c always matches, because the shell command line holds the same text: run pgrep and pkill without a shell
 RELAY_PROC='ruby .*gsw_relay\.rb'
-RELAY_STARTED='relay COSMOS 명령 중계 시작'   # record the relay writes after opening the port (gsw_relay.rb)
+RELAY_STARTED='relay COSMOS command relay started'   # record the relay writes after opening the port (gsw_relay.rb)
 
 relay_running() { docker exec jn-gsw pgrep -f "$RELAY_PROC" >/dev/null 2>&1; }
 
@@ -247,7 +247,7 @@ sync)
     measure_sync --text
     ;;
 follow)
-    echo "$(date -u +%T) NOS3 궤도 따라가기: $SCENARIO의 epoch가 바뀌면 42를 다시 맞추고, 패스가 시작되면 무선 텔레메트리를 켠다"
+    echo "$(date -u +%T) NOS3 orbit follow: when the epoch of $SCENARIO changes, resync 42; when a pass starts, enable radio telemetry"
     last="$(jget "$TIMEJSON" epoch || true)"   # epoch 42 was set to (time.json). No restart if equal to this value
     e=""          # current epoch in scenario.json
     seen=""       # inode and modification time of scenario.json when e was read
@@ -266,14 +266,14 @@ follow)
         if [[ "$e" != "$last" ]] && (( now >= retry_at )); then
             sleep 1
             [[ "$(scenario_stamp)" == "$seen" ]] || continue   # if it is being rewritten, try on the next round
-            echo "$(date -u +%T) epoch 바뀜 → 42 다시 맞춤"
+            echo "$(date -u +%T) epoch changed → resync 42"
             if "$0" pass; then
                 last="$e"
                 tm_epoch=""
                 tm_next=0
             else
                 retry_at=$(( EPOCHSECONDS + 30 ))
-                echo "$(date -u +%T) 42 다시 맞추기 실패 → 30 s 뒤 다시"
+                echo "$(date -u +%T) 42 resync failed → retry in 30 s"
             fi
             continue
         fi
@@ -290,21 +290,21 @@ follow)
             ok\ *)
                 tm_epoch="$e"
                 tm_rx=-1
-                echo "$(date -u +%T) 텔레메트리 수신 확인(COSMOS RADIO 받은 바이트 ${out#ok })" ;;
+                echo "$(date -u +%T) telemetry reception confirmed (COSMOS RADIO bytes received ${out#ok })" ;;
             sent\ *)
                 tm_rx="${out#sent }"
                 tm_next=$(( now + 20 ))
-                echo "$(date -u +%T) 패스 중 → radio TM enabled(받은 바이트 $tm_rx)" ;;
+                echo "$(date -u +%T) in pass → radio TM enabled (bytes received $tm_rx)" ;;
             *)
                 tm_rx=-1
                 tm_next=$(( now + 20 ))
-                echo "$(date -u +%T) 패스 중 → COSMOS 응답 없음: $out" ;;
+                echo "$(date -u +%T) in pass → no COSMOS response: $out" ;;
             esac
         fi
     done
     ;;
 container)
-    node="${2:?노드}"
+    node="${2:?node}"
     case "$node" in
     jn-gsw)
         mkdir -p "$RUNTIME"/cosmos-outputs/{dart,handbooks,logs,saved_config,sequences,tables,tmp}
@@ -325,7 +325,7 @@ container)
         # -it: standalone shows an interactive prompt. With input closed it repeats the prompt forever (CPU 100%, logs of several GB)
         docker run -dit --name jn-crypto --hostname jn-crypto --network none "${LOGOPT[@]}" -v "$NOS3_DIR:$NOS3_DIR" -v "$RUNTIME/nos3:/dtwin:ro" \
             -w "$NOS3_DIR/gsw/build" --add-host cryptolib:"$ip" --add-host cosmos:"$(ipof jn-gsw)" --add-host radio-sim:"$(ipof jn-nos3)" \
-            "$DBOX" sh -c "until python3 -c 'import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).bind((\"$ip\", 0))' 2>/dev/null; do sleep 1; done; echo 'INET 주소 $ip 확인, CryptoLib(UDP) 시작'; exec /dtwin/standalone" >/dev/null
+            "$DBOX" sh -c "until python3 -c 'import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).bind((\"$ip\", 0))' 2>/dev/null; do sleep 1; done; echo 'INET address $ip confirmed, starting CryptoLib (UDP)'; exec /dtwin/standalone" >/dev/null
         ;;
     jn-nos3)
         [[ -f "$RUNTIME/nos3/lib/libgeneric_radio_sim.so" ]] || "$LIVE_ROOT/nos3/build_udp.sh"
@@ -338,21 +338,21 @@ container)
             "$DBOX" sleep infinity >/dev/null
         radio_start
         ;;
-    *) echo "NOS3 경계 노드가 아니다: $node" >&2; exit 2;;
+    *) echo "Not a NOS3 boundary node: $node" >&2; exit 2;;
     esac
     ;;
 onboard-down)
     docker rm -f "${ONBOARD[@]}" >/dev/null 2>&1 || true
     docker network rm $SC_NET >/dev/null 2>&1 || true
     docker network rm $CORE_NET >/dev/null 2>&1 || true
-    echo "NOS3 위성 안 정리"
+    echo "NOS3 onboard containers removed"
     ;;
 cmd)
-    c="${2:?COSMOS 명령, 예: 'CFS_RADIO TO_NOOP'}"
+    c="${2:?COSMOS command, e.g. 'CFS_RADIO TO_NOOP'}"
     cosmos_quiet "cmd(ARGV[0]); puts 'sent: ' + ARGV[0]" "$c"
     ;;
 send)
-    mcs_send "${2:?COSMOS 명령, 예: 'CFS_RADIO TO_NOOP'}"
+    mcs_send "${2:?COSMOS command, e.g. 'CFS_RADIO TO_NOOP'}"
     ;;
 send-tm-on)
     mcs_send "CFS_RADIO TO_ENABLE_OUTPUT with DEST_IP 'radio-sim', DEST_PORT 5011" && mcs_send 'CFS_RADIO TO_RESUME_OUTPUT'
@@ -361,9 +361,9 @@ relay)
     since="$(date +%s.%N)"
     relay_start
     if relay_wait "$since"; then
-        echo "COSMOS 명령 중계를 띄웠다(TCP $RELAY_PORT, 로그: docker logs jn-gsw)"
+        echo "COSMOS command relay started (TCP $RELAY_PORT, log: docker logs jn-gsw)"
     else
-        echo "COSMOS 명령 중계가 뜨지 못했다. docker logs jn-gsw 에서 이유를 확인한다" >&2
+        echo "COSMOS command relay did not start. Check docker logs jn-gsw for the reason" >&2
         exit 1
     fi
     ;;
@@ -373,7 +373,7 @@ enable-radio-tm)
 status)
     cosmos_quiet "
 i = get_interface_info('RADIO')
-puts 'COSMOS RADIO 인터페이스: %s · 보낸 바이트 %d · 받은 바이트 %d · 명령 %d개 · 텔레메트리 %d개' % [i[0], i[4], i[5], i[6], i[7]]
+puts 'COSMOS RADIO interface: %s · bytes sent %d · bytes received %d · commands %d · telemetry %d' % [i[0], i[4], i[5], i[6], i[7]]
 rows = []
 get_target_list.select { |t| t.end_with?('RADIO') }.each { |t|
   begin
@@ -381,13 +381,13 @@ get_target_list.select { |t| t.end_with?('RADIO') }.each { |t|
   rescue StandardError
   end
 }
-puts '우주 링크로 받은 텔레메트리(많은 순):'
-rows.sort.reverse.first(12).each { |c, t, p| puts '  %6d  %-28s %-26s 마지막 %s' % [c, t, p, tlm(t + ' ' + p + ' RECEIVED_TIMEFORMATTED')] }
+puts 'Telemetry received over the space link (most first):'
+rows.sort.reverse.first(12).each { |c, t, p| puts '  %6d  %-28s %-26s last %s' % [c, t, p, tlm(t + ' ' + p + ' RECEIVED_TIMEFORMATTED')] }
 "
     ;;
 gui)
     docker exec -d -u "$(id -u):$(id -g)" -w "$GSW_DIR" jn-gsw ruby Launcher
-    echo "COSMOS Launcher를 열었다(WSLg 창)"
+    echo "Opened the COSMOS Launcher (WSLg window)"
     ;;
 *) sed -n '2,18p' "$0"; exit 2;;
 esac

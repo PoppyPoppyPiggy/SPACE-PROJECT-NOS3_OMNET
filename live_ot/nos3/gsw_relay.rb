@@ -51,7 +51,7 @@ def handle(client)
         { ok: false, error: e.message.scrub('?').lines.first.to_s.strip, at: stamp }
       end
     else
-      { ok: false, error: '허용 목록에 없는 명령이다(NOOP, 텔레메트리 켜기·다시 시작·멈춤, 임무 운용 시나리오의 명령만 받는다)', at: stamp }
+      { ok: false, error: 'Command not in the allow list (only NOOP, telemetry enable · resume · stop, and the commands of the mission operations scenarios are accepted)', at: stamp }
     end
   puts "#{stamp} relay #{peer} #{command} -> #{reply[:ok] ? 'ok' : reply[:error]}"
   $stdout.flush
@@ -63,7 +63,7 @@ ensure
 end
 
 server = TCPServer.new('0.0.0.0', PORT)
-puts "#{stamp} relay COSMOS 명령 중계 시작: TCP #{PORT}"
+puts "#{stamp} relay COSMOS command relay started: TCP #{PORT}"
 $stdout.flush
 loop do
   client = server.accept

@@ -35,13 +35,13 @@ def resolve_run_dir(arg: str | None, latest: Path = RESULTS / "LATEST") -> Path:
         run = Path(arg)
     else:
         if not latest.is_file():
-            die(f"실행 폴더 없음: {latest} 파일 없음(--run-dir로 지정)")
+            die(f"No run folder: no {latest} file (give one with --run-dir)")
         text = latest.read_text(encoding="utf-8").strip()
         if not text:                         # if an empty LATEST resolves to "." (current folder), it would read and write in the wrong place
-            die(f"실행 폴더 없음: {latest} 파일이 비어 있음(--run-dir로 지정)")
+            die(f"No run folder: the {latest} file is empty (give one with --run-dir)")
         run = Path(text)
     if not run.is_dir():
-        die(f"실행 폴더 없음: {run}")
+        die(f"No run folder: {run}")
     return run
 
 
@@ -64,7 +64,7 @@ def load_sot(target: str = "ot_target") -> dict:
     """topology, policy and explain of sot/<target> and flow id → flow dict. Empty dict for structures without explain.yaml."""
     d = REPO / "sot" / target
     if not d.is_dir():
-        die(f"SoT 없음: {d}")
+        die(f"No SoT: {d}")
 
     def read(name: str) -> dict:
         path = d / name
@@ -78,7 +78,7 @@ def load_sot(target: str = "ot_target") -> dict:
 def bindings_ip(path: Path = BINDINGS) -> dict[str, str]:
     """Real terminal (container) name → address. Read from the generated bindings.json."""
     if not path.is_file():
-        die(f"생성물 없음: {path} (./live_ot/scripts/run.sh gen을 먼저 실행)")
+        die(f"No generated files: {path} (run ./live_ot/scripts/run.sh gen first)")
     return {e["node"]: e["ip"] for e in json.loads(path.read_text(encoding="utf-8"))["endpoints"]}
 
 

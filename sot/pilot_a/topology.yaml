@@ -7,24 +7,24 @@ meta:
   status: proposal
   source: docs/design/02_docker_network_workflow_design.md §11 A
   profile: ot
-  description: 실제 컨테이너 2개, INET 스위치 2·라우터 1, 단일 경로
+  description: 2 real containers, 2 INET switches and 1 router, single path
 
 sites:
-  - {id: lab, name: 파일럿 A, role: connectivity-pilot}
+  - {id: lab, name: Pilot A, role: connectivity-pilot}
 
 zones:
-  - {id: pa-lab, site: lab, level: 4, transit: false, sl_t: null, note: 접속 시험망. 보안 구역이 아니다}
+  - {id: pa-lab, site: lab, level: 4, transit: false, sl_t: null, note: Connection test network. Not a security zone}
 
 nodes:
-  - {id: pa-client, label: 시험 요청 컨테이너, role: host, zone: pa-lab, realization: docker, type: RealEndpoint, function: 시험 요청 측 컨테이너}
-  - {id: pa-server, label: 시험 HTTP 서버, role: server, zone: pa-lab, realization: docker, type: RealEndpoint, function: HTTP 서버 컨테이너}
-  - {id: pa-sw1, label: 스위치1, role: switch, zone: pa-lab, type: DtSwitch}
-  - {id: pa-r1, label: 라우터, role: router, zone: pa-lab, type: DtRouter,
-     spof_accepted: "파일럿 A는 단일 경로를 일부러 쓴다. 우회 경로가 없어야 판정이 된다(02 §1)"}
-  - {id: pa-sw2, label: 스위치2, role: switch, zone: pa-lab, type: DtSwitch}
+  - {id: pa-client, label: Test request container, role: host, zone: pa-lab, realization: docker, type: RealEndpoint, function: Container on the test request side}
+  - {id: pa-server, label: Test HTTP server, role: server, zone: pa-lab, realization: docker, type: RealEndpoint, function: HTTP server container}
+  - {id: pa-sw1, label: Switch 1, role: switch, zone: pa-lab, type: DtSwitch}
+  - {id: pa-r1, label: Router, role: router, zone: pa-lab, type: DtRouter,
+     spof_accepted: "Pilot A uses a single path on purpose. The verdict needs the absence of a bypass path (02 §1)"}
+  - {id: pa-sw2, label: Switch 2, role: switch, zone: pa-lab, type: DtSwitch}
 
 links:
   - {id: A1, a: pa-client.eth0, b: pa-sw1.p0, channel: Eth1G, length_m: 30, length_source: assumed}
   - {id: A2, a: pa-sw1.p1, b: pa-r1.eth0, channel: Eth1G, length_m: 100, length_source: assumed}
-  - {id: A3, a: pa-r1.eth1, b: pa-sw2.p1, channel: Eth100M, length_m: 100000, length_source: assumed, note: 병목·전파 지연을 일부러 둔다(우회 판별)}
+  - {id: A3, a: pa-r1.eth1, b: pa-sw2.p1, channel: Eth100M, length_m: 100000, length_source: assumed, note: Bottleneck and propagation delay on purpose (bypass detection)}
   - {id: A4, a: pa-sw2.p0, b: pa-server.eth0, channel: Eth1G, length_m: 30, length_source: assumed}

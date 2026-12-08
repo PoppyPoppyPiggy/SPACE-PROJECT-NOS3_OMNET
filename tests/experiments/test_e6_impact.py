@@ -89,7 +89,7 @@ def utc(sim_t):
 
 def write_base(run_dir):
     (run_dir / "scenario.json").write_text(json.dumps({"epoch": EPOCH}))
-    (run_dir / "sim.log").write_text("DtOrbitMobility: 실행 시작 — 궤도 시각 0 s부터(epoch …)\n")
+    (run_dir / "sim.log").write_text("DtOrbitMobility: run started at orbit time 0 s (epoch …)\n")
 
 
 def make_run(tmp_path, with_scenario=True):
@@ -131,8 +131,8 @@ def make_run(tmp_path, with_scenario=True):
     with (tmp_path / "jn_fw_ctl-drops.csv").open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["simtime", "firewall", "in_zone", "out_zone", "src", "dst", "proto", "sport", "dport", "reason"])
-        w.writerow(["50.0", "jn_fw_ctl", "a", "b", "1.1.1.1", "2.2.2.2", "6", "1", "2", "허용 규칙 없음"])
-        w.writerow(["205.0", "jn_fw_ctl", "a", "b", "1.1.1.1", "2.2.2.2", "6", "1", "2", "허용 규칙 없음"])
+        w.writerow(["50.0", "jn_fw_ctl", "a", "b", "1.1.1.1", "2.2.2.2", "6", "1", "2", "no allow rule"])
+        w.writerow(["205.0", "jn_fw_ctl", "a", "b", "1.1.1.1", "2.2.2.2", "6", "1", "2", "no allow rule"])
     if with_scenario:
         (tmp_path / "scenario-SC9.json").write_text(json.dumps({
             "scenario": "SC9", "steps": [{"n": 1, "started_utc": utc(200.0), "ended_utc": utc(201.0)}]}))
@@ -192,7 +192,7 @@ def test_cli_writes_json_and_markdown(tmp_path):
     rep = json.loads((run_dir / "experiments" / "e6_impact.json").read_text())
     assert [w["name"] for w in rep["windows"]] == ["baseline", "during", "after"]
     md = (run_dir / "experiments" / "e6_impact.md").read_text()
-    assert "지상 구간" in md and "SC9" in md
+    assert "ground segment" in md and "SC9" in md
 
 
 def test_same_packet_seen_twice_at_one_capture_point_counts_once(tmp_path):
@@ -274,6 +274,6 @@ def test_time_base_uses_clock0_after_orbit_time_jump(tmp_path):
     run = tmp_path / "run"
     run.mkdir()
     (run / "scenario.json").write_text(json.dumps({"epoch": EPOCH - 3000.0, "clock0_unix": EPOCH}))
-    (run / "sim.log").write_text("DtOrbitMobility: 실행 시작 — 궤도 시각 0 s부터(epoch …)\n")
+    (run / "sim.log").write_text("DtOrbitMobility: run started at orbit time 0 s (epoch …)\n")
     tb = e6.time_base(run)
     assert abs(e6.to_sim(utc(50.0), tb) - 50.0) < 1e-6

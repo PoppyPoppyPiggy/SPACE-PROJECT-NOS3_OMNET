@@ -296,27 +296,27 @@ acceptance:
 
 # Work step → policy flows used by that step. The work trace on the [Data] tab draws the path on the graph. Keys are the step names recorded in the DB (keep them as they are)
 workflow_steps:
-  패키지 등록: [F0a, F0b, F0c]
-  시험 요청 송신: [F1]
-  시험 요청 수신: [F1]
-  입력 파일 검증: [F2a, F2b, F3a]
-  시험 시작: [O1, O2]
-  시험 판정: [F3b]
-  결과 통지: [F2b, F4]
-  시험 결과 수신: [F4, F0c]
-  승인: [F0a, F0c]
-  반려: [F0a, F0c]
-  릴리스: [F0b, F0c]
-  운용기관에 인계: [F6a]
-  배포본 수신: [F6b, F6c]
-  배포본 검증: [F6d]
-  인수 완료: [F6e, F7]
-  인수 확인 수신: [F7]
-  운용 형상 등록: [F6e, O4]
+  Package registration: [F0a, F0b, F0c]
+  Test request sent: [F1]
+  Test request received: [F1]
+  Input file verification: [F2a, F2b, F3a]
+  Test start: [O1, O2]
+  Test verdict: [F3b]
+  Result notice: [F2b, F4]
+  Test result received: [F4, F0c]
+  Approval: [F0a, F0c]
+  Rejection: [F0a, F0c]
+  Release: [F0b, F0c]
+  Handover to operations organisation: [F6a]
+  Release received: [F6b, F6c]
+  Release verification: [F6d]
+  Acceptance complete: [F6e, F7]
+  Acceptance confirmation received: [F7]
+  Operational configuration registration: [F6e, O4]
 
 # Shell seat: card shown above the shell when this node is picked on the Shell tab. What this role does in this test and the evidence it can use.
 # No organisation or zone names (the screen adds them from SoT labels). Read only by the console (not by the generator).
-# name in paths is the label of the target node (same name as in the graph). The keys of meaning (차단, 차단 실패) are values the screen compares, so they stay as they are.
+# name in paths is the label of the target node (same name as in the graph). The keys of meaning (Blocked, Block failed) are the result words the screen compares.
 seats:
   jn-mcs:
     role: Operator
@@ -340,7 +340,7 @@ seats:
       - {flow: N17, name: COSMOS command relay, touches: impact}
       - {flow: N18, name: Ground station FEP, touches: impact}
     meaning:
-      dt: {차단: "Did not arrive. The forged test request or release was not accepted", 차단 실패: "Arrived. Compare the release hash with the approved baseline in the mismatch verdict on the Scenarios tab"}
-      impact: {차단: "Did not arrive. Satellite commands cannot be sent over this path", 차단 실패: "Arrived. Check in the impact verdict on the Scenarios tab whether unplanned commands were sent"}
-      none: {차단: "Did not arrive. The target device cannot be accessed", 차단 실패: "Arrived. The settings of the target device may have been changed"}
+      dt: {Blocked: "Did not arrive. The forged test request or release was not accepted", Block failed: "Arrived. Compare the release hash with the approved baseline in the mismatch verdict on the Scenarios tab"}
+      impact: {Blocked: "Did not arrive. Satellite commands cannot be sent over this path", Block failed: "Arrived. Check in the impact verdict on the Scenarios tab whether unplanned commands were sent"}
+      none: {Blocked: "Did not arrive. The target device cannot be accessed", Block failed: "Arrived. The settings of the target device may have been changed"}
     can_see: "Evidence: the output of this shell. Firewall drop records and satellite reports cannot be viewed from this seat."

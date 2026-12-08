@@ -19,7 +19,7 @@ done
 is_console() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q 'console/server\.py'; }
 for pid in $(ss -Hltnp "sport = :$port" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
     if is_console "$pid"; then
-        echo "포트 $port의 옛 콘솔(pid $pid)을 내린다"
+        echo "Stopping the old console on port $port (pid $pid)"
         kill "$pid" 2>/dev/null || true
         for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
         if is_console "$pid"; then kill -9 "$pid" 2>/dev/null || true; fi

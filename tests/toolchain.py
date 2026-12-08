@@ -15,7 +15,7 @@ KIT42 = Path(os.environ.get("NOS3_42_KIT", Path.home() / ".nos3" / "42" / "Kit")
 
 DTWIN_LIB = REPO / "model" / "src" / "libdtwin.so"
 INET_LIB = INET / "src" / "libINET.so"
-NO_DTWIN_BUILD = "libdtwin.so 또는 INET 에뮬레이션 빌드 없음"   # reason shown when skipping
+NO_DTWIN_BUILD = "no libdtwin.so or INET emulation build"   # reason shown when skipping
 
 
 def have_dtwin_build() -> bool:

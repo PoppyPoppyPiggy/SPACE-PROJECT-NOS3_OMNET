@@ -22,7 +22,7 @@ for ((i = 0; i < ${#args[@]}; i++)); do
     esac
 done
 if [[ "$port" == 8080 ]]; then
-    echo "작업 미리보기는 운용 중인 콘솔의 포트(8080)를 쓰지 않는다. 다른 포트를 준다(기본 18081)" >&2
+    echo "The work preview does not use the port of the running console (8080). Give another port (default 18081)" >&2
     exit 2
 fi
 [[ $given == 1 ]] || args+=(--port "$port")

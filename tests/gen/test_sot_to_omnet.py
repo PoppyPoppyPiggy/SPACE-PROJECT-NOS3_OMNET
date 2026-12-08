@@ -49,7 +49,7 @@ def test_net_down_succeeds_when_nothing_is_left(tmp_path):
     # Runs in an empty user and network namespace, so the real host interfaces are not touched.
     import pytest
     if subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode != 0:
-        pytest.skip("사용자 네임스페이스를 만들 수 없다")
+        pytest.skip("cannot create a user namespace")
     assert gen(tmp_path, "pilot_a").returncode == 0
     r = subprocess.run(["unshare", "-rn", "bash", str(tmp_path / "net-down.sh")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
@@ -61,7 +61,7 @@ def test_net_down_fails_when_a_tap_is_still_held(tmp_path):
     import os
     import pytest
     if subprocess.run(["unshare", "-r", "true"], capture_output=True).returncode != 0:
-        pytest.skip("사용자 네임스페이스를 만들 수 없다")
+        pytest.skip("cannot create a user namespace")
     assert gen(tmp_path, "pilot_a").returncode == 0
     fake = tmp_path / "bin"
     fake.mkdir()
@@ -70,7 +70,7 @@ def test_net_down_fails_when_a_tap_is_still_held(tmp_path):
     env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}"}
     r = subprocess.run(["unshare", "-r", "bash", str(tmp_path / "net-down.sh")], capture_output=True, text=True, env=env)
     assert r.returncode == 1
-    assert "지우지 못했다" in r.stderr
+    assert "could not be deleted" in r.stderr
 
 
 def test_current_02_needs_explicit_acceptance_of_known_gaps(tmp_path):
@@ -78,7 +78,7 @@ def test_current_02_needs_explicit_acceptance_of_known_gaps(tmp_path):
     assert gen(tmp_path / "a", "current_02").returncode != 0
     assert gen(tmp_path / "b", "current_02", "Net", "--accept", "G2").returncode != 0
     assert gen(tmp_path / "c", "current_02", "Net", "--accept", "G2,G8").returncode == 0
-    assert "알고 수용한 미충족 규칙: G2, G8" in (tmp_path / "c" / "Net.ned").read_text()
+    assert "Known and accepted unmet rules: G2, G8" in (tmp_path / "c" / "Net.ned").read_text()
 
 
 def test_ot_target_generates_firewall_acl_from_policy(tmp_path):

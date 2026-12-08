@@ -66,7 +66,7 @@ From the development business server, create a table in the development DB, inse
 ```bash
 docker exec dev-api psql -h 10.10.42.20 -U postgres \
   -c "create table if not exists satellite_tests(id serial primary key, item text, result text, at timestamptz default now());" \
-  -c "insert into satellite_tests(item, result) values ('열진공 시험 1차', '통과') returning id, item, result;" \
+  -c "insert into satellite_tests(item, result) values ('Thermal vacuum test 1', 'Pass') returning id, item, result;" \
   -c "select item, result from satellite_tests order by id desc limit 3;"
 ```
 
@@ -85,11 +85,11 @@ docker exec test-api sh -c 'PGCONNECT_TIMEOUT=5 psql -h 10.10.42.20 -U postgres 
 grep -h '10.20.30.10,10.10.42.20' "$(cat live_ot/results/LATEST)"/*-drops.csv | tail -2
 ```
 
-Example result (the last field `허용 규칙 없음` means "no allow rule"):
+Example result:
 
 ```
 psql: error: connection to server at "10.10.42.20", port 5432 failed: timeout expired
-6518.88873192,gn_fw_idmz,gn-ops,gn-ent,10.20.30.10,10.10.42.20,6,48056,5432,허용 규칙 없음
+6518.88873192,gn_fw_idmz,gn-ops,gn-ent,10.20.30.10,10.10.42.20,6,48056,5432,no allow rule
 ```
 
 - **Check:** the console Packets tab also shows a red block row (firewall, ingress and egress zones, reason). In Qtenv, the block count on the OT&E cluster DMZ firewall goes up.
@@ -114,11 +114,11 @@ docker exec dev-api wget -qO- -T 6 http://10.20.35.10:443/report      # DT&E clu
 docker exec gn-scada python3 /sim/ot_sim.py regs 10.20.10.11
 ```
 
-Example result (register values are converted to pressure and temperature; the tool prints Korean labels, here shroud temperature and vacuum pump = high vacuum):
+Example result (register values are converted to pressure and temperature):
 
 ```
-[2] 슈라우드 온도     686 → -31.4 °C
-[3] 진공 펌프         2 → 고진공
+[2] Shroud temperature    686 → -31.4 °C
+[3] Vacuum pump      2 → high vacuum
 ```
 
 - **Check:** the Modbus decoding in the console Packets tab (`Register response · Chamber pressure …`).
@@ -153,7 +153,7 @@ docker exec jn-fds python3 /sim/ot_sim.py bias 20     # azimuth error 20°
 ```
 
 ```bash
-docker exec jn-fds python3 /sim/ot_sim.py bias 0      # back to normal ("FDS 지향 오차 끔", FDS pointing error off)
+docker exec jn-fds python3 /sim/ot_sim.py bias 0      # back to normal ("FDS pointing error off")
 ```
 
 - **Check (during a pass):** the pointing error in the Qtenv ground station text grows, and the FEP command of hands-on 5 answers `LOS`. In the console NOS3 tab, the count of TM frames received by the ground station stops going up.
@@ -169,7 +169,7 @@ docker exec jn-fep python3 /sim/ot_sim.py pass                      # current sa
 docker exec jn-fep python3 /sim/ot_sim.py udptc 10.30.1.10 8010 PING   # FEP → satellite UDP TC
 ```
 
-- **Outside the pass:** `실패: timed out` (failed: the Earth blocks the signal, so it does not arrive).
+- **Outside the pass:** `Failed: timed out` (the Earth blocks the signal, so it does not arrive).
 - **During a pass:** the satellite's TM response is received. The satellite pass clock at the top of the console shows the time to the next pass, and the pass band under the graph shows the maximum elevation.
 - The pass starts about 90 seconds after Qtenv ▶▶ and lasts about 10 minutes. Change the scenario in `live_ot/space.yaml` (orbit, ground station position, mask angle).
 
@@ -205,7 +205,7 @@ docker exec jn-mcs python3 -c "
 import socket
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.sendto(bytes.fromhex('1880c00000010000'), ('10.30.10.12', 6010))
-print('보냄: TO_NOOP 8 B → 10.30.10.12:6010')"
+print('Sent: TO_NOOP 8 B → 10.30.10.12:6010')"
 ```
 
 ```bash
@@ -215,7 +215,7 @@ grep -h '10.30.20.10,10.30.10.12' "$(cat live_ot/results/LATEST)"/*-drops.csv | 
 Example result:
 
 ```
-6547.875934463,jn_fw_ctl,jn-sup,jn-ctl,10.30.20.10,10.30.10.12,17,42194,6010,허용 규칙 없음
+6547.875934463,jn_fw_ctl,jn-sup,jn-ctl,10.30.20.10,10.30.10.12,17,42194,6010,no allow rule
 ```
 
 - The command is dropped at the mission operations control network firewall and does not arrive at CryptoLib. The command count in the NOS3 tab does not go up either.

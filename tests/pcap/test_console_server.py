@@ -61,7 +61,7 @@ class ExitedProc:
     """A child that wrote two lines to the log and exited abnormally right away."""
     def __init__(self, log, rc=1):
         self.rc = rc
-        log.write("net-up.sh를 먼저 실행한다\n\n두번째 줄: tc 리다이렉트가 없다\n\n")
+        log.write("Run net-up.sh first\n\nSecond line: no tc redirect\n\n")
         log.flush()
 
     def poll(self):
@@ -119,7 +119,7 @@ def test_sim_start_reports_script_that_stopped_early(tmp_path, monkeypatch):
     monkeypatch.setattr(server.subprocess, "Popen", lambda argv, stdout=None, **k: ExitedProc(stdout))
     resp = asyncio.run(app.sim_ctl(FakeRequest({"ui": "Qtenv"})))
     assert resp.status == 409
-    assert json.loads(resp.body)["error"] == "Could not start. The start script stopped: 두번째 줄: tc 리다이렉트가 없다"
+    assert json.loads(resp.body)["error"] == "Could not start. The start script stopped: Second line: no tc redirect"
 
 
 def test_sim_start_ok_when_script_still_running_after_wait(tmp_path, monkeypatch):
@@ -254,7 +254,7 @@ def test_sim_time_limit_from_ini(tmp_path):
     ini = tmp_path / "omnetpp.ini"
     ini.write_text('[General]\nnetwork = X\nsim-time-limit = 7200s\n')
     assert server.sim_time_limit(ini) == 7200.0
-    assert server.sim_time_limit(tmp_path / "없음.ini") is None
+    assert server.sim_time_limit(tmp_path / "none.ini") is None
 
 
 class FakeHub:
@@ -332,7 +332,7 @@ def test_next_pass_refused_during_contact(tmp_path):
     import json
     app, sc = skip_app(tmp_path, 300.0)
     resp = asyncio.run(app.space_skip(FakeRequest({})))
-    assert resp.status == 409 and "교신 중" in json.loads(resp.text)["error"]
+    assert resp.status == 409 and "in contact" in json.loads(resp.text)["error"]
     assert json.loads((tmp_path / "scenario.json").read_text())["epoch"] == sc["epoch"]
 
 
@@ -440,7 +440,7 @@ def test_tail_keeps_reading_after_a_packet_fails(tmp_path, monkeypatch):
     async def flaky_add(site, t, data, live=True):
         seen.append(t)
         if len(seen) == 2:
-            raise ValueError("처리 실패")
+            raise ValueError("processing failed")
     monkeypatch.setattr(hub, "add", flaky_add)
 
     async def run_tail():
@@ -492,9 +492,9 @@ def ivv_app(tmp_path):
     return app
 
 
-LEDGER_DT = {"label": "일치", "note": None, "rows": [
-    {"point": "approval", "what": "승인한 파일", "ref": "h1", "seen": None, "role": "baseline"},
-    {"point": "ops", "what": "배포 목록", "ref": "m1", "seen": "m1"}]}
+LEDGER_DT = {"label": "Match", "note": None, "rows": [
+    {"point": "approval", "what": "Approved file", "ref": "h1", "seen": None, "role": "baseline"},
+    {"point": "ops", "what": "Release manifest", "ref": "m1", "seen": "m1"}]}
 LEDGER_PROFILE = {"pointing_bias_deg": 0.0, "tm_enable_el_deg": 8.0}
 
 
@@ -510,10 +510,10 @@ def test_ivv_state_reads_the_ledger_in_the_background_and_reuses_it(tmp_path):
             await asyncio.sleep(0.05)                                  # time for the background read to finish
         return out
     first, second, third = asyncio.run(polls())
-    assert first["dt"] == {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}     # on the first request it is still reading
-    assert first["ot"]["label"] == "확인 안 됨" and first["ot"]["rows"][0]["ref"] is None
+    assert first["dt"] == {"label": "Not checked", "rows": [], "note": "Not read yet"}     # on the first request it is still reading
+    assert first["ot"]["label"] == "Not checked" and first["ot"]["rows"][0]["ref"] is None
     assert second["dt"] == LEDGER_DT and third["dt"] == LEDGER_DT
-    assert second["ot"]["label"] == "불일치" and second["ot"]["rows"][0]["ref"] == 0.0     # after reading the approved profile it compares
+    assert second["ot"]["label"] == "Mismatch" and second["ot"]["rows"][0]["ref"] == 0.0     # after reading the approved profile it compares
     assert app.ledger_reads == [{"release": "REL-0117", "approval": "APR-0117", "configuration": "CFG-0117", "profile": "PRF-0117"}]
 
 
@@ -544,7 +544,7 @@ def test_ivv_ledger_read_failure_leaves_the_boxes_unread(tmp_path):
     app = ivv_app(tmp_path)
 
     def boom(approved):
-        raise OSError("docker 없음")
+        raise OSError("no docker")
     app.ivv_ledger_read = boom
 
     async def polls():
@@ -572,7 +572,7 @@ def test_ivv_run_refuses_while_another_test_runs(tmp_path, monkeypatch):
 
 
 def test_ivv_run_without_runner_file_is_503(tmp_path, monkeypatch):
-    monkeypatch.setattr(server, "IVV_RUNNER", tmp_path / "없음.py")
+    monkeypatch.setattr(server, "IVV_RUNNER", tmp_path / "none.py")
     assert asyncio.run(ivv_app(tmp_path).ivv_run(Req({"test": "T-0116"}))).status == 503
 
 
@@ -643,7 +643,7 @@ def test_ivv_state_clock0_falls_back_to_epoch_plus_run_start(tmp_path):
     server.bundle.write(old, td, "", {"chains": [], "tm": None}, {}, {"finished_unix": 1.0})
     app.hub.run_dir = app.hub.results / "now"
     (old / "scenario.json").write_text(json.dumps({"epoch": 1000.0}), encoding="utf-8")
-    (old / "sim.log").write_text("DtOrbitMobility: 실행 시작 — 궤도 시각 25.5 s부터\n", encoding="utf-8")
+    (old / "sim.log").write_text("DtOrbitMobility: run started at orbit time 25.5 s\n", encoding="utf-8")
     body = json.loads(asyncio.run(app.ivv_state(Req({}, {"test": "T-0116"}))).text)
     assert body["clock0"] == 1025.5 and app.run_starts[old] == 25.5
 
@@ -684,7 +684,7 @@ def test_bundle_mode_uses_the_baseline_run_recorded_in_the_manifest(tmp_path):
     body = json.loads(asyncio.run(app.ivv_state(Req({}, {"test": "T-0117"}))).text)
     assert body["source"] == "bundle" and body["baseline"]["run"] == "r0" and body["baseline_auto"] == 2
     server.bundle.write(app.hub.run_dir, td, "", {"chains": [], "tm": None}, {},
-                        {"finished_unix": 5.0, "baseline_run": "없는-실행"})
+                        {"finished_unix": 5.0, "baseline_run": "no-such-run"})
     body = json.loads(asyncio.run(app.ivv_state(Req({}, {"test": "T-0117"}))).text)
     assert body["baseline"]["run"] == "r9"                             # if that bundle is missing, the newest one
 
@@ -694,10 +694,10 @@ def test_ivv_state_carries_the_last_run(tmp_path):
     app = ivv_app(tmp_path)
     get = lambda: json.loads(asyncio.run(app.ivv_state(Req({}, {"test": "T-0116"}))).text)["last"]
     assert get() is None
-    last = {"test": "T-0116", "finished_unix": 5.0, "outcome": "refused", "message": "시작하지 않았다: x"}
+    last = {"test": "T-0116", "finished_unix": 5.0, "outcome": "refused", "message": "Not started: x"}
     server.bundle.write_last(app.runtime, last)
     assert get() == last
-    (app.runtime / "ivv" / "last.json").write_text("{깨짐", encoding="utf-8")
+    (app.runtime / "ivv" / "last.json").write_text("{broken", encoding="utf-8")
     assert get() is None
 
 
@@ -710,7 +710,7 @@ def test_ivv_state_live_counts_tm_up_to_the_link_clock(tmp_path):
                                              "los_sim": 1578.0, "tm_on_sim": 1030.0, "max_el": 64.2, "length_s": 578.0})
     body = json.loads(asyncio.run(app.ivv_state(Req({}, {"test": "T-0116"}))).text)
     assert body["source"] == "live" and body["tm"]["upto"] == 1300.0 and body["tm"]["expected"] == 270
-    assert body["verdicts"]["state"]["label"] == "기다리는 중"
+    assert body["verdicts"]["state"]["label"] == "Waiting"
 
 
 def test_live_monitor_keeps_its_command_log_size_across_runs(tmp_path):
@@ -779,7 +779,7 @@ def test_seat_is_none_for_nodes_without_one(tmp_path):
     app.model = SimpleNamespace(bindings={"dev-db": {"ip": "10.10.30.10"}}, explain={"seats": {}})
     resp = asyncio.run(app.node_seat(SimpleNamespace(match_info={"node": "dev-db"})))
     assert json.loads(resp.text) == {"seat": None}
-    assert asyncio.run(app.node_seat(SimpleNamespace(match_info={"node": "없음"}))).status == 404
+    assert asyncio.run(app.node_seat(SimpleNamespace(match_info={"node": "none"}))).status == 404
 
 
 def test_seat_card_carries_paths_and_last_result(tmp_path):
@@ -791,7 +791,7 @@ def test_seat_card_carries_paths_and_last_result(tmp_path):
                                 explain=ex, policy={"flows": flows})
     app.banner = SimpleNamespace(commands=lambda node: [])
     app.container_tools = lambda node: {"nc"}
-    fields = {"outcome": "차단", "flow_id": "N16"}
+    fields = {"outcome": "Blocked", "flow_id": "N16"}
     app.conn_rows = lambda node: [{"fields": fields}]
     seat = json.loads(asyncio.run(app.node_seat(SimpleNamespace(match_info={"node": "atk-it"}))).text)["seat"]
     assert len(seat["paths"]) == 5
@@ -852,13 +852,13 @@ def test_state_offers_read_settings_and_fills_ot_box_from_last_reading(tmp_path)
     first, second = asyncio.run(polls())
     assert first["can_read_settings"] is True
     ot = first["mismatch"]["ot"]                                       # before reading the DB: does not say there is none
-    assert ot["label"] == "확인 안 됨" and ot["note"] == "Approved mission profile not read yet"
+    assert ot["label"] == "Not checked" and ot["note"] == "Approved mission profile not read yet"
     assert (ot["rows"][0]["ref"], ot["rows"][0]["seen"]) == (None, 3.0)
     ot = second["mismatch"]["ot"]                                      # read, and there is none
-    assert ot["label"] == "확인 안 됨" and ot["note"] == "No approved mission profile in the DB"
+    assert ot["label"] == "Not checked" and ot["note"] == "No approved mission profile in the DB"
     app.ivv_ledger_read = lambda approved: (LEDGER_DT, LEDGER_PROFILE)
     app.ivv_ledger_cache.clear()
-    assert asyncio.run(polls())[1]["mismatch"]["ot"]["label"] == "불일치"
+    assert asyncio.run(polls())[1]["mismatch"]["ot"]["label"] == "Mismatch"
 
 
 def test_run_refuses_over_a_stale_marker_with_dead_pid(tmp_path, monkeypatch):
@@ -1051,10 +1051,10 @@ def test_banner_commands_carry_no_flow_codes_on_screen():
             assert c["flows"] == code.findall(r["why"])
             seen += bool(c["flows"])
     assert seen > 10
-    row = server.netcmds.screen_commands([{"cmd": "x", "why": "관제가 위성에 직접(막혀야 함, N11)", "kind": "flow"}])[0]
-    assert row["why"] == "관제가 위성에 직접(막혀야 함)" and row["flows"] == ["N11"]
-    row = server.netcmds.screen_commands([{"cmd": "x", "why": "관제망 → 우주 링크, O7)", "kind": "flow"}])[0]
-    assert row["why"] == "관제망 → 우주 링크)" and row["flows"] == ["O7"]
+    row = server.netcmds.screen_commands([{"cmd": "x", "why": "control straight to the satellite (must be blocked, N11)", "kind": "flow"}])[0]
+    assert row["why"] == "control straight to the satellite (must be blocked)" and row["flows"] == ["N11"]
+    row = server.netcmds.screen_commands([{"cmd": "x", "why": "control network → space link, O7)", "kind": "flow"}])[0]
+    assert row["why"] == "control network → space link)" and row["flows"] == ["O7"]
     row = server.netcmds.screen_commands([{"cmd": "x", "why": "F0a → dev-api", "kind": "flow"}])[0]
     assert row["why"] == "→ dev-api" and row["flows"] == ["F0a"]
 
@@ -1102,7 +1102,7 @@ def test_sim_block_reason_when_docker_unreadable(tmp_path, monkeypatch):
 def test_dev_mode_adds_the_reload_script_to_the_page_and_only_then(tmp_path):
     app = make_app(tmp_path)
     plain = asyncio.run(app.index(FakeRequest({})))
-    assert isinstance(plain, server.web.FileResponse), "평소에는 파일을 그대로 낸다"
+    assert isinstance(plain, server.web.FileResponse), "normally the file is served as is"
     app.dev = True
     resp = asyncio.run(app.index(FakeRequest({})))
     tag = '<script type="module" src="/static/dev_reload.js"></script>'
@@ -1127,4 +1127,4 @@ def test_the_token_can_come_from_the_environment_but_the_option_wins():
     assert server.pick_token("abc", {"CONSOLE_TOKEN": "env"}) == "abc"
     assert server.pick_token(None, {"CONSOLE_TOKEN": "env"}) == "env"
     made = server.pick_token(None, {})
-    assert len(made) >= 20 and made != server.pick_token(None, {}), "주지 않으면 실행할 때마다 새로 만든다"
+    assert len(made) >= 20 and made != server.pick_token(None, {}), "without one a new token is made on every start"

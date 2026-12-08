@@ -58,12 +58,12 @@ def test_gps_vs_twin_distance_at_the_same_moment():
 
 def test_run_start_is_read_from_the_sim_log(tmp_path):
     (tmp_path / "sim.log").write_text("Setting up Qtenv...\n"
-                                      "DtOrbitMobility: 실행 시작 — 궤도 시각 200 s부터(epoch 2026-11-19T02:20:42Z)\n",
+                                      "DtOrbitMobility: run started at orbit time 200 s (epoch 2026-11-19T02:20:42Z)\n",
                                       encoding="utf-8")
     assert space.run_start(tmp_path) == 200.0
     (tmp_path / "sim.log").write_text("Setting up Qtenv...\n", encoding="utf-8")   # before ▶▶
     assert space.run_start(tmp_path) is None
-    assert space.run_start(tmp_path / "없는 폴더") is None
+    assert space.run_start(tmp_path / "no such folder") is None
 
 
 def test_follow_running_rejects_reused_pid(tmp_path):
@@ -90,7 +90,7 @@ def _gap_pass(min_gap_s):
     for a, b in zip(ps, ps[1:]):
         if b["aos"] - a["los"] > min_gap_s:
             return a, b
-    raise AssertionError("48시간 안에 그런 교신 간격이 없다")
+    raise AssertionError("no such pass gap within 48 hours")
 
 
 def test_far_track_when_next_pass_starts_after_the_near_window():
@@ -128,7 +128,7 @@ def test_next_far_is_found_during_a_pass_with_nothing_after_it():
 
 
 def test_no_far_track_when_no_pass_within_36_hours():
-    polar = dict(SC, site={"name": "극점", "latitude_deg": 89.0, "longitude_deg": 0.0},
+    polar = dict(SC, site={"name": "Pole", "latitude_deg": 89.0, "longitude_deg": 0.0},
                  orbit=dict(SC["orbit"], inclination_deg=10.0))
     st = space.state(ot_sim.orbit_azel, polar, polar["epoch"])
     assert st["next"] is None and "next_far" not in st and "far_track" not in st
@@ -136,8 +136,8 @@ def test_no_far_track_when_no_pass_within_36_hours():
 
 def test_site_label_prefers_the_current_space_yaml_over_the_runs_copy():
     """scenario.json made at run start keeps the name of that time. The screen name follows the source (space.yaml)."""
-    sc = {"site": {"name": "옛 이름 지상국", "latitude_deg": 34.43, "longitude_deg": 127.53}}
+    sc = {"site": {"name": "Old-name ground station", "latitude_deg": 34.43, "longitude_deg": 127.53}}
     assert space.site_label({"site": {"name": "Ground station (assumed location)"}}, sc) == "Ground station (assumed location)"
     for cfg in (None, {}, {"site": {}}, {"site": {"name": "  "}}, {"site": "x"}):
-        assert space.site_label(cfg, sc) == "옛 이름 지상국"
+        assert space.site_label(cfg, sc) == "Old-name ground station"
     assert space.site_label(None, {"site": {}}) == ""

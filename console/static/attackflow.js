@@ -11,7 +11,7 @@ import { tr } from "./i18n.js";
 const BUILDER = "https://center-for-threat-informed-defense.github.io/attack-flow/ui/";
 // mismatch verdict a check point box (number A·B) points to: mismatch key of /api/ivv
 const CHECK_KEY = { A: "dt", B: "ot" };
-const CHECK_TONE = { "일치": "ok", "불일치": "diff" };
+const CHECK_TONE = { "Match": "ok", "Mismatch": "diff" };
 const MAIN = new Set(["action", "condition", "operator"]);   // boxes placed in the middle column
 
 let FLOWS = null;       // list of flows received (received once)
@@ -107,7 +107,7 @@ function checkBox(n, flowId) {
   const text = n.text ? el("small", {}, n.text) : "";
   const key = CHECK_KEY[n.ident];
   if (key) {
-    const word = ((CTX.mismatch() || {})[key] || {}).label || "확인 안 됨", tone = CHECK_TONE[word] || "off";
+    const word = ((CTX.mismatch() || {})[key] || {}).label || "Not checked", tone = CHECK_TONE[word] || "off";
     return el("button", { class: "fc-check", type: "button", title: "Go to check point card", onclick: () => CTX.openCheck(key) },
       el("span", { class: `vm-pin still ${tone}`, "data-check": key, title: `Check point ${n.ident}` }, el("i", {}, n.ident)),
       el("span", { class: "fc-check-head" }, name, el("span", { class: `m-v ${tone}`, "data-check-word": key }, tr(word))), text);
@@ -211,11 +211,11 @@ export function markFlowChecks() {
   if (!sec || sec.hidden) return;
   const mm = CTX.mismatch();
   for (const pin of sec.querySelectorAll(".vm-pin[data-check]")) {
-    const label = ((mm || {})[pin.dataset.check] || {}).label || "확인 안 됨";
+    const label = ((mm || {})[pin.dataset.check] || {}).label || "Not checked";
     pin.className = `vm-pin still ${CHECK_TONE[label] || "off"}`;
   }
   for (const word of sec.querySelectorAll("[data-check-word]")) {
-    const label = ((mm || {})[word.dataset.checkWord] || {}).label || "확인 안 됨";
+    const label = ((mm || {})[word.dataset.checkWord] || {}).label || "Not checked";
     word.className = `m-v ${CHECK_TONE[label] || "off"}`;
     word.textContent = tr(label);
   }

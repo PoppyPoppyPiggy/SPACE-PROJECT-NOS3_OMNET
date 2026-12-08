@@ -63,7 +63,7 @@ void DtFirewallAcl::initialize(int stage)
         if (!logPath.empty()) {
             dropLog.open(logPath, std::ios::out | std::ios::trunc);
             if (!dropLog)
-                throw omnetpp::cRuntimeError("차단 로그를 열 수 없다: %s", logPath.c_str());
+                throw omnetpp::cRuntimeError("cannot open drop log: %s", logPath.c_str());
             dropLog << "simtime,firewall,in_zone,out_zone,src,dst,proto,sport,dport,reason\n";
             dropLog.flush();
         }
@@ -81,7 +81,7 @@ void DtFirewallAcl::initialize(int stage)
 
 void DtFirewallAcl::handleMessage(omnetpp::cMessage *msg)
 {
-    throw omnetpp::cRuntimeError("DtFirewallAcl은 메시지를 받지 않는다");
+    throw omnetpp::cRuntimeError("DtFirewallAcl does not accept messages");
 }
 
 void DtFirewallAcl::parseZones(const char *spec)
@@ -89,7 +89,7 @@ void DtFirewallAcl::parseZones(const char *spec)
     for (auto& item : splitTrimmed(spec, ' ')) {
         auto eq = item.find('=');
         if (eq == std::string::npos)
-            throw omnetpp::cRuntimeError("zones 형식 오류: %s", item.c_str());
+            throw omnetpp::cRuntimeError("zones format error: %s", item.c_str());
         zoneOfIf[item.substr(0, eq)] = item.substr(eq + 1);
     }
 }
@@ -140,7 +140,7 @@ void DtFirewallAcl::parseRules(const char *spec)
     for (auto& line : splitTrimmed(spec, ';')) {
         auto fields = splitTrimmed(line, ' ');
         if (fields.size() != 6)
-            throw omnetpp::cRuntimeError("규칙 형식 오류(필드 6개): %s", line.c_str());
+            throw omnetpp::cRuntimeError("rule format error (6 fields): %s", line.c_str());
         Rule rule;
         rule.in = fields[0];
         rule.out = fields[1];
@@ -257,7 +257,7 @@ INetfilter::IHook::Result DtFirewallAcl::datagramForwardHook(Packet *packet)
             expire();
         return acceptPacket(fragKey, isFirstFragment);
     }
-    drop(packet, zin, zout, key, opensConnection ? "허용 규칙 없음" : "연결 상태 없음");
+    drop(packet, zin, zout, key, opensConnection ? "no allow rule" : "no connection state");
     return DROP;
 }
 
@@ -293,7 +293,7 @@ INetfilter::IHook::Result DtFirewallAcl::acceptPacket(const FragKey& fragKey, bo
 void DtFirewallAcl::drop(Packet *packet, const std::string& zin, const std::string& zout, const Key& key, const char *reason)
 {
     numDropped++;
-    EV_WARN << "차단 " << zin << "→" << zout << " " << Ipv4Address(key.src) << ":" << key.sport << " → "
+    EV_WARN << "Drop " << zin << "→" << zout << " " << Ipv4Address(key.src) << ":" << key.sport << " → "
             << Ipv4Address(key.dst) << ":" << key.dport << " proto=" << key.proto << " (" << reason << ")\n";
     if (dropLog.is_open()) {
         dropLog << omnetpp::simTime() << "," << getParentModule()->getName() << "," << zin << "," << zout << ","
@@ -311,7 +311,7 @@ void DtFirewallAcl::refreshDisplay() const
     std::ostringstream text;
     if (!baseText.empty())
         text << baseText << "\n";
-    text << "허용 " << numAccepted << " · 차단 " << numDropped << " · 연결 " << conns.size();
+    text << "accepted " << numAccepted << " · dropped " << numDropped << " · connections " << conns.size();
 
     // Append the other status text of the same node (antenna pointing, etc.). The colour follows the last status that set one
     std::string statusColor;

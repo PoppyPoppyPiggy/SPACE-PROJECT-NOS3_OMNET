@@ -748,7 +748,7 @@ function judgeNotify(s) {
   const usable = Array.isArray(s.baseline_usable) ? s.baseline_usable : null;
   const items = (s.verdicts.commands || []).map((v, i) => {
     const n = (s.chains[i] || {}).index;
-    const shown = usable && v.label !== "기다리는 중"
+    const shown = usable && v.label !== "Waiting"
       ? { label: usable[i] ? "Baseline usable" : "Baseline not usable", text: "" } : v;
     return [`${s.test}-${n}`, shown, `Command #${n}`];
   });
@@ -760,8 +760,8 @@ function judgeNotify(s) {
   const seen = JUDGE.seen.get(scope) || new Map();
   for (const [key, v, name] of items) {
     const sig = `${v.label}|${v.text}`;
-    if (!first && seen.get(key) !== sig && v.label !== "기다리는 중") {
-      const level = plain.has(key) ? "info" : v.label === "영향 확인" || v.label === "요구조건 미충족" ? "bad" : v.label === "판정 유보" ? "warn" : "info";
+    if (!first && seen.get(key) !== sig && v.label !== "Waiting") {
+      const level = plain.has(key) ? "info" : v.label === "Impact confirmed" || v.label === "Requirement not met" ? "bad" : v.label === "Verdict withheld" ? "warn" : "info";
       pushEvent(level, line(tr(name), `${tr(v.label)}. ${sentence(v.text || "")}`).trim(), `judge-${key}`);
     }
     seen.set(key, sig);
@@ -1176,7 +1176,7 @@ function closeShell(node) {
 let ACTIVE_SHELL = null;   // node ID of the shell currently viewed
 
 // result → tone. Uses the five fields from the server (c.fields, console/result.py) as is. Pass green, blocked red, not checked grey.
-const OUTCOME_TONE = { "통과": "go", "차단": "stop" };
+const OUTCOME_TONE = { "Pass": "go", "Blocked": "stop" };
 
 function ago(sec) {
   if (sec < 5) return "just now";
@@ -1197,7 +1197,7 @@ function connCard(c) {
   if (f.where) lines.push(el("div", { class: "conn-where" }, "Location: ", el("b", {}, f.where)));
   if (flowText) lines.push(el("div", { class: "conn-flow", ...(flowM ? { title: `Policy flow ${flowM[1]}` } : {}) }, "Flow: ", flowText));
   if (f.evidence) {
-    lines.push(f.outcome === "차단"
+    lines.push(f.outcome === "Blocked"
       // drop evidence links to the raw source (drop record, packet) on click
       ? el("button", { class: "conn-ev link", onclick: () => showDrops(c.dst || "") }, `Evidence: ${f.evidence}`)
       : el("div", { class: "conn-ev" }, `Evidence: ${f.evidence}`));
@@ -1354,8 +1354,8 @@ function openSeat(node) {
 function containerState(node) {
   const st = LAST_STATUS;
   if (!st || !st.containers) return null;
-  const raw = st.containers[node] || "없음";
-  if (!raw.startsWith("Up")) return { word: raw === "없음" ? "No container" : "Off", cls: "bad", raw: tr(raw) };
+  const raw = st.containers[node] || "None";
+  if (!raw.startsWith("Up")) return { word: raw === "None" ? "No container" : "Off", cls: "bad", raw: tr(raw) };
   return st.wired && st.wired[node] ? { word: "Running", cls: "ok", raw } : { word: "Not connected", cls: "warn", raw };
 }
 
@@ -1520,14 +1520,14 @@ function renderNodes(status) {
     }
     const zoneFull = ZONE(n.zone);
     const zone = site && zoneFull.startsWith(`${site} · `) ? zoneFull.slice(site.length + 3) : zoneFull;
-    const st = status ? status.containers[n.id] || "없음" : "";
+    const st = status ? status.containers[n.id] || "None" : "";
     const up = st.startsWith("Up");
     const wired = status ? status.wired[n.id] : false;
     const traffic = (status && status.traffic && status.traffic[n.id]) || [0, 0];
     let state = "Checking";
     let cls = "";
     if (status) {
-      state = up ? "Running" : st === "없음" ? "No container" : "Off";   // the raw docker status text shows on hover
+      state = up ? "Running" : st === "None" ? "No container" : "Off";   // the raw docker status text shows on hover
       cls = up ? "ok" : "bad";
       if (up && !wired) {
         state = "Not connected";
@@ -1731,12 +1731,12 @@ function renderGuardTile() {
 // check points: two mismatch verdicts (A release, B operational settings)
 function renderCheckTile() {
   const m = JUDGE_LAST && JUDGE_LAST.mismatch;
-  if (!m) return setTile("#pv-check", "off", tr("확인 안 됨"), "No comparison result received yet");
-  const a = (m.dt || {}).label || "확인 안 됨", b = (m.ot || {}).label || "확인 안 됨";
-  const state = a === "불일치" || b === "불일치" ? "bad" : a === "일치" && b === "일치" ? "ok" : a === "일치" || b === "일치" ? "seen" : "off";
+  if (!m) return setTile("#pv-check", "off", tr("Not checked"), "No comparison result received yet");
+  const a = (m.dt || {}).label || "Not checked", b = (m.ot || {}).label || "Not checked";
+  const state = a === "Mismatch" || b === "Mismatch" ? "bad" : a === "Match" && b === "Match" ? "ok" : a === "Match" || b === "Match" ? "seen" : "off";
   const ap = (JUDGE_LAST.unit || {}).approved || {};
   // word cell: per A and B a marker (same shape as the V-model marker, colour = that verdict) and the verdict word
-  const tone = { "일치": "ok", "불일치": "diff" };
+  const tone = { "Match": "ok", "Mismatch": "diff" };
   const pair = (letter, word) => el("span", { class: "pv-pair" }, el("span", { class: `vm-pin still ${tone[word] || "off"}` }, el("i", {}, letter)), tr(word));
   setTile("#pv-check", state, [pair("A", a), pair("B", b)], ap.release ? `Approved baseline ${ap.release} · mission profile ${ap.profile}` : "", `A ${tr(a)} · B ${tr(b)}`);
 }

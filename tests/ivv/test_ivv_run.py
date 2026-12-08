@@ -71,7 +71,7 @@ def make_env(tmp_path, profile=None):
                 return box.send_reply(argv[-1]) if callable(box.send_reply) else box.send_reply
         if "bias" in argv:
             if argv[-1] == "0" and box.clear_raises:
-                raise OSError("docker 멈춤")
+                raise OSError("docker stopped")
             if box.bias_fail and argv[-1] == "0":
                 return 1, "fail"
             box.bias = float(argv[-1])
@@ -102,7 +102,7 @@ def make_env(tmp_path, profile=None):
                 link_for=link_for, decode=lambda log, packets: [], events=lambda since, c0: [],
                 profile=lambda approved: box.asked.append(("profile", approved)) or profile,
                 dt_box=lambda approved: box.asked.append(("dt", approved)) or {
-                    "label": "일치", "rows": [{"point": "ops", "what": "배포 목록", "ref": "m1", "seen": "m1"}], "note": None})
+                    "label": "Match", "rows": [{"point": "ops", "what": "release manifest", "ref": "m1", "seen": "m1"}], "note": None})
     e.box = box
     return e
 
@@ -157,7 +157,7 @@ def test_refuses_while_another_test_runs(env):
 
 def test_condition_is_cleared_when_sending_blows_up(env_with_baseline, monkeypatch):
     env = env_with_baseline
-    monkeypatch.setattr(run.equip, "send_command", lambda *a: (_ for _ in ()).throw(OSError("docker 죽음")))
+    monkeypatch.setattr(run.equip, "send_command", lambda *a: (_ for _ in ()).throw(OSError("docker died")))
     with pytest.raises(OSError):
         go(env, "T-0117")
     assert bias_calls(env) == ["3", "0"] and bundle.read_active(env.runtime) is None
@@ -213,8 +213,8 @@ def test_marker_carries_the_console_keys_while_running(env_with_baseline):
     keys = {"test", "run", "pid", "started_unix", "aos_sim", "los_sim", "tm_on_sim", "max_el", "length_s", "mismatch"}
     assert all(keys <= set(m) for m in marks)
     assert marks[0]["test"] == "T-0117" and marks[0]["run"] == env.run_dir.name
-    assert set(marks[-1]["mismatch"]) == {"dt", "ot"} and marks[-1]["mismatch"]["ot"]["label"] == "확인 안 됨"
-    assert marks[-1]["mismatch"]["dt"]["label"] == "일치" and marks[-1]["mismatch"]["dt"]["rows"]
+    assert set(marks[-1]["mismatch"]) == {"dt", "ot"} and marks[-1]["mismatch"]["ot"]["label"] == "Not checked"
+    assert marks[-1]["mismatch"]["dt"]["label"] == "Match" and marks[-1]["mismatch"]["dt"]["rows"]
 
 
 def test_profile_and_dt_box_are_read_for_this_tests_approved_numbers(env_with_baseline):
@@ -228,9 +228,9 @@ def test_profile_and_dt_box_are_read_for_this_tests_approved_numbers(env_with_ba
 
 def test_main_reports_a_run_error_with_exit_2(monkeypatch, capsys):
     monkeypatch.setattr(run, "build_env", lambda *a: object())
-    monkeypatch.setattr(run, "run_test", lambda *a: (_ for _ in ()).throw(run.RunError("까닭이다")))
+    monkeypatch.setattr(run, "run_test", lambda *a: (_ for _ in ()).throw(run.RunError("the reason")))
     assert run.main(["T-0116"]) == 2
-    assert "까닭이다" in capsys.readouterr().err
+    assert "the reason" in capsys.readouterr().err
     assert run.main(["T-9999"]) == 2
 
 
@@ -294,7 +294,7 @@ def test_failed_set_bias_is_cleared_and_the_marker_removed(env_with_baseline):
 
 
 def test_marker_is_cleared_when_apply_epoch_fails(env_with_baseline, monkeypatch):
-    monkeypatch.setattr(run.orbit, "apply_epoch", lambda *a: (_ for _ in ()).throw(OSError("디스크")))
+    monkeypatch.setattr(run.orbit, "apply_epoch", lambda *a: (_ for _ in ()).throw(OSError("disk")))
     with pytest.raises(OSError):
         go(env_with_baseline, "T-0117")
     assert bundle.read_active(env_with_baseline.runtime) is None and bias_calls(env_with_baseline) == []
@@ -400,7 +400,7 @@ def test_pgrep_needs_rc_zero_and_a_real_opp_run_line(env, rc, out):
     assert (env.runtime / "scenario.json").read_bytes() == before and bundle.read_active(env.runtime) is None
 
 
-@pytest.mark.parametrize("body", ["", "{깨진", "[1, 2]"])
+@pytest.mark.parametrize("body", ["", "{broken", "[1, 2]"])
 def test_unreadable_marker_is_stale_and_left_alone(env, body):
     path = env.runtime / "ivv" / "active.json"
     path.parent.mkdir(parents=True)
@@ -414,7 +414,7 @@ def test_main_exits_3_when_another_exception_follows_a_failed_clear(env_with_bas
     env = env_with_baseline
     env.box.clear_raises = True
     env.box.td = td_of("T-0117")
-    monkeypatch.setattr(run.equip, "send_command", lambda *a: (_ for _ in ()).throw(OSError("docker 죽음")))
+    monkeypatch.setattr(run.equip, "send_command", lambda *a: (_ for _ in ()).throw(OSError("docker died")))
     monkeypatch.setattr(run, "build_env", lambda *a: env)
     assert run.main(["T-0117"]) == 3
     err = capsys.readouterr().err
@@ -444,7 +444,7 @@ SIGINT_CHILD = textwrap.dedent("""
         if "bias" in argv and argv[-1] == "0" and not zero:
             zero.append(1)
             env.box.calls.append(list(argv))
-            os.kill(os.getpid(), signal.SIGINT)          # 되돌리는 도중 두 번째 Ctrl+C
+            os.kill(os.getpid(), signal.SIGINT)          # a second Ctrl+C while restoring
             return 1, "fail"
         return real_run(argv)
     env.sleep, env.run = sleep, fake_run
@@ -553,7 +553,7 @@ def test_claim_leaves_no_temp_file_and_never_exposes_a_partial_marker(env_with_b
 
 def test_claim_removes_its_temp_file_when_linking_fails(env_with_baseline, monkeypatch):
     env = env_with_baseline
-    monkeypatch.setattr(run.os, "link", lambda *a, **k: (_ for _ in ()).throw(OSError("link 안 됨")))
+    monkeypatch.setattr(run.os, "link", lambda *a, **k: (_ for _ in ()).throw(OSError("link failed")))
     with pytest.raises(OSError):
         go(env, "T-0117")
     assert list((env.runtime / "ivv").iterdir()) == []
@@ -621,7 +621,7 @@ def test_last_run_is_written_for_refusals_and_failures(tmp_path, monkeypatch, wh
     elif what == "set_fail":
         env.box.set_fail = True
     elif what == "send_blows_up":
-        monkeypatch.setattr(run.equip, "send_command", lambda *a: (_ for _ in ()).throw(OSError("docker 죽음")))
+        monkeypatch.setattr(run.equip, "send_command", lambda *a: (_ for _ in ()).throw(OSError("docker died")))
     assert via_main(env, "T-0117", monkeypatch) in (1, 2)
     last = bundle.read_last(env.runtime)
     assert (last["test"], last["outcome"]) == ("T-0117", outcome) and last["message"].startswith(words)
@@ -676,7 +676,7 @@ def test_main_takes_the_live_folder_and_honours_live_runtime(tmp_path, monkeypat
 
     def fake_build(live):
         seen.append(live)
-        raise run.RunError("실행 폴더를 정할 수 없다")
+        raise run.RunError("Cannot decide the run folder")
     monkeypatch.setattr(run, "build_env", fake_build)
     monkeypatch.setenv("LIVE_RUNTIME", str(tmp_path / "rt"))
     assert run.main(["T-0116", "--live", str(tmp_path / "other")]) == 2
@@ -762,19 +762,19 @@ def test_mission_record_goes_into_the_bundle(env, tmp_path):
     assert att["w0"] == pytest.approx(p["aos_sim"] + 240) and att["w1"] == pytest.approx(p["los_sim"])
     assert att["max"] == 0.3 and att["over_s"] == 0.0 and att["complete"] is True and att["n"] > 300
     assert att["target_q"] == [0, 0, 0, 1] and att["unsent"] == [] and att["joined"] == 0
-    assert att["series"][0][0] == pytest.approx(p["aos_sim"], abs=1.0), "추이는 교신 시작부터 남긴다"
+    assert att["series"][0][0] == pytest.approx(p["aos_sim"], abs=1.0), "The trend is kept from the start of the pass"
     fil = m["file"]
     assert (fil["pct"], fil["received"], fil["size"], fil["gaps"], fil["pdus"]) == (100.0, 2000, 2000, 0, 11)
     assert fil["sent"] == pytest.approx(p["aos_sim"] + 120.3) and fil["meta_size"] == 2000 and fil["w1"] == p["los_sim"]
     assert fil["series"][-1][1] == 100.0
-    assert env.box.att_calls[0][0] == (0.0, 0.0, 0.0, 1.0), "시험 정의의 목표 자세로 자세오차를 구한다"
+    assert env.box.att_calls[0][0] == (0.0, 0.0, 0.0, 1.0), "Attitude error is computed from the target attitude of the test definition"
     assert mission_labels(data, "analyst") == [("attitude", mission.MET), ("file", mission.MET)]
     assert mission_labels(data, "operator") == [("attitude", judge.HOLD), ("file", mission.MET)]
     assert data["verdicts"]["developer"]["mission"] == []
     assert data["manifest"]["notes"] == []
     rows = (folder / "attitude.csv").read_text(encoding="utf-8").splitlines()
     assert rows[0] == "sim_s,q1,q2,q3,q4,error_deg" and rows[1].endswith(",0,0,0,1,0.3000")
-    assert len(rows) - 1 == int(p["los_sim"]) - int(p["aos_sim"] - 1e-9), "교신 구간의 표본을 줄이지 않고 남긴다"
+    assert len(rows) - 1 == int(p["los_sim"]) - int(p["aos_sim"] - 1e-9), "The samples of the pass are kept without thinning"
     pdus = (folder / "file_pdus.csv").read_text(encoding="utf-8").splitlines()
     assert pdus[0] == "sim_s,offset,length" and len(pdus) == 11 and pdus[-1].endswith(",1800,200")
 
@@ -798,8 +798,8 @@ def test_mission_impact_against_a_baseline_that_met_the_requirements(env, tmp_pa
     assert an[0]["changed_from"] == judge.HOLD and an[0]["metric"]["base"] == 0.2 and an[0]["metric"]["cmp"] == 30.8
     assert an[1]["metric"]["cmp"] == 30.0 and an[1]["metric"]["received"] == 600
     assert mission_labels(data, "operator") == [("attitude", judge.HOLD), ("file", judge.IMPACT)]
-    assert env.box.att_bias and set(env.box.att_bias) == {3.0}, "자세 기록은 조건이 걸려 있는 동안 읽는다"
-    assert bias_calls(env) == ["3", "0"] and env.box.bias == 0.0, "조건은 그 뒤에 푼다"
+    assert env.box.att_bias and set(env.box.att_bias) == {3.0}, "The attitude record is read while the condition is applied"
+    assert bias_calls(env) == ["3", "0"] and env.box.bias == 0.0, "The condition is removed after that"
 
 
 def test_runner_waits_for_the_attitude_record_to_reach_the_window_end(env, tmp_path):
@@ -842,7 +842,7 @@ def test_unread_attitude_record_and_missing_file_data(env, tmp_path):
     assert (m["file"]["pct"], m["file"]["pdus"], m["file"]["tsn"], m["file"]["series"]) == (0.0, 0, None, [])
     an = data["verdicts"]["analyst"]["mission"]
     assert (an[0]["label"], an[0]["text"]) == (judge.HOLD, "Could not read the attitude record")
-    assert an[1]["label"] == mission.UNMET, "명령은 송신했는데 파일 데이터가 오지 않았다"
+    assert an[1]["label"] == mission.UNMET, "The command was sent but no file data arrived"
     assert not (folder / "attitude.csv").exists() and not (folder / "file_pdus.csv").exists()
 
 
@@ -854,7 +854,7 @@ def test_unsent_task_commands_hold_the_mission_verdicts(env, tmp_path):
     assert m["attitude"]["unsent"] == [1] and m["file"]["sent"] is None and m["file"]["pct"] == 0.0
     assert [(r["label"], r["text"]) for r in data["verdicts"]["analyst"]["mission"]] == [
         (judge.HOLD, "The attitude task commands could not be sent to the satellite"), (judge.HOLD, "The file transfer command could not be sent to the satellite")]
-    assert data["manifest"]["notes"] == [], "운용자 줄이 관측점에 없는 것은 송신 요청의 실패와 다르다"
+    assert data["manifest"]["notes"] == [], "An operator line missing at the observation point is different from a failed send request"
 
 
 def test_file_size_that_differs_from_the_definition_is_noted(env, tmp_path):
@@ -862,7 +862,7 @@ def test_file_size_that_differs_from_the_definition_is_noted(env, tmp_path):
     attitude_record(env)
     _folder, data = run_mission(env, tmp_path, "T-0116")
     assert data["manifest"]["notes"] == [run.NOTE_FILE_SIZE.format(seen=2500, want=2000)]
-    assert data["record"]["mission"]["file"]["pct"] == 100.0, "수신율은 시험 정의의 파일 크기로 구한다"
+    assert data["record"]["mission"]["file"]["pct"] == 100.0, "The reception rate is computed from the file size of the test definition"
 
 
 def test_tests_without_a_mission_section_keep_their_record_shape(env):
@@ -933,7 +933,7 @@ def test_a_relay_that_is_not_running_refuses_before_anything_changes(env):
                             "Restart the COSMOS command relay with live_ot/nos3/nos3.sh relay")
     nothing_changed(env, before)
     asked = [a for a in env.box.calls if a[:4] == ["docker", "exec", "jn-gsw", "pgrep"]]
-    assert asked == [["docker", "exec", "jn-gsw", "pgrep", "-f", r"ruby .*gsw_relay\.rb"]], "셸을 거치지 않고 pgrep만 실행한다"
+    assert asked == [["docker", "exec", "jn-gsw", "pgrep", "-f", r"ruby .*gsw_relay\.rb"]], "Runs only pgrep, without going through a shell"
 
 
 def need_s(name):
@@ -970,7 +970,7 @@ def test_runs_when_the_test_fits_before_the_time_limit(env):
     env.sim_limit = NOW_SIM + need_s("T-0116") + 1.0
     folder = go(env, "T-0116")
     finished = bundle.read(folder)["manifest"]["finished_unix"]
-    assert finished - CLOCK0 <= env.sim_limit, "묶음을 쓴 시각이 제한 안이다"
+    assert finished - CLOCK0 <= env.sim_limit, "The time the bundle was written is within the limit"
 
 
 def test_a_simulation_whose_capture_stopped_growing_is_refused_before_anything_changes(env):
@@ -999,26 +999,26 @@ def test_the_time_limit_is_named_before_the_stalled_capture(env):
 
 def test_capture_age_reads_the_newest_capture_file(tmp_path):
     files = [p["file"] for p in run._pcaps(0.0, 0.0)]
-    assert len(files) >= 2, "NOS3 관측점의 수집 파일들"
-    assert run.capture_age(tmp_path, 1000.0) is None, "파일을 찾지 못하면 모른다"
+    assert len(files) >= 2, "capture files of the NOS3 observation point"
+    assert run.capture_age(tmp_path, 1000.0) is None, "Unknown if no file is found"
     for i, name in enumerate(files[:2]):
         (tmp_path / name).write_bytes(b"")
         os.utime(tmp_path / name, (900.0 + 50 * i, 900.0 + 50 * i))
-    assert run.capture_age(tmp_path, 1000.0) == 50.0, "가장 늦게 쓰인 파일로 잰다"
+    assert run.capture_age(tmp_path, 1000.0) == 50.0, "Measured from the file written last"
 
 
 def test_sim_time_limit_reads_the_ini(tmp_path):
     ini = tmp_path / "omnetpp.ini"
     for text, want in [("[General]\nsim-time-limit = 7200s\n", 7200.0), ("sim-time-limit=2h\n", 7200.0),
-                       ("  sim-time-limit = 90min  # 주석\n", 5400.0), ("sim-time-limit = 0.5d\n", 43200.0),
+                       ("  sim-time-limit = 90min  # comment\n", 5400.0), ("sim-time-limit = 0.5d\n", 43200.0),
                        ("# sim-time-limit = 7200s\n", None), ("cpu-time-limit = 7200s\n", None), ("", None),
                        ("sim-time-limit = ${limit}\n", None)]:
         ini.write_text(text, encoding="utf-8")
         assert run.sim_time_limit(ini) == want, text
-    assert run.sim_time_limit(tmp_path / "없는파일.ini") is None
+    assert run.sim_time_limit(tmp_path / "missing-file.ini") is None
     live = (REPO / "live_ot" / "simulations" / "omnetpp.ini")
     has_line = any(ln.startswith("sim-time-limit") for ln in live.read_text(encoding="utf-8").splitlines())
-    assert (run.sim_time_limit(live) is not None) == has_line, "실행 폴더의 ini에 쓰인 모양을 읽는다"
+    assert (run.sim_time_limit(live) is not None) == has_line, "Reads the form written in the ini of the run folder"
 
 
 def test_an_attitude_window_that_does_not_open_before_it_closes_is_refused(env, tmp_path):
@@ -1053,7 +1053,7 @@ def test_last_run_names_these_refusals_as_not_started(env_with_baseline, monkeyp
 
 # ---------------------------------------------------------------- commands the relay refused during the pass, capture broken off during the pass
 
-REFUSED = "거절됨: 허용 목록에 없는 명령이다"
+REFUSED = "Refused: Command not in the allow list"
 
 
 def refuse(env, numbers, why=REFUSED):
@@ -1061,8 +1061,8 @@ def refuse(env, numbers, why=REFUSED):
     and no record of later segments."""
     def reply(command):
         if command in {env.box.td.schedule[n - 1].command for n in numbers}:
-            return 1, f"NOS3 운용자 명령 10.30.20.12:7701\n{why}\n"
-        return 0, f"보냄 {command}\n"
+            return 1, f"NOS3 operator command 10.30.20.12:7701\n{why}\n"
+        return 0, f"Sent {command}\n"
     env.box.send_reply = reply
     inner = env.link_for
 
@@ -1083,15 +1083,15 @@ def test_a_command_the_relay_refused_is_not_sent_for_its_task(env, tmp_path):
     assert m["attitude"]["unsent"] == [2] and m["attitude"]["max"] == 160.0 and m["file"]["sent"] is not None
     an = data["verdicts"]["analyst"]["mission"]
     assert (an[0]["label"], an[0]["text"]) == (judge.HOLD, "The attitude task commands could not be sent to the satellite")
-    assert an[1]["label"] == mission.MET, "1번 명령은 송신됐고 파일은 다 왔다"
+    assert an[1]["label"] == mission.MET, "Command no. 1 was sent and the whole file arrived"
     assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED.format(n=2, why=REFUSED)]
     ch = data["record"]["chains"][1]
-    assert ch.sent is not None and ch.rf is None and ch.sat_rx is None, "운용자 줄은 관측점에 남는다"
+    assert ch.sent is not None and ch.rf is None and ch.sat_rx is None, "The operator line remains at the observation point"
 
 
 def test_a_refused_file_command_holds_the_file_verdict_instead_of_failing_it(env, tmp_path):
     attitude_record(env)
-    refuse(env, [1], why="거절됨: Command parameter 'DEST_ID' = 21 not in valid range")
+    refuse(env, [1], why="Refused: Command parameter 'DEST_ID' = 21 not in valid range")
     _folder, data = run_mission(env, tmp_path, "T-0116")
     m = data["record"]["mission"]
     assert m["file"]["sent"] is None and m["file"]["pct"] == 0.0 and m["attitude"]["unsent"] == [1]
@@ -1099,7 +1099,7 @@ def test_a_refused_file_command_holds_the_file_verdict_instead_of_failing_it(env
         (judge.HOLD, "The attitude task commands could not be sent to the satellite"), (judge.HOLD, "The file transfer command could not be sent to the satellite")]
     assert mission_labels(data, "operator") == [("attitude", judge.HOLD), ("file", judge.HOLD)]
     assert data["manifest"]["notes"] == [
-        "The send request for command #1 failed: 거절됨: Command parameter 'DEST_ID' = 21 not in valid range"]
+        "The send request for command #1 failed: Refused: Command parameter 'DEST_ID' = 21 not in valid range"]
 
 
 def test_a_send_that_failed_but_was_seen_on_the_satellite_side_counts_as_sent(env, tmp_path):
@@ -1133,7 +1133,7 @@ def test_a_capture_that_ends_before_los_stops_the_test_without_a_bundle(env, tmp
         run_mission(env, tmp_path, "T-0116")
     assert str(e.value) == "Observation point capture ended 40 s before the end of the pass. Check whether the simulation has stopped"
     assert bundle.read_active(env.runtime) is None and not (env.run_dir / "evidence").exists()
-    assert env.box.att_calls == [], "임무 지표도 구하지 않는다"
+    assert env.box.att_calls == [], "Mission indicators are not computed either"
 
 
 def test_a_capture_without_any_record_stops_the_test(env):
@@ -1213,7 +1213,7 @@ def test_sensor_validity_is_recorded_from_the_satellites_reports(env, tmp_path):
     reports = int(p["los_sim"] - p["aos_sim"]) + 1 - (TASK_START_S + 1)       # reports after task start (+180.3 s): from +181 s
     assert att["sensor"] == {"t0": pytest.approx(p["aos_sim"] + TASK_START_S + 0.3), "n": reports, "valid": reports,
                              "at_start": True, "lost": []}
-    assert SENSOR_PACKET in env.box.decoded[0], "센서의 패킷도 위성 보고에서 풀어 낸다"
+    assert SENSOR_PACKET in env.box.decoded[0], "The sensor packets are also decoded from the satellite reports"
     assert row["label"] == mission.MET and data["manifest"]["notes"] == []
 
 
@@ -1226,7 +1226,7 @@ def test_an_invalid_star_tracker_at_the_start_holds_the_attitude_verdict(env, tm
     assert att["sensor"]["n"] - att["sensor"]["valid"] == bad
     assert data["manifest"]["notes"] == [run.NOTE_SENSOR_START, run.NOTE_SENSOR.format(n=att["sensor"]["n"], bad=bad)]
     assert mission_labels(data, "operator")[0] == ("attitude", judge.HOLD)
-    assert data["verdicts"]["analyst"]["mission"][1]["label"] == mission.MET, "파일 수신율은 그대로 판정한다"
+    assert data["verdicts"]["analyst"]["mission"][1]["label"] == mission.MET, "File reception rate is judged as it is"
 
 
 def test_a_star_tracker_that_drops_out_later_is_noted_and_the_attitude_is_still_judged(env, tmp_path):
@@ -1284,7 +1284,7 @@ def test_a_tracker_command_that_did_not_arrive_explains_the_silence_and_the_miss
     assert row["label"] == mission.UNMET and row["text"].startswith("Attitude error exceeded the requirement 5.0°")
     assert data["manifest"]["notes"] == [run.NOTE_TASK_LOST.format(which="#1"), run.NOTE_SENSOR_SILENT]
     first = data["record"]["chains"][0]
-    assert first.sat_rx is None and first.rf is not None, "지상국 RF 송신까지만 관측됐다"
+    assert first.sat_rx is None and first.rf is not None, "Observed only up to the ground station RF transmission"
 
 
 def test_a_mode_command_that_did_not_arrive_is_judged_whatever_the_tracker_reported(env, tmp_path):
@@ -1338,7 +1338,7 @@ def test_a_lost_tracker_command_shows_the_impact_against_a_baseline_that_met_the
     row = data["verdicts"]["analyst"]["mission"][0]
     assert (row["label"], row["changed_from"]) == (judge.IMPACT, judge.HOLD)
     assert data["record"]["mission"]["attitude"]["sensor"]["lost"] == [1]
-    assert data["verdicts"]["analyst"]["commands"][0]["text"] == "The command did not reach the satellite", "원인은 명령 판정에 있다"
+    assert data["verdicts"]["analyst"]["commands"][0]["text"] == "The command did not reach the satellite", "The cause is in the command verdict"
 
 
 def test_sensor_validity_is_not_read_when_the_task_never_started(env, tmp_path):
@@ -1370,16 +1370,16 @@ def test_a_command_cosmos_never_sent_holds_the_command_verdict(env_with_baseline
     for view in ("operator", "analyst"):
         v = data["verdicts"][view]["commands"][1]
         assert (v["label"], v["text"]) == (judge.HOLD, "The operator command was observed, but there is no record of COSMOS sending this command"), view
-    assert data["verdicts"]["analyst"]["commands"][0]["label"] != judge.HOLD, "다른 명령의 판정은 그대로다"
+    assert data["verdicts"]["analyst"]["commands"][0]["label"] != judge.HOLD, "The verdicts of other commands are unchanged"
     assert data["manifest"]["notes"] == [run.NOTE_SEND_FAILED.format(n=2, why=REFUSED)]
-    assert not [m for m in env.box.marks if "send_failed" in m], "실행기의 응답은 진행 표시에 적지 않는다: 콘솔도 관측 기록으로 정한다"
+    assert not [m for m in env.box.marks if "send_failed" in m], "The runner's reply is not written to the progress marks: the console also decides from the observation records"
 
 
 def test_the_verdict_follows_the_capture_when_the_runner_reply_and_the_capture_disagree(env_with_baseline):
     # the evidence for the verdict is ground observation. The reply the runner got remains only as a record sentence in the evidence bundle
     env = env_with_baseline
     env.box.send_reply = lambda command: ((1, "No reply\n") if command == env.box.td.schedule[1].command
-                                          else (0, f"보냄 {command}\n"))
+                                          else (0, f"Sent {command}\n"))
     inner = env.link_for
 
     def link_for(t0, t1):
@@ -1430,7 +1430,7 @@ def test_the_runner_waits_until_the_nos3_clock_can_be_measured_and_is_in_step(en
     data = bundle.read(go(env, "T-0117"))
     assert "invalid" not in data["record"]
     said = [n for n in data["manifest"]["notes"] if "NOS3 clock" in n]
-    assert len(said) == 1 and said[0].startswith("During the test, the difference between the NOS3 clock and the wall clock was at most 0.2 s"), "유효한 시험의 근거로만 남는다"
+    assert len(said) == 1 and said[0].startswith("During the test, the difference between the NOS3 clock and the wall clock was at most 0.2 s"), "It remains only as evidence of a valid test"
     assert [c["label"] for c in data["verdicts"]["analyst"]["commands"]] != [judge.HOLD] * 3
 
 
@@ -1445,7 +1445,7 @@ def test_the_runner_stops_before_the_condition_when_the_nos3_clock_stays_off(env
     with pytest.raises(run.RunError) as e:
         go(env, "T-0117")
     assert str(e.value) == words
-    assert bias_calls(env) == [] and send_calls(env) == [], "조건을 걸기 전이고 명령도 보내지 않았다"
+    assert bias_calls(env) == [] and send_calls(env) == [], "Before the condition was applied, and no command was sent"
     assert bundle.read_active(env.runtime) is None
 
 
@@ -1459,7 +1459,7 @@ def test_a_nos3_clock_that_slipped_during_the_pass_holds_every_verdict(env, tmp_
     env.nos3_clock = lambda: next(answers, after)
     _folder, data = run_mission(env, tmp_path, "T-0116")
     assert data["record"]["invalid"] == why and why in data["manifest"]["notes"]
-    assert data["record"]["mission"]["attitude"]["max"] is not None, "읽은 값은 근거 묶음에 남긴다"
+    assert data["record"]["mission"]["attitude"]["max"] is not None, "The values read are kept in the evidence bundle"
     for view in ("operator", "analyst"):
         v = data["verdicts"][view]
         assert {(c["label"], c["text"]) for c in v["commands"]} == {(judge.HOLD, why)}, view
@@ -1488,7 +1488,7 @@ def test_a_nos3_clock_that_slipped_and_recovered_within_the_pass_still_holds_eve
     assert data["record"]["invalid"] == why and why in data["manifest"]["notes"]
     seen, p = data["record"]["nos3_clock"], data["manifest"]["pass"]
     assert (seen["worst_s"], seen["tol_s"], seen["unread"]) == (-7.5, 2.0, 0)
-    assert p["aos_sim"] <= seen["worst_at"] <= p["los_sim"], "교신 구간 안에서 잰 값이다"
+    assert p["aos_sim"] <= seen["worst_at"] <= p["los_sim"], "The value was measured within the pass"
     for view in ("operator", "analyst"):
         assert {(c["label"], c["text"]) for c in data["verdicts"][view]["commands"]} == {(judge.HOLD, why)}, view
 
@@ -1508,7 +1508,7 @@ def test_a_run_in_step_records_the_largest_nos3_clock_difference_as_evidence(env
     assert rows[0] == "sim_s,diff_s" and len(rows) == n + 1 and float(rows[1].split(",")[1]) == 0.3
     first, last = float(rows[1].split(",")[0]), float(rows[-1].split(",")[0])
     p = data["manifest"]["pass"]
-    assert p["aos_sim"] <= first < p["aos_sim"] + run.CLOCK_POLL_S + 1 and last > p["los_sim"], "교신 시작부터 기록을 모을 때까지"
+    assert p["aos_sim"] <= first < p["aos_sim"] + run.CLOCK_POLL_S + 1 and last > p["los_sim"], "From the start of the pass until the records are gathered"
 
 
 def test_measurements_that_fail_in_the_middle_are_counted_but_do_not_hold_the_verdicts(env, tmp_path):
@@ -1522,7 +1522,7 @@ def test_measurements_that_fail_in_the_middle_are_counted_but_do_not_hold_the_ve
             f"(requirement 2 s, {seen['n']} measurements, 2 of which could not be measured)"
             in data["manifest"]["notes"])
     assert [r for r in (folder / "nos3_clock.csv").read_text(encoding="utf-8").splitlines() if r.endswith(",")], \
-        "재지 못한 때도 원본 기록에 남는다"
+        "Times that could not be measured also remain in the raw record"
 
 
 def test_the_nos3_clock_tolerance_is_read_from_the_test_definition(env, tmp_path):
@@ -1531,7 +1531,7 @@ def test_the_nos3_clock_tolerance_is_read_from_the_test_definition(env, tmp_path
     attitude_record(env)
     clock_calls(env, lambda k: 0.1 if k == 1 else 1.0)
     _folder, data = run_mission(env, tmp_path, "T-0116")
-    assert "invalid" not in data["record"], "기본 허용 기준은 2초다"
+    assert "invalid" not in data["record"], "The default limit is 2 s"
     path = tmp_path / "defs" / "T-0116.yaml"
     text = path.read_text(encoding="utf-8").replace("criteria: {", "criteria: {nos3_clock_tol_s: 0.5, ")
     path.write_text(text, encoding="utf-8")
@@ -1565,9 +1565,9 @@ def test_clock_measurements_never_delay_a_scheduled_command(tmp_path):
     go(watched, "T-0117")
     assert watched.box.send_times == plain.box.send_times and len(plain.box.send_times) == 3
     for s in watched.box.send_times:
-        assert not [t for t in watched.box.clock_at if s - run.CLOCK_GUARD_S < t < s], "명령 직전에는 재지 않는다"
-        assert [t for t in watched.box.clock_at if s <= t <= s + 1.0], "명령을 보낸 직후에 잰다"
-    assert watched.box.link_times[0] - plain.box.link_times[0] == 2.0, "기록을 모으기 직전에 한 번 더 잰 만큼만 늦다"
+        assert not [t for t in watched.box.clock_at if s - run.CLOCK_GUARD_S < t < s], "Not measured just before a command"
+        assert [t for t in watched.box.clock_at if s <= t <= s + 1.0], "Measured right after a command is sent"
+    assert watched.box.link_times[0] - plain.box.link_times[0] == 2.0, "Later only by the one extra measurement just before gathering the records"
 
 
 def _gps_line(sync, wall, nos):
@@ -1590,11 +1590,11 @@ def test_nos3_clock_moved_measures_the_gps_log_against_the_launch_offset(tmp_pat
 
     def logs(offset):
         text = "".join(_gps_line(sync, wall0 + i, wall0 + i + offset) + "\n" for i in range(5))
-        return lambda argv: calls.append(argv) or (0, "다른 줄\n" + text)
+        return lambda argv: calls.append(argv) or (0, "other line\n" + text)
     assert run.nos3_clock_moved(logs(0.1), runtime, sync) == pytest.approx(0.0, abs=1e-3)
-    assert run.nos3_clock_moved(logs(-39.9), runtime, sync) == pytest.approx(-40.0, abs=1e-3), "음수는 NOS3가 뒤처진 것이다"
-    assert calls[0] == ["docker", "logs", "-t", "--since", "6s", "sc01_gps"], "nos3.sh sync가 읽는 기록이다"
-    assert run.nos3_clock_moved(lambda argv: (0, "기록 없음\n"), runtime, sync) is None, "42가 돌지 않으면 잴 수 없다"
+    assert run.nos3_clock_moved(logs(-39.9), runtime, sync) == pytest.approx(-40.0, abs=1e-3), "Negative means NOS3 is behind"
+    assert calls[0] == ["docker", "logs", "-t", "--since", "6s", "sc01_gps"], "This is the record nos3.sh sync reads"
+    assert run.nos3_clock_moved(lambda argv: (0, "no record\n"), runtime, sync) is None, "Cannot be measured if 42 is not running"
     assert run.nos3_clock_moved(lambda argv: (1, ""), runtime, sync) is None
     (runtime / "nos3" / "time.json").unlink()
-    assert run.nos3_clock_moved(logs(0.1), runtime, sync) is None, "기동 때 잰 값이 없으면 견줄 것이 없다"
+    assert run.nos3_clock_moved(logs(0.1), runtime, sync) is None, "Without a value measured at start, there is nothing to compare with"

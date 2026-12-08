@@ -50,8 +50,8 @@ DEDUP_S = 1.0     # the same IP fragment seen again at the same observation poin
 REASM_S = 1.0     # fragments of one IP packet must all arrive within this to be reassembled
 BURST_S = 0.01    # TM arrivals closer than this are treated as one group (packets carried in one frame) when measuring intervals
 MATCH_S = 5.0     # a TM packet received by the ground station, seen at COSMOS with the same MID and sequence count within this, passed the ground segment
-WINDOW_NAMES = {"baseline": "시나리오 전", "during": "시나리오 중", "after": "시나리오 후", "run": "실행 전체"}
-GAP_PLACES = {"source": "위성 송신 멈춤", "space_link": "우주 링크", "ground": "지상 구간"}
+WINDOW_NAMES = {"baseline": "Before scenario", "during": "During scenario", "after": "After scenario", "run": "Whole run"}
+GAP_PLACES = {"source": "satellite stopped sending", "space_link": "space link", "ground": "ground segment"}
 
 
 def _load(name: str, path: Path):
@@ -402,68 +402,68 @@ def _fmt(v, unit: str = "") -> str:
 
 def to_markdown(s: dict) -> str:
     wins = s["windows"]
-    head = [WINDOW_NAMES[w["name"]] + (f"(+정착 {s['settle_s']:g}초)" if w["name"] == "during" else "") for w in wins]
+    head = [WINDOW_NAMES[w["name"]] + (f" (+settling {s['settle_s']:g} s)" if w["name"] == "during" else "") for w in wins]
     rows: list[tuple[str, list[str]]] = []
 
     def add(label, fn):
         rows.append((label, [fn(w) for w in wins]))
 
-    add("창(시뮬레이션 초)", lambda w: f"{w['t0']:g} ~ {_fmt(w['t1'])}")
-    add("명령 송신 / 위성 도달", lambda w: f"{w['commands']['issued']} / {w['commands']['delivered']}")
-    add("명령 지연 중앙값 · p95 (ms)", lambda w: "–" if not w["commands"]["latency_ms"] else
+    add("Window (simulation s)", lambda w: f"{w['t0']:g} ~ {_fmt(w['t1'])}")
+    add("Commands sent / reached satellite", lambda w: f"{w['commands']['issued']} / {w['commands']['delivered']}")
+    add("Command latency median · p95 (ms)", lambda w: "–" if not w["commands"]["latency_ms"] else
         f"{w['commands']['latency_ms']['median']} · {w['commands']['latency_ms']['p95']}")
-    add("명령 지연 지터 (ms)", lambda w: _fmt(w["commands"]["jitter_ms"]))
-    add("위성 송신 TM 프레임", lambda w: str(w["hops"]["S4@sat"]["count"]))
-    add("지상국 수신 TM 프레임 · 하향 전달률(교신 구간 밖 포함)",
+    add("Command latency jitter (ms)", lambda w: _fmt(w["commands"]["jitter_ms"]))
+    add("TM frames sent by satellite", lambda w: str(w["hops"]["S4@sat"]["count"]))
+    add("TM frames received by ground station · downlink delivery rate (outside contact window included)",
         lambda w: f"{w['hops']['S4@space']['count']} · {_fmt(w['delivery']['downlink_space'])}")
-    add("교신 중 우주 링크 손실 TM 프레임 · 전달률",
+    add("TM frames lost on space link during pass · delivery rate",
         lambda w: f"{w['telemetry']['frames_lost_space']} · {_fmt(w['delivery']['downlink_space_in_pass'])}")
-    add("지상국 수신 TM 패킷 → COSMOS 도착 · 지상 구간 전달률",
+    add("TM packets received by ground station → arrived at COSMOS · ground segment delivery rate",
         lambda w: f"{w['telemetry']['ground_station_packets']} → {w['telemetry']['packets']} · {_fmt(w['delivery']['downlink_ground'])}")
-    add("TM 도착 간격 중앙값 (s)", lambda w: "–" if not w["telemetry"]["interval_s"] else _fmt(w["telemetry"]["interval_s"]["median"]))
-    add("TM 도착 지터 (s)", lambda w: _fmt(w["telemetry"]["jitter_s"]))
+    add("TM arrival interval median (s)", lambda w: "–" if not w["telemetry"]["interval_s"] else _fmt(w["telemetry"]["interval_s"]["median"]))
+    add("TM arrival jitter (s)", lambda w: _fmt(w["telemetry"]["jitter_s"]))
     for key, label in GAP_PLACES.items():
-        add(f"TM 끊김: {label} (횟수 · 초)", lambda w, k=key: f"{w['telemetry']['gaps'][k]['count']} · {_fmt(w['telemetry']['gaps'][k]['seconds'])}")
-    add("순서 번호로 센 손실 TM 패킷(COSMOS 기준)", lambda w: str(w["telemetry"]["lost_by_seq"]))
-    add("우주 링크 상향 전달률(TC)", lambda w: _fmt(w["delivery"]["uplink_space"]))
-    add("방화벽 차단", lambda w: f"{w['drops']['total']}" + (" (" + ", ".join(f"{k} {v}" for k, v in sorted(w["drops"]["by_firewall"].items())) + ")" if w["drops"]["by_firewall"] else ""))
+        add(f"TM gaps: {label} (count · s)", lambda w, k=key: f"{w['telemetry']['gaps'][k]['count']} · {_fmt(w['telemetry']['gaps'][k]['seconds'])}")
+    add("Lost TM packets counted by sequence count (at COSMOS)", lambda w: str(w["telemetry"]["lost_by_seq"]))
+    add("Space link uplink delivery rate (TC)", lambda w: _fmt(w["delivery"]["uplink_space"]))
+    add("Firewall drops", lambda w: f"{w['drops']['total']}" + (" (" + ", ".join(f"{k} {v}" for k, v in sorted(w["drops"]["by_firewall"].items())) + ")" if w["drops"]["by_firewall"] else ""))
 
     tb = s["time_base"]
-    lines = ["# 실험 E6 시나리오 영향", "",
-             f"실행 폴더 {s['run_dir']} · 시나리오 {', '.join(s['scenarios']) or '없음(실행 전체 한 창)'} · "
-             f"끊김 기준 {s['gap_s']:g}초", "",
-             "| 지표 | " + " | ".join(head) + " |", "| --- |" + " --- |" * len(head)]
+    lines = ["# Experiment E6 scenario impact", "",
+             f"Run folder {s['run_dir']} · scenarios {', '.join(s['scenarios']) or 'none (whole run as one window)'} · "
+             f"gap threshold {s['gap_s']:g} s", "",
+             "| Indicator | " + " | ".join(head) + " |", "| --- |" + " --- |" * len(head)]
     lines += [f"| {label} | " + " | ".join(vals) + " |" for label, vals in rows]
-    lines += ["", "- 끊김은 COSMOS의 텔레메트리 수신이 끊김 기준보다 오래 없었던 공백이다. 공백 시간은 위치별로 나눠 더한다. "
-              "지상국은 수신하고 COSMOS는 수신하지 않은 시간은 **지상 구간**, 위성만 송신한 시간은 **우주 링크**"
-              "(교신 구간 밖 포함), 위성도 송신하지 않은 시간은 **위성 송신 멈춤**이다. 수신·송신 중인 시간은 텔레메트리 "
-              "패킷이 실린 프레임이 끊김 기준 이내 간격으로 이어진 시간이다(유휴 프레임은 제외). 횟수는 공백마다 가장 긴 "
-              "위치에 한 번 센다.",
-              "- TM 도착 간격은 프레임 하나에 실린 패킷 묶음 사이의 간격이다. 지터는 명령 지연의 표준편차와, 끊김 기준 이내 "
-              "TM 도착 간격의 표준편차다.",
-              "- 프레임은 IP 단편을 재조립한 뒤 센다. IP 단편을 하나라도 손실한 프레임은 수신 없음으로 센다(CryptoLib도 "
-              "처리하지 못한다). 같은 관측점에서 1초 이내에 다시 관측된 같은 IP 단편(방화벽 수신 시와 송신 시)은 한 번만 센다.",
-              "- TM 프레임은 송신할 텔레메트리가 없으면 유휴 프레임으로 송신된다. 그래서 지상 구간 전달률은 프레임 수가 아니라 "
-              "프레임에 실린 TM 패킷을 지상국과 COSMOS에서 MID·순서 번호로 대조해 계산한다.",
-              "- 교신 중 손실 프레임 수는 지상국이 수신한 프레임의 마스터 채널 프레임 카운트가 건너뛴 수다. "
-              "교신 중 전달률 = 수신 프레임 / (수신 프레임 + 손실 프레임). '교신 구간 밖 포함' 전달률은 주로 가시 시간을 반영한다.",
-              f"- 시각: 시뮬레이션 시각 = 벽시계 − 시뮬레이션 시각 0의 벽시계({_fmt(tb['clock0'])}, {tb['source']}). "
-              "'다음 교신으로'로 궤도 시각을 옮겨도 이 기준은 그대로다. 실시간 스케줄러가 뒤처지면 창이 그만큼 어긋난다.", ""]
+    lines += ["", "- A gap is a period in which COSMOS received no telemetry for longer than the gap threshold. Gap time is split by place and summed. "
+              "Time in which the ground station received and COSMOS did not is **ground segment**, time in which only the satellite sent is **space link** "
+              "(outside contact window included), and time in which the satellite did not send either is **satellite stopped sending**. Receiving or sending time is "
+              "time in which frames carrying telemetry packets followed each other within the gap threshold (idle frames excluded). Each gap is counted once, "
+              "at the place where it was longest.",
+              "- The TM arrival interval is the interval between groups of packets carried in one frame. Jitter is the standard deviation of command latency and "
+              "the standard deviation of TM arrival intervals within the gap threshold.",
+              "- Frames are counted after IP fragments are reassembled. A frame that lost even one IP fragment is counted as not received (CryptoLib "
+              "cannot process it either). The same IP fragment seen again at the same observation point within 1 s (firewall receive and send) is counted once.",
+              "- When there is no telemetry to send, TM frames are sent as idle frames. So the ground segment delivery rate is not computed from frame counts but by "
+              "comparing the TM packets carried in frames at the ground station and at COSMOS by MID and sequence count.",
+              "- Frames lost during the pass are the counts skipped by the master channel frame count of the frames the ground station received. "
+              "Delivery rate during pass = received frames / (received frames + lost frames). The 'outside contact window included' rate mainly reflects visibility time.",
+              f"- Time: simulation time = wall clock − wall clock at simulation time 0 ({_fmt(tb['clock0'])}, {tb['source']}). "
+              "This reference stays the same when 'to next pass' moves the orbit time. If the real-time scheduler falls behind, the windows shift by that much.", ""]
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--run-dir", help="실행 폴더(기본: live_ot/results/LATEST)")
-    ap.add_argument("--out", help="보고를 쓸 폴더(기본: <실행 폴더>/experiments)")
-    ap.add_argument("--bindings", type=Path, default=runs.BINDINGS, help="노드 주소표(기본: 생성물 bindings.json)")
-    ap.add_argument("--gap", type=float, default=3.0, help="TM 끊김으로 셀 공백(초, 기본 3)")
-    ap.add_argument("--settle", type=float, default=60.0, help="마지막 단계 뒤 영향이 남는다고 볼 시간(초, 기본 60)")
+    ap.add_argument("--run-dir", help="run folder (default: live_ot/results/LATEST)")
+    ap.add_argument("--out", help="folder to write the report to (default: <run folder>/experiments)")
+    ap.add_argument("--bindings", type=Path, default=runs.BINDINGS, help="node address table (default: generated bindings.json)")
+    ap.add_argument("--gap", type=float, default=3.0, help="gap counted as a TM gap (s, default 3)")
+    ap.add_argument("--settle", type=float, default=60.0, help="time after the last step during which the impact is taken to remain (s, default 60)")
     a = ap.parse_args(argv)
 
     run_dir = runs.resolve_run_dir(a.run_dir)
     if not (run_dir / "jn_fw_ctl.pcap").exists():
-        runs.die(f"NOS3 관측점 pcap 없음: {run_dir}/jn_fw_ctl.pcap")
+        runs.die(f"No NOS3 observation point pcap: {run_dir}/jn_fw_ctl.pcap")
     s = summarize(run_dir, runs.load_sot(), runs.bindings_ip(a.bindings), gap_s=a.gap, settle_s=a.settle)
     out = Path(a.out) if a.out else run_dir / "experiments"
     out.mkdir(parents=True, exist_ok=True)
@@ -472,11 +472,11 @@ def main(argv: list[str] | None = None) -> int:
     md.write_text(to_markdown(s), encoding="utf-8")
     for w in s["windows"]:
         c, t, dv = w["commands"], w["telemetry"], w["delivery"]
-        print(f"E6 {WINDOW_NAMES[w['name']]}: 명령 {c['issued']}/{c['delivered']} 도달 · TM {t['packets']} · "
-              f"전달률 교신 중 우주 링크 {_fmt(dv['downlink_space_in_pass'])} · 지상 구간 {_fmt(dv['downlink_ground'])} · "
-              f"끊김 지상 구간 {t['gaps']['ground']['count']} · 우주 링크 {t['gaps']['space_link']['count']} · "
-              f"위성 {t['gaps']['source']['count']}")
-    print(f"보고: {md}")
+        print(f"E6 {WINDOW_NAMES[w['name']]}: commands {c['issued']}/{c['delivered']} reached · TM {t['packets']} · "
+              f"delivery rate space link during pass {_fmt(dv['downlink_space_in_pass'])} · ground segment {_fmt(dv['downlink_ground'])} · "
+              f"gaps ground segment {t['gaps']['ground']['count']} · space link {t['gaps']['space_link']['count']} · "
+              f"satellite {t['gaps']['source']['count']}")
+    print(f"Report: {md}")
     return 0
 
 

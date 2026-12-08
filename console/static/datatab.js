@@ -68,11 +68,11 @@ function cell(v) {
 // business step (name recorded in the DB) → V-model box. Goes up the integration and evaluation side in time order:
 // build and configuration (package registration) → integration test (test intake) → system verification (ground test, release baseline fixed, operations acceptance) → mission validation (operational configuration)
 const STEP_BOX = {
-  "패키지 등록": "build",
-  "시험 요청 송신": "itest", "시험 요청 수신": "itest", "입력 파일 검증": "itest",
-  "시험 시작": "sysv", "시험 판정": "sysv", "결과 통지": "sysv", "시험 결과 수신": "sysv", "승인": "sysv", "반려": "sysv", "릴리스": "sysv",
-  "운용기관에 인계": "sysv", "배포본 수신": "sysv", "배포본 검증": "sysv", "인수 완료": "sysv", "인수 확인 수신": "sysv",
-  "운용 형상 등록": "mval",
+  "Package registration": "build",
+  "Test request sent": "itest", "Test request received": "itest", "Input file verification": "itest",
+  "Test start": "sysv", "Test verdict": "sysv", "Result notice": "sysv", "Test result received": "sysv", "Approval": "sysv", "Rejection": "sysv", "Release": "sysv",
+  "Handover to operations organisation": "sysv", "Release received": "sysv", "Release verification": "sysv", "Acceptance complete": "sysv", "Acceptance confirmation received": "sysv",
+  "Operational configuration registration": "mval",
 };
 const POINT_NAME = { approval: "Approved baseline", build: "Build server", ait: "AIT test input", ops: "Release acceptance" };
 const HELD = new Set(["mission", "build", "itest", "sysv", "mval"]);   // boxes with records in this testbed
@@ -167,7 +167,7 @@ function progressBlock() {
     const at = reached(w), first = w.events[0];
     return el("tr", { onclick: () => openWorkflow(w.workflow_id) }, el("th", { scope: "row" }, el("code", {}, w.workflow_id), el("small", {}, first ? first.detail : "")),
       ...cols.map((box) => {
-        const steps = at.get(box) || [], stop = steps.find((e) => e.step === "반려");
+        const steps = at.get(box) || [], stop = steps.find((e) => e.step === "Rejection");
         if (!steps.length) return el("td", { class: "pg none" }, "–");
         return el("td", { class: `pg ${stop ? "stop" : "done"}`, title: steps.map((e) => `${fmtTime(e.at)} ${tr(e.step)}`).join("\n") },
           el("i", { "aria-hidden": "true" }), stop ? "Rejected" : `${steps.length} step${steps.length === 1 ? "" : "s"}`);
@@ -194,7 +194,7 @@ function pick(box) {
 function vSection() {
   const mm = (S.ivv && S.ivv.mismatch) || {}, dt = mm.dt || {}, ot = mm.ot || {};
   const approved = (S.ivv && S.ivv.unit && S.ivv.unit.approved) || {};
-  const label = (key) => (mm[key] || {}).label || "확인 안 됨";
+  const label = (key) => (mm[key] || {}).label || "Not checked";
   const tone = { dt: BADGE[label("dt")] || "off", ot: BADGE[label("ot")] || "off" };
   const tip = { dt: `${CHECKPOINT.dt.title}: ${tr(label("dt"))}`, ot: `${CHECKPOINT.ot.title}: ${tr(label("ot"))}` };
   return el("section", { class: "vsec" },
@@ -211,9 +211,9 @@ function vSection() {
 // the packet flow that stage creates on the network (source → destination, protocol and port, what that connection does).
 // stages that compare the hashes of check point A (release mismatch) get a marker (the same points as the Scenario tab table)
 const CHECK_AT = {
-  "입력 파일 검증": "Point where the hash of the AIT test input is compared with the approved baseline",
-  "릴리스": "Point where the approved baseline is fixed",
-  "배포본 검증": "Point where the release manifest hash is compared at release acceptance",
+  "Input file verification": "Point where the hash of the AIT test input is compared with the approved baseline",
+  "Release": "Point where the approved baseline is fixed",
+  "Release verification": "Point where the release manifest hash is compared at release acceptance",
 };
 const ORG = { dj: "Development organisation", gn: "Manufacturing and test organisation", jn: "Operations organisation" };   // site ID → organisation (band header)
 

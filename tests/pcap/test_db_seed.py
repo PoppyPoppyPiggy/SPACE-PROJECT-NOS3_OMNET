@@ -18,7 +18,7 @@ SOT = REPO / "sot" / "ot_target"
 NODES = ("dev-db", "test-db", "ops-db")
 SQL = {n: (REPO / "live_ot" / "services" / "db" / f"{n}.sql").read_text(encoding="utf-8") for n in NODES}
 PG_ONLY = ("set ", "create or replace function ", "comment on ")
-pytestmark = pytest.mark.skipif(sqlite3.sqlite_version_info < (3, 24), reason="SQLite 3.24 미만에는 on conflict do update가 없다")
+pytestmark = pytest.mark.skipif(sqlite3.sqlite_version_info < (3, 24), reason="SQLite older than 3.24 has no on conflict do update")
 
 
 def code(sql: str) -> str:
@@ -78,12 +78,12 @@ def test_reseeding_replaces_rows_of_an_earlier_wording(node):
     db = new_db()
     seed(db, node)
     wid = db.execute("select min(workflow_id) from workflow_events").fetchone()[0]
-    db.execute("update workflow_events set site = '이전 이름', detail = '이전 내용'")
-    db.execute("insert into workflow_events values (?, '2026-11-01 00:00+09', '이전 이름', '이전 단계 이름', null)", (wid,))
-    other = ("WF-OTHER", "2026-11-01 00:00+09", "다른 기관", "다른 단계", None)
+    db.execute("update workflow_events set site = 'old name', detail = 'old detail'")
+    db.execute("insert into workflow_events values (?, '2026-11-01 00:00+09', 'old name', 'old step name', null)", (wid,))
+    other = ("WF-OTHER", "2026-11-01 00:00+09", "other organisation", "other step", None)
     db.execute("insert into workflow_events values (?, ?, ?, ?, ?)", other)
     if "approvals" in tables(db):
-        db.execute("update approvals set reason = '이전 이유'")
+        db.execute("update approvals set reason = 'old reason'")
     seed(db, node)
     after = dump(db)
     assert other in after["workflow_events"]
@@ -123,14 +123,3 @@ def test_every_table_and_column_has_a_comment(node):
     text = code(SQL[node])
     assert set(re.findall(r"^comment on table (\w+) is '[^']+';$", text, re.M)) == set(tables(db))
     assert set(re.findall(r"^comment on column (\w+)\.(\w+) is '[^']+';$", text, re.M)) == cols
-
-
-OLD_WORDS = ("지문", "까닭", "창구", "장부", "열쇠", "사이트", "보냄", "받음", "넘김", "넘긴", "넘길", "넘겨", "돌려", "안쪽", "바깥")
-
-
-@pytest.mark.parametrize("node", NODES)
-def test_visible_text_uses_the_standard_terms(node):
-    """Old words (지문·까닭·창구 and others) must not come back in descriptions and sample values. This is a plain text search."""
-    shown = re.findall(r"'([^']*)'", code(SQL[node]))
-    assert [(w, s) for s in shown for w in OLD_WORDS if w in s] == []
-    assert [s for s in shown if re.search(r"(^| )때$", s)] == []   # time is not written as '때'

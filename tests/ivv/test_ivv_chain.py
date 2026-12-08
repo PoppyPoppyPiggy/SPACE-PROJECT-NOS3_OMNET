@@ -360,7 +360,7 @@ def test_an_operator_line_seen_twice_does_not_take_the_slot_from_the_command_it_
             "hops": {"S3@space": 1165.35, "S3@sat": 1165.4}}
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, [dup, real], [], [], keys)
     assert (chains[3].sent, chains[3].rf, chains[3].sat_rx) == (1165.3, 1165.35, 1165.4)
-    assert [c["t"] for c in classes["unplanned"]] == [1165.05], "다시 관측된 줄은 계획 밖 명령으로 남는다"
+    assert [c["t"] for c in classes["unplanned"]] == [1165.05], "A line observed again stays as an unplanned command"
     # if no paired command follows (a line the relay refused), that line goes into the slot
     chains, classes = chain.build_chains(td, 1000.0, 1578.0, [dup], [], [], keys)
     assert (chains[3].sent, chains[3].rf) == (1165.05, None) and classes["unplanned"] == []
@@ -382,8 +382,8 @@ def test_a_command_is_not_sent_when_only_the_operator_command_was_observed():
     real = {**line, "name": "GENERIC_ADCS GENERIC_ADCS_SET_MODE_CC", "mid": 0x1940, "fc": 3}
     chains, _ = chain.build_chains(td, 1000.0, 1578.0, [real], [], [], keys)
     assert (chains[3].emitted, chains[3].send_failed, chains[3].sent_to_sat) == (True, False, 1165.05), \
-        "COSMOS가 낸 명령은 지상국 RF에 도달하지 못해도 송신한 명령이다(경로에서 끊긴 것이다)"
-    assert (chains[0].sent, chains[0].send_failed) == (None, False), "관측되지 않은 명령은 송신하지 않은 명령으로 따로 읽는다"
+        "A command COSMOS issued is a sent command even if it did not reach the ground station RF (it was cut on the path)"
+    assert (chains[0].sent, chains[0].send_failed) == (None, False), "A command that was not observed is read separately as an unsent command"
 
 
 def test_a_record_after_the_ground_send_means_the_command_was_sent():
@@ -391,15 +391,15 @@ def test_a_record_after_the_ground_send_means_the_command_was_sent():
         return chain.Chain(index, "X Y", 0.0, 10.0, False, sent=1.0, emitted=False, **kw)
     chains = [c(1), c(2, rf=1.1), c(3, sat_rx=1.2), c(4, proc=1.3), c(5, report=chain.Report("ok", 2.0, "")),
               c(6, report=chain.Report("reject", 2.0, "")), c(7, report=chain.Report("nochange", 2.0, ""))]
-    assert [x.index for x in chains if x.send_failed] == [1, 7], "뒤 단계의 기록이 하나라도 있으면 송신된 것이다(변화 없음은 기록이 아니다)"
-    assert (chains[0].sent, chains[0].sent_to_sat, chains[1].sent_to_sat) == (1.0, None, 1.0), "운용자 명령의 시각은 남지만 송신한 명령은 아니다"
-    assert not chain.Chain(8, "X Y", 0.0, 10.0, False, sent=1.0).send_failed, "COSMOS 송신 여부를 적지 않은 사슬은 송신된 것으로 읽는다"
+    assert [x.index for x in chains if x.send_failed] == [1, 7], "If there is any record of a later stage, it was sent (no change is not a record)"
+    assert (chains[0].sent, chains[0].sent_to_sat, chains[1].sent_to_sat) == (1.0, None, 1.0), "The time of the operator command remains, but it is not a sent command"
+    assert not chain.Chain(8, "X Y", 0.0, 10.0, False, sent=1.0).send_failed, "A chain that does not state whether COSMOS sent it is read as sent"
 
 
 def test_a_command_without_a_confirm_method_never_has_a_report():
     # one ground command was added to a counter that rises by 5 on its own per report (requests from the on-board scheduler): +6
     reports = [rep(9.0, 220, seq=1), rep(10.5, 226, seq=2), rep(11.5, 231, seq=3)]
-    assert chain.find_report(CF, 10.0, 20.0, reports, []) is None, "+1을 찾는 확인은 이런 계수에서 성립하지 않는다"
+    assert chain.find_report(CF, 10.0, 20.0, reports, []) is None, "A check that looks for +1 does not hold for such a counter"
     blind = testdef.Confirm("CF", "CF CF_HKPACKET", None, None, None, None, 1.0)
     assert chain.find_report(blind, 10.0, 20.0, reports, []) is None
-    assert chain.find_report(blind, 10.0, 20.0, [rep(9.0, 4), rep(10.5, 5)], []) is None, "값을 읽지 않는다"
+    assert chain.find_report(blind, 10.0, 20.0, [rep(9.0, 4), rep(10.5, 5)], []) is None, "The value is not read"

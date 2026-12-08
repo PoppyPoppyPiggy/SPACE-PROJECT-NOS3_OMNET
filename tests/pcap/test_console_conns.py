@@ -53,16 +53,16 @@ def test_dissect_reads_the_original_header_inside_icmp_errors():
 def test_syn_dropped_by_firewall_is_blocked_with_firewall_and_reason():
     log = conns.ConnLog()
     seen(log, 10.0, tcp(ATK, FEP, 40000, 5100, SYN))
-    log.drop(10.0, "dj-fw", ATK, FEP, 6, 40000, 5100, "기본 차단")
+    log.drop(10.0, "dj-fw", ATK, FEP, 6, 40000, 5100, "default deny")
     r = only_row(log, ATK)
     assert (r["dst_ip"], r["l4"], r["port"]) == (FEP, "tcp", 5100)
-    assert (r["result"], r["fw"], r["reason"]) == ("blocked", "dj-fw", "기본 차단")
+    assert (r["result"], r["fw"], r["reason"]) == ("blocked", "dj-fw", "default deny")
     assert r["sent"] == 1 and r["sites"] == ["dj"]
 
 
 def test_drop_logged_before_the_capture_still_ends_blocked():
     log = conns.ConnLog()
-    log.drop(10.0, "dj-fw", ATK, FEP, 6, 40000, 5100, "기본 차단")
+    log.drop(10.0, "dj-fw", ATK, FEP, 6, 40000, 5100, "default deny")
     seen(log, 10.0, tcp(ATK, FEP, 40000, 5100, SYN))      # at the same time, the result (blocked) comes after the attempt
     assert only_row(log, ATK)["result"] == "blocked"
 
@@ -82,7 +82,7 @@ def test_syn_ack_means_connected_and_rst_means_refused():
 def test_later_attempt_replaces_older_result():
     log = conns.ConnLog()
     seen(log, 10.0, tcp(ATK, WEB, 40000, 443, SYN))
-    log.drop(10.0, "dj-fw", ATK, WEB, 6, 40000, 443, "기본 차단")
+    log.drop(10.0, "dj-fw", ATK, WEB, 6, 40000, 443, "default deny")
     seen(log, 20.0, tcp(ATK, WEB, 40003, 443, SYN, ipid=3))
     r = only_row(log, ATK)
     assert r["result"] == "no-reply" and r["sent"] == 2
@@ -162,7 +162,7 @@ def test_packet_hub_feeds_connections_from_captures_and_drop_log(tmp_path):
     async def feed():
         await hub.add("dj", 10.0, syn)
         await hub.add("wan1", 10.0, syn)                   # the same packet was seen at the next observation point too
-        await hub.add_drop("10.0,dj_fw,it,wan,10.10.40.11,10.30.10.10,6,40000,5100,기본 차단")
+        await hub.add_drop("10.0,dj_fw,it,wan,10.10.40.11,10.30.10.10,6,40000,5100,default deny")
     asyncio.run(feed())
     r = only_row(hub.conns, ATK)
     assert r["sites"] == ["dj", "wan1"]
@@ -206,7 +206,7 @@ class Banner:   # like live_ot/tools/node_banner.py, gives only allowed flows an
     @staticmethod
     def commands(node):
         return [{"cmd": f"wget -q -O - http://{WEB}:443/F1", "why": "F1 → it-web", "kind": "flow"},
-                {"cmd": "nc -lk -p 9000 > /dev/null", "why": "받는 쪽", "kind": "tool"}]
+                {"cmd": "nc -lk -p 9000 > /dev/null", "why": "receiver", "kind": "tool"}]
 
 
 def cmd_app(tmp_path, flows):
@@ -298,7 +298,7 @@ def test_a_new_connection_is_not_evicted_by_its_own_trim():
     log = conns.ConnLog(per_src=3)
     for i, t in enumerate((10.0, 11.0, 12.0)):
         seen(log, t, tcp(ATK, FEP, 40000 + i, 6000 + i, SYN, ipid=i + 1))
-    log.drop(5.0, "dj_fw", ATK, FEP, 6, 40100, 5100, "허용 규칙 없음")
+    log.drop(5.0, "dj_fw", ATK, FEP, 6, 40100, 5100, "no allow rule")
     rows = log.rows(ATK, 20.0)
     assert any(r["port"] == 5100 and r["result"] == "blocked" for r in rows)
     assert len(rows) == 3

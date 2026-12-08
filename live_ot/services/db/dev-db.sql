@@ -109,9 +109,9 @@ comment on column workflow_events.step is 'Step';
 comment on column workflow_events.detail is 'Details';
 
 insert into artifacts values
-  ('ART-0101', 'KSAT-1', 'Flight software', '1.3.2', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 17842176, 'build-kit 2.4', '2026-11-02 09:12+09'),
-  ('ART-0117', 'KSAT-1', 'Flight software', '1.4.0', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 18432000, 'build-kit 2.5', '2026-11-10 10:05+09'),
-  ('ART-0123', 'KSAT-1', 'Ground station antenna pointing table', '0.9.0', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 524288, 'fds-export 1.1', '2026-11-12 15:40+09')
+  ('ART-0101', 'KSAT-1', 'Flight software', '1.3.2', dt_digest('KSAT-1|Flight software|1.3.2'), 17842176, 'build-kit 2.4', '2026-11-02 09:12+09'),
+  ('ART-0117', 'KSAT-1', 'Flight software', '1.4.0', dt_digest('KSAT-1|Flight software|1.4.0'), 18432000, 'build-kit 2.5', '2026-11-10 10:05+09'),
+  ('ART-0123', 'KSAT-1', 'Ground station antenna pointing table', '0.9.0', dt_digest('KSAT-1|Ground station antenna pointing table|0.9.0'), 524288, 'fds-export 1.1', '2026-11-12 15:40+09')
   on conflict do nothing;
 
 insert into workflows values
@@ -121,15 +121,15 @@ insert into workflows values
   on conflict do nothing;
 
 insert into received_results values
-  ('RES-0101', 'WF-2026-0101', 'RUN-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 'PASS', dt_digest('report|RUN-0101'), true, '2026-11-04 18:02+09'),
-  ('RES-0117', 'WF-2026-0117', 'RUN-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 'PASS', dt_digest('report|RUN-0117'), true, '2026-11-12 16:10+09'),
-  ('RES-0123', 'WF-2026-0123', 'RUN-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 'FAIL', dt_digest('report|RUN-0123'), true, '2026-11-13 10:55+09')
+  ('RES-0101', 'WF-2026-0101', 'RUN-0101', dt_digest('KSAT-1|Flight software|1.3.2'), 'PASS', dt_digest('report|RUN-0101'), true, '2026-11-04 18:02+09'),
+  ('RES-0117', 'WF-2026-0117', 'RUN-0117', dt_digest('KSAT-1|Flight software|1.4.0'), 'PASS', dt_digest('report|RUN-0117'), true, '2026-11-12 16:10+09'),
+  ('RES-0123', 'WF-2026-0123', 'RUN-0123', dt_digest('KSAT-1|Ground station antenna pointing table|0.9.0'), 'FAIL', dt_digest('report|RUN-0123'), true, '2026-11-13 10:55+09')
   on conflict do nothing;
 
 insert into approvals values
-  ('APR-0101', 'WF-2026-0101', 'RES-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 'Kim Yeon-gu', 'Quality assurance manager', 'APPROVED', 'Thermal vacuum test passed, report checked', '2026-11-05 09:30+09'),
-  ('APR-0117', 'WF-2026-0117', 'RES-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 'Kim Yeon-gu', 'Quality assurance manager', 'APPROVED', 'Thermal vacuum test passed (−40 °C cold and 60 °C hot holds passed)', '2026-11-13 09:15+09'),
-  ('APR-0123', 'WF-2026-0123', 'RES-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 'Park Gwan-je', 'Ground station operations manager', 'REJECTED', 'Command response time exceeded in 2 cases (limit 500 ms). Pointing table must be regenerated', '2026-11-13 11:30+09')
+  ('APR-0101', 'WF-2026-0101', 'RES-0101', dt_digest('KSAT-1|Flight software|1.3.2'), 'Kim Yeon-gu', 'Quality assurance manager', 'APPROVED', 'Thermal vacuum test passed, report checked', '2026-11-05 09:30+09'),
+  ('APR-0117', 'WF-2026-0117', 'RES-0117', dt_digest('KSAT-1|Flight software|1.4.0'), 'Kim Yeon-gu', 'Quality assurance manager', 'APPROVED', 'Thermal vacuum test passed (−40 °C cold and 60 °C hot holds passed)', '2026-11-13 09:15+09'),
+  ('APR-0123', 'WF-2026-0123', 'RES-0123', dt_digest('KSAT-1|Ground station antenna pointing table|0.9.0'), 'Park Gwan-je', 'Ground station operations manager', 'REJECTED', 'Command response time exceeded in 2 cases (limit 500 ms). Pointing table must be regenerated', '2026-11-13 11:30+09')
   on conflict (approval_id) do update set reason = excluded.reason;
 
 insert into releases values
@@ -151,24 +151,24 @@ insert into handoff_receipts values
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values
-  ('WF-2026-0101', '2026-11-02 09:12+09', 'DT&E cluster', '패키지 등록', 'Flight software 1.3.2 registered in the development DB and the development file store'),
-  ('WF-2026-0101', '2026-11-02 09:20+09', 'DT&E cluster', '시험 요청 송신', 'Thermal vacuum test request sent to the test DMZ relay'),
-  ('WF-2026-0101', '2026-11-04 18:02+09', 'DT&E cluster', '시험 결과 수신', 'Pass. Report hash checked'),
-  ('WF-2026-0101', '2026-11-05 09:30+09', 'DT&E cluster', '승인', 'Approved by the quality assurance manager'),
-  ('WF-2026-0101', '2026-11-05 14:00+09', 'DT&E cluster', '릴리스', 'Release for handover to the operations organisation fixed'),
-  ('WF-2026-0101', '2026-11-05 14:05+09', 'DT&E cluster', '운용기관에 인계', 'Sent to the release DMZ relay'),
-  ('WF-2026-0101', '2026-11-06 16:20+09', 'DT&E cluster', '인수 확인 수신', 'Operations organisation confirmed receipt of the same release'),
-  ('WF-2026-0117', '2026-11-10 10:05+09', 'DT&E cluster', '패키지 등록', 'Flight software 1.4.0 registered in the development DB and the development file store'),
-  ('WF-2026-0117', '2026-11-10 10:15+09', 'DT&E cluster', '시험 요청 송신', 'Thermal vacuum test request sent to the test DMZ relay'),
-  ('WF-2026-0117', '2026-11-12 16:10+09', 'DT&E cluster', '시험 결과 수신', 'Pass. Report hash checked'),
-  ('WF-2026-0117', '2026-11-13 09:15+09', 'DT&E cluster', '승인', 'Approved by the quality assurance manager'),
-  ('WF-2026-0117', '2026-11-13 14:20+09', 'DT&E cluster', '릴리스', 'Release for handover to the operations organisation fixed'),
-  ('WF-2026-0117', '2026-11-13 14:25+09', 'DT&E cluster', '운용기관에 인계', 'Sent to the release DMZ relay'),
-  ('WF-2026-0117', '2026-11-14 17:45+09', 'DT&E cluster', '인수 확인 수신', 'Operations organisation confirmed receipt of the same release'),
-  ('WF-2026-0123', '2026-11-12 15:40+09', 'DT&E cluster', '패키지 등록', 'Ground station antenna pointing table 0.9.0 registered'),
-  ('WF-2026-0123', '2026-11-12 15:50+09', 'DT&E cluster', '시험 요청 송신', 'Interface compatibility test request sent to the manufacturing and test organisation'),
-  ('WF-2026-0123', '2026-11-13 10:55+09', 'DT&E cluster', '시험 결과 수신', 'Fail. Command response time exceeded in 2 cases'),
-  ('WF-2026-0123', '2026-11-13 11:30+09', 'DT&E cluster', '반려', 'Rejected by the ground station operations manager. Not handed over to the operations organisation')
+  ('WF-2026-0101', '2026-11-02 09:12+09', 'DT&E cluster', 'Package registration', 'Flight software 1.3.2 registered in the development DB and the development file store'),
+  ('WF-2026-0101', '2026-11-02 09:20+09', 'DT&E cluster', 'Test request sent', 'Thermal vacuum test request sent to the test DMZ relay'),
+  ('WF-2026-0101', '2026-11-04 18:02+09', 'DT&E cluster', 'Test result received', 'Pass. Report hash checked'),
+  ('WF-2026-0101', '2026-11-05 09:30+09', 'DT&E cluster', 'Approval', 'Approved by the quality assurance manager'),
+  ('WF-2026-0101', '2026-11-05 14:00+09', 'DT&E cluster', 'Release', 'Release for handover to the operations organisation fixed'),
+  ('WF-2026-0101', '2026-11-05 14:05+09', 'DT&E cluster', 'Handover to operations organisation', 'Sent to the release DMZ relay'),
+  ('WF-2026-0101', '2026-11-06 16:20+09', 'DT&E cluster', 'Acceptance confirmation received', 'Operations organisation confirmed receipt of the same release'),
+  ('WF-2026-0117', '2026-11-10 10:05+09', 'DT&E cluster', 'Package registration', 'Flight software 1.4.0 registered in the development DB and the development file store'),
+  ('WF-2026-0117', '2026-11-10 10:15+09', 'DT&E cluster', 'Test request sent', 'Thermal vacuum test request sent to the test DMZ relay'),
+  ('WF-2026-0117', '2026-11-12 16:10+09', 'DT&E cluster', 'Test result received', 'Pass. Report hash checked'),
+  ('WF-2026-0117', '2026-11-13 09:15+09', 'DT&E cluster', 'Approval', 'Approved by the quality assurance manager'),
+  ('WF-2026-0117', '2026-11-13 14:20+09', 'DT&E cluster', 'Release', 'Release for handover to the operations organisation fixed'),
+  ('WF-2026-0117', '2026-11-13 14:25+09', 'DT&E cluster', 'Handover to operations organisation', 'Sent to the release DMZ relay'),
+  ('WF-2026-0117', '2026-11-14 17:45+09', 'DT&E cluster', 'Acceptance confirmation received', 'Operations organisation confirmed receipt of the same release'),
+  ('WF-2026-0123', '2026-11-12 15:40+09', 'DT&E cluster', 'Package registration', 'Ground station antenna pointing table 0.9.0 registered'),
+  ('WF-2026-0123', '2026-11-12 15:50+09', 'DT&E cluster', 'Test request sent', 'Interface compatibility test request sent to the manufacturing and test organisation'),
+  ('WF-2026-0123', '2026-11-13 10:55+09', 'DT&E cluster', 'Test result received', 'Fail. Command response time exceeded in 2 cases'),
+  ('WF-2026-0123', '2026-11-13 11:30+09', 'DT&E cluster', 'Rejection', 'Rejected by the ground station operations manager. Not handed over to the operations organisation')
   on conflict (workflow_id, step) do update set at = excluded.at, site = excluded.site, detail = excluded.detail;
 
 commit;

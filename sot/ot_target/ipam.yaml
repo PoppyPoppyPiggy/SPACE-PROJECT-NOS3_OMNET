@@ -27,8 +27,8 @@ subnets:
   - {id: jn-ops-data, prefix: 10.30.31.0/24}
   - {id: jn-sup, prefix: 10.30.20.0/24}
   - {id: jn-ctl, prefix: 10.30.10.0/24}
-  - {id: jn-space-bus, prefix: 10.30.1.0/24, note: 위성 탑재망}
-  - {id: jn-space-rf, prefix: 10.30.2.0/30, note: 지상국↔위성 S밴드 무선 구간}
+  - {id: jn-space-bus, prefix: 10.30.1.0/24, note: Satellite on-board network}
+  - {id: jn-space-rf, prefix: 10.30.2.0/30, note: Ground station↔satellite S-band radio segment}
 
 interfaces:
   # WAN

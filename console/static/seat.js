@@ -17,9 +17,9 @@ import { tr } from "./i18n.js";
 const NEED_SHELL = "Available after the shell is opened";
 const NO_CMD = "No delivery check command";
 
-// last result → result word of a path to block. Only '차단' with a drop record counts as blocked
-const PATH_WORD = { "통과": ["차단 실패", "bad"], "차단": ["차단", "ok"] };
-const pathWord = (outcome) => PATH_WORD[outcome] || ["확인 안 됨", "off"];
+// last result → result word of a path to block. Only 'Blocked' with a drop record counts as blocked
+const PATH_WORD = { "Pass": ["Block failed", "bad"], "Blocked": ["Blocked", "ok"] };
+const pathWord = (outcome) => PATH_WORD[outcome] || ["Not checked", "off"];
 
 export const seatClass = (seat) => (seat && seat.paths && seat.paths.length ? "m-seat atk" : "m-seat");   // seat: the server's seat content (null if none)
 
@@ -30,7 +30,7 @@ function button(label, cmd, open, handlers) {
 
 // command state seen from satellite reports. Whether the deadline passed is decided by the verdict (waiting means the deadline has not passed yet)
 function reportWord(c, v) {
-  const waiting = !v || v.label === "기다리는 중";
+  const waiting = !v || v.label === "Waiting";
   const kind = c.report && c.report.kind;
   if (kind === "ok") return "Confirmed";
   if (kind === "reject") return "Rejected";
@@ -115,7 +115,7 @@ export function seatStages(node, flows) {
 // V-model (this seat's stages coloured) and one line below it. Check point markers take the current mismatch verdict colour; points for which this seat holds a value are filled
 function stageBlock(view, state, handlers) {
   const mm = state.mismatch || {};
-  const label = (key) => (mm[key] || {}).label || "확인 안 됨";
+  const label = (key) => (mm[key] || {}).label || "Not checked";
   const byKey = new Map(stages().map((x) => [x.key, x]));
   const mine = [...view.stages].filter((k) => byKey.has(k) && STAGE_BOX[k]);
   const held = seatPoints(view.node);
@@ -139,7 +139,7 @@ const pathsOpen = {};
 
 function pathFold(node, seat, state, handlers) {
   const paths = seat.paths;
-  const failed = paths.filter((p) => p.last && pathWord(p.last.outcome)[0] === "차단 실패").length;
+  const failed = paths.filter((p) => p.last && pathWord(p.last.outcome)[0] === "Block failed").length;
   const fold = el("details", { class: "seat-fold", ...(pathsOpen[node] ? { open: "" } : {}) },
     el("summary", {}, el("span", {}, `Paths to block: ${paths.length} (reference)`),
       failed ? el("span", { class: "m-v bad" }, `Block failed: ${failed}`) : ""),
@@ -285,7 +285,7 @@ export function renderAssume(a, state, handlers) {
   const mm = state.mismatch || {};
   const pages = a.pages.map((name) => (state.pages || []).find((p) => p.name === name)).filter(Boolean);
   const checks = a.points.map((key) => {
-    const label = (mm[key] || {}).label || "확인 안 됨";
+    const label = (mm[key] || {}).label || "Not checked";
     return el("button", { class: "af-check", type: "button", onclick: () => handlers.openCheck(key) },
       el("span", { class: `vm-pin still ${BADGE[label] || "off"}` }, el("i", {}, LETTER[key])),
       el("span", {}, CHECKPOINT[key].title.replace(/^[AB] · /, "")), el("span", { class: `m-v ${BADGE[label] || "off"}` }, tr(label)));
@@ -380,7 +380,7 @@ const SCHEDULED_WITHIN_S = 2;
 function verdictBadge(ivv, i, v) {
   if (!v) return "";
   const usable = Array.isArray(ivv.baseline_usable) ? ivv.baseline_usable : null;
-  if (usable && v.label !== "기다리는 중") {
+  if (usable && v.label !== "Waiting") {
     return el("span", { class: `m-v ${usable[i] ? "ok" : "off"}` }, usable[i] ? "Baseline usable" : "Baseline not usable");
   }
   return el("span", { class: `m-v ${BADGE[v.label] || "off"}` }, tr(v.label));
@@ -425,16 +425,16 @@ function attackerLast(seat, conns, handlers) {
   // the name is shown on screen; the container name shows on hover
   const sent = el("span", { class: "st", title: seat.node }, `${handlers.label || seat.node} sent ${clock(c.age_s)}`);
   let flow;
-  if (f.outcome === "차단") flow = chain(sent, stage(f.where ? `${f.where} (block record)` : "Block record (location unknown)"), stage(`Not delivered to ${p.name}`, true));
-  else if (f.outcome === "통과") flow = chain(sent, stage(f.where ? `Passed ${f.where}` : "Passed (location unknown)"), stage(`Delivered to ${p.name}`));
+  if (f.outcome === "Blocked") flow = chain(sent, stage(f.where ? `${f.where} (block record)` : "Block record (location unknown)"), stage(`Not delivered to ${p.name}`, true));
+  else if (f.outcome === "Pass") flow = chain(sent, stage(f.where ? `Passed ${f.where}` : "Passed (location unknown)"), stage(`Delivered to ${p.name}`));
   else flow = chain(sent, stage("Not checked", true));
   const meaning = seat.meaning[p.touches] || {};
-  const line = meaning[word] ?? meaning[tr(word)];   // keys of the server sentences are result words (차단 · 차단 실패). English keys are accepted too
-  const why = f.outcome === "확인 안 됨" ? `Evidence: ${tr(f.evidence || "확인 안 됨")}` : line;
+  const line = meaning[word] ?? meaning[tr(word)];   // keys of the server sentences are result words (Blocked · Block failed). Translated keys are looked up too
+  const why = f.outcome === "Not checked" ? `Evidence: ${tr(f.evidence || "Not checked")}` : line;
   return [
     el("div", { class: "t", title: `Policy flow ${p.flow}` }, el("b", {}, `Just now: ${p.name}`), el("span", { class: `m-v ${tone}` }, tr(word))),
     flow,
-    el("div", {}, why || "", f.outcome === "차단"
+    el("div", {}, why || "", f.outcome === "Blocked"
       ? el("button", { class: "link m-link", onclick: () => handlers.showDrops(c.dst || "") }, " Raw block record") : ""),
   ];
 }

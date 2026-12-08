@@ -13,8 +13,8 @@ from ivv import bundle, chain, collect, equip, judge, mission, testdef
 HOP_KEYS = {"rf": "S3@space", "sat": "S3@sat"}
 _HIDDEN_FOR_OPERATOR = ["sat_rx", "proc"]
 _EMPTY_VERDICTS = {"commands": [], "state": None}
-_UNREAD = {"label": "확인 안 됨", "rows": [], "note": "Not read yet"}
-_UNREAD_OT = {"label": "확인 안 됨", "rows": [], "note": "Pre-pass settings not read yet"}
+_UNREAD = {"label": "Not checked", "rows": [], "note": "Not read yet"}
+_UNREAD_OT = {"label": "Not checked", "rows": [], "note": "Pre-pass settings not read yet"}
 _PROFILE_UNREAD = "Approved mission profile not read yet"
 _ATTITUDE_FOR_OPERATOR = ("w0", "w1", "limit_deg", "pending")   # attitude task field left for the operator: evaluation window and requirement
 _REDEFINED = "The test definition changed after this evidence bundle was recorded."

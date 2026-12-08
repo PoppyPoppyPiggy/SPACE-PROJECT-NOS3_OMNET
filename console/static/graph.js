@@ -30,7 +30,7 @@ function textWidth(text, size = 12) {
   return w;
 }
 
-// zone metadata. Older servers have no zone_info, so it is read from the zone name ("OT&E 클러스터 · L3.5 DMZ")
+// zone metadata. Older servers have no zone_info, so it is read from the zone name ("OT&E cluster · L3.5 DMZ")
 function zoneMeta(model, id) {
   const info = model.zone_info && model.zone_info[id];
   const name = (model.zones && model.zones[id]) || id;

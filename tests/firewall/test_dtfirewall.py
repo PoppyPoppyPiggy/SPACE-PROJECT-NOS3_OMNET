@@ -30,7 +30,7 @@ def test_allowed_tcp_passes_with_stateful_replies(run):
 def test_port_without_rule_is_blocked_and_logged(run):
     scalar, log = run
     assert scalar("hostB.app[1]", "packetReceived:sum(packetBytes)") == 0      # a→b 22
-    assert re.search(r",a,b,\S+,\S+,6,\d+,22,허용 규칙 없음", log)
+    assert re.search(r",a,b,\S+,\S+,6,\d+,22,no allow rule", log)
 
 
 def test_new_connection_from_reply_side_is_blocked(run):

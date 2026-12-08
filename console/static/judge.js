@@ -6,8 +6,8 @@ import { missionBlock } from "./mission.js";
 import { tr } from "./i18n.js";
 
 const VIEWS = [["developer", "Developer"], ["operator", "Operator · in contact"], ["analyst", "Post-pass analyst"]];
-export const BADGE = { "일치": "ok", "관측 범위 내 차이 없음": "ok", "불일치": "diff", "영향 확인": "bad", "판정 유보": "hold",
-  "요구조건 충족": "ok", "요구조건 미충족": "bad" };
+export const BADGE = { "Match": "ok", "No difference in observed range": "ok", "Mismatch": "diff", "Impact confirmed": "bad", "Verdict withheld": "hold",
+  "Requirement met": "ok", "Requirement not met": "bad" };
 const NO_CLOCK = "The run start time is unknown, so times are shown relative to the run start";
 const NO_EVENT = "The test definition names no corresponding event";
 const WITHHELD = "Too close in time to another command sent to the same app to tell whether this is the processing record of this command";
@@ -46,7 +46,6 @@ function commandName(command) {
 const shortHash = (h) => (typeof h === "string" && h.length > 10 ? `${h.slice(0, 4)}…${h.slice(-4)}` : h);
 const DT_POINT = { approval: "Approved baseline", build: "Build server", ait: "AIT test input", ops: "Release acceptance" };
 const DT_NOTE = "The business servers are placeholders, so the hashes recorded in the DB are compared instead of the files";
-const DT_NOTE_KO = "업무 서버가 자리표시자라 파일 대신 DB에 기록된 해시값을 대조한다";   // the same note the server sends (ivv/ledger.py NOTE): not written twice
 const UNREAD = "Not read";
 
 // check points (paper Fig. 2): risk · comparison · evidence per point. The table is the values 'comparison' actually read; 'evidence' is the record used by 2. impact verdict
@@ -101,7 +100,7 @@ function dtBox(box) {
   return checkpointCard("dt", box,
     dtTable(box),
     el("p", { class: "m-note" }, DT_NOTE),
-    box.note && box.note !== DT_NOTE && box.note !== DT_NOTE_KO ? el("p", { class: "m-note", id: "m-box-dt-note" }, box.note) : "");
+    box.note && box.note !== DT_NOTE ? el("p", { class: "m-note", id: "m-box-dt-note" }, box.note) : "");
 }
 
 const unixClock = (u) => {
@@ -235,7 +234,7 @@ function evidenceLines(s) {
 function missionItems(s) {
   return ((s.verdicts && s.verdicts.mission) || []).map((v) => el("li", { "data-task": v.key }, badge(v.label),
     el("span", {}, el("b", {}, `${tr(v.task)}. `),
-      v.label === "기다리는 중" && !v.text ? "The verdict is made from the records after the pass ends." : sentence(v.text),
+      v.label === "Waiting" && !v.text ? "The verdict is made from the records after the pass ends." : sentence(v.text),
       v.changed_from ? el("span", { class: "m-changed" }, `changed from ${tr(v.changed_from)}`) : "")));
 }
 
@@ -244,12 +243,12 @@ function verdictBox(s) {
   (s.verdicts.commands || []).forEach((v, i) => {
     const c = s.chains[i];
     if (!c) return;
-    const text = v.label === "기다리는 중" && !v.text ? "Before the verdict deadline. Waiting for the satellite report." : sentence(v.text);
+    const text = v.label === "Waiting" && !v.text ? "Before the verdict deadline. Waiting for the satellite report." : sentence(v.text);
     items.push(el("li", {}, badge(v.label), el("span", {}, el("b", {}, `Command #${c.index} processing. `), text,
       v.changed_from ? el("span", { class: "m-changed" }, `changed from ${tr(v.changed_from)}`) : "")));
   });
   const st = s.verdicts.state;
-  const stText = st && st.label === "기다리는 중" && !st.text ? "The verdict is made after all reports of the pass are received." : st && sentence(st.text);
+  const stText = st && st.label === "Waiting" && !st.text ? "The verdict is made after all reports of the pass are received." : st && sentence(st.text);
   if (st) items.push(el("li", {}, badge(st.label), el("span", {}, el("b", {}, "State check. "), stText,
     st.changed_from ? el("span", { class: "m-changed" }, `changed from ${tr(st.changed_from)}`) : "")));
   items.push(...missionItems(s));

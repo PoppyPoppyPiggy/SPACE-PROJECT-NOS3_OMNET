@@ -56,8 +56,8 @@ def make_run(tmp_path, nos3_status="PASS", bypass_status="PASS", bypass_logged=T
         with (tmp_path / f"{fw}-drops.csv").open("w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(HEADER)
-            w.writerow(["12.5", fw, "a", "b", IP[src], IP[dst], "17", "40000", port, "허용 규칙 없음"])
-    sc2 = {"scenario": "SC2", "title": "지상 명령 우회", "level": 2, "target": "ot_target", "attacker": "atk-it",
+            w.writerow(["12.5", fw, "a", "b", IP[src], IP[dst], "17", "40000", port, "no allow rule"])
+    sc2 = {"scenario": "SC2", "title": "Ground command bypass", "level": 2, "target": "ot_target", "attacker": "atk-it",
            "run_dir": str(tmp_path), "checked_utc": "2026-11-23T05:01:00+00:00", "refs": [], "steps": [],
            "summary": {"steps": 2, "expected_blocked": 2, "blocked_and_logged": 2, "attacker_progress": 0,
                        "passed": True}}
@@ -72,7 +72,7 @@ def cli(*args):
 
 def test_summarize_counts_and_sources(tmp_path):
     s = e4.summarize(make_run(tmp_path), runs.load_sot(), IP)
-    assert s["deny"] == {"total": 19, "total_source": "지금 SoT", "judged": 3, "blocked": 3, "logged": 2,
+    assert s["deny"] == {"total": 19, "total_source": "current SoT", "judged": 3, "blocked": 3, "logged": 2,
                          "blocked_logged": 2, "block_rate": 1.0, "log_rate": pytest.approx(2 / 3),
                          "blocked_logged_rate": pytest.approx(2 / 3)}
     assert s["sot_matches_run"] is None                      # no manifest
@@ -114,21 +114,21 @@ def test_run_made_with_other_sot_uses_its_own_deny_count(tmp_path):
     s = e4.summarize(make_run(tmp_path, manifest={"inputs": {"sot/ot_target/policy.yaml": "0" * 64}}),
                      runs.load_sot(), IP)
     assert s["sot_matches_run"] is False
-    assert s["deny"]["total"] == 3 and s["deny"]["total_source"] == "이 실행"
+    assert s["deny"]["total"] == 3 and s["deny"]["total_source"] == "this run"
     md = e4.to_markdown(s, runs.load_sot()["explain"])
-    assert "지금과 다른 SoT" in md
+    assert "different SoT (policy and addresses) from the current one" in md
 
 
 def test_markdown_uses_explain_names(tmp_path):
     sot = runs.load_sot()
     md = e4.to_markdown(e4.summarize(make_run(tmp_path), sot, IP), sot["explain"])
-    assert md.startswith("# E4 통제 효과성")
+    assert md.startswith("# E4 control effectiveness")
     assert "inserting a forged copy into the software distribution path" in md     # description of IA-0001.02 (the ko field of explain.yaml)
 
 
 def test_cli_without_judgements_exits_2(tmp_path):
     r = cli("--run-dir", str(tmp_path))
-    assert r.returncode == 2 and "판정 기록 없음" in r.stderr
+    assert r.returncode == 2 and "No verdict records" in r.stderr
 
 
 def test_cli_writes_reports(tmp_path):
@@ -138,4 +138,4 @@ def test_cli_writes_reports(tmp_path):
     r = cli("--run-dir", str(make_run(tmp_path)), "--out", str(out), "--bindings", str(bindings))
     assert r.returncode == 0, r.stderr
     assert json.loads((out / "e4_controls.json").read_text(encoding="utf-8"))["deny"]["judged"] == 3
-    assert (out / "e4_controls.md").read_text(encoding="utf-8").startswith("# E4 통제 효과성")
+    assert (out / "e4_controls.md").read_text(encoding="utf-8").startswith("# E4 control effectiveness")

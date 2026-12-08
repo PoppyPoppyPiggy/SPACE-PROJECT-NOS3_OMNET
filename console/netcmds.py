@@ -120,9 +120,9 @@ def screen_commands(rows: list[dict]) -> list[dict]:
         codes = FLOW_CODE.findall(why)
         if codes:
             why = FLOW_CODE.sub("", why)
-            why = re.sub(r"\s*,\s*(?=[)\]]|$)", "", why)      # "(차단 대상, )" → "(차단 대상)"
+            why = re.sub(r"\s*,\s*(?=[)\]]|$)", "", why)      # "(to block, )" → "(to block)"
             why = re.sub(r"\(\s*,?\s*\)", "", why)           # empty parentheses
-            why = re.sub(r"\(\s*,\s*", "(", why)             # "(, 값" → "(값"
+            why = re.sub(r"\(\s*,\s*", "(", why)             # "(, value" → "(value"
             why = re.sub(r"\s*,\s*,", ",", why)
             why = re.sub(r"\s{2,}", " ", why).strip()
             why = re.sub(r"\s+(?=[)])", "", why)

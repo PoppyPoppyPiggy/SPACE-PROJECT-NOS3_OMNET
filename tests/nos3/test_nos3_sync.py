@@ -28,8 +28,8 @@ SC = {"epoch": 1794360000.0, "site": {"latitude_deg": 34.43, "longitude_deg": 12
       "orbit": {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}}
 
 need_kit = pytest.mark.skipif(not (KIT / "Source" / "envkit.c").exists() or not shutil.which("gcc"),
-                              reason="NOS3 42 Kit 소스 또는 gcc 없음")
-need_nos3 = pytest.mark.skipif(not (NOS3 / "cfg" / "build" / "InOut" / "Inp_Sim.txt").exists(), reason="NOS3 설정 없음")
+                              reason="no NOS3 42 Kit source or gcc")
+need_nos3 = pytest.mark.skipif(not (NOS3 / "cfg" / "build" / "InOut" / "Inp_Sim.txt").exists(), reason="no NOS3 configuration")
 
 
 @pytest.fixture(scope="module")
@@ -172,20 +172,20 @@ def test_inp_sim_adds_our_ground_station_once():
 def test_learn_updates_delta_only_when_steady():
     """offset is always written; delta (run → first tick delay) is changed only from a steadily measured value. The one-line summary is also made by measure."""
     base = {"ok": True, "samples": 5, "offset_s": 0.05, "pos_err_km": 0.2, "pos_err_max_km": 0.3}
-    steady = dict(base, offset_spread_s=0.01, steady=True, text="요약")
+    steady = dict(base, offset_spread_s=0.01, steady=True, text="summary")
     t = {"start": 1, "offset": 0.0, "delta": 0.4}
-    assert ns.learn(t, steady) == "요약" and t == {"start": 1, "offset": 0.05, "delta": 0.35}
-    shaky = dict(base, offset_spread_s=0.5, steady=False, text="요약")
+    assert ns.learn(t, steady) == "summary" and t == {"start": 1, "offset": 0.05, "delta": 0.35}
+    shaky = dict(base, offset_spread_s=0.5, steady=False, text="summary")
     t = {"start": 1, "offset": 0.0, "delta": 0.4}
-    assert "그대로" in ns.learn(t, shaky) and t["delta"] == 0.4 and t["offset"] == 0.05
+    assert "left as it is" in ns.learn(t, shaky) and t["delta"] == 0.4 and t["offset"] == 0.05
     t = {"delta": 0.4}
-    assert "재지 못했다" in ns.learn(t, {"ok": False, "why": "x"}) and t == {"delta": 0.4}
+    assert "Could not measure" in ns.learn(t, {"ok": False, "why": "x"}) and t == {"delta": 0.4}
 
 
 def test_measure_marks_steady_and_text():
     samples = [(100.0 + k, 100.0 + k + 0.1 + 0.001 * k, ot_sim.orbit_ecef(SC, 100.0 + k - SC["epoch"])) for k in range(3)]
     m = ns.measure(samples, SC)
-    assert m["steady"] and m["text"].startswith("NOS3 시각 − 벽시계 +0.10")
+    assert m["steady"] and m["text"].startswith("NOS3 time − wall clock +0.10")
 
 
 def test_cosmos_ruby_passes_dash_args_to_ruby_not_as_options():

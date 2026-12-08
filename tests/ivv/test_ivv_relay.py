@@ -89,5 +89,5 @@ def test_the_relay_judges_only_the_first_line_of_a_connection():
     text = RELAY.read_text(encoding="utf-8")
     assert "line = Timeout.timeout(5) { client.gets }" in text and "command = line.to_s.scrub('?').strip" in text
     two = "CFS_RADIO TO_NOOP\nCFS_RADIO CFE_ES_RESTART with RESTART_TYPE 1"
-    assert allowed(two.split("\n", 1)[0].strip()), "첫 줄은 수락되어 송신된다"
-    assert not allowed(two), "줄바꿈이 든 문자열은 어느 정규식에도 맞지 않는다(\\z는 문자열의 끝이다)"
+    assert allowed(two.split("\n", 1)[0].strip()), "The first line is accepted and sent"
+    assert not allowed(two), "A string with a line break matches no regex (\\z is the end of the string)"

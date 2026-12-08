@@ -111,10 +111,10 @@ std::string DtAntennaMount::statusText() const
     double err = pointingError();
     char buf[200];
     if (std::isnan(err))
-        std::snprintf(buf, sizeof(buf), "안테나: %s쪽 %.0f° · 높이 %.0f°", compassKo(azimuth), azimuth, elevation);
+        std::snprintf(buf, sizeof(buf), "Antenna: %s %.0f° · elevation %.0f°", compassKo(azimuth), azimuth, elevation);
     else
-        std::snprintf(buf, sizeof(buf), "안테나: %s쪽 %.0f° · 높이 %.0f° · 위성과 %.1f° 어긋남%s", compassKo(azimuth), azimuth,
-                      elevation, err, err > pointingTolerance ? "(빔 밖)" : "");
+        std::snprintf(buf, sizeof(buf), "Antenna: %s %.0f° · elevation %.0f° · %.1f° off the satellite%s", compassKo(azimuth), azimuth,
+                      elevation, err, err > pointingTolerance ? " (out of beam)" : "");
     return buf;
 }
 

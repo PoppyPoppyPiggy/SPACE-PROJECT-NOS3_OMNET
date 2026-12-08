@@ -13,8 +13,8 @@ from ivv import ledger  # noqa: E402
 
 EX = yaml.safe_load((REPO / "sot" / "ot_target" / "explain.yaml").read_text(encoding="utf-8"))
 APPROVED = {"release": "REL-0117", "approval": "APR-0117", "configuration": "CFG-0117", "profile": "PRF-0117"}
-POINTS = [{"point": "입고", "flow": "F2a", "left": "dev-db.artifacts.object_digest", "right": "test-db.test_jobs.input_digest"},
-          {"point": "배포 인수", "flow": "F6b", "left": "dev-db.releases.manifest_digest", "right": "ops-db.handoffs.manifest_digest"}]
+POINTS = [{"point": "Intake", "flow": "F2a", "left": "dev-db.artifacts.object_digest", "right": "test-db.test_jobs.input_digest"},
+          {"point": "Release acceptance", "flow": "F6b", "left": "dev-db.releases.manifest_digest", "right": "ops-db.handoffs.manifest_digest"}]
 VALS = {"dev-db.approvals.artifact_digest": "9f3c21a7", "dev-db.artifacts.object_digest": "9f3c21a7",
         "test-db.test_jobs.input_digest": "9f3c21a7", "dev-db.releases.manifest_digest": "m1",
         "ops-db.handoffs.manifest_digest": "m1"}
@@ -43,7 +43,7 @@ def test_reader_reads_each_column_for_this_tests_approval_and_release():
     assert {spec: read(spec) for spec in VALS} == VALS
     dbs = [db for db, _ in calls]
     assert dbs.count("test-db") == 1 and dbs.count("ops-db") == 1 and set(dbs) == {"dev-db", "test-db", "ops-db"}
-    assert all(sql.lstrip().lower().startswith("select") for _, sql in calls), "읽기만 한다"
+    assert all(sql.lstrip().lower().startswith("select") for _, sql in calls), "It only reads"
 
 
 def test_reader_returns_none_for_a_missing_row_an_unreadable_db_and_an_unknown_column():
@@ -64,7 +64,7 @@ def test_reader_quotes_the_numbers_it_puts_into_sql():
 
 def test_every_acceptance_column_is_readable():
     specs = {a[side] for a in EX["acceptance"] for side in ("left", "right")}
-    assert specs <= set(ledger.SPECS), "explain.yaml의 인수 점검이 읽는 방법이 없는 열을 가리킨다"
+    assert specs <= set(ledger.SPECS), "The acceptance check in explain.yaml points to a column with no way to read it"
 
 
 def test_dt_box_rows_and_verdict():
@@ -74,31 +74,31 @@ def test_dt_box_rows_and_verdict():
     assert box["rows"][0]["role"] == "baseline" and box["rows"][0]["ref"] == "9f3c21a7"
     assert [(r["ref"], r["seen"]) for r in box["rows"][1:]] == [("9f3c21a7", "9f3c21a7"), ("9f3c21a7", "9f3c21a7"), ("m1", "m1")]
     assert all(r["what"] for r in box["rows"])
-    assert box["label"] == "일치"
+    assert box["label"] == "Match"
     vals["ops-db.handoffs.manifest_digest"] = "m2"
-    assert ledger.dt_box(acceptance.check, POINTS, vals.get)["label"] == "불일치"
+    assert ledger.dt_box(acceptance.check, POINTS, vals.get)["label"] == "Mismatch"
     vals["ops-db.handoffs.manifest_digest"] = None
-    assert ledger.dt_box(acceptance.check, POINTS, vals.get)["label"] == "확인 안 됨"
+    assert ledger.dt_box(acceptance.check, POINTS, vals.get)["label"] == "Not checked"
 
 
 def test_dt_box_without_the_approved_digest_cannot_say_match():
     vals = {**VALS, "dev-db.approvals.artifact_digest": None}
     box = ledger.dt_box(acceptance.check, POINTS, vals.get)
-    assert box["label"] == "확인 안 됨" and box["rows"][0]["ref"] is None
+    assert box["label"] == "Not checked" and box["rows"][0]["ref"] is None
     vals = {**VALS, "test-db.test_jobs.input_digest": "other"}
-    assert ledger.dt_box(acceptance.check, POINTS, vals.get)["label"] == "불일치"
+    assert ledger.dt_box(acceptance.check, POINTS, vals.get)["label"] == "Mismatch"
 
 
 def test_dt_box_with_no_acceptance_points_is_unknown():
     box = ledger.dt_box(acceptance.check, [], VALS.get)
-    assert box["label"] == "확인 안 됨" and box["rows"] == [] and box["note"]
+    assert box["label"] == "Not checked" and box["rows"] == [] and box["note"]
 
 
 def test_profile_reads_approved_items():
     q = lambda db, sql: [["pointing_bias_deg", "0"], ["tm_enable_el_deg", "8"]] if db == "ops-db" and "'PRF-0117'" in sql else []   # noqa: E731
     assert ledger.profile(q, "PRF-0117") == {"pointing_bias_deg": 0.0, "tm_enable_el_deg": 8.0}
     assert ledger.profile(q, "PRF-9999") is None
-    assert ledger.profile(lambda db, sql: None, "PRF-0117") is None, "표가 없거나 DB를 읽지 못하면 프로파일이 없는 것이다"
+    assert ledger.profile(lambda db, sql: None, "PRF-0117") is None, "If there is no table or the DB cannot be read, there is no profile"
     assert ledger.profile(q, None) is None
 
 

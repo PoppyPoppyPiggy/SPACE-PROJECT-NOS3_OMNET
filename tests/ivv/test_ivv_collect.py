@@ -56,7 +56,7 @@ def test_fsw_events_uses_docker_logs_argv_and_does_not_shell():
 def test_fsw_events_is_none_when_docker_fails_or_times_out():
     # not read (None) differs from read with no events ([]) (F-C2)
     assert collect.fsw_events(lambda argv: (1, "boom"), CLOCK0, CLOCK0) is None
-    assert collect.fsw_events(lambda argv: (124, "시간 초과: docker logs"), CLOCK0, CLOCK0) is None
+    assert collect.fsw_events(lambda argv: (124, "Timed out: docker logs"), CLOCK0, CLOCK0) is None
     assert collect.fsw_events(lambda argv: (127, "No such file"), CLOCK0, CLOCK0) is None
     assert collect.fsw_events(lambda argv: (0, ""), CLOCK0, CLOCK0) == []
 
@@ -112,7 +112,7 @@ def test_replay_link_returns_the_windows_monitor(monkeypatch, tmp_path):
     fake = SimpleNamespace(scan=fake_scan)
     assert collect.replay_link(fake, tmp_path, IP, FLOWS, 3.0, 9.0) is mon
     assert got == {"wins": [{"name": "test", "t0": 3.0, "t1": 9.0}], "tm_log": 50_000, "command_log": 2000}
-    assert mon.capture_end == 7.25, "읽은 수집 파일의 마지막 기록 시각: 교신 끝보다 이르면 수집이 교신 중에 끊긴 것이다"
+    assert mon.capture_end == 7.25, "Last record time of the capture file read: if earlier than the end of the pass, capture stopped during the pass"
 
 
 # ---------------------------------------------------------------- 42 attitude record
@@ -128,7 +128,7 @@ def test_read_42_keeps_whole_lines_and_joins_missing_times(tmp_path):
     write_42(tmp_path, quats, [0.0, 0.989982, 1.990017], cut="7.071068e-01 2.1648")   # the last line was cut off while being written
     times, got, joined = collect.read_42(tmp_path)
     assert got == quats and joined == 2
-    assert times == pytest.approx([0.0, 0.989982, 1.990017, 2.990017, 3.990017]), "없는 시각은 기록 간격 1초로 이어 붙인다"
+    assert times == pytest.approx([0.0, 0.989982, 1.990017, 2.990017, 3.990017]), "Missing times are filled in with the 1 s record interval"
 
 
 def test_read_42_without_any_time_line_counts_from_zero(tmp_path):
@@ -145,17 +145,17 @@ def test_read_42_stops_at_a_broken_line_and_ignores_extra_times(tmp_path):
 def test_read_42_is_none_when_a_file_is_missing(tmp_path):
     assert collect.read_42(tmp_path) is None
     (tmp_path / "qbn.42").write_text("0 0 0 1\n", encoding="ascii")
-    assert collect.read_42(tmp_path) is None, "time.42가 없다"
+    assert collect.read_42(tmp_path) is None, "There is no time.42"
 
 
 def test_attitude_samples_map_42_time_to_simulation_time(tmp_path):
     s15, c15 = 0.25881904510252074, 0.9659258262890683          # 30° rotation
     write_42(tmp_path, [(0.0, 0.0, 0.0, 1.0), (s15, 0.0, 0.0, c15), (0.0, 0.0, 0.0, 0.0)], [0.0, 1.0, 2.0])
     rows, joined = collect.attitude_samples(tmp_path, {"start": 1000.0, "offset": 0.25}, 900.0, (0.0, 0.0, 0.0, 1.0))
-    assert joined == 0 and len(rows) == 2, "크기가 0인 쿼터니언 줄은 뺀다"
-    assert rows[0][0] == pytest.approx(99.75), "시뮬레이션 시각 = start + SimTime − offset − clock0"
+    assert joined == 0 and len(rows) == 2, "Quaternion lines with zero norm are dropped"
+    assert rows[0][0] == pytest.approx(99.75), "simulation time = start + SimTime − offset − clock0"
     assert rows[1][0] == pytest.approx(100.75) and rows[1][1] == pytest.approx(30.0, abs=1e-3)
-    assert rows[1][2] == pytest.approx((s15, 0.0, 0.0, c15), abs=1e-6), "42는 유효 숫자 7자리로 쓴다"
+    assert rows[1][2] == pytest.approx((s15, 0.0, 0.0, c15), abs=1e-6), "42 writes 7 significant digits"
 
 
 @pytest.mark.parametrize("timing", [None, {}, {"start": "x"}, {"offset": 0.1}])
@@ -186,11 +186,11 @@ def test_parse_pdu_reads_directives():
 
 def test_parse_pdu_refuses_what_it_cannot_read():
     good = pdu_packet("data", length=50)
-    assert collect.parse_pdu(good[:-1]) is None, "잘린 패킷"
+    assert collect.parse_pdu(good[:-1]) is None, "truncated packet"
     assert collect.parse_pdu(good[:18]) is None
-    assert collect.parse_pdu(pdu_packet("data", flags=0x35)) is None, "64비트 오프셋(큰 파일)은 다루지 않는다"
+    assert collect.parse_pdu(pdu_packet("data", flags=0x35)) is None, "64-bit offsets (large files) are not handled"
     with_crc = collect.parse_pdu(pdu_packet("data", length=50, flags=0x36))
-    assert with_crc["length"] == 48, "CRC 2 B는 파일 데이터가 아니다"
+    assert with_crc["length"] == 48, "The 2 B CRC is not file data"
 
 
 def test_file_segments_take_the_first_transfer_after_the_command():
@@ -231,7 +231,7 @@ def test_read_42_stops_at_a_time_that_is_not_finite(tmp_path):
     with open(tmp_path / "time.42", "a", encoding="ascii") as f:
         f.write("nan\n3.0\n")
     times, _got, joined = collect.read_42(tmp_path)
-    assert times == [0.0, 1.0, 2.0, 3.0] and joined == 2, "유한하지 않은 시각부터는 기록 간격으로 이어 붙인다"
+    assert times == [0.0, 1.0, 2.0, 3.0] and joined == 2, "From a non-finite time on, times are filled in with the record interval"
 
 
 def test_file_data_that_arrives_after_the_pass_is_not_counted():
@@ -243,5 +243,5 @@ def test_file_data_that_arrives_after_the_pass_is_not_counted():
     rec, timed = collect.file_record(log, 100.0, 600, 95.0, 104.5)
     assert timed == [(101.1, 0, 200)]
     assert (rec["received"], rec["pdus"], rec["last"], rec["eof_size"]) == (200, 2, 101.1, None)
-    assert collect.file_record(log, 100.0, 600, 95.0, 104.6)[0]["received"] == 400, "교신이 끝나는 순간에 도착한 조각은 센다"
-    assert collect.file_segments(log, 100.0)["pdus"] == 4, "끝을 주지 않으면 뒤의 것도 모은다"
+    assert collect.file_record(log, 100.0, 600, 95.0, 104.6)[0]["received"] == 400, "A segment that arrives at the moment the pass ends is counted"
+    assert collect.file_segments(log, 100.0)["pdus"] == 4, "Without an end, later segments are gathered too"

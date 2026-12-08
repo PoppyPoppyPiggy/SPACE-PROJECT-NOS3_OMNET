@@ -104,7 +104,7 @@ def test_wall_clock_starts_when_run_starts(tmp_path):
     Even when started with a scenario.json whose epoch is 10 hours old, the orbit runs from runStartTime (200 s) at run start
     and only epoch·epoch_utc in scenario.json change to match (so the container FDS uses the same clock)."""
     orbit = {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}
-    site = {"name": "시험", "latitude_deg": 34.43, "longitude_deg": 127.53}
+    site = {"name": "test", "latitude_deg": 34.43, "longitude_deg": 127.53}
     sc = tmp_path / "scenario.json"
     stale = time.time() - 36000
     sc.write_text(json.dumps({"epoch": stale, "epoch_utc": "stale", "site": site, "orbit": orbit,
@@ -117,7 +117,7 @@ def test_wall_clock_starts_when_run_starts(tmp_path):
     assert d["epoch_utc"] == time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(d["epoch"]))
     assert d["site"] == site and d["orbit"] == orbit and d["horizon_mask_deg"] == 5
     assert not (tmp_path / "scenario.json.tmp").exists()
-    assert "궤도 시각 200 s부터" in r["stdout"]
+    assert "run started at orbit time 200 s" in r["stdout"]
     # during 3 s of simulation the satellite is at its position around 200 s (with the 10-hour-old epoch it would be below the horizon)
     ot = load_ot_sim()
     el = r["scalar"]("sat.orbit", "satElevation:max")
@@ -152,7 +152,7 @@ def test_orbit_follows_epoch_moved_while_running(tmp_path):
     import subprocess
     from toolchain import cmdenv_command
     orbit = {"altitude_km": 550, "inclination_deg": 97.6, "raan_deg": 137, "arg_latitude0_deg": 12}
-    site = {"name": "시험", "latitude_deg": 34.43, "longitude_deg": 127.53}
+    site = {"name": "test", "latitude_deg": 34.43, "longitude_deg": 127.53}
     sc = tmp_path / "scenario.json"
     sc.write_text(json.dumps({"epoch": time.time() - 36000, "epoch_utc": "stale", "site": site, "orbit": orbit,
                               "horizon_mask_deg": 5}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -163,14 +163,14 @@ def test_orbit_follows_epoch_moved_while_running(tmp_path):
     while time.time() < deadline and "clock0_unix" not in started:   # at run start INET writes clock0_unix
         time.sleep(0.2)
         started = json.loads(sc.read_text(encoding="utf-8"))
-    assert "clock0_unix" in started, "실행 시작 때 clock0_unix를 쓰지 않았다"
+    assert "clock0_unix" in started, "clock0_unix was not written at run start"
     moved = dict(started, epoch=started["epoch"] - 1000)           # orbit time 1000 s ahead: the satellite goes below the horizon
     tmp = tmp_path / "scenario.json.new"
     tmp.write_text(json.dumps(moved, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, sc)
     out, _ = p.communicate(timeout=120)
     assert p.returncode == 0, out[-2000:]
-    assert "궤도 시각을 1000 s 옮김" in out
+    assert "orbit time moved by 1000 s" in out
     final = json.loads(sc.read_text(encoding="utf-8"))
     assert final["epoch"] == pytest.approx(moved["epoch"]) and final["clock0_unix"] == pytest.approx(started["clock0_unix"])
     scalar = scalar_reader((tmp_path / "WallJump-#0.sca").read_text(), "SpaceLinkTest")

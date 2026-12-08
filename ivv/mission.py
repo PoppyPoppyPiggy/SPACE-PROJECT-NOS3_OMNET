@@ -21,8 +21,8 @@ import statistics
 
 from .judge import HOLD, IMPACT, WAIT
 
-MET = "요구조건 충족"
-UNMET = "요구조건 미충족"
+MET = "Requirement met"
+UNMET = "Requirement not met"
 TAIL_S = 60.0          # length (s) over which the last-window mean of the attitude error is taken
 SERIES_MAX = 240       # upper limit on the number of trend samples kept in the evidence bundle and on screen
 COVER_TOL_S = 3.0      # the window is fully seen only if the first and last samples of the attitude record are within this of both ends of the evaluation window

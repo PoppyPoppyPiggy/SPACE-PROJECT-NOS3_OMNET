@@ -10,10 +10,7 @@ from pathlib import Path
 
 INDEX, HOME = "Attack-Scenarios", "Home"   # index per tactic and start page
 GUIDE, OTHER = "Guide", "Other"                # page groups that do not go through the index, page groups without a path row
-# tactic and group names left in the path rows and index table headers of pages that keep their Korean body → screen names (same as the English index table headers).
-# English names pass through unchanged. Groups must match the index's tactic names for the order and the tactic list of the shell seat to match
-GROUP_EN = {"정찰": "Reconnaissance", "자원 개발": "Resource development", "초기 접근": "Initial access", "실행": "Execution",
-            "방어 회피": "Defense evasion", "영향": "Impact", "영향성 평가": "Impact assessment", "공격 시나리오": "Attack scenarios"}
+# groups (tactic names in the path rows) must match the index's tactic names for the order and the tactic list of the shell seat to match
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+")
 RE_CRUMB = re.compile(r"^\[[^\]]*\]\(Home\.md\)\s*>\s*(.+)$")
 RE_VIA = re.compile(r"\[([^\]]+)\]\([A-Za-z0-9._-]+\.md\)")
@@ -23,7 +20,7 @@ SIDEBAR = "_Sidebar"   # page list tree (the same file as the GitHub wiki's side
 RE_NAV = re.compile(r"^(\s*)[-*]\s+(?:\[([^\]]+)\]\(([A-Za-z0-9._-]+)\.md(?:#([^)\s]+))?\)|(.+?))\s*$")
 IMPACT = "Impact-By-Scenario"   # impact by scenario: the table below a scenario heading (### [title](page.md)) has a 'check point' row
 RE_SCEN = re.compile(r"^###\s+\[[^\]]+\]\(([A-Za-z0-9._-]+)\.md\)")
-RE_POINT = re.compile(r"^\|\s*(?:대조 지점|Check point)\s*\|\s*([AB])\b")   # English wiki tables are read too
+RE_POINT = re.compile(r"^\|\s*Check point\s*\|\s*([AB])\b")
 
 
 def group_of(name: str, text: str = "") -> str:
@@ -37,9 +34,9 @@ def group_of(name: str, text: str = "") -> str:
             continue
         parts = [p.strip() for p in m.group(1).split(" > ")]
         if len(parts) >= 3 and parts[0].endswith(f"({INDEX}.md)") and parts[1]:
-            return GROUP_EN.get(parts[1], parts[1])
-        via = RE_VIA.fullmatch(parts[0]) if len(parts) >= 2 else None   # e.g. [영향성 평가](Impact-Assessment.md) > 시나리오별 영향 (path row of a Korean page)
-        return GROUP_EN.get(via.group(1), via.group(1)) if via else GUIDE
+            return parts[1]
+        via = RE_VIA.fullmatch(parts[0]) if len(parts) >= 2 else None   # e.g. [Impact assessment](Impact-Assessment.md) > Impact by scenario
+        return via.group(1) if via else GUIDE
     return OTHER
 
 
@@ -60,7 +57,7 @@ def index_order(text: str) -> tuple[list[str], dict[str, int]]:
         table.append(_cells(ln))
     if len(table) < 2:
         return [], {}
-    header, body, order = [GROUP_EN.get(h, h) for h in table[0]], table[2:], {}
+    header, body, order = table[0], table[2:], {}
     for col in range(len(header)):
         for row in body:
             m = RE_LINK.search(row[col]) if col < len(row) else None

@@ -28,7 +28,7 @@ RADIO_CXX="c++ $(cmake_flag "$RADIO_CMAKE/flags.make" CXX_DEFINES | sed 's/-DTCP
 RADIO_LINK="$(sed "s# -o libgeneric_radio_sim.so # -o $OUT/lib/libgeneric_radio_sim.so #; s#CMakeFiles/generic_radio_sim.dir/src/\([a-z0-9_]*\)\.cpp\.o#$OUT/obj/\1.o#g" "$RADIO_CMAKE/link.txt")"
 CRYPTO_CC="cc $(cmake_flag "$CRYPTO_CMAKE/flags.make" C_DEFINES | sed 's/-DSTANDALONE_TCP=1/-DSTANDALONE_TCP=0/') $(cmake_flag "$CRYPTO_CMAKE/flags.make" C_INCLUDES) $(cmake_flag "$CRYPTO_CMAKE/flags.make" C_FLAGS)"
 if ! grep -q "TCP_GROUND=0" <<<"$RADIO_CXX" || ! grep -q "STANDALONE_TCP=0" <<<"$CRYPTO_CC"; then
-    echo "컴파일 옵션에서 TCP 플래그를 찾지 못했다" >&2
+    echo "Could not find the TCP flags in the compile options" >&2
     exit 1
 fi
 TIME_CXX="c++ $(cmake_flag "$TIME_CMAKE/flags.make" CXX_DEFINES) $(cmake_flag "$TIME_CMAKE/flags.make" CXX_INCLUDES) $(cmake_flag "$TIME_CMAKE/flags.make" CXX_FLAGS)"
@@ -40,12 +40,12 @@ python3 - "$NOS3_DIR/sims/nos_time_driver/src/time_driver.cpp" "$OUT/src/time_dr
 import re, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 fixed, n = re.subn(r"(int64_t ticks_per_second = 1000000/_real_microseconds_per_tick;\s*\n(\s*))_then = _now;",
-                   lambda m: m.group(1) + "/* dtwin: 다음 틱은 이번 틱의 예정 시각 + 간격(밀림이 쌓이지 않는다) */\n"
+                   lambda m: m.group(1) + "/* dtwin: the next tick is the scheduled time of this tick + interval (drift does not build up) */\n"
                    + m.group(2) + "_then.tv_usec += _real_microseconds_per_tick;\n"
                    + m.group(2) + "while (_then.tv_usec >= 1000000) { _then.tv_usec -= 1000000; _then.tv_sec++; }\n"
-                   + m.group(2) + "if (time_diff() > 1000000.0) _then = _now;   /* 1 s 넘게 뒤처지면 다시 맞춘다 */", src)
+                   + m.group(2) + "if (time_diff() > 1000000.0) _then = _now;   /* resync when more than 1 s behind */", src)
 if n != 1:
-    sys.exit("시각 구동기 소스에서 고칠 줄(_then = _now)을 찾지 못했다")
+    sys.exit("Could not find the line to fix (_then = _now) in the time driver source")
 open(sys.argv[2], "w", encoding="utf-8").write(fixed)
 PY
 

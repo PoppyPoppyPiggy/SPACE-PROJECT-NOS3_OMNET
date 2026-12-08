@@ -756,7 +756,7 @@ class App:
         return None
 
     def names_short(self, nodes: list[str]) -> str:
-        """Names up to three, the rest as a count (\"A, B, C 외 22개\")."""
+        """Names up to three, the rest as a count (\"A, B, C and 22 more\")."""
         names = [self.model.label(n) for n in nodes]
         if len(names) <= 3:
             return ", ".join(names)
@@ -787,7 +787,7 @@ class App:
 
     async def status(self, request: web.Request) -> web.StreamResponse:
         states, wired = await asyncio.to_thread(self.net_state)   # outside the loop so websockets and shells do not stall
-        containers = {n: (states or {}).get(n, "없음") for n in self.model.bindings}
+        containers = {n: (states or {}).get(n, "None") for n in self.model.bindings}
         sim_block = self.sim_block_reason(states, wired)   # do not ask for the same docker and tc results again
         sim = self.sim_ui()
         run_dir = self.hub.latest()
@@ -1297,7 +1297,7 @@ class App:
         source, data = ivv_view.pick_source(test, run_dir, results, self.runtime, td)
         if source == "live" and hub.link is None:
             # if the pass observations cannot be read, fall back to the bundle or empty state as if there were no progress marker
-            source, data = ivv_view.pick_source(test, run_dir, results, self.runtime / "진행 표시 없음", td)
+            source, data = ivv_view.pick_source(test, run_dir, results, self.runtime / "no progress marker", td)
         now_sim = 0
         if source == "live":
             decode = lambda log, pk: chain.decode_reports(log, nos3_link.dictionary(), pk)  # noqa: E731
@@ -1309,7 +1309,7 @@ class App:
                 data = {"active": data, "record": record}
             except (OSError, ValueError, KeyError, TypeError):   # a broken progress marker or observation counts as absent
                 now_sim = 0
-                source, data = ivv_view.pick_source(test, run_dir, results, self.runtime / "진행 표시 없음", td)
+                source, data = ivv_view.pick_source(test, run_dir, results, self.runtime / "no progress marker", td)
         base = None
         if td.baseline:
             folder = None

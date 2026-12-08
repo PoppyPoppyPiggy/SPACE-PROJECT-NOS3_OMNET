@@ -32,7 +32,7 @@ def test_latest_picks_newest_bundle_with_the_same_schedule(tmp_path):
     for run, fin in (("a", 1.0), ("b", 3.0)):
         bundle.write(tmp_path / run, td, "", {"chains": [], "tm": None}, {}, {"finished_unix": fin})
     (tmp_path / "c" / "evidence" / "T-0116").mkdir(parents=True)
-    (tmp_path / "c" / "evidence" / "T-0116" / "manifest.json").write_text('{"schedule_key": "다름", "finished_unix": 9}')
+    (tmp_path / "c" / "evidence" / "T-0116" / "manifest.json").write_text('{"schedule_key": "different", "finished_unix": 9}')
     assert bundle.latest(tmp_path, "T-0116", testdef.schedule_key(td)) == tmp_path / "b" / "evidence" / "T-0116"
     assert bundle.latest(tmp_path, "T-0999", "x") is None
 
@@ -115,7 +115,7 @@ def test_marker_and_last_run_files_keep_mode_0644(tmp_path):
 
 def test_last_run_round_trip_and_garbage(tmp_path):
     assert bundle.read_last(tmp_path) is None
-    info = {"test": "T-0116", "finished_unix": 5.0, "outcome": "refused", "message": "시작하지 않았다: x"}
+    info = {"test": "T-0116", "finished_unix": 5.0, "outcome": "refused", "message": "Not started: x"}
     bundle.write_last(tmp_path, info)
     assert bundle.read_last(tmp_path) == info
     (tmp_path / "ivv" / "last.json").write_text("[1]")
@@ -151,7 +151,7 @@ def test_write_refuses_extra_files_outside_the_folder_or_over_its_own(tmp_path, 
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     with pytest.raises(ValueError, match="File name not allowed in an evidence bundle"):
         bundle.write(tmp_path / "run", td, "id: T-0116\n", {"chains": []}, {}, {"finished_unix": 1.0}, {name: "x"})
-    assert not (tmp_path / "run" / "evidence" / "T-0116" / "manifest.json").exists(), "완성된 묶음으로 남지 않는다"
+    assert not (tmp_path / "run" / "evidence" / "T-0116" / "manifest.json").exists(), "It does not remain as a completed bundle"
 
 
 def test_writing_again_leaves_only_the_files_of_this_write(tmp_path):
@@ -159,7 +159,7 @@ def test_writing_again_leaves_only_the_files_of_this_write(tmp_path):
     td = testdef.load(REPO / "ivv/tests/T-0116.yaml")
     folder = bundle.write(tmp_path / "run", td, "id: T-0116\n", {"chains": []}, {}, {"finished_unix": 1.0},
                           {"attitude.csv": "a\n", "file_pdus.csv": "b\n"})
-    (folder / "record.json.x1.tmp").write_text("쓰다 만 것", encoding="utf-8")
+    (folder / "record.json.x1.tmp").write_text("half written", encoding="utf-8")
     again = bundle.write(tmp_path / "run", td, "id: T-0116\n", {"chains": []}, {}, {"finished_unix": 2.0},
                          {"attitude.csv": "c\n"})
     assert again == folder
@@ -186,7 +186,7 @@ def test_a_bundle_that_stopped_while_being_rewritten_is_not_a_finished_bundle(tm
 
     def stop_at_verdicts(path, text, mode=None):
         if path.name == "verdicts.json":
-            raise OSError("디스크가 찼다")
+            raise OSError("disk full")
         real(path, text, mode)
     monkeypatch.setattr(bundle, "_atomic", stop_at_verdicts)
     with pytest.raises(OSError):
@@ -200,7 +200,7 @@ def test_the_cosmos_send_observation_round_trips_and_old_bundles_read_as_sent(tm
     c = chain.Chain(1, "CFS_RADIO CF_NOOP", 0.0, 10.0, False, sent=1.0, emitted=False)
     folder = bundle.write(tmp_path / "run", td, "", {"chains": [c]}, {}, {"finished_unix": 1.0})
     raw = json.loads((folder / "record.json").read_text(encoding="utf-8"))
-    assert raw["chains"][0]["emitted"] is False, "묶음에는 관측한 사실을 적는다"
+    assert raw["chains"][0]["emitted"] is False, "The bundle records the observed facts"
     assert bundle.read(folder)["record"]["chains"][0].send_failed is True
     del raw["chains"][0]["emitted"]
     (folder / "record.json").write_text(json.dumps(raw), encoding="utf-8")

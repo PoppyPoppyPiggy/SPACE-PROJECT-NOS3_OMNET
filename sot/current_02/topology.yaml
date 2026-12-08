@@ -6,44 +6,44 @@ meta:
   status: current-design
   source: docs/design/02_docker_network_workflow_design.md §3 (2026-11-09)
   profile: ot
-  description: 단일 WAN core 트리, 방화벽 없음. 24노드·23링크.
+  description: Single WAN core tree, no firewalls. 24 nodes, 23 links.
 
 sites:
-  - {id: dj, name: 개발기관, role: development}
-  - {id: gn, name: 제조·시험기관, role: manufacturing-test}
-  - {id: jn, name: 운용기관, role: operations}
+  - {id: dj, name: Development organisation, role: development}
+  - {id: gn, name: Manufacturing and test organisation, role: manufacturing-test}
+  - {id: jn, name: Operations organisation, role: operations}
 
 zones:
-  - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: WAN core와 지역 router(사업자 지역망으로 본다)}
+  - {id: wan, site: null, level: 5, transit: true, sl_t: null, note: WAN core and regional routers (treated as the carrier's regional network)}
   - {id: dj-site, site: dj, level: 4, transit: false, sl_t: null}
   - {id: gn-site, site: gn, level: 4, transit: false, sl_t: null}
   - {id: jn-site, site: jn, level: 4, transit: false, sl_t: null}
 
 nodes:
-  - {id: wan-core, label: 사업자 WAN 코어, role: router, zone: wan, type: DtRouter}
-  - {id: dj-reg, label: 개발기관 지역망 라우터, role: router, zone: wan, type: DtRouter}
-  - {id: gn-reg, label: 제조·시험기관 지역망 라우터, role: router, zone: wan, type: DtRouter}
-  - {id: jn-reg, label: 운용기관 지역망 라우터, role: router, zone: wan, type: DtRouter}
-  - {id: dj-edge, label: 개발기관 경계 라우터, role: router, zone: dj-site, type: DtRouter}
-  - {id: gn-edge, label: 제조·시험기관 경계 라우터, role: router, zone: gn-site, type: DtRouter}
-  - {id: jn-edge, label: 운용기관 경계 라우터, role: router, zone: jn-site, type: DtRouter}
-  - {id: dj-user-sw, label: 개발기관 사용자망 스위치, role: switch, zone: dj-site, type: DtSwitch}
-  - {id: dj-app-sw, label: 개발기관 업무망 스위치, role: switch, zone: dj-site, type: DtSwitch}
-  - {id: dj-data-sw, label: 개발기관 데이터망 스위치, role: switch, zone: dj-site, type: DtSwitch}
-  - {id: gn-app-sw, label: 제조·시험기관 업무망 스위치, role: switch, zone: gn-site, type: DtSwitch}
-  - {id: gn-data-sw, label: 제조·시험기관 데이터망 스위치, role: switch, zone: gn-site, type: DtSwitch}
-  - {id: jn-app-sw, label: 운용기관 업무망 스위치, role: switch, zone: jn-site, type: DtSwitch}
-  - {id: jn-data-sw, label: 운용기관 데이터망 스위치, role: switch, zone: jn-site, type: DtSwitch}
-  - {id: workload-driver, label: 업무 요청 단말, role: host, zone: dj-site, realization: docker, type: RealEndpoint}
-  - {id: dev-api, label: 개발 업무 서버, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
-  - {id: dev-objects, label: 개발 파일 저장소, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
-  - {id: dev-db, label: 개발 DB, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
-  - {id: test-api, label: 시험 업무 서버, role: server, zone: gn-site, realization: docker, type: RealEndpoint}
-  - {id: test-objects, label: 시험 파일 저장소, role: server, zone: gn-site, realization: docker, type: RealEndpoint}
-  - {id: test-db, label: 시험 DB, role: server, zone: gn-site, realization: docker, type: RealEndpoint}
-  - {id: ops-api, label: 운용 업무 서버, role: server, zone: jn-site, realization: docker, type: RealEndpoint}
-  - {id: ops-objects, label: 운용 파일 저장소, role: server, zone: jn-site, realization: docker, type: RealEndpoint}
-  - {id: ops-db, label: 운용 DB, role: server, zone: jn-site, realization: docker, type: RealEndpoint}
+  - {id: wan-core, label: Carrier WAN core, role: router, zone: wan, type: DtRouter}
+  - {id: dj-reg, label: Dev regional router, role: router, zone: wan, type: DtRouter}
+  - {id: gn-reg, label: Test regional router, role: router, zone: wan, type: DtRouter}
+  - {id: jn-reg, label: Ops regional router, role: router, zone: wan, type: DtRouter}
+  - {id: dj-edge, label: Dev boundary router, role: router, zone: dj-site, type: DtRouter}
+  - {id: gn-edge, label: Test boundary router, role: router, zone: gn-site, type: DtRouter}
+  - {id: jn-edge, label: Ops boundary router, role: router, zone: jn-site, type: DtRouter}
+  - {id: dj-user-sw, label: Dev user switch, role: switch, zone: dj-site, type: DtSwitch}
+  - {id: dj-app-sw, label: Dev business switch, role: switch, zone: dj-site, type: DtSwitch}
+  - {id: dj-data-sw, label: Dev data switch, role: switch, zone: dj-site, type: DtSwitch}
+  - {id: gn-app-sw, label: Test business switch, role: switch, zone: gn-site, type: DtSwitch}
+  - {id: gn-data-sw, label: Test data switch, role: switch, zone: gn-site, type: DtSwitch}
+  - {id: jn-app-sw, label: Ops business switch, role: switch, zone: jn-site, type: DtSwitch}
+  - {id: jn-data-sw, label: Ops data switch, role: switch, zone: jn-site, type: DtSwitch}
+  - {id: workload-driver, label: Work request terminal, role: host, zone: dj-site, realization: docker, type: RealEndpoint}
+  - {id: dev-api, label: Dev business server, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
+  - {id: dev-objects, label: Dev file store, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
+  - {id: dev-db, label: Dev DB, role: server, zone: dj-site, realization: docker, type: RealEndpoint}
+  - {id: test-api, label: Test business server, role: server, zone: gn-site, realization: docker, type: RealEndpoint}
+  - {id: test-objects, label: Test file store, role: server, zone: gn-site, realization: docker, type: RealEndpoint}
+  - {id: test-db, label: Test DB, role: server, zone: gn-site, realization: docker, type: RealEndpoint}
+  - {id: ops-api, label: Ops business server, role: server, zone: jn-site, realization: docker, type: RealEndpoint}
+  - {id: ops-objects, label: Ops file store, role: server, zone: jn-site, realization: docker, type: RealEndpoint}
+  - {id: ops-db, label: Ops DB, role: server, zone: jn-site, realization: docker, type: RealEndpoint}
 
 links:
   - {id: L01, a: wan-core.eth0, b: dj-reg.eth0, channel: Eth1G, length_m: 100000, length_source: assumed}

@@ -26,7 +26,7 @@ def can_unshare() -> bool:
 
 
 pytestmark = pytest.mark.skipif(not (have_dtwin_build() and can_unshare()),
-                                reason="libdtwin.so·INET 에뮬레이션 빌드·사용자 네임스페이스 중 하나가 없음")
+                                reason="one of libdtwin.so, the INET emulation build or user namespaces is missing")
 
 
 def probe(config: str, tmp_path: Path) -> dict:
@@ -39,7 +39,7 @@ def probe(config: str, tmp_path: Path) -> dict:
 def test_dt_scheduler_reads_tap_while_behind(tmp_path):
     r = probe("Dt", tmp_path)
     assert r["read"] >= 0.95 * r["sent"], r
-    assert r["dt_line"].startswith("DtRealTimeScheduler: 뒤처진 동안"), r
+    assert r["dt_line"].startswith("DtRealTimeScheduler: tried reading external input"), r
 
 
 def test_inet_scheduler_starves_tap_while_behind(tmp_path):

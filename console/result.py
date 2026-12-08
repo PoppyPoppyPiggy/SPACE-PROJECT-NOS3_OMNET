@@ -17,13 +17,13 @@ _BLOCKED = {"blocked"}
 def outcome(result: str) -> str:
     """Turns a conns result string into a result a person reads.
 
-    통과 (pass) | 차단 (blocked) | 확인 안 됨 (not checked). Unknown values do not raise; they fall back to 'not checked'.
+    Pass | Blocked | Not checked. Unknown values do not raise; they fall back to 'not checked'.
     """
     if result in _PASSED:
-        return "통과"
+        return "Pass"
     if result in _BLOCKED:
-        return "차단"
-    return "확인 안 됨"
+        return "Blocked"
+    return "Not checked"
 
 
 # the 'not checked' state in plain words. States "why it is not known yet", not a drop record.
@@ -75,7 +75,7 @@ def result_fields(row, flow, labels) -> dict:
 
     # location: firewall name only when blocked (falls back to the raw ID without a label).
     where = None
-    if oc == "차단":
+    if oc == "Blocked":
         fw = row.get("fw")
         where = fw_labels.get(fw, fw)
 
@@ -89,9 +89,9 @@ def result_fields(row, flow, labels) -> dict:
         flow_str = f"{dst} · {proto}" if proto else str(dst)
 
     # evidence: only as strong as the result. 'drop record' only when there is a drop record.
-    if oc == "차단":
+    if oc == "Blocked":
         evidence = f'Drop record: {row.get("reason")}'
-    elif oc == "통과":
+    elif oc == "Pass":
         site_names = labels.get("site", {})
         sites = [site_names.get(s, s) for s in row.get("sites") or []]
         evidence = f'Observed at {", ".join(sites)}' if sites else "Reply received"
@@ -126,7 +126,7 @@ def match_flow(row, flows, bindings):
         if not by_src:
             return None   # src is known but there is no flow from that source → do not borrow a flow from another source (no flow)
         cands = by_src
-    want = {"차단": "block", "통과": "allow"}.get(outcome(row.get("result")))
+    want = {"Blocked": "block", "Pass": "allow"}.get(outcome(row.get("result")))
     if want:
         for f in cands:
             if f.get("kind") == want:

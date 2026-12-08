@@ -226,7 +226,7 @@ def test_attitude_sensor_is_optional_and_part_of_the_pairing_key(tmp_path):
     td = testdef.load(_write(tmp_path, "T-0116.yaml", _src("T-0116") + with_sensor))
     assert plain.mission.attitude.sensor is None
     assert td.mission.attitude.sensor == testdef.Sensor("ST ST_DATA_TLM", "IS_VALID")
-    assert testdef.schedule_key(plain) != testdef.schedule_key(td), "센서를 보는 시험과 보지 않는 시험은 짝이 아니다"
+    assert testdef.schedule_key(plain) != testdef.schedule_key(td), "A test that watches the sensor and one that does not are not a pair"
     # sensor on commands: the attitude task's commands (2, 3) except the last one, which starts the task
     on = testdef.load(_write(tmp_path, "T-0116.yaml", _src("T-0116") + with_sensor.replace("IS_VALID}", "IS_VALID, commands: [2]}")))
     assert on.mission.attitude.sensor == testdef.Sensor("ST ST_DATA_TLM", "IS_VALID", (2,))

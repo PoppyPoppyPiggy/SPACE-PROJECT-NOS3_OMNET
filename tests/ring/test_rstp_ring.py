@@ -43,7 +43,7 @@ def frames(pcap: Path):
 def test_bpdu_fcs_matches_serialized_bytes(run):
     _, _, pcap = run
     bpdus = [f for f in frames(pcap) if f[:6] == STP_MULTICAST]
-    assert bpdus, "BPDU가 기록되지 않았다"
+    assert bpdus, "no BPDU was recorded"
     for f in bpdus:
         assert zlib.crc32(f[:-4]) & 0xFFFFFFFF == struct.unpack("<I", f[-4:])[0]
         assert f[14:17] == b"\x42\x42\x03" and f[20] == 0x00     # LLC STP, BPDU type CFG
@@ -52,7 +52,7 @@ def test_bpdu_fcs_matches_serialized_bytes(run):
 
 def test_ring_converges_without_storm(run):
     scalar, events, _ = run
-    assert events < 50000, f"이벤트 {events}개: 링 루프(브로드캐스트 폭주) 의심"
+    assert events < 50000, f"{events} events: ring loop (broadcast storm) suspected"
     for app in ("sup.app[0]", "sup.app[1]"):
         rx = scalar(app, "pingRxSeq:count")
-        assert rx is not None and rx >= 39, f"{app} 응답 {rx}개"
+        assert rx is not None and rx >= 39, f"{app}: {rx} replies"

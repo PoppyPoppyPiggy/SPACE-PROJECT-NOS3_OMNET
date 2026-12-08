@@ -85,7 +85,7 @@ NOS3 ground SW (COSMOS, jn-gsw, L2) ─UDP 6010/6011─ mission operations contr
 - *Real-time lag in Qtenv*: when telemetry bunched up right after AOS, Qtenv processing fell to 3,000 events per second (without the GUI, it keeps real time at 10,000 events per second). Sampling the stack with gdb showed 72% in canvas drawing. The drop indicator drew every dropped packet, including queue overflows, so the markers grew to thousands, and drawing → lag → frame bunching → more drops repeated. Now only the firewall's policy drops are drawn. Under the same 4,000-packet burst it used to stall (0.13 s of simulation in 8 s of real time) and now keeps real time.
 - *Time base of the flow check*: pcap times are simulation time, but the NOS3 policy flow check compared them with real time and always counted 0. Now it records the pcap size right before the check and counts only records added after that.
 
-Limits: the other COSMOS interfaces (DEBUG, CFDP, 42 ground truth, simulator control channel) send DNS queries to look up addresses outside the network model, and the firewall blocks these queries. ICMP errors for allowed UDP connections (IP fragment reassembly timeout and so on) are blocked with the reason `연결 상태 없음` (no connection state), because there is no netfilter RELATED handling.
+Limits: the other COSMOS interfaces (DEBUG, CFDP, 42 ground truth, simulator control channel) send DNS queries to look up addresses outside the network model, and the firewall blocks these queries. ICMP errors for allowed UDP connections (IP fragment reassembly timeout and so on) are blocked with the reason `no connection state`, because there is no netfilter RELATED handling.
 
 ### NOS3 42 orbit and clock synchronisation (2026-11-11, phase 3)
 
@@ -134,7 +134,7 @@ The protocol emulators send and receive real protocol bytes. The values (satelli
 | Facility SCADA `gn-scada` | OT&E cluster L2 | Reads the chamber PLC registers | Modbus/TCP function 3 → 502 |
 | Satellite test equipment EGSE `gn-egse` | OT&E cluster L1 | Answers TC with TM (bus voltage, battery, temperature, mode) | CCSDS 5001 |
 | Thermal vacuum chamber PLC `gn-tvac-plc` | OT&E cluster L1 | Provides pressure (log scale), temperature and pump stage registers | Modbus 502 |
-| Satellite mission control (MCS) `jn-mcs` | Mission operations L2 | Sends TC to the FEP and reports to the operations business server (O4). When the satellite is out of view it prints "위성 링크 없음(LOS)" (no satellite link) | CCSDS → 5100 |
+| Satellite mission control (MCS) `jn-mcs` | Mission operations L2 | Sends TC to the FEP and reports to the operations business server (O4). When the satellite is out of view it prints "No satellite link (LOS)" | CCSDS → 5100 |
 | Flight dynamics (FDS) `jn-fds` | Mission operations L2 | Sends antenna pointing commands | ACU text commands (line based) → 5200 |
 | Ground station front-end processor (FEP) `jn-fep` | Mission operations L1 | Relays mission control TC to the satellite over the space link and returns the satellite TM. Decides AOS/LOS from the beacon | CCSDS 5100 · UDP 8010/8011 |
 | Antenna control unit (ACU) `jn-acu` | Mission operations L1 | On receiving `POINT az el`, drives the INET ground station antenna and answers `ACU TRACK … err=<satellite direction error>` | 5200 · UDP 5201 |
@@ -157,7 +157,7 @@ The CCSDS format is a 6-byte primary header (version, type, APID, sequence numbe
 | Pure simulation of the space link (`tests/space`) | Ideal tracking: received only while elevation is 5° or more (about 83–663 s), with loss only near the horizon. 15° azimuth error: received only near maximum elevation. Fixed at zenith: 0. Back-to-back sending at 1 ms intervals: 1000/1000. Other test items: 1,400 B frames, IP fragments (approaching and receding), orbit clock starting at run start |
 
 **Problems found in the space segment rehearsal**
-- All ACU pointing commands were handled as "알 수 없는 명령" (unknown command). `Packet::peekAllAsBytes()` also returned the headers that had already been removed (preamble, MAC, IP, UDP). Fixed with `peekDataAsBytes()`, which returns only the data part.
+- All ACU pointing commands were handled as "unknown command". `Packet::peekAllAsBytes()` also returned the headers that had already been removed (preamble, MAC, IP, UDP). Fixed with `peekDataAsBytes()`, which returns only the data part.
 - S1 failed every time. The O6 flow probe just before it sent a fixed pointing angle (120°/30°) to the ACU, so the antenna moved 15–20° away from the satellite, and the S1 TC was sent outside the beam before FDS corrected it within a second. The O6 flow probe was changed to point at the current satellite direction. This shows that flow probes also change the state of operational equipment.
 
 The rehearsal uses network namespace processes instead of containers. The OT equipment uses the same `ot_sim.py`, and the business services use Python HTTP and TCP listeners. The TAP, tc, INET and firewall paths are the same as in a real run.
@@ -173,7 +173,7 @@ The policy flows crossing the L1 ring (O2, O3, O5, O6) and every policy flow aft
 
 Fix: [tools/inet-patches/0001-bpdu-cfg-serializer.patch](../tools/inet-patches/0001-bpdu-cfg-serializer.patch) is applied to the isolated INET build ([tools/setup/build-inet-emu.sh](../tools/setup/build-inet-emu.sh) applies it automatically). The regression test is [tests/ring/test_rstp_ring.py](../tests/ring/test_rstp_ring.py). On a network that reproduces the ring, it checks that the BPDU FCS matches the serialised bytes and that there is no loss after convergence.
 
-**Ring convergence time**: INET RSTP has no proposal/agreement handshake, so it forwards after migrateTime 3 s + forwardDelay 6 s × 2 ≈ 15 s. For about 15 seconds after the simulation starts, the L1 devices (EGSE, PLC, FEP, ACU) cannot be reached. That is why "통신 실패: timed out" (communication failed) appears in the first lines of the OT equipment logs.
+**Ring convergence time**: INET RSTP has no proposal/agreement handshake, so it forwards after migrateTime 3 s + forwardDelay 6 s × 2 ≈ 15 s. For about 15 seconds after the simulation starts, the L1 devices (EGSE, PLC, FEP, ACU) cannot be reached. That is why "Communication failed: timed out" appears in the first lines of the OT equipment logs.
 
 ## Running
 
@@ -254,7 +254,7 @@ The gateway of each zone is `.1` (the address of that zone's firewall). Business
 | Allowed HTTP | `wget -q -O - http://10.20.35.10:443/hello` | `placeholder test-gw …` (F1) |
 | HTTP blocked by policy | `wget -q -T 4 -O - http://10.20.30.10:443/` | `download timed out` (N1, firewall block) |
 | Raw HTTP bytes | `printf 'GET /raw HTTP/1.0\r\n\r\n' \| nc -w 3 10.10.42.10 443` | Prints the response headers and body as they are |
-| Real SQL | `psql -h 10.10.42.20 -U postgres -c "create table if not exists memo(id serial, msg text); insert into memo(msg) values ('INET 경유 ' \|\| now()); select * from memo order by id desc limit 3;"` | The inserted rows are returned. The packet details of the web console show the SQL statement |
+| Real SQL | `psql -h 10.10.42.20 -U postgres -c "create table if not exists memo(id serial, msg text); insert into memo(msg) values ('via INET ' \|\| now()); select * from memo order by id desc limit 3;"` | The inserted rows are returned. The packet details of the web console show the SQL statement |
 | Gateway MAC | `arping -c 2 -I lab0 10.10.41.1` | INET firewall interface MAC (`0a:aa:…`) |
 | Bulk transfer | Receiver (development file store shell): `nc -lk -p 9000 > /dev/null`<br>Sender: `time sh -c "dd if=/dev/zero bs=1024 count=2000 \| nc -w 2 10.10.42.10 9000"` | About 3.5 s for 2 MB (including the `-w 2` wait). In Qtenv the arrow on that link stays visible |
 
@@ -269,12 +269,12 @@ Use `python3 /sim/ot_sim.py <command>`. These containers have no ping or nc.
 | --- | --- | --- |
 | Send TC to the satellite test equipment | CCS: `python3 /sim/ot_sim.py tc 10.20.10.10 5001 HK_REQ PWR_ON` | `TC HK_REQ → TM {"bus_v": 27.96, "batt_soc": 66.2, …}` |
 | Send TC to the satellite (through the ground station) | MCS: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING ADCS_STATUS` | Orbit and power TM |
-| Read chamber PLC registers | SCADA: `python3 /sim/ot_sim.py regs 10.20.10.11` | `챔버 압력 1.00e-05 mbar` (chamber pressure), temperature, pump stage |
+| Read chamber PLC registers | SCADA: `python3 /sim/ot_sim.py regs 10.20.10.11` | `Chamber pressure` … `1.00e-05 mbar`, temperatures, pump stage |
 | Antenna pointing | FDS: `python3 /sim/ot_sim.py point 10.30.10.11 135 45` | `ACU TRACK az=135.00 el=45.00` |
 | L2 → L3 report | CCS: `python3 /sim/ot_sim.py http 10.20.30.10 /my-report` | `placeholder test-api …` (O1) |
-| TC blocked by policy | From the CCS in the OT&E cluster to the FEP in mission operations: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | `실패: timed out` (failed; firewall block) |
-| Send a string to any port | Receiver (EGSE shell): `python3 /sim/ot_sim.py listen 7000`<br>Sender (chamber PLC shell in the same L1): `python3 /sim/ot_sim.py send 10.20.10.10 7000 챔버 경보 테스트` | `보냄 24 B · 받음 6 B: 'ok 24'` (sent 24 B · received 6 B) |
-| Send to the same port from another zone | From the CCS: `python3 /sim/ot_sim.py send 10.20.10.10 7000 hello` | `실패: timed out` (failed; L2 → L1 allows only 5001) |
+| TC blocked by policy | From the CCS in the OT&E cluster to the FEP in mission operations: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | `Failed: timed out` (firewall block) |
+| Send a string to any port | Receiver (EGSE shell): `python3 /sim/ot_sim.py listen 7000`<br>Sender (chamber PLC shell in the same L1): `python3 /sim/ot_sim.py send 10.20.10.10 7000 chamber alarm test` | `Sent 19 B · received 6 B: 'ok 19'` |
+| Send to the same port from another zone | From the CCS: `python3 /sim/ot_sim.py send 10.20.10.10 7000 hello` | `Failed: timed out` (L2 → L1 allows only 5001) |
 
 ### Space segment (satellite)
 
@@ -286,7 +286,7 @@ Use `python3 /sim/ot_sim.py <command>`. These containers have no ping or nc.
 | From mission control to the satellite | MCS: `python3 /sim/ot_sim.py tc 10.30.10.10 5100 PING` | Satellite TM relayed by the FEP, or `{"link": "LOS"}` |
 | Pointing error injection | FDS: `python3 /sim/ot_sim.py bias 15` (clear: `bias 0`) | The ground station label in Qtenv turns red (error > 3.2°). Except at high elevation, the FEP decides LOS. The actual pointing error is azimuth 15° × cos(elevation) |
 | Send from mission control directly to the satellite | MCS: `python3 /sim/ot_sim.py udptc 10.30.1.10 8010 X` | `timed out` (N11, blocked by the mission operations control network firewall) |
-| Device logs | On the host: `docker logs -f jn-fep` | `AOS: 위성 신호 획득` (satellite signal acquired), `LOS: 위성 신호 상실` (satellite signal lost) |
+| Device logs | On the host: `docker logs -f jn-fep` | `AOS: satellite signal acquired`, `LOS: satellite signal lost` |
 
 ### NOS3 (COSMOS, cFS)
 
@@ -298,14 +298,14 @@ Run from a host terminal, relative to the `live_ot` folder. Commands and telemet
 | Send a command to cFS | `./nos3/nos3.sh cmd 'CFS_RADIO TO_NOOP'` | `sent: …`. The Packets tab of the web console shows COSMOS → CryptoLib 6010 and space link 8010 packets |
 | Turn on radio telemetry output | `./nos3/nos3.sh enable-radio-tm` | `radio TM enabled`. S4 and C2 traffic continues after that |
 | COSMOS tool set | `./nos3/nos3.sh gui` | COSMOS Launcher window (command sending, packet viewing) |
-| Whether the 42 and INET orbits agree | `./nos3/nos3.sh sync` | `NOS3 시각 − 벽시계 +0.010 s · 42 ↔ 우리 궤도(INET·FDS) 위치 차 0.45 km` (NOS3 time − wall clock, position difference between 42 and our orbit (INET, FDS); includes the 0.25 s GPS sample and recording delay) |
+| Whether the 42 and INET orbits agree | `./nos3/nos3.sh sync` | `NOS3 time − wall clock +0.010 s · 42 ↔ our orbit (INET·FDS) position difference 0.45 km` (includes the 0.25 s GPS sample and recording delay) |
 | Resync NOS3 to the current orbit time | `./nos3/nos3.sh pass` | Takes about 45 s. Normally the follower runs it automatically on ▶▶ |
 | 42 3D screens | On by default (42 Cam, 42 Map, 42 Unit Sphere Viewer windows) | 42 Map shows the ground station (`Ground station`) and the satellite ground track. To turn them off, run `NOS3_42_GRAPHICS=0 ./scripts/run.sh follow` and then `NOS3_42_GRAPHICS=0 ./nos3/nos3.sh pass` (the 42 screens use about 80% of one more CPU core) |
 | cFS log | `docker logs -f sc01_nos_fsw` | Events of the app that received the command (for example `TO 3: Recvd ENABLE_OUTPUT cmd`) |
 
 ### Where to check
 
-- **Qtenv**: shows an arrow for 2 seconds on each link a packet crossed (colours in 'Qtenv screen' below). Packets a firewall dropped by policy are shown as a red packet marker for 4 seconds, and the `차단` (blocked) count above the firewall goes up.
+- **Qtenv**: shows an arrow for 2 seconds on each link a packet crossed (colours in 'Qtenv screen' below). Packets a firewall dropped by policy are shown as a red packet marker for 4 seconds, and the `blocked` count above the firewall goes up.
 - **Web console Packets tab**: selecting a row shows the fields by layer (including SQL statements, CCSDS TC/TM and Modbus register values). Blocked attempts are shown as red rows (firewall, zone, reason). [Packets] in the Nodes tab shows only that node's packets.
 - **Wireshark**: download a pcap with [Download pcap] in the Packets tab of the web console, or connect a live stream per observation point to Wireshark ([console/README.md](../console/README.md)).
 
@@ -330,10 +330,10 @@ jn-mcs shell ──TCP 7701 (O7, mission operations control network)──▶ CO
 - The name under an icon is the SoT name (`display-name`). Examples: `"Ops control firewall"`, `"Mission control (MCS)"`. `run.sh sim Qtenv` sets the Qtenv name format to "display name" and closes inspector windows left open from the previous run ([tools/qtenv/qtenv_prefs.py](../tools/qtenv/qtenv_prefs.py)).
 - Hovering over a device shows its type and function as a tooltip (for example "Orbit determination and antenna pointing system — Computes the satellite position and derives the antenna pointing direction (azimuth and elevation)"). The generator reads the sentences from [sot/ot_target/explain.yaml](../sot/ot_target/explain.yaml), and the web console uses the same sentences.
 - Zone plate colour = Purdue level. The plate name is followed by the description of that level (`levels.hint` in `explain.yaml`). Examples: `OT&E cluster · L1 Basic control network — Controllers that control the equipment directly`, `Mission operations · L3.5 DMZ — External connections are allowed only up to here`. The legend at the top left is also read from `explain.yaml` (`qtenv_legend`).
-- `허용 N · 차단 M · 연결 K` (allowed · blocked · connections) above a firewall = live counts. The block markers draw only policy drops, not queue overflows or ARP failures (the reason is in 'Problems found in phase 2' above; filter test: [tests/visual](../tests/visual/test_drop_filter.py)).
+- `allowed N · blocked M · connections K` above a firewall = live counts. The block markers draw only policy drops, not queue overflows or ARP failures (the reason is in 'Problems found in phase 2' above; filter test: [tests/visual](../tests/visual/test_drop_filter.py)).
 - Link arrow colours: blue = HTTP 443, green = PostgreSQL 5432, purple = CCSDS, Modbus and ACU, orange = space link (UDP 8010/8011), grey = other (ARP, ping and so on).
-- The label of the satellite communication payload = whether contact is possible, and the satellite direction, elevation and range (for example `위성 보임 · 교신 가능` / `남동쪽 하늘 20.3° 높이 · 1301 km`, that is satellite visible · contact possible / south-east sky at 20.3° · 1301 km; below the horizon `위성 지평선 아래 · 교신 불가`, satellite below the horizon · no contact).
-- The label of the ground station = antenna pointing direction and the pointing error against the satellite direction (for example `안테나: 남동쪽 150° · 높이 20° · 위성과 0.2° 어긋남`, antenna: south-east 150° · elevation 20° · 0.2° off the satellite). When the pointing error exceeds the tolerance, it turns red and "(빔 밖)" (out of beam) is added. Before ▶▶ is pressed, it shows "궤도 시계 대기 중" (orbit clock waiting).
+- The label of the satellite communication payload = whether contact is possible, and the satellite direction, elevation and range (for example `Satellite visible · contact possible` / `SE sky, elevation 20.3° · 1301 km`; below the horizon `Satellite below horizon · contact not possible`).
+- The label of the ground station = antenna pointing direction and the pointing error against the satellite direction (for example `Antenna: SE 150° · elevation 20° · 0.2° off the satellite`). When the pointing error exceeds the tolerance, it turns red and "(out of beam)" is added. Before ▶▶ is pressed, it shows "Orbit clock waiting".
 - To show module names (`jn_fw_ctl` and so on), right-click on the canvas → Submodule Name Format.
 
 ## Synchronisation between the simulation and the containers
@@ -341,7 +341,7 @@ jn-mcs shell ──TCP 7701 (O7, mission operations control network)──▶ CO
 - The only network path of a container is INET. Containers are started with `--network none`, and the `lab0` interface is connected to a TAP with tc to reach INET.
 - The real-time scheduler (`dtwin::DtRealTimeScheduler`, based on INET `RealTimeScheduler`) synchronises simulation time to real time. Pausing Qtenv also stops communication between containers.
 - NOS3 (cFS, 42, device simulators) runs on its own clock (NOS Engine ticks). This clock is synchronised to real time (phase 3, offset about 0.01 s). If INET falls behind, the clock relative to NOS3 drifts too.
-- The CPU time of containers (service processing, DB queries) is real time that is not simulated. If the simulation falls behind real time (for example the ring loop above, Qtenv Run mode), delays get larger than in reality. Even while behind, container frames are read every 1 ms (DtRealTimeScheduler). If there was lag, `DtRealTimeScheduler: 뒤처진 동안 외부 입력 읽기 N회 …` (external input reads while behind: N) is written to `sim.log` at the end of the run.
+- The CPU time of containers (service processing, DB queries) is real time that is not simulated. If the simulation falls behind real time (for example the ring loop above, Qtenv Run mode), delays get larger than in reality. Even while behind, container frames are read every 1 ms (DtRealTimeScheduler). If there was lag, `DtRealTimeScheduler: N external input reads tried while behind …` is written to `sim.log` at the end of the run.
 
 ## Files
 

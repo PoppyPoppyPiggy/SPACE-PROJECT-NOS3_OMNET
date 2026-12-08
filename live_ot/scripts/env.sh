@@ -18,10 +18,10 @@ LIVE_OT_IMAGE="${LIVE_OT_IMAGE:-python@sha256:233de06753d30d120b1a3ce359d8d3be8b
 
 # Installation and build check
 for d in "$LIVE_OMNET_ROOT" "$LIVE_INET_EMU"; do
-    [[ -f "$d/setenv" ]] || { echo "설치 없음: $d (빠진 것은 tools/setup/doctor.sh가 보인다)" >&2; return 1; }
+    [[ -f "$d/setenv" ]] || { echo "Not installed: $d (tools/setup/doctor.sh shows what is missing)" >&2; return 1; }
 done
-[[ -f "$LIVE_INET_EMU/src/libINET.so" ]] || { echo "INET 에뮬레이션 빌드 없음: tools/setup/build-inet-emu.sh" >&2; return 1; }
-[[ -f "$LIVE_DTWIN_LIB" ]] || { echo "DtFirewall 빌드 없음: cd model/src && make MODE=release" >&2; return 1; }
+[[ -f "$LIVE_INET_EMU/src/libINET.so" ]] || { echo "No INET emulation build: tools/setup/build-inet-emu.sh" >&2; return 1; }
+[[ -f "$LIVE_DTWIN_LIB" ]] || { echo "No DtFirewall build: cd model/src && make MODE=release" >&2; return 1; }
 
 # OMNeT++ and INET environment. setenv reads undefined variables, so set -u is off meanwhile
 set +u

@@ -10,7 +10,7 @@ namespace dtwin {
 // Azimuth (clockwise from north, deg) → one of eight direction words
 inline const char *compassKo(double azimuthDeg)
 {
-    static const char *names[] = {"북", "북동", "동", "남동", "남", "남서", "서", "북서"};
+    static const char *names[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
     double a = std::fmod(std::fmod(azimuthDeg, 360.0) + 360.0, 360.0);
     return names[static_cast<int>((a + 22.5) / 45.0) % 8];
 }

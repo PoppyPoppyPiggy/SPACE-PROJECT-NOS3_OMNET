@@ -48,7 +48,7 @@ follow_start() {  # Runs only one nos3.sh follow in the background (log: logs/no
     mkdir -p "$(dirname "$FOLLOW_PID")" "$LIVE_ROOT/logs"
     nohup "$LIVE_ROOT/nos3/nos3.sh" follow >> "$LIVE_ROOT/logs/nos3-follow.log" 2>&1 &
     echo $! > "$FOLLOW_PID"
-    echo "NOS3 궤도 따라가기 시작(pid $!, 기록 logs/nos3-follow.log)"
+    echo "NOS3 orbit follow started (pid $!, log logs/nos3-follow.log)"
 }
 
 case "$cmd" in
@@ -82,7 +82,7 @@ up)
     done
     # NOS3 link phase 3: when Qtenv ▶▶ sets the orbit epoch, set 42 to it and enable radio telemetry when a pass starts
     if nodes | grep -qx jn-nos3; then follow_start; fi
-    echo "다음: sudo $GEN/net-up.sh"
+    echo "Next: sudo $GEN/net-up.sh"
     ;;
 follow)
     follow_start
@@ -96,9 +96,9 @@ for e in json.load(open(sys.argv[1]))["endpoints"]:
     for a, b in ((e["tap"], e["veth_host"]), (e["veth_host"], e["tap"])):
         out = subprocess.run(["tc", "filter", "show", "dev", a, "ingress"], capture_output=True, text=True).stdout
         if f"redirect to device {b}" not in out.lower():
-            bad.append(f"{e['node']}: {a} → {b} tc 리다이렉트가 없다")
+            bad.append(f"{e['node']}: {a} → {b} has no tc redirect")
 if bad:
-    print("net-up.sh를 먼저 실행한다:\n  " + "\n  ".join(bad), file=sys.stderr)
+    print("Run net-up.sh first:\n  " + "\n  ".join(bad), file=sys.stderr)
     sys.exit(1)
 PY
     # Space link time base (epoch) = now − pass_offset. INET (command line) and the containers (runtime/scenario.json) use the same value.
@@ -124,7 +124,7 @@ PY
              ${LIVE_PASS_OFFSET:+"--**.orbit.runStartTime=${LIVE_PASS_OFFSET}s"})
     cp "$RUNTIME/scenario.json" "$run_dir/scenario.json"   # epoch at start (overwritten below when the run ends)
     python3 "$LIVE_ROOT/tools/write_manifest.py" --run-dir "$run_dir" --config "$config" --ui "$ui" -- "${command[@]}"
-    echo "결과: $run_dir"
+    echo "Result: $run_dir"
     cd "$LIVE_ROOT/simulations"
     "${command[@]}" 2>&1 | tee "$run_dir/sim.log"
     cp "$RUNTIME/scenario.json" "$run_dir/scenario.json"   # epoch rewritten at run start
@@ -143,7 +143,7 @@ status)
     for n in $(nodes); do
         printf '%-16s %s\n' "$n" "$(awk -F'\t' -v n="$n" '$1 == n {print $2}' <<<"$st")"
     done
-    pgrep -af '[o]pp_run.*live_ot' | cut -c1-80 || echo "(시뮬레이션 실행 중 아님)"
+    pgrep -af '[o]pp_run.*live_ot' | cut -c1-80 || echo "(simulation not running)"
     ;;
-*) echo "알 수 없는 명령: $cmd" >&2; exit 2;;
+*) echo "Unknown command: $cmd" >&2; exit 2;;
 esac

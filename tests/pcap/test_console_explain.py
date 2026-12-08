@@ -125,7 +125,7 @@ def test_seats_point_at_real_nodes_and_blocked_paths():
     assert {p["flow"] for p in atk["paths"]} == attack_flows
     assert all(flows[p["flow"]]["src"] == "atk-it" and flows[p["flow"]]["expect"] == "deny" for p in atk["paths"])
     assert {p["touches"] for p in atk["paths"]} <= set(atk["meaning"]) == {"dt", "impact", "none"}
-    assert all(set(m) == {"차단", "차단 실패"} for m in atk["meaning"].values())
+    assert all(set(m) == {"Blocked", "Block failed"} for m in atk["meaning"].values())
 
 
 def test_every_blocked_path_has_an_impact_line():

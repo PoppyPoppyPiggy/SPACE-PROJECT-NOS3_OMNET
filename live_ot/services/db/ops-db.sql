@@ -77,14 +77,14 @@ insert into mission_profiles values
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values
-  ('WF-2026-0101', '2026-11-05 14:06+09', 'Mission operations', '배포본 수신', 'Received by the release DMZ relay and fetched by the operations business server'),
-  ('WF-2026-0101', '2026-11-06 16:10+09', 'Mission operations', '배포본 검증', 'Release manifest hash matches the value of the development organisation'),
-  ('WF-2026-0101', '2026-11-06 16:15+09', 'Mission operations', '인수 완료', 'Acceptance confirmation sent to the development organisation'),
-  ('WF-2026-0101', '2026-11-06 16:30+09', 'Mission operations', '운용 형상 등록', '1.3.2 registered as in operation (ACTIVE)'),
-  ('WF-2026-0117', '2026-11-13 14:26+09', 'Mission operations', '배포본 수신', 'Received by the release DMZ relay and fetched by the operations business server'),
-  ('WF-2026-0117', '2026-11-14 17:35+09', 'Mission operations', '배포본 검증', 'Release manifest hash matches the value of the development organisation'),
-  ('WF-2026-0117', '2026-11-14 17:40+09', 'Mission operations', '인수 완료', 'Acceptance confirmation sent to the development organisation'),
-  ('WF-2026-0117', '2026-11-14 17:50+09', 'Mission operations', '운용 형상 등록', '1.4.0 registered as staged (STAGED). 1.3.2 is still in operation')
+  ('WF-2026-0101', '2026-11-05 14:06+09', 'Mission operations', 'Release received', 'Received by the release DMZ relay and fetched by the operations business server'),
+  ('WF-2026-0101', '2026-11-06 16:10+09', 'Mission operations', 'Release verification', 'Release manifest hash matches the value of the development organisation'),
+  ('WF-2026-0101', '2026-11-06 16:15+09', 'Mission operations', 'Acceptance complete', 'Acceptance confirmation sent to the development organisation'),
+  ('WF-2026-0101', '2026-11-06 16:30+09', 'Mission operations', 'Operational configuration registration', '1.3.2 registered as in operation (ACTIVE)'),
+  ('WF-2026-0117', '2026-11-13 14:26+09', 'Mission operations', 'Release received', 'Received by the release DMZ relay and fetched by the operations business server'),
+  ('WF-2026-0117', '2026-11-14 17:35+09', 'Mission operations', 'Release verification', 'Release manifest hash matches the value of the development organisation'),
+  ('WF-2026-0117', '2026-11-14 17:40+09', 'Mission operations', 'Acceptance complete', 'Acceptance confirmation sent to the development organisation'),
+  ('WF-2026-0117', '2026-11-14 17:50+09', 'Mission operations', 'Operational configuration registration', '1.4.0 registered as staged (STAGED). 1.3.2 is still in operation')
   on conflict (workflow_id, step) do update set at = excluded.at, site = excluded.site, detail = excluded.detail;
 
 commit;

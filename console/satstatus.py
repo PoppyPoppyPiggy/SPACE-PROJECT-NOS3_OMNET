@@ -224,8 +224,8 @@ LINES = [("power", "Battery", "RAW_BATTERY_VOLTAGE", volts, 3),
          ("power", "Solar array", "RAW_SA_VOLTAGE", volts, 3),
          ("temp", "Battery", "RAW_BATTERY_TEMPERATURE", celsius, 2),
          ("temp", "EPS", "RAW_EPS_TEMPERATURE", celsius, 2)]
-# the unit "건" is a value the screen (satchart.js) compares, so it is left as is
-CHARTS = [("cmd", "Commands", "건", "Cumulative number of ground commands (TC) received by the satellite comms payload "
+# the unit "msg" is a value the screen (satchart.js) compares
+CHARTS = [("cmd", "Commands", "msg", "Cumulative number of ground commands (TC) received by the satellite comms payload "
            "and of commands rejected by the flight software (since the console started)"),
           ("power", "Power", "V", "Battery and solar array voltage"),
           ("temp", "Temperature", "°C", "Battery and EPS temperature")]

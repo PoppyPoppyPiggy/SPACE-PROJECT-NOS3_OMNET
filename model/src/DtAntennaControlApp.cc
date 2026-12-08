@@ -72,10 +72,10 @@ void DtAntennaControlApp::socketDataArrived(inet::UdpSocket *s, inet::Packet *pa
             std::ostringstream hex;
             for (size_t i = 0; i < bytes.size() && i < MAX_LOGGED_BYTES; i++)
                 hex << std::hex << (int)bytes[i] << ' ';
-            std::cout << "DtAntennaControlApp: 알 수 없는 명령 " << bytes.size() << " B [" << hex.str() << "]" << std::endl;
+            std::cout << "DtAntennaControlApp: unknown command " << bytes.size() << " B [" << hex.str() << "]" << std::endl;
         }
     }
-    EV_INFO << "안테나 명령: " << text << " → " << reply;
+    EV_INFO << "Antenna command: " << text << " → " << reply;
 
     auto srcAddress = packet->getTag<inet::L3AddressInd>()->getSrcAddress();
     int srcPort = packet->getTag<inet::L4PortInd>()->getSrcPort();

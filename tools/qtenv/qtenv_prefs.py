@@ -4,7 +4,7 @@
     qtenv_prefs.py LiveOt [--qtenvrc PATH] [--local RUN_DIR/.qtenvrc]
 
 - Shows the "display name" (display-name in generated.ini = Korean SoT name) below the icons.
-    The Qtenv default is "module name + display name" (dj_fw "DT&E 클러스터 경계 방화벽"), so the two overlap.
+    The Qtenv default is "module name + display name" (dj_fw "DT&E boundary firewall"), so the two overlap.
 - Removes floating inspector windows left in the .qtenvrc of the run folder (e.g. a cTextFigure window opened by clicking legend text).
 - Sets the log level to WARN (per-packet INFO logs slow the real-time run down by tens of times).
 
@@ -57,9 +57,9 @@ def drop_inspector_windows(path: Path) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("network", help="NED 네트워크 이름(예: LiveOt)")
+    ap.add_argument("network", help="NED network name (e.g. LiveOt)")
     ap.add_argument("--qtenvrc", type=Path, default=Path.home() / ".qtenvrc")
-    ap.add_argument("--local", type=Path, help="실행 폴더의 .qtenvrc(열린 검사 창 설정을 삭제한다)")
+    ap.add_argument("--local", type=Path, help=".qtenvrc in the run folder (deletes the settings of open inspector windows)")
     args = ap.parse_args()
     # INET logs that print every packet down to the bytes (TRACE/INFO) slow the real-time run a lot (2026-11-10: Qtenv 2,000 events/s, Cmdenv kept real time).
     # Keep only warnings and above. Lower it again in the Qtenv settings if detailed logs are needed
@@ -71,7 +71,7 @@ def main() -> int:
     if args.local:
         dropped = drop_inspector_windows(args.local)
         if dropped:
-            print(f"열린 검사 창 {dropped}개 설정을 삭제했다: {args.local}")
+            print(f"deleted the settings of {dropped} open inspector windows: {args.local}")
     return 0
 
 

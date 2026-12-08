@@ -38,7 +38,7 @@ static std::string isoUtc(double unixSeconds)
 
 static void warnScenarioFile(const std::string& path, const char *problem)
 {
-    std::cerr << "DtOrbitMobility: 경고: scenarioFile " << problem << ": " << path << " (컨테이너는 옛 epoch를 쓴다)" << std::endl;
+    std::cerr << "DtOrbitMobility: warning: scenarioFile " << problem << ": " << path << " (the containers use the old epoch)" << std::endl;
 }
 
 static const std::regex& epochRe()
@@ -114,7 +114,7 @@ void DtOrbitMobility::startClock()
     lastScenarioCheck = now;
     move();
     emitMobilityStateChangedSignal();
-    std::cout << "DtOrbitMobility: 실행 시작 — 궤도 시각 " << runStartTime << " s부터(epoch " << isoUtc(epoch) << ")"
+    std::cout << "DtOrbitMobility: run started at orbit time " << runStartTime << " s (epoch " << isoUtc(epoch) << ")"
               << std::endl;
     if (!scenarioFile.empty())
         writeScenarioEpoch();
@@ -127,7 +127,7 @@ void DtOrbitMobility::writeScenarioEpoch()
     // This file is for the containers. If it cannot be read or written, only warn and keep the simulation running
     std::ifstream in(scenarioFile);
     if (!in) {
-        warnScenarioFile(scenarioFile, "을 읽을 수 없다");
+        warnScenarioFile(scenarioFile, "cannot be read");
         return;
     }
     std::stringstream ss;
@@ -137,7 +137,7 @@ void DtOrbitMobility::writeScenarioEpoch()
     static const std::regex epochUtcRe("\"epoch_utc\"\\s*:\\s*\"[^\"]*\"");
     static const std::regex clockZeroRe("\"clock0_unix\"\\s*:\\s*[-+0-9.eE]+");
     if (!std::regex_search(text, epochRe())) {
-        warnScenarioFile(scenarioFile, "에 \"epoch\"가 없다");
+        warnScenarioFile(scenarioFile, "has no \"epoch\"");
         return;
     }
     char epochText[64], clockZeroText[64];
@@ -159,12 +159,12 @@ void DtOrbitMobility::writeScenarioEpoch()
         std::ofstream out(tmpFile, std::ios::trunc);
         out << text;
         if (!out) {
-            warnScenarioFile(scenarioFile, "임시 파일을 쓸 수 없다");
+            warnScenarioFile(scenarioFile, "cannot write the temporary file");
             return;
         }
     }
     if (std::rename(tmpFile.c_str(), scenarioFile.c_str()) != 0)
-        warnScenarioFile(scenarioFile, "을 바꿀 수 없다");
+        warnScenarioFile(scenarioFile, "cannot be replaced");
     scenarioStamp = modifiedNs(scenarioFile);   // Do not read what was just written back as a change during the run
 }
 
@@ -190,7 +190,7 @@ void DtOrbitMobility::followScenarioEpoch()
         return;
     double skipped = epoch - fileEpoch;   // Orbit time moved forward (s)
     epoch = fileEpoch;
-    std::printf("DtOrbitMobility: 궤도 시각을 %.0f s 옮김(epoch %s). 시뮬레이션 시각은 그대로다\n", skipped, isoUtc(epoch).c_str());
+    std::printf("DtOrbitMobility: orbit time moved by %.0f s (epoch %s). Simulation time is unchanged\n", skipped, isoUtc(epoch).c_str());
     std::fflush(stdout);
 }
 
@@ -231,18 +231,18 @@ void DtOrbitMobility::refreshDisplay() const
     bool visible = elevation >= horizonMask;
     char text[160];
     if (runStartMsg != nullptr)   // Run not started yet
-        std::snprintf(text, sizeof(text), "궤도 시계 대기 중\n실행하면 %.0f s부터 돈다", runStartTime);
+        std::snprintf(text, sizeof(text), "Orbit clock waiting\nStarts from %.0f s when run", runStartTime);
     else {
         // Plain words: in which part of the sky and how high it is, whether contact is possible now. Numbers (elevation, azimuth, range) are kept too
         double azimuth = orbit::azimuthDeg(p);
         const char *where = compassKo(azimuth);
         double km = orbit::range(p) / 1000;
         if (visible)
-            std::snprintf(text, sizeof(text), "위성 보임 · 교신 가능\n%s쪽 하늘 %.1f° 높이 · %.0f km", where, elevation, km);
+            std::snprintf(text, sizeof(text), "Satellite visible · contact possible\n%s sky, elevation %.1f° · %.0f km", where, elevation, km);
         else if (elevation >= 0)
-            std::snprintf(text, sizeof(text), "위성 낮음 · 교신 안 함\n%s쪽 지평선 %.1f° · %.0f km", where, elevation, km);
+            std::snprintf(text, sizeof(text), "Satellite low · no contact\n%s horizon %.1f° · %.0f km", where, elevation, km);
         else
-            std::snprintf(text, sizeof(text), "위성 지평선 아래 · 교신 불가\n%s쪽 %.0f° 아래 · %.0f km", where, -elevation, km);
+            std::snprintf(text, sizeof(text), "Satellite below horizon · contact not possible\n%s, %.0f° below · %.0f km", where, -elevation, km);
     }
     auto& ds = getParentModule()->getDisplayString();
     ds.setTagArg("t", 0, text);

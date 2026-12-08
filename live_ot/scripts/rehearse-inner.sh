@@ -97,7 +97,7 @@ for i in $(seq 1 60); do
     RUN_DIR="$(cat "$LIVE_ROOT/results/LATEST" 2>/dev/null || true)"
     [[ "$RUN_DIR" == *-rehearsal && -f "$RUN_DIR/sim.log" ]] && grep -q "Running simulation" "$RUN_DIR/sim.log" && break
     if ! kill -0 $SIMP 2>/dev/null; then
-        echo "시뮬레이션이 시작하지 못했다:"
+        echo "The simulation did not start:"
         grep -v '^Warning' "$WORK/sim-console.log" | tail -15
         exit 1
     fi
@@ -105,7 +105,7 @@ for i in $(seq 1 60); do
 done
 # L1 ring RSTP convergence: migrateTime 3s + forwardDelay 6s × 2 = 15s. Before that the ring ports drop frames
 sleep 20
-echo "리허설 실행: $RUN_DIR"
+echo "Rehearsal run: $RUN_DIR"
 
 pids=()
 for n in "${!PID[@]}"; do
@@ -113,7 +113,7 @@ for n in "${!PID[@]}"; do
 done
 rc=0
 python3 "$LIVE_ROOT/tools/flows.py" once --run-dir "$RUN_DIR" --mode netns "${pids[@]}" || rc=1
-echo "--- OT 장비 로그(마지막 줄) ---"
+echo "--- OT equipment logs (last lines) ---"
 for n in gn-ccs gn-scada jn-mcs jn-fds jn-fep jn-sat; do
     echo "$n: $(tail -1 "$WORK/$n.log" | cut -c1-150)"
 done

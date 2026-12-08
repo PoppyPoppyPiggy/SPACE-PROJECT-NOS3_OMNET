@@ -63,12 +63,12 @@ def plan_skip(sc: dict, now: float, lead: float = LEAD_S) -> dict:
     """epoch to move to and orbit time to skip (s). Contacts with a peak elevation below MIN_PEAK_EL are skipped in favour of the next one.
     If not moved, ok is false and reason gives the cause."""
     if "clock0_unix" not in sc:   # written by INET at ▶▶. Missing means an older model that cannot take an epoch during the run
-        return {"ok": False, "reason": "지금 실행은 궤도 시각 옮기기를 받지 못한다(모델을 다시 빌드하고 실행을 다시 시작한다)"}
+        return {"ok": False, "reason": "This run cannot take an orbit time move (rebuild the model and start the run again)"}
     epoch = float(sc["epoch"])
     mask = float(sc.get("horizon_mask_deg", ot_sim.DEFAULT_MASK_DEG))
     tt = now - epoch
     if ot_sim.orbit_azel(sc, tt)[1] >= mask:
-        return {"ok": False, "reason": "교신 중이라 옮기지 않는다"}
+        return {"ok": False, "reason": "Satellite in contact, so the orbit time is not moved"}
     search = tt
     while (rise := next_rise(sc, search, mask, HORIZON_S - (search - tt))) is not None:
         peak, set_t = pass_peak(sc, rise, mask)
@@ -76,10 +76,10 @@ def plan_skip(sc: dict, now: float, lead: float = LEAD_S) -> dict:
             break
         search = set_t
     if rise is None:
-        return {"ok": False, "reason": f"{HORIZON_S // 3600}시간 안에 쓸 만한 교신(최고 {MIN_PEAK_EL:g}° 이상)이 없다"}
+        return {"ok": False, "reason": f"No usable contact (peak {MIN_PEAK_EL:g}° or higher) within {HORIZON_S // 3600} hours"}
     wait = rise - tt
     if wait <= lead + SOON_MARGIN_S:
-        return {"ok": False, "reason": f"곧 교신이다({wait:.0f} s 뒤). 기다린다"}
+        return {"ok": False, "reason": f"Contact soon ({wait:.0f} s from now). Waiting"}
     skipped = wait - lead
     return {"ok": True, "epoch": epoch - skipped, "skipped_s": skipped, "aos_in_s": lead}
 
@@ -103,18 +103,18 @@ def apply_skip(path: Path, now: float | None = None, lead: float = LEAD_S) -> di
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="교신이 없는 동안 위성 궤도 시각을 다음 교신 직전으로 옮긴다")
-    ap.add_argument("scenario", type=Path, help="시나리오 파일(보통 live_ot/runtime/scenario.json)")
-    ap.add_argument("--lead", type=float, default=LEAD_S, help=f"옮긴 뒤 교신이 시작될 때까지(초, 기본 {LEAD_S:g})")
+    ap = argparse.ArgumentParser(description="While there is no contact, moves the satellite orbit time to just before the next contact")
+    ap.add_argument("scenario", type=Path, help="scenario file (usually live_ot/runtime/scenario.json)")
+    ap.add_argument("--lead", type=float, default=LEAD_S, help=f"time from the move until the contact starts (s, default {LEAD_S:g})")
     a = ap.parse_args(argv)
     if not a.scenario.exists():
-        print(f"시나리오 파일이 없다: {a.scenario}", file=sys.stderr)
+        print(f"Scenario file not found: {a.scenario}", file=sys.stderr)
         return 2
     plan = apply_skip(a.scenario, lead=a.lead)
     if not plan["ok"]:
         print(plan["reason"])
         return 1
-    print(f"궤도 시각을 {plan['skipped_s'] / 60:.1f}분 건너뛰었다. {plan['aos_in_s']:.0f} s 뒤 교신이 시작된다")
+    print(f"Skipped {plan['skipped_s'] / 60:.1f} min of orbit time. Contact starts in {plan['aos_in_s']:.0f} s")
     return 0
 
 

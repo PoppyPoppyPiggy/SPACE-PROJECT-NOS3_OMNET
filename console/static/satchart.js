@@ -6,7 +6,7 @@ import { el, svg, svgText, pad2 } from "./dom.js";
 
 const H = 132;                                 // chart height (px)
 const PAD = { l: 46, t: 10, b: 22 };           // the right margin is set by the length of the line end names (chartSvg)
-const MIN_SPAN = { V: 1, "°C": 4, 건: 4, msg: 4 };      // minimum vertical range so small jitter is not drawn large when the values are almost flat
+const MIN_SPAN = { V: 1, "°C": 4, msg: 4 };      // minimum vertical range so small jitter is not drawn large when the values are almost flat
 const BREAK_S = 30;                            // break the line where points are farther apart than this (span not received)
 const LABEL_GAP_PX = 13;                       // line end names closer than this are spread up and down
 const X_STEPS = [30, 60, 120, 300, 600, 1200, 1800, 3600];
@@ -22,8 +22,8 @@ export function simClock(t) {   // simulation seconds → "1:02:05" (same form a
   return `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
 }
 
-// unit of command counts: the "건" sent by the server (console/satstatus.py CHARTS) is used as is for comparison, and "msg" from an English server is accepted too. The screen shows "msg"
-const isCount = (unit) => unit === "건" || unit === "msg";
+// unit of command counts: the "msg" sent by the server (console/satstatus.py CHARTS)
+const isCount = (unit) => unit === "msg";
 const unitText = (unit) => (isCount(unit) ? "msg" : unit);
 const fmtValue = (v, unit) => (isCount(unit) ? `${v} msg` : `${v.toFixed(unit === "V" ? 2 : 1)} ${unit}`);
 

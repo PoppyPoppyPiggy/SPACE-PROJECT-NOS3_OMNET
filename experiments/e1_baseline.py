@@ -17,8 +17,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-RT_LINE = re.compile(r"DtRealTimeScheduler: 뒤처진 동안 외부 입력 읽기 (\d+)회 시도, (\d+)회 프레임 읽음")
-NONE = "기록 없음"
+RT_LINE = re.compile(r"DtRealTimeScheduler: tried reading external input (\d+) times while behind, read (\d+) frames")
+NONE = "No record"
 
 
 def _load(name: str, path: Path):
@@ -102,46 +102,46 @@ def _v(x) -> str:
 def sot_note(matches: bool | None) -> list[str]:
     """Line stating that the run is not on the current SoT baseline (empty list if it is)."""
     if matches is False:
-        return ["이 실행은 지금과 다른 SoT(정책·주소) 기준이다. 규모와 정책 흐름 수는 지금 SoT 기준이다.", ""]
+        return ["This run is based on a different SoT (policy and addresses) from the current one. Scale and policy flow counts are based on the current SoT.", ""]
     if matches is None:
-        return ["manifest.json이 없어 이 실행의 SoT를 확인하지 못했다. 규모와 정책 흐름 수는 지금 SoT 기준이다.", ""]
+        return ["There is no manifest.json, so the SoT of this run could not be checked. Scale and policy flow counts are based on the current SoT.", ""]
     return []
 
 
 def to_markdown(s: dict) -> str:
     sc, run, sim, ob, fl = s["scale"], s["run"], s["sim"], s["observation"], s["flows"]
     rt = sim["rt_reads"]
-    largest = ", ".join(f"{name} {size(b)}" for name, b in ob["largest"]) or "없음"
-    lines = ["# E1 테스트베드 기본 성능", "", f"실행 폴더 {s['run_dir']}", "", *sot_note(s["sot_matches_run"]),
-             "## 규모", "",
-             f"- 노드 {sc['nodes']} · 링크 {sc['links']}"
+    largest = ", ".join(f"{name} {size(b)}" for name, b in ob["largest"]) or "none"
+    lines = ["# E1 testbed baseline performance", "", f"Run folder {s['run_dir']}", "", *sot_note(s["sot_matches_run"]),
+             "## Scale", "",
+             f"- Nodes {sc['nodes']} · links {sc['links']}"
              f" ({' · '.join(f'{t} {n}' for t, n in sorted(sc['by_type'].items()))})",
-             f"- 실제 컨테이너 {_v(sc['containers'])}",
-             f"- 정책 흐름 {sc['flows']['allow'] + sc['flows']['deny']}"
-             f"(허용 {sc['flows']['allow']}, 차단 {sc['flows']['deny']})",
-             "", "## 실행", "",
-             f"- 시작 {_v(run['started_utc'])} · 화면 {_v(run['ui'])}",
-             f"- 플랫폼 {_v(run['platform'])}",
-             f"- INET 빌드 {_v(run['inet_sha'])}",
-             "", "## 시뮬레이션", "",
-             f"- 시간 한도 {_v(sim['time_limit'])}",
-             "- 실시간 스케줄러: " + (f"뒤처진 동안 외부 입력 읽기 {rt['tried']:,}회 시도, 프레임 {rt['frames']:,}개 읽음"
+             f"- Real containers {_v(sc['containers'])}",
+             f"- Policy flows {sc['flows']['allow'] + sc['flows']['deny']}"
+             f" (allow {sc['flows']['allow']}, deny {sc['flows']['deny']})",
+             "", "## Run", "",
+             f"- Start {_v(run['started_utc'])} · UI {_v(run['ui'])}",
+             f"- Platform {_v(run['platform'])}",
+             f"- INET build {_v(run['inet_sha'])}",
+             "", "## Simulation", "",
+             f"- Time limit {_v(sim['time_limit'])}",
+             "- Real-time scheduler: " + (f"tried reading external input {rt['tried']:,} times while behind, read {rt['frames']:,} frames"
                                  if rt else NONE),
-             "", "## 관측 자료", "",
-             f"- pcap {ob['pcap_files']}개, 합계 {size(ob['pcap_bytes'])}. 가장 큰 파일: {largest}",
-             f"- 벡터 기록(.vec) {size(ob['vector_bytes'])}",
-             f"- 방화벽 차단 기록 {ob['drop_rows']}줄",
-             "", "## 흐름 판정", "",
-             (f"- {_v(fl['passed'])}/{_v(fl['total'])} 통과 · 건너뜀 {_v(fl['skipped'])} · "
-              f"차단 흐름 방화벽 기록 {_v(fl['deny_logged'])} · 이 실행의 판정 대상 {fl['flows_in_run']}개"
-              if fl else f"- {NONE}(./live_ot/scripts/run.sh flows once로 생성)")]
+             "", "## Observation data", "",
+             f"- pcap {ob['pcap_files']} files, total {size(ob['pcap_bytes'])}. Largest files: {largest}",
+             f"- Vector records (.vec) {size(ob['vector_bytes'])}",
+             f"- Firewall drop log {ob['drop_rows']} lines",
+             "", "## Flow verdicts", "",
+             (f"- {_v(fl['passed'])}/{_v(fl['total'])} passed · skipped {_v(fl['skipped'])} · "
+              f"denied flows in firewall log {_v(fl['deny_logged'])} · flows judged in this run {fl['flows_in_run']}"
+              if fl else f"- {NONE} (created by ./live_ot/scripts/run.sh flows once)")]
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--run-dir", help="실행 폴더(기본: live_ot/results/LATEST)")
-    ap.add_argument("--out", help="보고를 쓸 폴더(기본: <실행 폴더>/experiments)")
+    ap.add_argument("--run-dir", help="run folder (default: live_ot/results/LATEST)")
+    ap.add_argument("--out", help="folder to write the report to (default: <run folder>/experiments)")
     a = ap.parse_args(argv)
 
     run_dir = runs.resolve_run_dir(a.run_dir)
@@ -152,8 +152,8 @@ def main(argv: list[str] | None = None) -> int:
     md = out / "e1_baseline.md"
     md.write_text(to_markdown(s), encoding="utf-8")
     sc, ob = s["scale"], s["observation"]
-    print(f"E1: 노드 {sc['nodes']} · 실제 컨테이너 {_v(sc['containers'])} · pcap {ob['pcap_files']}개 {size(ob['pcap_bytes'])}")
-    print(f"보고: {md}")
+    print(f"E1: nodes {sc['nodes']} · real containers {_v(sc['containers'])} · pcap {ob['pcap_files']} files {size(ob['pcap_bytes'])}")
+    print(f"Report: {md}")
     return 0
 
 

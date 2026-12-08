@@ -172,11 +172,11 @@ def _scenario1(series):
         return [_round(runs[(r, b, d)]["last60"]) for r in sorted(r for (r, bb, dd) in runs if bb == b and dd == d)]
 
     normal_runs = [_round(runs[(r, 0.0, 1)]["last60"]) for r in normals]
-    conditions = [{"name": "정상", "tone": "ok", "runs": normal_runs},
-                  {"name": "공격", "tone": "bad", "runs": vals(lead, 0)}]
+    conditions = [{"name": "Normal", "tone": "ok", "runs": normal_runs},
+                  {"name": "Attack", "tone": "bad", "runs": vals(lead, 0)}]
     resp = vals(lead, 1)
     if resp:
-        conditions.append({"name": "공격·대응", "tone": "ok" if max(resp) <= LIMIT else "warn", "runs": resp})
+        conditions.append({"name": "Attack with response", "tone": "ok" if max(resp) <= LIMIT else "warn", "runs": resp})
     rows = [["Condition", "Bias", "Last-60 s mean °", "Maximum °", "Above 5° s", "Accumulated excess above 5° °·s"]]
     if normals:
         n = [runs[(r, 0.0, 1)] for r in normals]
@@ -223,8 +223,8 @@ def _scenario2(wb):
     if not groups:
         return None
     lead = max(groups, key=lambda k: np.mean([g[2] for g in groups[k]]) if not np.isnan(groups[k][0][2]) else _num(k))
-    conditions = [{"name": "정상", "tone": "ok", "runs": [_round(v, 3) for v in normal] or [100.0, 100.0]},
-                  {"name": "공격", "tone": "bad", "runs": [_round(g[0], 3) for g in groups[lead]]}]
+    conditions = [{"name": "Normal", "tone": "ok", "runs": [_round(v, 3) for v in normal] or [100.0, 100.0]},
+                  {"name": "Attack", "tone": "bad", "runs": [_round(g[0], 3) for g in groups[lead]]}]
     table = [["Condition", "Load", "File reception %", "Completion time s"]]
     if normal:
         table.append(["Normal", "0", " / ".join(f"{v:.1f}" for v in normal), "Completed"])

@@ -74,15 +74,15 @@ comment on column workflow_events.step is 'Step';
 comment on column workflow_events.detail is 'Details';
 
 insert into test_requests values
-  ('TR-0101', 'dev-api', 'WF-2026-0101/test', 'WF-2026-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 'Thermal vacuum test TVAC-07', 'KSAT-1 flight configuration B', '2026-11-02 09:21+09'),
-  ('TR-0117', 'dev-api', 'WF-2026-0117/test', 'WF-2026-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 'Thermal vacuum test TVAC-07', 'KSAT-1 flight configuration B', '2026-11-10 10:16+09'),
-  ('TR-0123', 'dev-api', 'WF-2026-0123/test', 'WF-2026-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 'Interface compatibility test IF-03', 'Ground station S-band', '2026-11-12 15:51+09')
+  ('TR-0101', 'dev-api', 'WF-2026-0101/test', 'WF-2026-0101', dt_digest('KSAT-1|Flight software|1.3.2'), 'Thermal vacuum test TVAC-07', 'KSAT-1 flight configuration B', '2026-11-02 09:21+09'),
+  ('TR-0117', 'dev-api', 'WF-2026-0117/test', 'WF-2026-0117', dt_digest('KSAT-1|Flight software|1.4.0'), 'Thermal vacuum test TVAC-07', 'KSAT-1 flight configuration B', '2026-11-10 10:16+09'),
+  ('TR-0123', 'dev-api', 'WF-2026-0123/test', 'WF-2026-0123', dt_digest('KSAT-1|Ground station antenna pointing table|0.9.0'), 'Interface compatibility test IF-03', 'Ground station S-band', '2026-11-12 15:51+09')
   on conflict do nothing;
 
 insert into test_jobs values
-  ('RUN-0101', 'TR-0101', dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), dt_digest('KSAT-1|비행 소프트웨어|1.3.2'), 'Thermal vacuum chamber 1', 'COMPLETED', 1, '2026-11-03 10:00+09', '2026-11-04 17:30+09'),
-  ('RUN-0117', 'TR-0117', dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), dt_digest('KSAT-1|비행 소프트웨어|1.4.0'), 'Thermal vacuum chamber 1', 'COMPLETED', 1, '2026-11-11 10:00+09', '2026-11-12 15:40+09'),
-  ('RUN-0123', 'TR-0123', dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), dt_digest('KSAT-1|지상국 안테나 지향표|0.9.0'), 'Ground station simulator bench', 'COMPLETED', 2, '2026-11-13 09:00+09', '2026-11-13 10:40+09')
+  ('RUN-0101', 'TR-0101', dt_digest('KSAT-1|Flight software|1.3.2'), dt_digest('KSAT-1|Flight software|1.3.2'), 'Thermal vacuum chamber 1', 'COMPLETED', 1, '2026-11-03 10:00+09', '2026-11-04 17:30+09'),
+  ('RUN-0117', 'TR-0117', dt_digest('KSAT-1|Flight software|1.4.0'), dt_digest('KSAT-1|Flight software|1.4.0'), 'Thermal vacuum chamber 1', 'COMPLETED', 1, '2026-11-11 10:00+09', '2026-11-12 15:40+09'),
+  ('RUN-0123', 'TR-0123', dt_digest('KSAT-1|Ground station antenna pointing table|0.9.0'), dt_digest('KSAT-1|Ground station antenna pointing table|0.9.0'), 'Ground station simulator bench', 'COMPLETED', 2, '2026-11-13 09:00+09', '2026-11-13 10:40+09')
   on conflict do nothing;
 
 insert into test_results values
@@ -123,21 +123,21 @@ insert into test_samples values
 delete from workflow_events where workflow_id in ('WF-2026-0101', 'WF-2026-0117', 'WF-2026-0123');
 
 insert into workflow_events values
-  ('WF-2026-0101', '2026-11-02 09:21+09', 'OT&E cluster', '시험 요청 수신', 'Received by the test DMZ relay and fetched by the test business server'),
-  ('WF-2026-0101', '2026-11-03 09:40+09', 'OT&E cluster', '입력 파일 검증', 'Hash of the received file matches the hash in the request'),
-  ('WF-2026-0101', '2026-11-03 10:00+09', 'OT&E cluster', '시험 시작', 'Thermal vacuum chamber 1'),
-  ('WF-2026-0101', '2026-11-04 17:55+09', 'OT&E cluster', '시험 판정', 'Pass'),
-  ('WF-2026-0101', '2026-11-04 18:00+09', 'OT&E cluster', '결과 통지', 'Result delivered to the development organisation through the test DMZ relay'),
-  ('WF-2026-0117', '2026-11-10 10:16+09', 'OT&E cluster', '시험 요청 수신', 'Received by the test DMZ relay and fetched by the test business server'),
-  ('WF-2026-0117', '2026-11-11 09:40+09', 'OT&E cluster', '입력 파일 검증', 'Hash of the received file matches the hash in the request'),
-  ('WF-2026-0117', '2026-11-11 10:00+09', 'OT&E cluster', '시험 시작', 'Thermal vacuum chamber 1. Held at −40 °C and 60 °C after reaching vacuum'),
-  ('WF-2026-0117', '2026-11-12 16:00+09', 'OT&E cluster', '시험 판정', 'Pass'),
-  ('WF-2026-0117', '2026-11-12 16:05+09', 'OT&E cluster', '결과 통지', 'Result delivered to the development organisation through the test DMZ relay'),
-  ('WF-2026-0123', '2026-11-12 15:51+09', 'OT&E cluster', '시험 요청 수신', 'Received by the test DMZ relay and fetched by the test business server'),
-  ('WF-2026-0123', '2026-11-13 08:50+09', 'OT&E cluster', '입력 파일 검증', 'Hash of the received file matches the hash in the request'),
-  ('WF-2026-0123', '2026-11-13 09:00+09', 'OT&E cluster', '시험 시작', 'Ground station simulator bench (attempt 2)'),
-  ('WF-2026-0123', '2026-11-13 10:50+09', 'OT&E cluster', '시험 판정', 'Fail. Response time exceeded in 2 cases'),
-  ('WF-2026-0123', '2026-11-13 10:52+09', 'OT&E cluster', '결과 통지', 'Result delivered to the development organisation through the test DMZ relay')
+  ('WF-2026-0101', '2026-11-02 09:21+09', 'OT&E cluster', 'Test request received', 'Received by the test DMZ relay and fetched by the test business server'),
+  ('WF-2026-0101', '2026-11-03 09:40+09', 'OT&E cluster', 'Input file verification', 'Hash of the received file matches the hash in the request'),
+  ('WF-2026-0101', '2026-11-03 10:00+09', 'OT&E cluster', 'Test start', 'Thermal vacuum chamber 1'),
+  ('WF-2026-0101', '2026-11-04 17:55+09', 'OT&E cluster', 'Test verdict', 'Pass'),
+  ('WF-2026-0101', '2026-11-04 18:00+09', 'OT&E cluster', 'Result notice', 'Result delivered to the development organisation through the test DMZ relay'),
+  ('WF-2026-0117', '2026-11-10 10:16+09', 'OT&E cluster', 'Test request received', 'Received by the test DMZ relay and fetched by the test business server'),
+  ('WF-2026-0117', '2026-11-11 09:40+09', 'OT&E cluster', 'Input file verification', 'Hash of the received file matches the hash in the request'),
+  ('WF-2026-0117', '2026-11-11 10:00+09', 'OT&E cluster', 'Test start', 'Thermal vacuum chamber 1. Held at −40 °C and 60 °C after reaching vacuum'),
+  ('WF-2026-0117', '2026-11-12 16:00+09', 'OT&E cluster', 'Test verdict', 'Pass'),
+  ('WF-2026-0117', '2026-11-12 16:05+09', 'OT&E cluster', 'Result notice', 'Result delivered to the development organisation through the test DMZ relay'),
+  ('WF-2026-0123', '2026-11-12 15:51+09', 'OT&E cluster', 'Test request received', 'Received by the test DMZ relay and fetched by the test business server'),
+  ('WF-2026-0123', '2026-11-13 08:50+09', 'OT&E cluster', 'Input file verification', 'Hash of the received file matches the hash in the request'),
+  ('WF-2026-0123', '2026-11-13 09:00+09', 'OT&E cluster', 'Test start', 'Ground station simulator bench (attempt 2)'),
+  ('WF-2026-0123', '2026-11-13 10:50+09', 'OT&E cluster', 'Test verdict', 'Fail. Response time exceeded in 2 cases'),
+  ('WF-2026-0123', '2026-11-13 10:52+09', 'OT&E cluster', 'Result notice', 'Result delivered to the development organisation through the test DMZ relay')
   on conflict (workflow_id, step) do update set at = excluded.at, site = excluded.site, detail = excluded.detail;
 
 commit;

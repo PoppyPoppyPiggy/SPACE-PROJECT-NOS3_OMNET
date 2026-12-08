@@ -21,7 +21,7 @@ port = int(a[a.index("--port") + 1]) if "--port" in a else 8080
 token = a[a.index("--token") + 1] if "--token" in a else os.environ.get("CONSOLE_TOKEN") or secrets.token_urlsafe(8)
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "started.log"), "a") as f:
     f.write(f"{port} {token} {' '.join(a)}\\n")
-print(f"웹 콘솔(가짜): http://localhost:{port}/?token={token}", flush=True)
+print(f"Web console (fake): http://localhost:{port}/?token={token}", flush=True)
 time.sleep(0.5)
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -140,19 +140,19 @@ def test_preview_starts_a_dev_console_and_keeps_its_token_when_started_again(tre
     launch_preview(root, procs, "--port", str(port))
     assert wait_for(lambda: (root / "opened.log").exists())
     first = started(root)[-1]
-    assert first[0] == str(port) and "--dev" in first and "--token" not in first, "토큰은 명령줄에 싣지 않는다"
+    assert first[0] == str(port) and "--dev" in first and "--token" not in first, "the token is not put on the command line"
     assert (root / "opened.log").read_text().split()[1] == f"http://localhost:{port}/?token={first[1]}"
 
     launch_preview(root, procs, "--port", str(port))     # restarts after a Python file is changed
     assert wait_for(lambda: len(started(root)) == 2 and listening(port))
-    assert started(root)[-1][1] == first[1], "토큰을 이어받아 열려 있는 화면이 이어진다"
+    assert started(root)[-1][1] == first[1], "the token is carried over so the open screen continues"
     time.sleep(1.0)
-    assert len((root / "opened.log").read_text().splitlines()) == 1, "다시 띄울 때는 브라우저를 또 열지 않는다"
+    assert len((root / "opened.log").read_text().splitlines()) == 1, "a restart does not open the browser again"
 
     launch_preview(root, procs, "--port", str(port), "--open")   # when the tab was closed: reopens with the same token
     assert wait_for(lambda: len((root / "opened.log").read_text().splitlines()) == 2)
     assert (root / "opened.log").read_text().splitlines()[-1].split()[1] == f"http://localhost:{port}/?token={first[1]}"
-    assert "--open" not in started(root)[-1], "--open은 서버로 넘기지 않는다"
+    assert "--open" not in started(root)[-1], "--open is not passed to the server"
 
 
 def test_preview_uses_its_own_port_and_refuses_the_operating_console_port(tree):
@@ -162,4 +162,4 @@ def test_preview_uses_its_own_port_and_refuses_the_operating_console_port(tree):
                        capture_output=True, text=True, timeout=20)
     assert p.returncode == 2 and "8080" in p.stderr and started(root) == []
     text = (REPO / "console" / "preview.sh").read_text(encoding="utf-8")
-    assert "port=18081" in text, "주지 않으면 미리보기 포트를 쓴다"
+    assert "port=18081" in text, "without a port the preview port is used"

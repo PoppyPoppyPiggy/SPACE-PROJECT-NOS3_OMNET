@@ -367,8 +367,8 @@ const OBS = {
     const r = (box.rows || [])[0] || null;
     const at = r && wallClock(r.read_at) ? ` Read at ${wallClock(r.read_at)}.` : "";
     const name = (r && r.name) || "Setting";
-    if (r && box.label === "일치") return done({ chip: "Match", tone: "PASS", text: `${name}: the value read matches the approved mission profile.${at}` });
-    if (r && box.label === "불일치") {
+    if (r && box.label === "Match") return done({ chip: "Match", tone: "PASS", text: `${name}: the value read matches the approved mission profile.${at}` });
+    if (r && box.label === "Mismatch") {
       return done({ chip: "Mismatch", tone: "FAIL", text: `${name}: the value read (${r.seen_text || r.seen}) differs from the approved baseline (${r.ref_text || r.ref}).${at}` });
     }
     const seen = r && r.seen !== null && r.seen !== undefined ? ` Value read: '${r.seen_text || r.seen}'.` : "";
@@ -599,7 +599,7 @@ function fillToc() {
 
 // the walkthrough is folded. Try it first with the description and resources alone, then unfold and compare (same approach as the DVD wiki's Solution Guide)
 function foldSolution(doc) {
-  const h = [...doc.querySelectorAll(":scope > h2.wiki-h")].find((x) => ["풀이", "Walkthrough"].includes(x.textContent.trim()));
+  const h = [...doc.querySelectorAll(":scope > h2.wiki-h")].find((x) => ["Walkthrough"].includes(x.textContent.trim()));
   if (!h) return;
   const parts = [];
   for (let n = h.nextElementSibling; n && n.tagName !== "H2" && n.tagName !== "HR"; n = n.nextElementSibling) parts.push(n);
@@ -670,7 +670,7 @@ function syncBar() {
 function linkSeat(doc, name) {
   const ops = CTX && CTX.ops(name);
   if (!ops || !ops.seat || !CTX.openSeat) return;
-  const li = [...doc.querySelectorAll("li")].find((x) => x.textContent.trim().startsWith("수행 위치:"));
+  const li = [...doc.querySelectorAll("li")].find((x) => x.textContent.trim().startsWith("Where performed:"));
   if (li) li.append(" ", el("button", { class: "small wiki-seat", type: "button", onclick: () => CTX.openSeat(ops.seat) }, "Open this seat"));
 }
 

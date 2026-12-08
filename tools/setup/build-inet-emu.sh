@@ -18,19 +18,19 @@ case "${1:-}" in
     "") ;;
     --dry-run)
         echo "OMNeT++:   $OMNET_ROOT"
-        echo "INET 원본: $SRC"
-        echo "INET 사본: $DST"
-        echo "패치 폴더: $PATCH_DIR"
-        for patch_file in "$PATCH_DIR"/*.patch; do echo "패치:      $(basename "$patch_file")"; done
+        echo "INET source: $SRC"
+        echo "INET copy:   $DST"
+        echo "Patch folder: $PATCH_DIR"
+        for patch_file in "$PATCH_DIR"/*.patch; do echo "Patch:       $(basename "$patch_file")"; done
         exit 0 ;;
-    *) echo "쓰는 법: $0 [--dry-run]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
 esac
 
 # The marker file names (.pilot-a-*) must match copies already made, so they stay as they are
 if [[ -e "$DST/.pilot-a-copy" ]]; then
-    echo "기존 사본을 사용한다: $DST"
+    echo "Using the existing copy: $DST"
 elif [[ -e "$DST" ]]; then
-    echo "$DST 가 있지만 이 스크립트가 만든 사본이 아니다. 경로를 바꾸려면 LIVE_INET_EMU를 지정한다." >&2
+    echo "$DST exists but is not a copy made by this script. To use another path, set LIVE_INET_EMU." >&2
     exit 1
 else
     rsync -a --exclude out/ --exclude '*.so' --exclude '*.a' --exclude '*.pch' --exclude '*.gch' "$SRC/" "$DST/"
@@ -44,10 +44,10 @@ find "$DST/src" \( -name '*.pch' -o -name '*.gch' \) -delete
 for patch_file in "$PATCH_DIR"/*.patch; do
     # If it applies in reverse, the patch is already applied
     if patch -d "$DST" -p1 -R -s -f --dry-run < "$patch_file" >/dev/null 2>&1; then
-        echo "패치 적용됨(건너뜀): $(basename "$patch_file")"
+        echo "Patch already applied (skipped): $(basename "$patch_file")"
     else
         patch -d "$DST" -p1 -N < "$patch_file"
-        echo "패치 적용: $(basename "$patch_file")"
+        echo "Applying patch: $(basename "$patch_file")"
     fi
 done
 printf '%s\n' "$PATCH_DIR"/*.patch | xargs -n1 basename > "$DST/.pilot-a-patches"

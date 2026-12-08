@@ -9,7 +9,7 @@ meta:
   status: proposal
   source: docs/design/03_ot_ics_structure.md
   profile: ot
-  description: 이중 WAN core, 사이트별 경계·IDMZ·제어 방화벽, L1 RSTP 링. 56노드·61링크.
+  description: Dual WAN core, boundary, IDMZ and control firewalls per site, L1 RSTP rings. 56 nodes, 61 links.
 
 sites:
   - {id: dj, name: DT&E cluster, role: development}
@@ -41,7 +41,7 @@ nodes:
 
   # ---- DT&E cluster
   - {id: dj-fw, label: DT&E boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (dj-ent↔wan),
-     spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
+     spof_accepted: "v0 omits the boundary firewall HA pair. The WAN side is protected by dual connections"}
   - {id: dj-user-sw, label: DT&E user switch, role: switch, zone: dj-ent, type: DtSwitch}
   - {id: dj-app-sw, label: DT&E business switch, role: switch, zone: dj-ent, type: DtSwitch}
   - {id: dj-data-sw, label: DT&E data switch, role: switch, zone: dj-ent, type: DtSwitch}
@@ -54,20 +54,20 @@ nodes:
 
   # ---- OT&E cluster (manufacturing and test)
   - {id: gn-fw-edge, label: OT&E boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (wan↔gn-ent),
-     spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
+     spof_accepted: "v0 omits the boundary firewall HA pair. The WAN side is protected by dual connections"}
   - {id: gn-ent-sw, label: OT&E enterprise switch, role: switch, zone: gn-ent, type: DtSwitch,
-     spof_accepted: "v0의 기업망 백본은 단일 스위치다. 기업망 내부 이중화는 범위 밖"}
+     spof_accepted: "In v0 the enterprise network backbone is a single switch. Redundancy inside the enterprise network is out of scope"}
   - {id: gn-fw-idmz, label: OT&E DMZ firewall, role: firewall, type: DtFirewall, function: "IDMZ firewall (gn-ent↔gn-dmz↔gn-ops, three legs)",
-     spof_accepted: "v0는 IDMZ 방화벽 HA 쌍을 생략한다"}
+     spof_accepted: "v0 omits the IDMZ firewall HA pair"}
   - {id: gn-dmz-sw, label: OT&E DMZ switch, role: switch, zone: gn-dmz, type: DtSwitch}
   - {id: gn-ops-app-sw, label: OT&E business switch, role: switch, zone: gn-ops, type: DtSwitch,
-     spof_accepted: "제어 방화벽이 L3 앱 세그먼트에 단일 접속한다. L3 이중화는 v1에서 검토"}
+     spof_accepted: "The control firewall has a single connection to the L3 application segment. L3 redundancy is reviewed in v1"}
   - {id: gn-ops-data-sw, label: OT&E data switch, role: switch, zone: gn-ops, type: DtSwitch}
   - {id: gn-fw-ctl, label: OT&E control firewall, role: firewall, type: DtFirewall, function: "Control firewall (gn-ops↔gn-sup↔gn-ctl, three legs)",
-     spof_accepted: "v0는 제어 방화벽 HA 쌍을 생략한다. L1 내부 통신은 링으로 보호한다"}
+     spof_accepted: "v0 omits the control firewall HA pair. Communication inside L1 is protected by the ring"}
   - {id: gn-sup-sw, label: OT&E supervisory switch, role: switch, zone: gn-sup, type: DtSwitch}
   - {id: gn-ctl-sw1, label: OT&E ring switch 1, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp,
-     spof_accepted: "L1 링의 북향 접속점이다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
+     spof_accepted: "Northbound attachment point of the L1 ring. A firewall can have only one interface per segment (G5)"}
   - {id: gn-ctl-sw2, label: OT&E ring switch 2, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
   - {id: gn-ctl-sw3, label: OT&E ring switch 3, role: switch, zone: gn-ctl, type: DtSwitch, stp: rstp}
   - {id: test-gw, label: Test DMZ relay, role: server, zone: gn-dmz, realization: docker, type: RealEndpoint, function: "Receives test requests, relays inputs and posts results (outer face of test-api in 02)"}
@@ -81,23 +81,23 @@ nodes:
 
   # ---- mission operations (operations, ground station)
   - {id: jn-fw-edge, label: Ops boundary firewall, role: firewall, type: DtFirewall, function: Site boundary (wan↔jn-ent),
-     spof_accepted: "v0는 경계 방화벽 HA 쌍을 생략한다. WAN 쪽은 이중 접속으로 보호한다"}
+     spof_accepted: "v0 omits the boundary firewall HA pair. The WAN side is protected by dual connections"}
   - {id: jn-ent-sw, label: Ops enterprise switch, role: switch, zone: jn-ent, type: DtSwitch,
-     spof_accepted: "v0의 기업망 백본은 단일 스위치다. 기업망 내부 이중화는 범위 밖"}
+     spof_accepted: "In v0 the enterprise network backbone is a single switch. Redundancy inside the enterprise network is out of scope"}
   - {id: jn-fw-idmz, label: Ops DMZ firewall, role: firewall, type: DtFirewall, function: "IDMZ firewall (jn-ent↔jn-dmz↔jn-ops, three legs)",
-     spof_accepted: "v0는 IDMZ 방화벽 HA 쌍을 생략한다"}
+     spof_accepted: "v0 omits the IDMZ firewall HA pair"}
   - {id: jn-dmz-sw, label: Ops DMZ switch, role: switch, zone: jn-dmz, type: DtSwitch}
   - {id: jn-ops-app-sw, label: Ops business switch, role: switch, zone: jn-ops, type: DtSwitch,
-     spof_accepted: "제어 방화벽이 L3 앱 세그먼트에 단일 접속한다. L3 이중화는 v1에서 검토"}
+     spof_accepted: "The control firewall has a single connection to the L3 application segment. L3 redundancy is reviewed in v1"}
   - {id: jn-ops-data-sw, label: Ops data switch, role: switch, zone: jn-ops, type: DtSwitch}
   - {id: jn-fw-ctl, label: Ops control firewall, role: firewall, type: DtFirewall, function: "Control firewall (jn-ops↔jn-sup↔jn-ctl, three legs)",
-     spof_accepted: "v0는 제어 방화벽 HA 쌍을 생략한다. L1 내부 통신은 링으로 보호한다"}
+     spof_accepted: "v0 omits the control firewall HA pair. Communication inside L1 is protected by the ring"}
   - {id: jn-sup-sw, label: Ops control-room switch, role: switch, zone: jn-sup, type: DtSwitch}
   - {id: jn-ctl-sw1, label: Ops ring switch 1, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
-     spof_accepted: "L1 링의 북향 접속점이다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
+     spof_accepted: "Northbound attachment point of the L1 ring. A firewall can have only one interface per segment (G5)"}
   - {id: jn-ctl-sw2, label: Ops ring switch 2, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp}
   - {id: jn-ctl-sw3, label: Ops ring switch 3, role: switch, zone: jn-ctl, type: DtSwitch, stp: rstp,
-     spof_accepted: "지상국 안테나·RF가 이 링 스위치 하나에 접속한다. 방화벽은 한 세그먼트에 인터페이스 하나만 둘 수 있다(G5)"}
+     spof_accepted: "The ground station antenna and RF connect to this one ring switch. A firewall can have only one interface per segment (G5)"}
   - {id: rel-gw, label: Release DMZ relay, role: server, zone: jn-dmz, realization: docker, type: RealEndpoint, function: "Receives approved release proposals, relays packages and forwards acceptance receipts"}
   - {id: ops-api, label: Ops business server, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: Accepts approved releases and registers the operational configuration}
   - {id: ops-objects, label: Ops file store, role: server, zone: jn-ops, realization: docker, type: RealEndpoint, function: Accepted releases and reports}
@@ -110,9 +110,9 @@ nodes:
   - {id: jn-crypto, label: CryptoLib frame security, role: host, zone: jn-ctl, realization: docker, type: RealEndpoint, function: "NOS3 CryptoLib standalone. Builds CCSDS TC frames (SDLS) from COSMOS commands, sends them to the satellite and unpacks TM frames"}
   # space link (L0): the ground station antenna and RF is the conduit device between the ground station ring and the radio segment (forwards space link ports only)
   - {id: jn-gs-rf, label: Ground station RF, role: firewall, type: DtGroundStation, function: S-band ground station RF terminal (ground station ring↔space segment). The ACU sets the antenna direction,
-     spof_accepted: "지상국 안테나는 한 기다. 다중 안테나·지상국 이중화는 범위 밖"}
+     spof_accepted: "There is one ground station antenna. Multiple antennas and ground station redundancy are out of scope"}
   - {id: jn-sat-rf, label: Satellite comms payload, role: router, zone: jn-space, type: DtSatelliteRf, function: S-band transponder and on-board router (moves along the orbit),
-     spof_accepted: "위성 통신 탑재체는 한 대다. 탑재체 이중화는 범위 밖"}
+     spof_accepted: "There is one satellite comms payload. Payload redundancy is out of scope"}
   - {id: jn-sat-bus, label: On-board data bus, role: switch, zone: jn-space, type: DtSwitch}
   - {id: jn-sat, label: Satellite bus (OBC), role: host, zone: jn-space, realization: docker, type: RealEndpoint, function: "On-board computer emulator (TC reception, TM replies, beacon)"}
   # NOS3 satellite radio simulator: has a NIC on the on-board bus (INET) side and a NIC on the NOS3 satellite internal network (cFS, NOS Engine, device simulators)

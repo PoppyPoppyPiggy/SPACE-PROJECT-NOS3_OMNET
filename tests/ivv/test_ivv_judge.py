@@ -54,7 +54,7 @@ def test_missing_baseline_or_other_pass_holds_everything():
 
 def test_nochange_report_is_impact_and_missing_app_report_is_hold():
     base = ch(report=chain.Report("ok", 1571.0, ""))
-    v = judge.judge_command(ch(report=chain.Report("nochange", 1576.0, "변화 없음")), base, "operator", 2000.0, CRIT, 5.0, True)
+    v = judge.judge_command(ch(report=chain.Report("nochange", 1576.0, "no change")), base, "operator", 2000.0, CRIT, 5.0, True)
     assert (v["label"], v["rule"]) == (judge.IMPACT, 5)
     v = judge.judge_command(ch(), base, "operator", 2000.0, CRIT, 5.0, True)
     assert (v["label"], v["rule"]) == (judge.HOLD, 7)
